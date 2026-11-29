@@ -10,12 +10,10 @@
     const TARGET_SELECTOR = isBatchBlock ? 'textarea[name="wpTargets"], input[name="wpTargets"]' : '[name="wpTarget"]';
     const FORM_SELECTOR = `#mw-content-text form.mw-htmlform:has(${TARGET_SELECTOR})`;
     const VUE_SUBMIT_SELECTOR = "button.mw-block-submit";
-    const SUBMIT_SELECTOR = `${VUE_SUBMIT_SELECTOR}, button.mw-htmlform-submit, .mw-htmlform-submit [type="submit"]`;
     const IMPLICIT_SUBMIT_EXCLUDED = new Set(["button", "submit", "reset", "checkbox", "radio", "file", "image", "hidden"]);
+    // 萌百的封禁操作由管理员执行，apihighlimits 允许 query+users 每次查询 500 个账号。
+    const USER_LOOKUP_LIMIT = 500;
 
-    const powerfulUsers = new Set();
-    let listState = "idle";
-    let loadingButton = null;
     const submissionStates = new WeakMap();
     const syncedAutoBlocks = new WeakSet();
     const initializedBatchOptions = new WeakMap();
@@ -25,6 +23,7 @@
     layout.className = "blockEnhance-layout";
     const panel = document.createElement("fieldset");
     panel.id = "mw-checkuser-cidrform";
+    // 站点样式通过 checkuser-show 向非用户查核员隐藏 CIDR 面板。
     panel.className = "checkuser-show blockEnhance-cidr";
     panel.innerHTML = "<legend>检查指定IP列表的共同区段</legend><textarea id=\"mw-checkuser-iplist\" dir=\"ltr\" rows=\"5\" cols=\"50\"></textarea><br>通用CIDR：&nbsp;<input size=\"35\" id=\"mw-checkuser-cidr-res\" name=\"mw-checkuser-cidr-res\">&nbsp;<strong id=\"mw-checkuser-ipnote\">?</strong>";
     const ipList = panel.querySelector("textarea");
@@ -46,7 +45,17 @@
         return [...headGroups, ...Array(missing).fill("0"), ...tailGroups];
     };
 
-    const parseIpToken = (token) => {
+    // MediaWiki 1.43 的 IPv6 校验只接受十六进制组，先转换合法的 IPv4 尾段。
+    const normalizeIpToken = (token) => token.replace(/:((?:\d+\.){3}\d+)(?=\/|$)/, (suffix, ipv4) => {
+        if (!mw.util.isIPv4Address(ipv4)) {
+            return suffix;
+        }
+        const [a, b, c, d] = ipv4.split(".").map(Number);
+        return `:${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`;
+    });
+
+    const parseIpToken = (input) => {
+        const token = normalizeIpToken(input);
         const family = mw.util.isIPv4Address(token, true) ? 4 : mw.util.isIPv6Address(token, true) ? 6 : 0;
         if (!family) {
             return null;
@@ -120,16 +129,49 @@
 
     const readTargets = (form) => form.querySelector(TARGET_SELECTOR)?.value ?? "";
 
-    const getPowerfulTargets = (value) => {
+    const getAccountTargets = (value) => {
         // UsersMultiselectWidget 将每个目标写成一行。
         const targets = new Set();
         for (const rawTarget of isBatchBlock ? value.split("\n") : [value]) {
-            const title = mw.Title.newFromText(rawTarget.trim(), 2);
-            if (title?.getNamespaceId() === 2 && powerfulUsers.has(title.getMainText())) {
-                targets.add(title.getMainText());
+            const target = rawTarget.trim();
+            if (!target || mw.util.isIPAddress(normalizeIpToken(target), true)) {
+                continue;
             }
+            const title = mw.Title.newFromText(target, 2);
+            if (title?.getNamespaceId() !== 2) {
+                return null;
+            }
+            targets.add(title.getMainText());
         }
         return [...targets];
+    };
+
+    const loadPowerfulTargets = async (targets) => {
+        const api = new mw.Api({ timeout: 5000 });
+        const powerful = [];
+        for (let i = 0; i < targets.length; i += USER_LOOKUP_LIMIT) {
+            const batch = targets.slice(i, i + USER_LOOKUP_LIMIT);
+            const result = await api.post({
+                action: "query",
+                assertuser: mw.config.get("wgUserName"),
+                formatversion: 2,
+                list: "users",
+                ususers: batch.join("|"),
+                usprop: "rights",
+            });
+            const users = new Map(result.query.users.map((user) => [user.name, user]));
+            for (const name of batch) {
+                const user = users.get(name);
+                if (Array.isArray(user?.rights)) {
+                    if (user.rights.includes("block") && user.rights.includes("unblockself")) {
+                        powerful.push(name);
+                    }
+                } else if (!user?.missing) {
+                    return null;
+                }
+            }
+        }
+        return powerful;
     };
 
     /**
@@ -163,46 +205,80 @@
         if (form.querySelector('.mw-htmlform-ooui-header-errors, .oo-ui-fieldLayout-messages .oo-ui-flaggedElement-error, input[name="wpConfirm"]:not([type="hidden"]), input[type="hidden"][name="wpConfirm"]:not([value=""])')) {
             return;
         }
-        const initialized = initializedBatchOptions.get(form) ?? new Set();
+        const initialized = initializedBatchOptions.get(form) ?? new Map();
         initializedBatchOptions.set(form, initialized);
         for (const name of ["wpDisableEmail", "wpDisableUTEdit", "wpReblock"]) {
             const checkbox = form.querySelector(`input[type="checkbox"][name="${name}"]:not(:disabled)`);
-            if (!checkbox || initialized.has(name)) {
+            const previous = initialized.get(name);
+            if (!checkbox || previous === checkbox) {
                 continue;
             }
-            initialized.add(name);
-            if (!checkbox.checked) {
-                checkbox.checked = true;
+            // 同一个选项换了节点时，沿用旧控件的状态，包括用户手动取消的选择。
+            const checked = previous?.checked ?? true;
+            initialized.set(name, checkbox);
+            if (checkbox.checked !== checked) {
+                checkbox.checked = checked;
                 checkbox.dispatchEvent(new Event("change", { bubbles: true }));
             }
         }
     };
 
-    const requestConfirm = (targets) => oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${targets.join("】、【")}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
-        title: wgULS("封禁辅助工具", "封鎖輔助工具"),
-    });
+    const statusNote = document.createElement("p");
+    statusNote.setAttribute("role", "status");
+    statusNote.className = "blockEnhance-loading";
+    statusNote.textContent = wgULS("正在核查封禁目标的权限……", "正在查核封鎖目標的權限……");
+
+    const syncLookupStatus = (form = document.querySelector(FORM_SELECTOR)) => {
+        if (submissionStates.get(form) !== "checking") {
+            statusNote.remove();
+        } else if (layout.nextElementSibling !== statusNote) {
+            layout.after(statusNote);
+        }
+    };
+
+    const requestConfirm = (targets) => {
+        const message = targets === null
+            ? wgULS("无法核查本次封禁目标是否持有“封禁”和“自我解封”权限。您是否要继续提交这次封禁？", "無法查核本次封鎖目標是否持有「封鎖」和「自我解封」權限。您是否要繼續提交這次封鎖？")
+            : `您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${targets.join("】、【")}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`;
+        return oouiDialog.confirm(message, { title: wgULS("封禁辅助工具", "封鎖輔助工具") });
+    };
 
     const guardSubmission = async (event, form, replay) => {
         const state = submissionStates.get(form);
         if (event.defaultPrevented || state === "replaying") {
             return;
         }
-        if (listState === "idle" || listState === "loading" || state === "confirming") {
+        if (state) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
         }
         const value = readTargets(form);
-        const targets = getPowerfulTargets(value);
-        if (targets.length === 0) {
+        const accounts = getAccountTargets(value);
+        if (accounts?.length === 0) {
             return;
         }
 
         event.preventDefault();
         event.stopImmediatePropagation();
-        submissionStates.set(form, "confirming");
+        submissionStates.set(form, "checking");
+        syncLookupStatus();
+        const targetsUnchanged = () => form.isConnected && form.matches(FORM_SELECTOR) && value === readTargets(form);
         try {
-            if (await requestConfirm(targets) && form.isConnected && form.matches(FORM_SELECTOR) && value === readTargets(form)) {
+            let powerful = null;
+            if (accounts) {
+                try {
+                    powerful = await loadPowerfulTargets(accounts);
+                } catch (error) {
+                    console.error(error);
+                }
+            }
+            if (!targetsUnchanged()) {
+                return;
+            }
+            submissionStates.set(form, "confirming");
+            syncLookupStatus();
+            if ((powerful?.length === 0 || await requestConfirm(powerful)) && targetsUnchanged()) {
                 submissionStates.set(form, "replaying");
                 replay();
             }
@@ -210,6 +286,7 @@
             console.error(error);
         } finally {
             submissionStates.delete(form);
+            syncLookupStatus();
         }
     };
 
@@ -304,65 +381,11 @@
         }, true);
     };
 
-    const statusNote = document.createElement("p");
-    statusNote.setAttribute("role", "status");
-    const statusMessages = {
-        loading: wgULS("正在加载中……", "正在載入中……"),
-        failed: `${wgULS("无法获取持有“封禁”和“自我解封”权限的用户列表，请谨慎操作", "無法取得持有「封鎖」和「自我解封」權限的使用者列表，請謹慎操作", null, null, "無法取得持有「封鎖」和「自我解封」權限的用戶列表，請謹慎操作")}。`,
-    };
-
-    const loadPowerfulUsers = async (onSettled) => {
-        listState = "loading";
-        try {
-            const api = new mw.Api({ timeout: 5000 });
-            const params = {
-                action: "query",
-                assertuser: mw.config.get("wgUserName"),
-                list: "allusers",
-                aurights: "block|unblockself",
-                aulimit: "max",
-                auprop: "rights",
-            };
-            let continuation;
-            do {
-                const result = await api.post({ ...params, ...continuation });
-                for (const { name, rights } of result.query.allusers) {
-                    if (rights.includes("block") && rights.includes("unblockself")) {
-                        powerfulUsers.add(name);
-                    }
-                }
-                continuation = result.continue;
-            } while (continuation);
-            listState = "loaded";
-        } catch (error) {
-            console.error(error);
-            listState = "failed";
-        } finally {
-            onSettled();
-        }
-    };
-
     const syncForm = () => {
         const form = document.querySelector(FORM_SELECTOR);
-        if (form && listState === "idle") {
-            loadPowerfulUsers(syncForm);
-        }
-
-        const button = listState === "loading" ? form?.querySelector(SUBMIT_SELECTOR) ?? null : null;
-        if (button !== loadingButton) {
-            if (loadingButton) {
-                loadingButton.disabled = false;
-            }
-            // 只恢复由小工具禁用的按钮。
-            loadingButton = button && !button.disabled ? button : null;
-            if (loadingButton) {
-                loadingButton.disabled = true;
-            }
-        }
-
         if (!form) {
             panel.remove();
-            statusNote.remove();
+            syncLookupStatus(form);
             if (!layout.firstElementChild) {
                 layout.remove();
             }
@@ -392,18 +415,7 @@
             syncAutoBlock(form);
         }
 
-        const message = statusMessages[listState];
-        if (!message) {
-            statusNote.remove();
-            return;
-        }
-        if (statusNote.textContent !== message) {
-            statusNote.textContent = message;
-            statusNote.className = listState === "failed" ? "error" : "blockEnhance-loading";
-        }
-        if (layout.nextElementSibling !== statusNote) {
-            layout.after(statusNote);
-        }
+        syncLookupStatus(form);
     };
 
     bindSubmitGuard();
