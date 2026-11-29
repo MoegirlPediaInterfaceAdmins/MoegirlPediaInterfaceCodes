@@ -1,23 +1,25 @@
 "use strict";
 (() => {
-    if (mw.config.get("wgCanonicalSpecialPageName") !== "Block") {
+    const page = mw.config.get("wgCanonicalSpecialPageName");
+    // CheckUser 和 Investigate 都将所选目标带到 InvestigateBlock，再提交实际的封禁。
+    const isBatchBlock = page === "InvestigateBlock";
+    if (page !== "Block" && !isBatchBlock) {
         return;
     }
 
     const PANEL_ID = "mw-checkuser-cidrform";
-    const FORM_SELECTOR = "#mw-content-text form.mw-htmlform";
+    const FORM_SELECTOR = `#mw-content-text form.mw-htmlform${isBatchBlock ? ':has([name="wpTargets"])' : ""}`;
     const AUTO_BLOCK_SELECTOR = '#mw-input-wpAutoBlock, input[value="wpAutoBlock"]';
-    const SUBMIT_SELECTOR = ".mw-block-submit, button.mw-htmlform-submit";
-    const TARGET_SELECTOR = '[name="wpTarget"]';
+    const SUBMIT_SELECTOR = isBatchBlock ? '.mw-htmlform-submit button[type="submit"]' : ".mw-block-submit, button.mw-htmlform-submit";
+    const TARGET_SELECTOR = isBatchBlock ? 'textarea[name="wpTargets"]' : '[name="wpTarget"]';
     const IMPLICIT_SUBMIT_EXCLUDED = ["checkbox", "radio", "button", "submit", "reset", "file", "image", "hidden"];
 
     let panel = null;
-    let powerfulUserList = [];
-    let powerfulUserListLoaded = false;
+    let powerfulUserList = new Set();
     let listRequestPending = true;
-    let bypassWarning = false;
     let stopLoadingNote = null;
     const pendingConfirms = new WeakSet();
+    const replayingForms = new WeakSet();
     const syncedAutoBlocks = new WeakSet();
 
     /** 表单出现后再继续：`$.ready` 只表示文档解析完成，而封禁表单由模块在之后注入，两者不同步。 */
@@ -239,12 +241,14 @@
         updateCIDRresult();
     };
 
-    const getTargetValue = (form) => {
-        const input = form.querySelector(TARGET_SELECTOR);
-        return input?.value ?? "";
+    const getPowerfulTargets = (form) => {
+        // UsersMultiselectWidget 将当前标签写入同名 textarea，每行一个用户名或 IP。
+        const value = form.querySelector(TARGET_SELECTOR)?.value ?? "";
+        const targets = isBatchBlock
+            ? value.split("\n").map((name) => name.trim().replaceAll("_", " ").replace(/^./u, (initial) => initial.toUpperCase()))
+            : [value];
+        return [...new Set(targets.filter((name) => powerfulUserList.has(name)))];
     };
-
-    const isPowerful = (name) => !!name && powerfulUserList.includes(name);
 
     /**
      * 新建封禁时取消“自动封禁”勾选；编辑已有封禁时保持不动：
@@ -253,7 +257,7 @@
      */
     const syncAutoBlock = (form) => {
         const autoBlock = form.querySelector(AUTO_BLOCK_SELECTOR);
-        if (!autoBlock || syncedAutoBlocks.has(autoBlock)) {
+        if (isBatchBlock || !autoBlock || syncedAutoBlocks.has(autoBlock)) {
             return;
         }
         // 首次看到该节点就登记，不论是否勾选：未勾选的节点若不登记，用户手动勾选后会在下一次 DOM 变更时被取消
@@ -272,32 +276,34 @@
         autoBlock.dispatchEvent(new Event("change", { bubbles: true }));
     };
 
-    const requestConfirm = (form) => oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${getTargetValue(form)}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
+    const requestConfirm = (targets) => oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${targets.join("】、【")}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
         title: wgULS("封禁辅助工具", "封鎖輔助工具"),
     });
 
-    /** 名单请求进行中时与原实现一致：拦截并吞掉提交。 */
-    const shouldBlockWhileLoading = () => !bypassWarning && listRequestPending;
-
-    /** 名单已就绪且目标在高权限名单中时返回 true。 */
-    const shouldIntercept = (form) => !bypassWarning && powerfulUserListLoaded && isPowerful(getTargetValue(form));
-
-    const handleIntercept = async (form, replay) => {
-        if (pendingConfirms.has(form)) {
+    const guardSubmission = async (event, form, replay) => {
+        if (replayingForms.has(form)) {
             return;
         }
+        const targets = getPowerfulTargets(form);
+        if (!listRequestPending && !pendingConfirms.has(form) && targets.length === 0) {
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (listRequestPending || pendingConfirms.has(form)) {
+            return;
+        }
+
         pendingConfirms.add(form);
         try {
-            if (!await requestConfirm(form)) {
+            if (!await requestConfirm(targets) || !form.isConnected || targets.join("\n") !== getPowerfulTargets(form).join("\n")) {
                 return;
             }
-            bypassWarning = true;
+            replayingForms.add(form);
             try {
                 replay();
             } finally {
-                setTimeout(() => {
-                    bypassWarning = false;
-                }, 0);
+                replayingForms.delete(form);
             }
         } finally {
             pendingConfirms.delete(form);
@@ -311,17 +317,7 @@
             if (!(form instanceof HTMLFormElement) || !form.matches(FORM_SELECTOR)) {
                 return;
             }
-            if (shouldBlockWhileLoading()) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                return;
-            }
-            if (!shouldIntercept(form)) {
-                return;
-            }
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            handleIntercept(form, () => {
+            guardSubmission(event, form, () => {
                 if (typeof form.requestSubmit === "function") {
                     // 重放时带上原提交按钮，保持 name/value 随表单提交
                     form.requestSubmit(event.submitter ?? undefined);
@@ -330,23 +326,17 @@
                 }
             });
         }, true);
+        // 批量封禁使用原生 submit，标签组件自行处理回车选择目标。
+        if (isBatchBlock) {
+            return;
+        }
         document.addEventListener("click", (event) => {
             const button = event.target instanceof Element ? event.target.closest(SUBMIT_SELECTOR) : null;
             const form = button?.closest("form");
             if (!form || !form.matches(FORM_SELECTOR)) {
                 return;
             }
-            if (shouldBlockWhileLoading()) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                return;
-            }
-            if (!shouldIntercept(form)) {
-                return;
-            }
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            handleIntercept(form, () => button.click());
+            guardSubmission(event, form, () => button.click());
         }, true);
         // 更高版本的封禁表单在 form 上监听 keypress，回车直接提交，既不产生 click 也不产生 submit。
         // 捕获阶段先于 Vue 的监听执行，两条拦截路径在这里对齐。
@@ -364,20 +354,7 @@
             if (!form) {
                 return;
             }
-            if (shouldBlockWhileLoading()) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                return;
-            }
-            if (!shouldIntercept(form)) {
-                return;
-            }
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            const button = form.querySelector(SUBMIT_SELECTOR);
-            if (button) {
-                handleIntercept(form, () => button.click());
-            }
+            guardSubmission(event, form, () => form.querySelector(SUBMIT_SELECTOR)?.click());
         }, true);
     };
 
@@ -387,6 +364,7 @@
             return null;
         }
         button.dataset.blockEnhanceLoading = "1";
+        const wasDisabled = button.disabled;
         button.disabled = true;
         const note = document.createElement("span");
         note.className = "blockEnhance-loading";
@@ -395,7 +373,7 @@
         // 提示节点与按钮同级放在表单内部：它们是短命节点，即便随后被 Vue 重渲染移除，stopLoading 的清理也只会移除已脱离 DOM 的节点，不会报错
         button.after(note);
         return () => {
-            button.disabled = false;
+            button.disabled = wasDisabled;
             Reflect.deleteProperty(button.dataset, "blockEnhanceLoading");
             note.remove();
         };
@@ -414,10 +392,9 @@
                 aulimit: "max",
                 auprop: "rights",
             });
-            powerfulUserList = result.query.allusers
+            powerfulUserList = new Set(result.query.allusers
                 .filter((au) => au.rights.includes("block") && au.rights.includes("unblockself"))
-                .map((au) => au.name);
-            powerfulUserListLoaded = true;
+                .map((au) => au.name));
         } catch (error) {
             console.error(error);
             // 拉取失败后照常允许提交（名单为空，不弹确认），与原实现在 finally 中置 flag 的行为一致

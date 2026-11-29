@@ -28,6 +28,7 @@ peers: []
 dependencies:
   - ext.gadget.libOOUIDialog
   - mediawiki.api
+  - mediawiki.util
   - ext.gadget.site-lib
 
 _sites:
