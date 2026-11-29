@@ -7,95 +7,49 @@
         return;
     }
 
-    const PANEL_ID = "mw-checkuser-cidrform";
-    const FORM_SELECTOR = `#mw-content-text form.mw-htmlform${isBatchBlock ? ':has([name="wpTargets"])' : ""}`;
-    const AUTO_BLOCK_SELECTOR = '#mw-input-wpAutoBlock, input[value="wpAutoBlock"]';
-    const SUBMIT_SELECTOR = isBatchBlock ? '.mw-htmlform-submit button[type="submit"]' : ".mw-block-submit, button.mw-htmlform-submit";
-    const TARGET_SELECTOR = isBatchBlock ? 'textarea[name="wpTargets"]' : '[name="wpTarget"]';
-    const IMPLICIT_SUBMIT_EXCLUDED = ["checkbox", "radio", "button", "submit", "reset", "file", "image", "hidden"];
+    const TARGET_SELECTOR = isBatchBlock ? 'textarea[name="wpTargets"], input[name="wpTargets"]' : '[name="wpTarget"]';
+    const FORM_SELECTOR = `#mw-content-text form.mw-htmlform:has(${TARGET_SELECTOR})`;
+    const VUE_SUBMIT_SELECTOR = "button.mw-block-submit";
+    const SUBMIT_SELECTOR = `${VUE_SUBMIT_SELECTOR}, button.mw-htmlform-submit, .mw-htmlform-submit [type="submit"]`;
 
-    let panel = null;
-    let powerfulUserList = new Set();
-    let listRequestPending = true;
-    let stopLoadingNote = null;
-    const pendingConfirms = new WeakSet();
-    const replayingForms = new WeakSet();
+    const powerfulUsers = new Set();
+    let listState = "idle";
+    let loadingButton = null;
+    const submissionStates = new WeakMap();
     const syncedAutoBlocks = new WeakSet();
+    const initializedBatchOptions = new WeakMap();
 
-    /** 表单出现后再继续：`$.ready` 只表示文档解析完成，而封禁表单由模块在之后注入，两者不同步。 */
-    const waitForForm = () => new Promise((resolve) => {
-        const found = document.querySelector(FORM_SELECTOR);
-        if (found) {
-            resolve(found);
-            return;
-        }
-        // 表单出现得再晚也要继续等；页面卸载时观察器随文档一起回收，无需显式清理
-        // （pagehide 断开反而会让页面从往返缓存恢复后失去监听）
-        const observer = new MutationObserver(() => {
-            const form = document.querySelector(FORM_SELECTOR);
-            if (form) {
-                observer.disconnect();
-                resolve(form);
-            }
-        });
-        observer.observe(document.documentElement, {
-            childList: true,
-            subtree: true,
-        });
-    });
-
-    const debounce = (fn, delay) => {
-        let timer = 0;
-        return (...args) => {
-            clearTimeout(timer);
-            timer = setTimeout(() => fn(...args), delay);
-        };
-    };
-
+    // Vue 可能替换表单，面板和提示均挂在表单之外。
+    const layout = document.createElement("div");
+    layout.className = "blockEnhance-layout";
+    const panel = document.createElement("fieldset");
+    panel.id = "mw-checkuser-cidrform";
+    panel.className = "checkuser-show blockEnhance-cidr";
+    panel.innerHTML = "<legend>检查指定IP列表的共同区段</legend><textarea id=\"mw-checkuser-iplist\" dir=\"ltr\" rows=\"5\" cols=\"50\"></textarea><br>通用CIDR：&nbsp;<input size=\"35\" id=\"mw-checkuser-cidr-res\" name=\"mw-checkuser-cidr-res\">&nbsp;<strong id=\"mw-checkuser-ipnote\">?</strong>";
+    const ipList = panel.querySelector("textarea");
+    const cidrResult = panel.querySelector("input");
+    const ipNote = panel.querySelector("strong");
     const showResults = (size, cidr) => {
-        $("#mw-checkuser-cidr-res").val(cidr);
-        $("#mw-checkuser-ipnote").text(size);
+        cidrResult.value = cidr;
+        ipNote.textContent = size;
     };
 
     const updateCIDRresult = () => {
-        const iplist = document.getElementById("mw-checkuser-iplist");
-        if (!iplist) {
-            return;
-        }
-        const text = iplist.value;
-        let ips;
-        if (text.indexOf("\n") !== -1) {
-            ips = text.split("\n");
-        } else if (text.indexOf("\t") !== -1) {
-            ips = text.split("\t");
-        } else if (text.indexOf(",") !== -1) {
-            ips = text.split(",");
-        } else if (text.indexOf(" - ") !== -1) {
-            ips = text.split(" - ");
-        } else if (text.indexOf("-") !== -1) {
-            ips = text.split("-");
-        } else if (text.indexOf(" ") !== -1) {
-            ips = text.split(" ");
-        } else {
-            ips = text.split(";");
-        }
+        const ips = ipList.value.trim().split(/[\s,;-]+/);
         let binPrefix = 0/*  as any */, prefixCidr = 0/*  as any */, prefix = "", foundV4 = false, foundV6 = false, ipCount, blocs, isOverflow;
-        for (let i = 0; i < ips.length; i++) {
-            const addy = ips[i].replace(/^\s*|\s*$/, "");
+        for (const addy of ips) {
             const ipV4 = mw.util.isIPv4Address(addy, true);
             const ipV6 = mw.util.isIPv6Address(addy, true);
-            const ipCidr = addy.match(/^(.*)(?:\/(\d+))?$/);
+            const [address, cidr] = addy.split("/");
             let bin = "";
-            let x, z, start, end, ip, cidr, bloc, binBlock;
+            let x, z, start, end, bloc, binBlock;
             if (ipV4) {
                 foundV4 = !0;
                 if (foundV6) {
                     prefix = "";
                     break;
                 }
-                ip = ipCidr[1];
-                cidr = ipCidr[2] || null;
-                blocs = ip.split(".");
+                blocs = address.split(".");
                 for (x = 0; x < blocs.length; x++) {
                     bloc = parseInt(blocs[x], 10);
                     binBlock = bloc.toString(2);
@@ -144,8 +98,7 @@
                     prefix = "";
                     break;
                 }
-                ip = ipCidr[1];
-                cidr = ipCidr[2] || null;
+                let ip = address;
                 const abbrevs = ip.match(/::/g);
                 if (abbrevs?.length > 0) {
                     const colons = ip.match(/:/g);
@@ -218,36 +171,20 @@
         }
     };
 
-    /**
-     * CIDR 面板放在表单之外：表单内部由 Vue 管理，插入的节点会被覆盖；
-     * 沿用 checkuser-show：该面板与原实现一致，只对用户查核员显示（非查核员被站点样式隐藏）。
-     */
-    const mountCIDRPanel = (form) => {
-        if (panel?.isConnected && panel.nextElementSibling === form) {
-            return;
-        }
-        panel = document.getElementById(PANEL_ID);
-        if (!panel) {
-            panel = document.createElement("fieldset");
-            panel.id = PANEL_ID;
-            // 沿用 checkuser-show：该面板只对用户查核员显示，与站点既有权限标记一致
-            panel.className = "checkuser-show blockEnhance-cidr";
-            panel.style.cssText = "display:block;float:right;clear:both;margin:0 0 1em 1em;";
-            panel.innerHTML = "<legend>检查指定IP列表的共同区段</legend><textarea id=\"mw-checkuser-iplist\" dir=\"ltr\" rows=\"5\" cols=\"50\"></textarea><br>通用CIDR：&nbsp;<input size=\"35\" id=\"mw-checkuser-cidr-res\" name=\"mw-checkuser-cidr-res\">&nbsp;<strong id=\"mw-checkuser-ipnote\">?</strong>";
-        }
-        form.before(panel);
-        panel.style.display = "block";
-        $("#mw-checkuser-iplist").off(".blockEnhance").on("keyup.blockEnhance click.blockEnhance input.blockEnhance", updateCIDRresult);
-        updateCIDRresult();
-    };
+    ipList.addEventListener("input", updateCIDRresult);
 
-    const getPowerfulTargets = (form) => {
-        // UsersMultiselectWidget 将当前标签写入同名 textarea，每行一个用户名或 IP。
-        const value = form.querySelector(TARGET_SELECTOR)?.value ?? "";
-        const targets = isBatchBlock
-            ? value.split("\n").map((name) => name.trim().replaceAll("_", " ").replace(/^./u, (initial) => initial.toUpperCase()))
-            : [value];
-        return [...new Set(targets.filter((name) => powerfulUserList.has(name)))];
+    const readTargets = (form) => form.querySelector(TARGET_SELECTOR)?.value ?? "";
+
+    const getPowerfulTargets = (value) => {
+        // UsersMultiselectWidget 将每个目标写成一行。
+        const targets = new Set();
+        for (const rawTarget of isBatchBlock ? value.split("\n") : [value]) {
+            const title = mw.Title.newFromText(rawTarget.trim(), 2);
+            if (title?.getNamespaceId() === 2 && powerfulUsers.has(title.getMainText())) {
+                targets.add(title.getMainText());
+            }
+        }
+        return [...targets];
     };
 
     /**
@@ -256,8 +193,8 @@
      * 每个复选框节点只同步一次：Vue 挂载或重渲染替换出的新节点会再同步，用户手动改过的节点不再干预。
      */
     const syncAutoBlock = (form) => {
-        const autoBlock = form.querySelector(AUTO_BLOCK_SELECTOR);
-        if (isBatchBlock || !autoBlock || syncedAutoBlocks.has(autoBlock)) {
+        const autoBlock = form.querySelector('input[type="checkbox"]:is(#mw-input-wpAutoBlock, [value="wpAutoBlock"])');
+        if (!autoBlock || syncedAutoBlocks.has(autoBlock)) {
             return;
         }
         // 首次看到该节点就登记，不论是否勾选：未勾选的节点若不登记，用户手动勾选后会在下一次 DOM 变更时被取消
@@ -276,53 +213,71 @@
         autoBlock.dispatchEvent(new Event("change", { bubbles: true }));
     };
 
+    const syncBatchOptions = (form) => {
+        // 服务端重新显示确认或错误时，保留刚提交的选项。
+        if (form.querySelector('.mw-htmlform-ooui-header-errors, input[type="checkbox"][name="wpConfirm"]')) {
+            return;
+        }
+        const initialized = initializedBatchOptions.get(form) ?? new Set();
+        initializedBatchOptions.set(form, initialized);
+        for (const name of ["wpDisableEmail", "wpDisableUTEdit", "wpReblock"]) {
+            const checkbox = form.querySelector(`input[type="checkbox"][name="${name}"]:not(:disabled)`);
+            if (!checkbox || initialized.has(name)) {
+                continue;
+            }
+            initialized.add(name);
+            if (!checkbox.checked) {
+                checkbox.checked = true;
+                checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+        }
+    };
+
     const requestConfirm = (targets) => oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${targets.join("】、【")}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
         title: wgULS("封禁辅助工具", "封鎖輔助工具"),
     });
 
     const guardSubmission = async (event, form, replay) => {
-        if (replayingForms.has(form)) {
+        const state = submissionStates.get(form);
+        if (event.defaultPrevented || state === "replaying") {
             return;
         }
-        const targets = getPowerfulTargets(form);
-        if (!listRequestPending && !pendingConfirms.has(form) && targets.length === 0) {
+        if (listState === "idle" || listState === "loading" || state === "confirming") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
             return;
         }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (listRequestPending || pendingConfirms.has(form)) {
+        const value = readTargets(form);
+        const targets = getPowerfulTargets(value);
+        if (targets.length === 0) {
             return;
         }
 
-        pendingConfirms.add(form);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        submissionStates.set(form, "confirming");
         try {
-            if (!await requestConfirm(targets) || !form.isConnected || targets.join("\n") !== getPowerfulTargets(form).join("\n")) {
-                return;
-            }
-            replayingForms.add(form);
-            try {
+            if (await requestConfirm(targets) && form.isConnected && form.matches(FORM_SELECTOR) && value === readTargets(form)) {
+                submissionStates.set(form, "replaying");
                 replay();
-            } finally {
-                replayingForms.delete(form);
             }
+        } catch (error) {
+            console.error(error);
         } finally {
-            pendingConfirms.delete(form);
+            submissionStates.delete(form);
         }
     };
 
-    /** 两条提交路径都要拦：Vue 形态由按钮 click 触发，静态形态由 form submit 触发，更高版本的表单还可能由回车触发。 */
     const bindSubmitGuard = () => {
         document.addEventListener("submit", (event) => {
             const form = event.target;
             if (!(form instanceof HTMLFormElement) || !form.matches(FORM_SELECTOR)) {
                 return;
             }
+            const submitter = event.submitter;
             guardSubmission(event, form, () => {
-                if (typeof form.requestSubmit === "function") {
-                    // 重放时带上原提交按钮，保持 name/value 随表单提交
-                    form.requestSubmit(event.submitter ?? undefined);
-                } else {
-                    form.submit();
+                if (!submitter || submitter.form === form && !submitter.matches(":disabled")) {
+                    form.requestSubmit(submitter ?? undefined);
                 }
             });
         }, true);
@@ -331,110 +286,141 @@
             return;
         }
         document.addEventListener("click", (event) => {
-            const button = event.target instanceof Element ? event.target.closest(SUBMIT_SELECTOR) : null;
-            const form = button?.closest("form");
-            if (!form || !form.matches(FORM_SELECTOR)) {
-                return;
+            const button = event.target instanceof Element ? event.target.closest(VUE_SUBMIT_SELECTOR) : null;
+            const form = button?.form;
+            if (form?.matches(FORM_SELECTOR)) {
+                guardSubmission(event, form, () => {
+                    if (button.form === form) {
+                        button.click();
+                    }
+                });
             }
-            guardSubmission(event, form, () => button.click());
         }, true);
-        // 更高版本的封禁表单在 form 上监听 keypress，回车直接提交，既不产生 click 也不产生 submit。
-        // 捕获阶段先于 Vue 的监听执行，两条拦截路径在这里对齐。
-        // 浏览器只对文本类输入框上的回车做隐式提交；按钮、链接、复选框上的回车激活对应控件，
-        // 不提交表单，不应拦截，否则目标命中名单时这些回车会直接提交封禁。
+        // 较新的 Vue 表单直接处理内部的 Enter，原生隐式提交则由 submit 或 click 监听处理。
         document.addEventListener("keypress", (event) => {
-            if (event.key !== "Enter") {
-                return;
-            }
             const target = event.target;
-            if (!(target instanceof HTMLInputElement) || IMPLICIT_SUBMIT_EXCLUDED.includes(target.type)) {
+            if (event.key !== "Enter" || !(target instanceof Element) || !target.closest(".mw-block__block-form")) {
                 return;
             }
-            const form = target.closest(FORM_SELECTOR);
-            if (!form) {
+            const form = target.form;
+            if (!form?.matches(FORM_SELECTOR)) {
                 return;
             }
-            guardSubmission(event, form, () => form.querySelector(SUBMIT_SELECTOR)?.click());
+            if (event.isComposing) {
+                event.stopPropagation();
+                return;
+            }
+            guardSubmission(event, form, () => {
+                if (target.form === form) {
+                    target.dispatchEvent(new KeyboardEvent(event.type, event));
+                }
+            });
         }, true);
     };
 
-    const setLoadingState = (form) => {
-        const button = form.querySelector(SUBMIT_SELECTOR);
-        if (!button || button.dataset.blockEnhanceLoading === "1") {
-            return null;
-        }
-        button.dataset.blockEnhanceLoading = "1";
-        const wasDisabled = button.disabled;
-        button.disabled = true;
-        const note = document.createElement("span");
-        note.className = "blockEnhance-loading";
-        note.style.cssText = "margin-left:0.5em;color:#54595d;";
-        note.textContent = wgULS("正在加载中……", "正在載入中……");
-        // 提示节点与按钮同级放在表单内部：它们是短命节点，即便随后被 Vue 重渲染移除，stopLoading 的清理也只会移除已脱离 DOM 的节点，不会报错
-        button.after(note);
-        return () => {
-            button.disabled = wasDisabled;
-            Reflect.deleteProperty(button.dataset, "blockEnhanceLoading");
-            note.remove();
-        };
+    const statusNote = document.createElement("p");
+    statusNote.setAttribute("role", "status");
+    const statusMessages = {
+        loading: wgULS("正在加载中……", "正在載入中……"),
+        failed: `${wgULS("无法获取持有“封禁”和“自我解封”权限的用户列表，请谨慎操作", "無法取得持有「封鎖」和「自我解封」權限的使用者列表，請謹慎操作", null, null, "無法取得持有「封鎖」和「自我解封」權限的用戶列表，請謹慎操作")}。`,
     };
 
-    const loadPowerfulUsers = async (form) => {
-        stopLoadingNote = setLoadingState(form);
+    const loadPowerfulUsers = async (onSettled) => {
+        listState = "loading";
         try {
-            const result = await new mw.Api({
-                timeout: 5000,
-            }).post({
+            const api = new mw.Api({ timeout: 5000 });
+            const params = {
                 action: "query",
                 assertuser: mw.config.get("wgUserName"),
                 list: "allusers",
                 aurights: "block|unblockself",
                 aulimit: "max",
                 auprop: "rights",
-            });
-            powerfulUserList = new Set(result.query.allusers
-                .filter((au) => au.rights.includes("block") && au.rights.includes("unblockself"))
-                .map((au) => au.name));
+            };
+            let continuation;
+            do {
+                const result = await api.post({ ...params, ...continuation });
+                for (const { name, rights } of result.query.allusers) {
+                    if (rights.includes("block") && rights.includes("unblockself")) {
+                        powerfulUsers.add(name);
+                    }
+                }
+                continuation = result.continue;
+            } while (continuation);
+            listState = "loaded";
         } catch (error) {
             console.error(error);
-            // 拉取失败后照常允许提交（名单为空，不弹确认），与原实现在 finally 中置 flag 的行为一致
-            const errorNode = document.createElement("span");
-            errorNode.className = "error";
-            errorNode.textContent = `${wgULS("无法获取持有“封禁”和“自我解封”权限的用户列表，请谨慎操作", "無法取得持有「封鎖」和「自我解封」權限的使用者列表，請謹慎操作", null, null, "無法取得持有「封鎖」和「自我解封」權限的用戶列表，請謹慎操作")}。`;
-            (form.querySelector(SUBMIT_SELECTOR) ?? form).after(errorNode);
+            listState = "failed";
         } finally {
-            listRequestPending = false;
-            stopLoadingNote?.();
+            onSettled();
         }
     };
 
-    const init = async () => {
-        // 提交拦截不依赖表单节点，先于表单出现安装，名单加载期间也能拦住提交
-        bindSubmitGuard();
-        const form = await waitForForm();
-        // 不用 requestAnimationFrame 等待：后台标签页里它不会执行，页面会一直停在这里
-        mountCIDRPanel(form);
-        syncAutoBlock(form);
-        const onMutate = debounce(() => {
-            const current = document.querySelector(FORM_SELECTOR);
-            if (!current) {
-                return;
+    const syncForm = () => {
+        const form = document.querySelector(FORM_SELECTOR);
+        if (form && listState === "idle") {
+            loadPowerfulUsers(syncForm);
+        }
+
+        const button = listState === "loading" ? form?.querySelector(SUBMIT_SELECTOR) ?? null : null;
+        if (button !== loadingButton) {
+            if (loadingButton) {
+                loadingButton.disabled = false;
             }
-            // Vue 挂载或重渲染替换出新的自动封禁复选框时再同步一次；同一节点只同步一次，用户手动改过的不动
-            syncAutoBlock(current);
-            mountCIDRPanel(current);
-            // 名单加载期间按钮可能被 Vue 替换，替换出的新按钮需要重新禁用并显示提示
-            if (listRequestPending) {
-                stopLoadingNote = setLoadingState(current) ?? stopLoadingNote;
+            // 只恢复由小工具禁用的按钮。
+            loadingButton = button && !button.disabled ? button : null;
+            if (loadingButton) {
+                loadingButton.disabled = true;
             }
-        }, 100);
-        const observer = new MutationObserver(onMutate);
-        observer.observe(document.getElementById("mw-content-text") ?? document.body, {
-            childList: true,
-            subtree: true,
-        });
-        await loadPowerfulUsers(form);
+        }
+
+        if (!form) {
+            panel.remove();
+            statusNote.remove();
+            if (!layout.firstElementChild) {
+                layout.remove();
+            }
+            return;
+        }
+        const formRoot = form.closest(".mw-htmlform-ooui-wrapper") ?? form;
+        if (formRoot.parentElement !== layout) {
+            const focused = document.activeElement;
+            // 整个内容区替换后，复用布局时不能把旧表单带回页面。
+            layout.replaceWith(...Array.from(layout.children).filter((child) => child !== panel));
+            layout.replaceChildren(panel);
+            formRoot.before(layout);
+            layout.prepend(formRoot);
+            if (focused instanceof HTMLElement && layout.contains(focused) && document.activeElement !== focused) {
+                focused.focus({ preventScroll: true });
+            }
+        }
+        if (panel.parentElement !== layout) {
+            layout.append(panel);
+        }
+        if (isBatchBlock) {
+            syncBatchOptions(form);
+        } else {
+            syncAutoBlock(form);
+        }
+
+        const message = statusMessages[listState];
+        if (!message) {
+            statusNote.remove();
+            return;
+        }
+        if (statusNote.textContent !== message) {
+            statusNote.textContent = message;
+            statusNote.className = listState === "failed" ? "error" : "blockEnhance-loading";
+        }
+        if (layout.nextElementSibling !== statusNote) {
+            layout.after(statusNote);
+        }
     };
 
-    init();
+    bindSubmitGuard();
+    new MutationObserver(syncForm).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+    });
+    syncForm();
 })();
