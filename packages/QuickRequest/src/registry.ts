@@ -149,6 +149,7 @@ const userGroupDefinition: RequestTypeDefinition = {
  * 标题机制说明）。封禁信息由入口查询 blockinfo 后经 preset 预填（blockInfo.ts）。
  * availability 恒真：入口只在封禁提示屏（#BlockedUserHelp div 由服务端渲染）挂载，
  * 封禁状态在点击入口时复核，这里没有可同步判断的条件。
+ * 提交封禁申诉时不应当应用编辑标签（applyTag: false）。
  */
 const banAppealDefinition: RequestTypeDefinition = {
     id: "banAppeal",
@@ -157,6 +158,7 @@ const banAppealDefinition: RequestTypeDefinition = {
     resolveTarget: (ctx) => `User_talk:${ctx.userName}`,
     postMode: "append",
     allowCreate: true,
+    applyTag: false,
 };
 
 /**

@@ -205,6 +205,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                     // allowCreate 同样由 collectSubmission 产出（banAppeal 建页），漏传会让
                     // append 退回 nocreate、新用户讨论页建页失败
                     ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
+                    ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
                     api: this.api,
                     targetBase: this.targetBase,
                     ...this.definition.warnings === undefined
@@ -530,6 +531,7 @@ class MainDialog extends OO.ui.ProcessDialog {
             ...getSectionTitle === undefined ? {} : { getSectionTitle },
             ...this.definition.postMode === undefined ? {} : { postMode: this.definition.postMode },
             ...this.definition.allowCreate === undefined ? {} : { allowCreate: this.definition.allowCreate },
+            ...this.definition.applyTag === undefined ? {} : { applyTag: this.definition.applyTag },
         };
     }
 }

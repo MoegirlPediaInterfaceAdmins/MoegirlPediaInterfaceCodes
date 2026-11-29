@@ -5,29 +5,40 @@ import { describeSendError } from "./errors.ts";
 import type { ApiRejectPayload } from "./errors.ts";
 import type { SendResult } from "./types.ts";
 
-/** 发送参数。 */
-interface SendParams {
+/** 发帖共用参数。 */
+interface BaseSendParams {
     /** 发帖目标页面（含命名空间） */
     page: string;
-    /** 新话题的章节标题 */
-    sectionTitle: string;
     /** 最终提交正文，已含 subst 改写（由 buildSubmitText 生成） */
     wikitext: string;
+    /** 是否应用编辑标签（CHANGE_TAG）；缺省应用，banAppeal 传 false 不带 tags */
+    applyTag?: boolean;
     /** 发帖所用 API（目标站）；缺省当前站 */
     api?: mw.Api;
 }
 
+/** 发送参数。 */
+interface SendParams extends BaseSendParams {
+    /** 新话题的章节标题 */
+    sectionTitle: string;
+}
+
 /** 追加发帖（append 模式）的参数；章节标题由模板正文自带，无 sectionTitle。 */
-interface AppendParams {
-    /** 发帖目标页面（含命名空间） */
-    page: string;
-    /** 最终提交正文，已含 subst 改写（由 buildSubmitText 生成） */
-    wikitext: string;
+interface AppendParams extends BaseSendParams {
     /** 允许创建不存在的目标页（banAppeal：本人讨论页可能不存在），缺省带 nocreate */
     allowCreate?: boolean;
-    /** 发帖所用 API（目标站）；缺省当前站 */
-    api?: mw.Api;
 }
+
+/**
+ * 组装 postTopic / appendTopic 共用的编辑参数（登录校验、监视列表与条件化的编辑标签）。
+ * @param applyTag 是否应用编辑标签（缺省应用）
+ * @returns 共用请求参数
+ */
+const commonEditParams = (applyTag?: boolean): { assertuser: string; watchlist: string; tags?: string } => ({
+    assertuser: (mw.config.get("wgUserName") as string | null | undefined) ?? "",
+    watchlist: "nochange",
+    ...applyTag === false ? {} : { tags: CHANGE_TAG },
+});
 
 /*
  * 发送域：提交新话题（postTopic）、追加自带标题的正文（appendTopic），
@@ -53,10 +64,8 @@ const postTopic = (params: SendParams): JQuery.Promise<SendResult> =>
         page: params.page,
         sectiontitle: params.sectionTitle,
         wikitext: params.wikitext,
-        assertuser: (mw.config.get("wgUserName") as string | null | undefined) ?? "",
         nocontent: "",
-        watchlist: "nochange",
-        tags: CHANGE_TAG,
+        ...commonEditParams(params.applyTag),
     })
         .then((res: unknown) => ({
             ok: true as const,
@@ -92,9 +101,7 @@ const appendTopic = (params: AppendParams): JQuery.Promise<SendResult> =>
         title: params.page,
         appendtext: `\n${params.wikitext}\n`,
         ...params.allowCreate === true ? {} : { nocreate: true },
-        assertuser: (mw.config.get("wgUserName") as string | null | undefined) ?? "",
-        watchlist: "nochange",
-        tags: CHANGE_TAG,
+        ...commonEditParams(params.applyTag),
     })
         .then((res: unknown) => ({
             ok: true as const,

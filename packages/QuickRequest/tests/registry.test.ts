@@ -73,6 +73,20 @@ describe("阶段 5 类型的注册记录", () => {
     });
 });
 
+describe("banAppeal 类型的注册记录", () => {
+    it("发到本人讨论页，append 追加且允许建页，并且不应用编辑标签", () => {
+        const definition = REQUEST_TYPES.banAppeal;
+        if (definition === undefined) {
+            throw new Error("banAppeal 类型未注册");
+        }
+        expect(definition.availability(context)).toBe(true);
+        expect(definition.resolveTarget(context)).toBe("User_talk:Someone");
+        expect(definition.postMode).toBe("append");
+        expect(definition.allowCreate).toBe(true);
+        expect(definition.applyTag).toBe(false);
+    });
+});
+
 describe("章节标题的日期补零", () => {
     it("个位数月/日经 libPrefixNumber 补零为两位", () => {
         const editDefinition = REQUEST_TYPES.edit;

@@ -168,12 +168,14 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                                 page: payload.targetPage,
                                 wikitext: payload.submittedText,
                                 ...payload.allowCreate === undefined ? {} : { allowCreate: payload.allowCreate },
+                                ...payload.applyTag === undefined ? {} : { applyTag: payload.applyTag },
                                 api: payload.api,
                             })
                             : await postTopic({
                                 page: payload.targetPage,
                                 sectionTitle,
                                 wikitext: payload.submittedText,
+                                ...payload.applyTag === undefined ? {} : { applyTag: payload.applyTag },
                                 api: payload.api,
                             });
                         if (result.ok) {

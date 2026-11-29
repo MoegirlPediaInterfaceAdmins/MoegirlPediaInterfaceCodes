@@ -116,17 +116,17 @@ interface QuickRequestConfig {
  * 请求类型 id。阶段 1 实现 edit / editConversiontable / move / create；
  * 其余 id 已在注册表接口中预留，随阶段 2-5 的里程碑补齐对应定义与配置。
  */
-type RequestTypeId =
-    | "edit"
-    | "editConversiontable"
-    | "move"
-    | "create"
-    | "userGroup"
-    | "banAppeal"
-    | "delete"
-    | "vandalReport"
-    | "checkuserRecord"
-    | "editTech";
+type RequestTypeId
+    = | "edit"
+        | "editConversiontable"
+        | "move"
+        | "create"
+        | "userGroup"
+        | "banAppeal"
+        | "delete"
+        | "vandalReport"
+        | "checkuserRecord"
+        | "editTech";
 
 /** 提交前的确认项（editRequestWarning 的方针修改提醒迁移至此）。 */
 interface Warning {
@@ -192,6 +192,11 @@ interface RequestTypeDefinition {
      * 流程遇到这种情况会直接建页，allowCreate 与之对齐。
      */
     allowCreate?: boolean;
+    /**
+     * 是否应用编辑标签（CHANGE_TAG），缺省应用（true）。
+     * banAppeal（封禁申诉）由被封禁用户提交，不应当应用标签，须设为 false。
+     */
+    applyTag?: boolean;
     /** 提交前确认项；返回空数组表示直接提交 */
     warnings?: (ctx: QuickRequestContext) => Promise<Warning[]>;
     /**
@@ -261,6 +266,8 @@ interface PreviewDialogData {
     postMode?: "addtopic" | "append";
     /** append 模式下是否允许创建目标页；语义见 RequestTypeDefinition.allowCreate */
     allowCreate?: boolean;
+    /** 是否应用编辑标签；语义见 RequestTypeDefinition.applyTag */
+    applyTag?: boolean;
     /** 发帖所用 API（目标站 API；delete 在共享站发起时为到主站的 ForeignApi） */
     api: mw.Api;
     /** 发帖目标站的站点基址；目标即当前站时为空串（成功后跳转 URL 用） */
@@ -279,10 +286,10 @@ type PreviewSubmission = Omit<PreviewDialogData, "title" | "previewHtml" | "getW
  * 「取消」按钮没有 action 名，由 OOUI 基类 close() 关闭且不带数据，故只列出两条会带 message 的失败路径：
  * configError 来自配置读取，formError 来自表单构建 —— 分开归因，避免控件报错被说成配置读取失败。
  */
-type MainDialogResult =
-    | { action: "configError"; message: string }
-    | { action: "formError"; message: string }
-    | undefined;
+type MainDialogResult
+    = | { action: "configError"; message: string }
+        | { action: "formError"; message: string }
+        | undefined;
 
 /** 主对话框关闭时实际带出的数据：失败路径一定带 message。 */
 type MainDialogCloseResult = NonNullable<MainDialogResult>;
