@@ -1,21 +1,67 @@
 "use strict";
-(async () => {
-    // await mw.loader.using(["ext.gadget.libOOUIDialog"]);
+(() => {
     if (mw.config.get("wgCanonicalSpecialPageName") !== "Block") {
         return;
     }
-    await $.ready;
+
+    const PANEL_ID = "mw-checkuser-cidrform";
+    const FORM_SELECTOR = "#mw-content-text form.mw-htmlform";
+    const AUTO_BLOCK_SELECTOR = '#mw-input-wpAutoBlock, input[value="wpAutoBlock"]';
+    const SUBMIT_SELECTOR = ".mw-block-submit, button.mw-htmlform-submit";
+    const TARGET_SELECTOR = '[name="wpTarget"]';
+    const FORM_READY_TIMEOUT = 10000;
+
+    let panel = null;
+    let lastForm = null;
+    let powerfulUserList = [];
+    let powerfulUserListLoaded = false;
+    let bypassWarning = false;
+
+    /** 表单出现后再继续：新版界面由 Vue 挂载，脚本常早于渲染执行，`$.ready` 在该站不等待。 */
+    const waitForForm = () => new Promise((resolve) => {
+        const found = document.querySelector(FORM_SELECTOR);
+        if (found) {
+            resolve(found);
+            return;
+        }
+        const observer = new MutationObserver(() => {
+            const form = document.querySelector(FORM_SELECTOR);
+            if (form) {
+                observer.disconnect();
+                resolve(form);
+            }
+        });
+        observer.observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+        });
+        setTimeout(() => {
+            observer.disconnect();
+            resolve(document.querySelector(FORM_SELECTOR));
+        }, FORM_READY_TIMEOUT);
+    });
+
+    const nextFrame = () => new Promise((resolve) => {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => resolve(undefined));
+        });
+    });
+
+    const debounce = (fn, delay) => {
+        let timer = 0;
+        return (...args) => {
+            clearTimeout(timer);
+            timer = setTimeout(() => fn(...args), delay);
+        };
+    };
+
     const showResults = (size, cidr) => {
         $("#mw-checkuser-cidr-res").val(cidr);
         $("#mw-checkuser-ipnote").text(size);
     };
+
     const updateCIDRresult = () => {
-        const form = document.getElementById("mw-checkuser-cidrform");
-        if (!form) {
-            return;
-        }
-        form.style.display = "inline";
-        const iplist = document.getElementById("mw-checkuser-iplist")/*  as HTMLTextAreaElement */;
+        const iplist = document.getElementById("mw-checkuser-iplist");
         if (!iplist) {
             return;
         }
@@ -174,54 +220,178 @@
             showResults("?", "");
         }
     };
-    $("#mw-content-text form").prepend('<fieldset id="mw-checkuser-cidrform" class="checkuser-show" style="display: block; float: right;"><legend>检查指定IP列表的共同区段</legend><textarea id="mw-checkuser-iplist" dir="ltr" rows="5" cols="50"></textarea><br>通用CIDR：&nbsp;<input name="mw-checkuser-cidr-res" size="35" value="" id="mw-checkuser-cidr-res">&nbsp;<strong id="mw-checkuser-ipnote">?</strong></fieldset><style>#mw-content-text form .oo-ui-fieldLayout:before, #mw-content-text form .oo-ui-fieldLayout:after {clear: left;}');
-    updateCIDRresult();
-    $("#mw-checkuser-iplist").on("keyup click", updateCIDRresult);
 
-    const autoBlock = OO.ui.infuse($("#mw-input-wpAutoBlock"));
-    if ($("input#mw-input-wpConfirm, input[name=wpConfirm]").val() === "") {
-        autoBlock.setSelected(false);
-    }
-
-    let flag = false;
-    const wpTarget = $('[name="wpTarget"]');
-    let powerfulUserList = [];
-    const submitButton = OO.ui.infuse($('#mw-content-text [type="submit"]').parent());
-    const submitForm = submitButton.$element.closest("form");
-    const submitButtonText = submitButton.getLabel();
-    submitButton.setDisabled(true).setLabel(wgULS("正在加载中……", "正在載入中……"));
-    submitForm.on("submit.warning", async (e) => {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (flag === false) {
-            // powerfulUserList has not been loaded yet
+    /**
+     * CIDR 面板放在表单之外：表单内部由 Vue 管理，插入的节点会被覆盖；
+     * 同时不能带 `checkuser-show`，本站样式对该类使用 `display:none !important`。
+     */
+    const mountCIDRPanel = (form) => {
+        if (panel?.isConnected && panel.nextElementSibling === form) {
             return;
         }
-        if (powerfulUserList.includes(wpTarget.val()) && !await oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${wpTarget.val()}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
-            title: wgULS("封禁辅助工具", "封鎖輔助工具"),
-        })) {
-            // User cancelled the action
+        panel = document.getElementById(PANEL_ID);
+        if (!panel) {
+            panel = document.createElement("fieldset");
+            panel.id = PANEL_ID;
+            // 沿用 checkuser-show：该面板只对用户查核员显示，与站点既有权限标记一致
+            panel.className = "checkuser-show blockEnhance-cidr";
+            panel.style.cssText = "display:block;float:right;clear:both;margin:0 0 1em 1em;";
+            panel.innerHTML = "<legend>检查指定IP列表的共同区段</legend><textarea id=\"mw-checkuser-iplist\" dir=\"ltr\" rows=\"5\" cols=\"50\"></textarea><br>通用CIDR：&nbsp;<input size=\"35\" id=\"mw-checkuser-cidr-res\" name=\"mw-checkuser-cidr-res\">&nbsp;<strong id=\"mw-checkuser-ipnote\">?</strong>";
+        }
+        form.before(panel);
+        panel.style.display = "block";
+        $("#mw-checkuser-iplist").off(".blockEnhance").on("keyup.blockEnhance click.blockEnhance input.blockEnhance", updateCIDRresult);
+        updateCIDRresult();
+    };
+
+    const getTargetValue = (form) => {
+        const input = form.querySelector(TARGET_SELECTOR);
+        return input?.value ?? "";
+    };
+
+    const isPowerful = (name) => !!name && powerfulUserList.includes(name);
+
+    /** 新建封禁时取消“自动封禁”勾选；编辑已有封禁（wpConfirm 非空）时保持不动。 */
+    const syncAutoBlock = (form) => {
+        const autoBlock = form.querySelector(AUTO_BLOCK_SELECTOR);
+        if (!autoBlock || !autoBlock.checked) {
             return;
         }
-        submitForm.off("submit.warning").trigger("submit");
+        const confirmInput = form.querySelector("[name=\"wpConfirm\"]");
+        if (confirmInput && confirmInput.value !== "") {
+            return;
+        }
+        autoBlock.checked = false;
+        autoBlock.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+
+    const requestConfirm = (form) => oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${getTargetValue(form)}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
+        title: wgULS("封禁辅助工具", "封鎖輔助工具"),
     });
-    try {
-        const result = await new mw.Api({
-            timeout: 5000,
-        }).post({
-            action: "query",
-            assertuser: mw.config.get("wgUserName"),
-            list: "allusers",
-            aurights: "block|unblockself",
-            aulimit: "max",
-            auprop: "rights",
+
+    /** 需要在提交前询问时返回 true，并已调用 preventDefault。 */
+    const shouldIntercept = (form) => !bypassWarning && powerfulUserListLoaded && isPowerful(getTargetValue(form));
+
+    const handleIntercept = async (form, replay) => {
+        if (!await requestConfirm(form)) {
+            return;
+        }
+        bypassWarning = true;
+        try {
+            replay();
+        } finally {
+            setTimeout(() => {
+                bypassWarning = false;
+            }, 0);
+        }
+    };
+
+    /** 两条提交路径都要拦：Vue 形态由按钮 click 触发，静态形态由 form submit 触发。 */
+    const bindSubmitGuard = () => {
+        document.addEventListener("submit", (event) => {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement) || !form.matches(FORM_SELECTOR) || !shouldIntercept(form)) {
+                return;
+            }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            handleIntercept(form, () => {
+                if (typeof form.requestSubmit === "function") {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            });
+        }, true);
+        document.addEventListener("click", (event) => {
+            const button = event.target instanceof Element ? event.target.closest(SUBMIT_SELECTOR) : null;
+            const form = button?.closest("form");
+            if (!form || !form.matches(FORM_SELECTOR) || !shouldIntercept(form)) {
+                return;
+            }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            handleIntercept(form, () => button.click());
+        }, true);
+    };
+
+    const setLoadingState = (form) => {
+        const button = form.querySelector(SUBMIT_SELECTOR);
+        if (!button || button.dataset.blockEnhanceLoading === "1") {
+            return null;
+        }
+        button.dataset.blockEnhanceLoading = "1";
+        button.disabled = true;
+        const note = document.createElement("span");
+        note.className = "blockEnhance-loading";
+        note.style.cssText = "margin-left:0.5em;color:#54595d;";
+        note.textContent = wgULS("正在加载中……", "正在載入中……");
+        button.after(note);
+        return () => {
+            button.disabled = false;
+            Reflect.deleteProperty(button.dataset, "blockEnhanceLoading");
+            note.remove();
+        };
+    };
+
+    const loadPowerfulUsers = async (form) => {
+        const stopLoading = setLoadingState(form);
+        try {
+            const result = await new mw.Api({
+                timeout: 5000,
+            }).post({
+                action: "query",
+                assertuser: mw.config.get("wgUserName"),
+                list: "allusers",
+                aurights: "block|unblockself",
+                aulimit: "max",
+                auprop: "rights",
+            });
+            powerfulUserList = result.query.allusers
+                .filter((au) => au.rights.includes("block") && au.rights.includes("unblockself"))
+                .map((au) => au.name);
+            powerfulUserListLoaded = true;
+            stopLoading?.();
+        } catch (error) {
+            console.error(error);
+            stopLoading?.();
+            const errorNode = document.createElement("span");
+            errorNode.className = "error";
+            errorNode.textContent = `${wgULS("无法获取持有“封禁”和“自我解封”权限的用户列表，请谨慎操作", "無法取得持有「封鎖」和「自我解封」權限的使用者列表，請謹慎操作", null, null, "無法取得持有「封鎖」和「自我解封」權限的用戶列表，請謹慎操作")}。`;
+            (form.querySelector(SUBMIT_SELECTOR) ?? form).after(errorNode);
+        }
+    };
+
+    const init = async () => {
+        const form = await waitForForm();
+        if (!form) {
+            return;
+        }
+        // Vue 形态挂载后才渲染出真实控件，等两帧确保首轮渲染完成
+        await nextFrame();
+        lastForm = form;
+        mountCIDRPanel(form);
+        syncAutoBlock(form);
+        bindSubmitGuard();
+        const onMutate = debounce(() => {
+            const current = document.querySelector(FORM_SELECTOR);
+            if (!current) {
+                return;
+            }
+            if (current !== lastForm) {
+                lastForm = current;
+            }
+            syncAutoBlock(current);
+            mountCIDRPanel(current);
+        }, 100);
+        const observer = new MutationObserver(onMutate);
+        observer.observe(document.getElementById("mw-content-text") ?? document.body, {
+            childList: true,
+            subtree: true,
         });
-        powerfulUserList = result.query.allusers.filter((au) => au.rights.includes("block") && au.rights.includes("unblockself")).map((au) => au.name);
-    } catch (error) {
-        console.error(error);
-        submitButton.after(`<span class="error">${wgULS("无法获取持有“封禁”和“自我解封”权限的用户列表，请谨慎操作", "無法取得持有「封鎖」和「自我解封」權限的使用者列表，請謹慎操作", null, null, "無法取得持有「封鎖」和「自我解封」權限的用戶列表，請謹慎操作")}。</span>`);
-    } finally {
-        submitButton.setDisabled(false).setLabel(submitButtonText);
-        flag = true;
-    }
+        addEventListener("pagehide", () => observer.disconnect());
+        await loadPowerfulUsers(form);
+    };
+
+    init();
 })();
