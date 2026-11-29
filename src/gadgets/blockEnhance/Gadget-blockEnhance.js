@@ -245,6 +245,7 @@
                 });
             }
         }, true);
+        const getControlForm = (el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || el instanceof HTMLButtonElement ? el.form : null;
         // Vue 会直接提交表单内冒泡的 Enter，即使事件的默认行为已经取消。
         document.addEventListener("keypress", (event) => {
             if (event.key !== "Enter" || !(event.target instanceof Element)) {
@@ -268,22 +269,34 @@
             if (!section) {
                 return;
             }
+            const targetForm = getControlForm(target);
             if (
                 event.defaultPrevented
                 || event.isComposing
-                || target.form !== form
+                || targetForm !== form
                 || target instanceof HTMLTextAreaElement
                 || target instanceof HTMLSelectElement
                 || target instanceof HTMLButtonElement
                 || target instanceof HTMLInputElement && IMPLICIT_SUBMIT_EXCLUDED.has(target.type)
                 || openCombobox
             ) {
-                // 保留换行、控件选择等默认操作，同时阻止 Vue 把这次回车视为提交。
-                event.stopPropagation();
+                // 保留目标控件自身及换行/选词等默认操作，仅阻止事件继续冒泡到 Vue 提交区。
+                const stopTarget = openCombobox && section.contains(openCombobox) && openCombobox !== section ? openCombobox : target;
+                if (stopTarget === section) {
+                    event.stopPropagation();
+                } else {
+                    const stopAtTarget = (/** @type {Event} */ currentEvent) => {
+                        if (currentEvent === event) {
+                            currentEvent.stopPropagation();
+                        }
+                    };
+                    stopTarget.addEventListener("keypress", stopAtTarget);
+                    queueMicrotask(() => stopTarget.removeEventListener("keypress", stopAtTarget));
+                }
                 return;
             }
             guardSubmission(event, form, () => {
-                if (target.form === form && target.closest(".mw-block__block-form") === section && !target.matches(":disabled")) {
+                if (getControlForm(target) === form && target.closest(".mw-block__block-form") === section && !target.matches(":disabled")) {
                     target.dispatchEvent(new KeyboardEvent(event.type, event));
                 }
             });
@@ -357,7 +370,7 @@
         const content = form.closest("#mw-content-text");
         const wrapper = form.closest(".mw-htmlform-ooui-wrapper, [data-v-app]");
         // 优先整体移动 OOUI 包装或 Vue 挂载根，避免拆开 Vue 内部节点导致 insertBefore 失配。
-        const formRoot = wrapper && wrapper !== content && content.contains(wrapper) && !wrapper.contains(layout) ? wrapper : form;
+        const formRoot = wrapper && content && wrapper !== content && content.contains(wrapper) && !wrapper.contains(layout) ? wrapper : form;
         if (formRoot.parentElement !== layout) {
             const focused = document.activeElement;
             // 整个内容区替换后，复用布局时不能把旧表单带回页面。
