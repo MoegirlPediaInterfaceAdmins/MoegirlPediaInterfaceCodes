@@ -9,13 +9,13 @@
     const AUTO_BLOCK_SELECTOR = '#mw-input-wpAutoBlock, input[value="wpAutoBlock"]';
     const SUBMIT_SELECTOR = ".mw-block-submit, button.mw-htmlform-submit";
     const TARGET_SELECTOR = '[name="wpTarget"]';
-    const FORM_READY_TIMEOUT = 10000;
 
     let panel = null;
     let lastForm = null;
     let powerfulUserList = [];
     let powerfulUserListLoaded = false;
     let bypassWarning = false;
+    const pendingConfirms = new WeakSet();
 
     /** 表单出现后再继续：新版界面由 Vue 挂载，脚本常早于渲染执行，`$.ready` 在该站不等待。 */
     const waitForForm = () => new Promise((resolve) => {
@@ -24,6 +24,7 @@
             resolve(found);
             return;
         }
+        // 表单出现得再晚也要继续等：观察器在查到表单时自行断开，页面卸载时由 init 中的观察器负责清理
         const observer = new MutationObserver(() => {
             const form = document.querySelector(FORM_SELECTOR);
             if (form) {
@@ -35,10 +36,7 @@
             childList: true,
             subtree: true,
         });
-        setTimeout(() => {
-            observer.disconnect();
-            resolve(document.querySelector(FORM_SELECTOR));
-        }, FORM_READY_TIMEOUT);
+        addEventListener("pagehide", () => observer.disconnect(), { once: true });
     });
 
     const nextFrame = () => new Promise((resolve) => {
@@ -269,20 +267,30 @@
         title: wgULS("封禁辅助工具", "封鎖輔助工具"),
     });
 
-    /** 需要在提交前询问时返回 true，并已调用 preventDefault。 */
+    /** 名单未就绪时与原实现一致：拦截并吞掉提交；已就绪且目标在高权限名单中时返回 true。 */
+    const shouldBlockWhileLoading = () => !bypassWarning && !powerfulUserListLoaded;
+
     const shouldIntercept = (form) => !bypassWarning && powerfulUserListLoaded && isPowerful(getTargetValue(form));
 
     const handleIntercept = async (form, replay) => {
-        if (!await requestConfirm(form)) {
+        if (pendingConfirms.has(form)) {
             return;
         }
-        bypassWarning = true;
+        pendingConfirms.add(form);
         try {
-            replay();
+            if (!await requestConfirm(form)) {
+                return;
+            }
+            bypassWarning = true;
+            try {
+                replay();
+            } finally {
+                setTimeout(() => {
+                    bypassWarning = false;
+                }, 0);
+            }
         } finally {
-            setTimeout(() => {
-                bypassWarning = false;
-            }, 0);
+            pendingConfirms.delete(form);
         }
     };
 
@@ -290,7 +298,15 @@
     const bindSubmitGuard = () => {
         document.addEventListener("submit", (event) => {
             const form = event.target;
-            if (!(form instanceof HTMLFormElement) || !form.matches(FORM_SELECTOR) || !shouldIntercept(form)) {
+            if (!(form instanceof HTMLFormElement) || !form.matches(FORM_SELECTOR)) {
+                return;
+            }
+            if (shouldBlockWhileLoading()) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+            if (!shouldIntercept(form)) {
                 return;
             }
             event.preventDefault();
@@ -306,7 +322,15 @@
         document.addEventListener("click", (event) => {
             const button = event.target instanceof Element ? event.target.closest(SUBMIT_SELECTOR) : null;
             const form = button?.closest("form");
-            if (!form || !form.matches(FORM_SELECTOR) || !shouldIntercept(form)) {
+            if (!form || !form.matches(FORM_SELECTOR)) {
+                return;
+            }
+            if (shouldBlockWhileLoading()) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+            if (!shouldIntercept(form)) {
                 return;
             }
             event.preventDefault();
@@ -378,10 +402,11 @@
             if (!current) {
                 return;
             }
+            // 只在表单节点首次出现或被整体替换时取消勾选，避免清掉用户手动勾选的结果
             if (current !== lastForm) {
                 lastForm = current;
+                syncAutoBlock(current);
             }
-            syncAutoBlock(current);
             mountCIDRPanel(current);
         }, 100);
         const observer = new MutationObserver(onMutate);
