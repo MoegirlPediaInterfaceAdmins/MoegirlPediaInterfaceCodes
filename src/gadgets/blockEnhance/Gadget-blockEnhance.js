@@ -291,7 +291,8 @@
                         }
                     };
                     stopTarget.addEventListener("keypress", stopAtTarget);
-                    queueMicrotask(() => stopTarget.removeEventListener("keypress", stopAtTarget));
+                    // 真实按键在监听器之间也可能运行微任务，等本次事件传播结束再清理。
+                    setTimeout(() => stopTarget.removeEventListener("keypress", stopAtTarget), 0);
                 }
                 return;
             }
