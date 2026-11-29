@@ -11,6 +11,7 @@
     const FORM_SELECTOR = `#mw-content-text form.mw-htmlform:has(${TARGET_SELECTOR})`;
     const VUE_SUBMIT_SELECTOR = "button.mw-block-submit";
     const SUBMIT_SELECTOR = `${VUE_SUBMIT_SELECTOR}, button.mw-htmlform-submit, .mw-htmlform-submit [type="submit"]`;
+    const IMPLICIT_SUBMIT_EXCLUDED = new Set(["button", "submit", "reset", "checkbox", "radio", "file", "image", "hidden"]);
 
     const powerfulUsers = new Set();
     let listState = "idle";
@@ -34,141 +35,85 @@
         ipNote.textContent = size;
     };
 
+    const expandIPv6 = (address) => {
+        const [head, tail] = address.split("::");
+        const headGroups = head ? head.split(":") : [];
+        if (tail === undefined) {
+            return headGroups;
+        }
+        const tailGroups = tail ? tail.split(":") : [];
+        const missing = Math.max(0, 8 - headGroups.length - tailGroups.length);
+        return [...headGroups, ...Array(missing).fill("0"), ...tailGroups];
+    };
+
+    const parseIpToken = (token) => {
+        const family = mw.util.isIPv4Address(token, true) ? 4 : mw.util.isIPv6Address(token, true) ? 6 : 0;
+        if (!family) {
+            return null;
+        }
+        const [address, mask] = token.split("/");
+        const groups = family === 4 ? address.split(".") : expandIPv6(address);
+        const radix = family === 4 ? 10 : 16;
+        const groupBits = family === 4 ? 8 : 16;
+        let bits = groups.map((group) => Number.parseInt(group, radix).toString(2).padStart(groupBits, "0")).join("");
+        if (mask !== undefined) {
+            bits = bits.slice(0, Number.parseInt(mask, 10));
+        }
+        return { family, bits };
+    };
+
+    const formatIpPrefix = (family, binPrefix) => {
+        const totalBits = family === 4 ? 32 : 128;
+        const groupBits = family === 4 ? 8 : 16;
+        const radix = family === 4 ? 10 : 16;
+        const sep = family === 4 ? "." : ":";
+        const padded = binPrefix.padEnd(totalBits, "0");
+        const groups = [];
+        for (let offset = 0; offset < totalBits; offset += groupBits) {
+            groups.push(Number.parseInt(padded.slice(offset, offset + groupBits), 2).toString(radix));
+        }
+        const prefix = groups.join(sep);
+        return binPrefix.length === totalBits ? prefix : `${prefix}/${binPrefix.length}`;
+    };
+
     const updateCIDRresult = () => {
-        const ips = ipList.value.trim().split(/[\s,;-]+/);
-        let binPrefix = 0/*  as any */, prefixCidr = 0/*  as any */, prefix = "", foundV4 = false, foundV6 = false, ipCount, blocs, isOverflow;
-        for (const addy of ips) {
-            const ipV4 = mw.util.isIPv4Address(addy, true);
-            const ipV6 = mw.util.isIPv6Address(addy, true);
-            const [address, cidr] = addy.split("/");
-            let bin = "";
-            let x, z, start, end, bloc, binBlock;
-            if (ipV4) {
-                foundV4 = !0;
-                if (foundV6) {
-                    prefix = "";
-                    break;
-                }
-                blocs = address.split(".");
-                for (x = 0; x < blocs.length; x++) {
-                    bloc = parseInt(blocs[x], 10);
-                    binBlock = bloc.toString(2);
-                    while (binBlock.length < 8) {
-                        binBlock = `0${binBlock}`;
-                    }
-                    bin += binBlock;
-                }
-                prefix = "";
-                if (cidr) {
-                    bin = bin.substring(0, cidr);
-                }
-                if (binPrefix === 0) {
-                    binPrefix = bin;
-                } else {
-                    for (x = 0; x < binPrefix.length; x++) {
-                        if (bin[x] === undefined || binPrefix[x] !== bin[x]) {
-                            binPrefix = binPrefix.substring(0, x);
-                            break;
-                        }
-                    }
-                }
-                prefixCidr = binPrefix.length;
-                if (prefixCidr < 16) {
-                    isOverflow = true;
-                }
-                for (z = 0; z <= 3; z++) {
-                    bloc = 0;
-                    start = z * 8;
-                    end = start + 7;
-                    for (x = start; x <= end; x++) {
-                        if (binPrefix[x] === undefined) {
-                            break;
-                        }
-                        bloc += parseInt(binPrefix[x], 10) * 2 ** (end - x);
-                    }
-                    prefix += z === 3 ? bloc : `${bloc}.`;
-                }
-                ipCount = 2 ** (32 - prefixCidr);
-                if (prefixCidr === 32) {
-                    prefixCidr = !1;
-                }
-            } else if (ipV6) {
-                foundV6 = !0;
-                if (foundV4) {
-                    prefix = "";
-                    break;
-                }
-                let ip = address;
-                const abbrevs = ip.match(/::/g);
-                if (abbrevs?.length > 0) {
-                    const colons = ip.match(/:/g);
-                    let needed = 7 - (colons.length - 2);
-                    let insert = "";
-                    while (needed > 1) {
-                        insert += ":0";
-                        needed--;
-                    }
-                    ip = ip.replace("::", `${insert}:`);
-                    if (ip[0] === ":") {
-                        ip = `0${ip}`;
-                    }
-                }
-                blocs = ip.split(":");
-                for (x = 0; x <= 7; x++) {
-                    bloc = blocs[x] || "0";
-                    const intBlock = parseInt(bloc, 16);
-                    binBlock = intBlock.toString(2);
-                    while (binBlock.length < 16) {
-                        binBlock = `0${binBlock}`;
-                    }
-                    bin += binBlock;
-                }
-                prefix = "";
-                if (cidr) {
-                    bin = bin.substring(0, cidr);
-                }
-                if (binPrefix === 0) {
-                    binPrefix = bin;
-                } else {
-                    for (x = 0; x < binPrefix.length; x++) {
-                        if (bin[x] === undefined || binPrefix[x] !== bin[x]) {
-                            binPrefix = binPrefix.substring(0, x);
-                            break;
-                        }
-                    }
-                }
-                prefixCidr = binPrefix.length;
-                if (prefixCidr < 32) {
-                    isOverflow = true;
-                }
-                for (z = 0; z <= 7; z++) {
-                    bloc = 0;
-                    start = z * 16;
-                    end = start + 15;
-                    for (x = start; x <= end; x++) {
-                        if (binPrefix[x] === undefined) {
-                            break;
-                        }
-                        bloc += parseInt(binPrefix[x], 10) * 2 ** (end - x);
-                    }
-                    bloc = bloc.toString(16);
-                    prefix += z === 7 ? bloc : `${bloc}:`;
-                }
-                ipCount = 2 ** (128 - prefixCidr);
-                if (prefixCidr === 128) {
-                    prefixCidr = !1;
-                }
-            }
-        }
-        if (prefix !== "") {
-            let full = prefix;
-            if (prefixCidr !== false) {
-                full += `/${prefixCidr}`;
-            }
-            showResults(`~${ipCount}${isOverflow ? " [OVERFLOW]" : ""}`, full);
-        } else {
+        const raw = ipList.value.trim();
+        if (!raw) {
             showResults("?", "");
+            return;
         }
+        let family = 0;
+        let binPrefix = null;
+        for (const token of raw.split(/[\s,;-]+/)) {
+            const parsed = parseIpToken(token);
+            if (!parsed) {
+                continue;
+            }
+            if (family !== 0 && family !== parsed.family) {
+                showResults("?", "");
+                return;
+            }
+            family = parsed.family;
+            if (binPrefix === null) {
+                binPrefix = parsed.bits;
+                continue;
+            }
+            const limit = Math.min(binPrefix.length, parsed.bits.length);
+            let common = 0;
+            while (common < limit && binPrefix[common] === parsed.bits[common]) {
+                common++;
+            }
+            binPrefix = binPrefix.slice(0, common);
+        }
+        if (binPrefix === null) {
+            showResults("?", "");
+            return;
+        }
+        const totalBits = family === 4 ? 32 : 128;
+        const overflowLimit = family === 4 ? 16 : 32;
+        const ipCount = 2 ** (totalBits - binPrefix.length);
+        const isOverflow = binPrefix.length < overflowLimit;
+        showResults(`~${ipCount}${isOverflow ? " [OVERFLOW]" : ""}`, formatIpPrefix(family, binPrefix));
     };
 
     ipList.addEventListener("input", updateCIDRresult);
@@ -215,7 +160,7 @@
 
     const syncBatchOptions = (form) => {
         // 服务端重新显示确认或错误时，保留刚提交的选项。
-        if (form.querySelector('.mw-htmlform-ooui-header-errors, input[type="checkbox"][name="wpConfirm"]')) {
+        if (form.querySelector('.mw-htmlform-ooui-header-errors, .oo-ui-fieldLayout-messages .oo-ui-flaggedElement-error, input[name="wpConfirm"]:not([type="hidden"]), input[type="hidden"][name="wpConfirm"]:not([value=""])')) {
             return;
         }
         const initialized = initializedBatchOptions.get(form) ?? new Set();
@@ -290,7 +235,7 @@
             const form = button?.form;
             if (form?.matches(FORM_SELECTOR)) {
                 guardSubmission(event, form, () => {
-                    if (button.form === form) {
+                    if (button.isConnected && button.form === form && !button.matches(":disabled")) {
                         button.click();
                     }
                 });
@@ -298,11 +243,23 @@
         }, true);
         // 较新的 Vue 表单直接处理内部的 Enter，原生隐式提交则由 submit 或 click 监听处理。
         document.addEventListener("keypress", (event) => {
-            const target = event.target;
-            if (event.key !== "Enter" || !(target instanceof Element) || !target.closest(".mw-block__block-form")) {
+            if (event.defaultPrevented || event.key !== "Enter") {
                 return;
             }
-            const form = target.form;
+            const target = event.target;
+            if (!(target instanceof Element) || !target.closest(".mw-block__block-form")) {
+                return;
+            }
+            if (
+                target instanceof HTMLTextAreaElement
+                || target instanceof HTMLButtonElement
+                || target instanceof HTMLAnchorElement
+                || target instanceof HTMLInputElement && IMPLICIT_SUBMIT_EXCLUDED.has(target.type)
+                || target.closest('[role="combobox"][aria-expanded="true"]')
+            ) {
+                return;
+            }
+            const form = target.closest("form");
             if (!form?.matches(FORM_SELECTOR)) {
                 return;
             }
@@ -311,7 +268,7 @@
                 return;
             }
             guardSubmission(event, form, () => {
-                if (target.form === form) {
+                if (target.isConnected && target.closest("form") === form) {
                     target.dispatchEvent(new KeyboardEvent(event.type, event));
                 }
             });
@@ -382,7 +339,9 @@
             }
             return;
         }
-        const formRoot = form.closest(".mw-htmlform-ooui-wrapper") ?? form;
+        const wrapper = form.closest(".mw-htmlform-ooui-wrapper, [data-v-app]");
+        // 优先整体移动 OOUI 包装或 Vue 挂载根，避免拆开 Vue 内部节点导致 insertBefore 失配。
+        const formRoot = wrapper && wrapper.id !== "mw-content-text" && !wrapper.contains(layout) ? wrapper : form;
         if (formRoot.parentElement !== layout) {
             const focused = document.activeElement;
             // 整个内容区替换后，复用布局时不能把旧表单带回页面。
@@ -418,7 +377,7 @@
     };
 
     bindSubmitGuard();
-    new MutationObserver(syncForm).observe(document.documentElement, {
+    new MutationObserver(syncForm).observe(document.getElementById("mw-content-text") ?? document.documentElement, {
         childList: true,
         subtree: true,
     });
