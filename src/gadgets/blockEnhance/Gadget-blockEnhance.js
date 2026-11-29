@@ -17,7 +17,7 @@
     let bypassWarning = false;
     const pendingConfirms = new WeakSet();
 
-    /** 表单出现后再继续：新版界面由 Vue 挂载，脚本常早于渲染执行，`$.ready` 在该站不等待。 */
+    /** 表单出现后再继续：`$.ready` 只表示文档解析完成，而封禁表单由模块在之后注入，两者不同步。 */
     const waitForForm = () => new Promise((resolve) => {
         const found = document.querySelector(FORM_SELECTOR);
         if (found) {
