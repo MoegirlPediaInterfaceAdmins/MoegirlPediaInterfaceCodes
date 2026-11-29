@@ -11,11 +11,12 @@
     const TARGET_SELECTOR = '[name="wpTarget"]';
 
     let panel = null;
-    let lastForm = null;
     let powerfulUserList = [];
     let powerfulUserListLoaded = false;
+    let listRequestPending = true;
     let bypassWarning = false;
     const pendingConfirms = new WeakSet();
+    const syncedAutoBlocks = new WeakSet();
 
     /** 表单出现后再继续：`$.ready` 只表示文档解析完成，而封禁表单由模块在之后注入，两者不同步。 */
     const waitForForm = () => new Promise((resolve) => {
@@ -24,7 +25,7 @@
             resolve(found);
             return;
         }
-        // 表单出现得再晚也要继续等：观察器在查到表单时自行断开，页面卸载时由 init 中的观察器负责清理
+        // 表单出现得再晚也要继续等：观察器在查到表单时自行断开，页面卸载时由下方注册的 pagehide 清理
         const observer = new MutationObserver(() => {
             const form = document.querySelector(FORM_SELECTOR);
             if (form) {
@@ -37,12 +38,6 @@
             subtree: true,
         });
         addEventListener("pagehide", () => observer.disconnect(), { once: true });
-    });
-
-    const nextFrame = () => new Promise((resolve) => {
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => resolve(undefined));
-        });
     });
 
     const debounce = (fn, delay) => {
@@ -221,7 +216,7 @@
 
     /**
      * CIDR 面板放在表单之外：表单内部由 Vue 管理，插入的节点会被覆盖；
-     * 同时不能带 `checkuser-show`，本站样式对该类使用 `display:none !important`。
+     * 沿用 checkuser-show：该面板与原实现一致，只对用户查核员显示（非查核员被站点样式隐藏）。
      */
     const mountCIDRPanel = (form) => {
         if (panel?.isConnected && panel.nextElementSibling === form) {
@@ -249,18 +244,26 @@
 
     const isPowerful = (name) => !!name && powerfulUserList.includes(name);
 
-    /** 新建封禁时取消“自动封禁”勾选；编辑已有封禁（wpConfirm 非空）时保持不动。 */
+    /**
+     * 新建封禁时取消“自动封禁”勾选；编辑已有封禁时保持不动：
+     * 旧版静态表单看 wpConfirm 是否为空，新版 Vue 表单没有该字段，改看服务端预置的 blockAlreadyBlocked。
+     * 每个复选框节点只同步一次：Vue 挂载或重渲染替换出的新节点会再同步，用户手动改过的节点不再干预。
+     */
     const syncAutoBlock = (form) => {
         const autoBlock = form.querySelector(AUTO_BLOCK_SELECTOR);
-        if (!autoBlock || !autoBlock.checked) {
+        if (!autoBlock || syncedAutoBlocks.has(autoBlock) || !autoBlock.checked) {
             return;
         }
         const confirmInput = form.querySelector("[name=\"wpConfirm\"]");
         if (confirmInput && confirmInput.value !== "") {
             return;
         }
+        if (mw.config.get("blockAlreadyBlocked")) {
+            return;
+        }
         autoBlock.checked = false;
         autoBlock.dispatchEvent(new Event("change", { bubbles: true }));
+        syncedAutoBlocks.add(autoBlock);
     };
 
     const requestConfirm = (form) => oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${getTargetValue(form)}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
@@ -268,7 +271,7 @@
     });
 
     /** 名单未就绪时与原实现一致：拦截并吞掉提交；已就绪且目标在高权限名单中时返回 true。 */
-    const shouldBlockWhileLoading = () => !bypassWarning && !powerfulUserListLoaded;
+    const shouldBlockWhileLoading = () => !bypassWarning && listRequestPending;
 
     const shouldIntercept = (form) => !bypassWarning && powerfulUserListLoaded && isPowerful(getTargetValue(form));
 
@@ -350,6 +353,7 @@
         note.className = "blockEnhance-loading";
         note.style.cssText = "margin-left:0.5em;color:#54595d;";
         note.textContent = wgULS("正在加载中……", "正在載入中……");
+        // 提示节点与按钮同级放在表单内部：它们是短命节点，即便随后被 Vue 重渲染移除，stopLoading 的清理也只会移除已脱离 DOM 的节点，不会报错
         button.after(note);
         return () => {
             button.disabled = false;
@@ -375,38 +379,33 @@
                 .filter((au) => au.rights.includes("block") && au.rights.includes("unblockself"))
                 .map((au) => au.name);
             powerfulUserListLoaded = true;
-            stopLoading?.();
         } catch (error) {
             console.error(error);
-            stopLoading?.();
+            // 拉取失败后照常允许提交（名单为空，不弹确认），与原实现在 finally 中置 flag 的行为一致
             const errorNode = document.createElement("span");
             errorNode.className = "error";
             errorNode.textContent = `${wgULS("无法获取持有“封禁”和“自我解封”权限的用户列表，请谨慎操作", "無法取得持有「封鎖」和「自我解封」權限的使用者列表，請謹慎操作", null, null, "無法取得持有「封鎖」和「自我解封」權限的用戶列表，請謹慎操作")}。`;
             (form.querySelector(SUBMIT_SELECTOR) ?? form).after(errorNode);
+        } finally {
+            listRequestPending = false;
+            stopLoading?.();
         }
     };
 
     const init = async () => {
+        // 提交拦截不依赖表单节点，先于表单出现安装，名单加载期间也能拦住提交
+        bindSubmitGuard();
         const form = await waitForForm();
-        if (!form) {
-            return;
-        }
-        // Vue 形态挂载后才渲染出真实控件，等两帧确保首轮渲染完成
-        await nextFrame();
-        lastForm = form;
+        // 不用 requestAnimationFrame 等待：后台标签页里它不会执行，页面会一直停在这里
         mountCIDRPanel(form);
         syncAutoBlock(form);
-        bindSubmitGuard();
         const onMutate = debounce(() => {
             const current = document.querySelector(FORM_SELECTOR);
             if (!current) {
                 return;
             }
-            // 只在表单节点首次出现或被整体替换时取消勾选，避免清掉用户手动勾选的结果
-            if (current !== lastForm) {
-                lastForm = current;
-                syncAutoBlock(current);
-            }
+            // Vue 挂载或重渲染替换出新的自动封禁复选框时再同步一次；同一节点只同步一次，用户手动改过的不动
+            syncAutoBlock(current);
             mountCIDRPanel(current);
         }, 100);
         const observer = new MutationObserver(onMutate);
