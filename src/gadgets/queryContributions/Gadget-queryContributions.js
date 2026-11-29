@@ -62,7 +62,10 @@ $(() => (async () => {
             globalInfo.distinct.add(item.title);
         });
         let GHIAEditCount = 0;
-        if (["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname)) {
+        // 普通浏览器访问 mobile 时也使用主站的贡献统计。
+        const isMainWiki = ["zh.moegirl.org.cn", "mzh.moegirl.org.cn", "mobile.moegirl.org.cn"].includes(location.hostname);
+        const isMoepadApp = /Moepad/i.test(navigator.userAgent) || typeof Reflect.get(window, "callFlutterUserFeedback") === "function";
+        if (isMainWiki && !isMoepadApp) {
             const { query: { pages: [{ revisions: [{ content }] }] } } = await api.post({
                 action: "query",
                 assertuser: wgUserName,
