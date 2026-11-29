@@ -340,6 +340,35 @@
             event.stopImmediatePropagation();
             handleIntercept(form, () => button.click());
         }, true);
+        // 更高版本的封禁表单在 form 上监听 keypress，回车直接提交，既不产生 click 也不产生 submit。
+        // 捕获阶段先于 Vue 的监听执行，两条拦截路径在这里对齐；textarea 中的回车用于换行，放行。
+        document.addEventListener("keypress", (event) => {
+            if (event.key !== "Enter") {
+                return;
+            }
+            const target = event.target;
+            if (!(target instanceof Element) || target instanceof HTMLTextAreaElement) {
+                return;
+            }
+            const form = target.closest(FORM_SELECTOR);
+            if (!form) {
+                return;
+            }
+            if (shouldBlockWhileLoading()) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+            if (!shouldIntercept(form)) {
+                return;
+            }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const button = form.querySelector(SUBMIT_SELECTOR);
+            if (button) {
+                handleIntercept(form, () => button.click());
+            }
+        }, true);
     };
 
     const setLoadingState = (form) => {
