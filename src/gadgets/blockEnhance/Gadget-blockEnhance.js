@@ -234,6 +234,10 @@
             const button = event.target instanceof Element ? event.target.closest(VUE_SUBMIT_SELECTOR) : null;
             const form = button?.form;
             if (form?.matches(FORM_SELECTOR)) {
+                if (event.defaultPrevented) {
+                    event.stopPropagation();
+                    return;
+                }
                 guardSubmission(event, form, () => {
                     if (button.isConnected && button.form === form && !button.matches(":disabled")) {
                         button.click();
@@ -241,34 +245,45 @@
                 });
             }
         }, true);
-        // 较新的 Vue 表单直接处理内部的 Enter，原生隐式提交则由 submit 或 click 监听处理。
+        // Vue 会直接提交表单内冒泡的 Enter，即使事件的默认行为已经取消。
         document.addEventListener("keypress", (event) => {
-            if (event.defaultPrevented || event.key !== "Enter") {
+            if (event.key !== "Enter" || !(event.target instanceof Element)) {
                 return;
             }
             const target = event.target;
-            if (!(target instanceof Element) || !target.closest(".mw-block__block-form")) {
+            const form = target.closest(FORM_SELECTOR);
+            if (!form) {
+                return;
+            }
+            const section = target.closest(".mw-block__block-form");
+            const openCombobox = target.closest('[role="combobox"][aria-expanded="true"]');
+            if (
+                !event.isComposing && target instanceof HTMLInputElement
+                && (target.type === "checkbox" || target.type === "radio" || openCombobox)
+                && (section || form.querySelector(VUE_SUBMIT_SELECTOR))
+            ) {
+                // 这些输入框上的回车也可能隐式点击提交按钮，如 Chromium 中的复选框。
+                event.preventDefault();
+            }
+            if (!section) {
                 return;
             }
             if (
-                target instanceof HTMLTextAreaElement
+                event.defaultPrevented
+                || event.isComposing
+                || target.form !== form
+                || target instanceof HTMLTextAreaElement
+                || target instanceof HTMLSelectElement
                 || target instanceof HTMLButtonElement
-                || target instanceof HTMLAnchorElement
                 || target instanceof HTMLInputElement && IMPLICIT_SUBMIT_EXCLUDED.has(target.type)
-                || target.closest('[role="combobox"][aria-expanded="true"]')
+                || openCombobox
             ) {
-                return;
-            }
-            const form = target.closest("form");
-            if (!form?.matches(FORM_SELECTOR)) {
-                return;
-            }
-            if (event.isComposing) {
+                // 保留换行、控件选择等默认操作，同时阻止 Vue 把这次回车视为提交。
                 event.stopPropagation();
                 return;
             }
             guardSubmission(event, form, () => {
-                if (target.isConnected && target.closest("form") === form) {
+                if (target.form === form && target.closest(".mw-block__block-form") === section && !target.matches(":disabled")) {
                     target.dispatchEvent(new KeyboardEvent(event.type, event));
                 }
             });
@@ -339,9 +354,10 @@
             }
             return;
         }
+        const content = form.closest("#mw-content-text");
         const wrapper = form.closest(".mw-htmlform-ooui-wrapper, [data-v-app]");
         // 优先整体移动 OOUI 包装或 Vue 挂载根，避免拆开 Vue 内部节点导致 insertBefore 失配。
-        const formRoot = wrapper && wrapper.id !== "mw-content-text" && !wrapper.contains(layout) ? wrapper : form;
+        const formRoot = wrapper && wrapper !== content && content.contains(wrapper) && !wrapper.contains(layout) ? wrapper : form;
         if (formRoot.parentElement !== layout) {
             const focused = document.activeElement;
             // 整个内容区替换后，复用布局时不能把旧表单带回页面。
@@ -377,7 +393,8 @@
     };
 
     bindSubmitGuard();
-    new MutationObserver(syncForm).observe(document.getElementById("mw-content-text") ?? document.documentElement, {
+    // 内容区可能整体替换，观察器挂在生命周期更长的文档根节点上。
+    new MutationObserver(syncForm).observe(document.documentElement, {
         childList: true,
         subtree: true,
     });
