@@ -9,12 +9,14 @@
     const AUTO_BLOCK_SELECTOR = '#mw-input-wpAutoBlock, input[value="wpAutoBlock"]';
     const SUBMIT_SELECTOR = ".mw-block-submit, button.mw-htmlform-submit";
     const TARGET_SELECTOR = '[name="wpTarget"]';
+    const IMPLICIT_SUBMIT_EXCLUDED = ["checkbox", "radio", "button", "submit", "reset", "file", "image", "hidden"];
 
     let panel = null;
     let powerfulUserList = [];
     let powerfulUserListLoaded = false;
     let listRequestPending = true;
     let bypassWarning = false;
+    let stopLoadingNote = null;
     const pendingConfirms = new WeakSet();
     const syncedAutoBlocks = new WeakSet();
 
@@ -25,7 +27,8 @@
             resolve(found);
             return;
         }
-        // 表单出现得再晚也要继续等：观察器在查到表单时自行断开，页面卸载时由下方注册的 pagehide 清理
+        // 表单出现得再晚也要继续等；页面卸载时观察器随文档一起回收，无需显式清理
+        // （pagehide 断开反而会让页面从往返缓存恢复后失去监听）
         const observer = new MutationObserver(() => {
             const form = document.querySelector(FORM_SELECTOR);
             if (form) {
@@ -37,7 +40,6 @@
             childList: true,
             subtree: true,
         });
-        addEventListener("pagehide", () => observer.disconnect(), { once: true });
     });
 
     const debounce = (fn, delay) => {
@@ -251,7 +253,12 @@
      */
     const syncAutoBlock = (form) => {
         const autoBlock = form.querySelector(AUTO_BLOCK_SELECTOR);
-        if (!autoBlock || syncedAutoBlocks.has(autoBlock) || !autoBlock.checked) {
+        if (!autoBlock || syncedAutoBlocks.has(autoBlock)) {
+            return;
+        }
+        // 首次看到该节点就登记，不论是否勾选：未勾选的节点若不登记，用户手动勾选后会在下一次 DOM 变更时被取消
+        syncedAutoBlocks.add(autoBlock);
+        if (!autoBlock.checked) {
             return;
         }
         const confirmInput = form.querySelector("[name=\"wpConfirm\"]");
@@ -263,16 +270,16 @@
         }
         autoBlock.checked = false;
         autoBlock.dispatchEvent(new Event("change", { bubbles: true }));
-        syncedAutoBlocks.add(autoBlock);
     };
 
     const requestConfirm = (form) => oouiDialog.confirm(`您要${wgULS("封禁的用户", "封鎖的使用者", null, null, "封鎖的用戶")}【${getTargetValue(form)}】${wgULS("持有“封禁”和“自我解封”权限，您的封禁很可能无效且有可能违反封禁方针，您是否要继续？", "持有「封鎖」和「自我解封」權限，您的封鎖很可能無效且有可能違反封鎖方針，您是否要繼續？")}`, {
         title: wgULS("封禁辅助工具", "封鎖輔助工具"),
     });
 
-    /** 名单未就绪时与原实现一致：拦截并吞掉提交；已就绪且目标在高权限名单中时返回 true。 */
+    /** 名单请求进行中时与原实现一致：拦截并吞掉提交。 */
     const shouldBlockWhileLoading = () => !bypassWarning && listRequestPending;
 
+    /** 名单已就绪且目标在高权限名单中时返回 true。 */
     const shouldIntercept = (form) => !bypassWarning && powerfulUserListLoaded && isPowerful(getTargetValue(form));
 
     const handleIntercept = async (form, replay) => {
@@ -297,7 +304,7 @@
         }
     };
 
-    /** 两条提交路径都要拦：Vue 形态由按钮 click 触发，静态形态由 form submit 触发。 */
+    /** 两条提交路径都要拦：Vue 形态由按钮 click 触发，静态形态由 form submit 触发，更高版本的表单还可能由回车触发。 */
     const bindSubmitGuard = () => {
         document.addEventListener("submit", (event) => {
             const form = event.target;
@@ -316,7 +323,8 @@
             event.stopImmediatePropagation();
             handleIntercept(form, () => {
                 if (typeof form.requestSubmit === "function") {
-                    form.requestSubmit();
+                    // 重放时带上原提交按钮，保持 name/value 随表单提交
+                    form.requestSubmit(event.submitter ?? undefined);
                 } else {
                     form.submit();
                 }
@@ -341,13 +349,15 @@
             handleIntercept(form, () => button.click());
         }, true);
         // 更高版本的封禁表单在 form 上监听 keypress，回车直接提交，既不产生 click 也不产生 submit。
-        // 捕获阶段先于 Vue 的监听执行，两条拦截路径在这里对齐；textarea 中的回车用于换行，放行。
+        // 捕获阶段先于 Vue 的监听执行，两条拦截路径在这里对齐。
+        // 浏览器只对文本类输入框上的回车做隐式提交；按钮、链接、复选框上的回车激活对应控件，
+        // 不提交表单，不应拦截，否则目标命中名单时这些回车会直接提交封禁。
         document.addEventListener("keypress", (event) => {
             if (event.key !== "Enter") {
                 return;
             }
             const target = event.target;
-            if (!(target instanceof Element) || target instanceof HTMLTextAreaElement) {
+            if (!(target instanceof HTMLInputElement) || IMPLICIT_SUBMIT_EXCLUDED.includes(target.type)) {
                 return;
             }
             const form = target.closest(FORM_SELECTOR);
@@ -392,7 +402,7 @@
     };
 
     const loadPowerfulUsers = async (form) => {
-        const stopLoading = setLoadingState(form);
+        stopLoadingNote = setLoadingState(form);
         try {
             const result = await new mw.Api({
                 timeout: 5000,
@@ -417,7 +427,7 @@
             (form.querySelector(SUBMIT_SELECTOR) ?? form).after(errorNode);
         } finally {
             listRequestPending = false;
-            stopLoading?.();
+            stopLoadingNote?.();
         }
     };
 
@@ -436,13 +446,16 @@
             // Vue 挂载或重渲染替换出新的自动封禁复选框时再同步一次；同一节点只同步一次，用户手动改过的不动
             syncAutoBlock(current);
             mountCIDRPanel(current);
+            // 名单加载期间按钮可能被 Vue 替换，替换出的新按钮需要重新禁用并显示提示
+            if (listRequestPending) {
+                stopLoadingNote = setLoadingState(current) ?? stopLoadingNote;
+            }
         }, 100);
         const observer = new MutationObserver(onMutate);
         observer.observe(document.getElementById("mw-content-text") ?? document.body, {
             childList: true,
             subtree: true,
         });
-        addEventListener("pagehide", () => observer.disconnect());
         await loadPowerfulUsers(form);
     };
 
