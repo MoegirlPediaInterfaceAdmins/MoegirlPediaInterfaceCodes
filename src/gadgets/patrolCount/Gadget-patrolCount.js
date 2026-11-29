@@ -15,9 +15,9 @@ $(() => {
         "document",
     ];
     const instanceRAF = new libRequestAnimationFrame.LibRequestAnimationFrame();
-    const apiPrefix = `${mw.config.get("wgServer")}${mw.config.get("wgScriptPath")}/api.php`;
+    const apiPrefix = `${location.origin}${mw.config.get("wgScriptPath")}/api.php`;
     const newPageMax = 50;
-    const indexPrefix = `${mw.config.get("wgServer")}${mw.config.get("wgScriptPath")}/index.php`;
+    const indexPrefix = `${location.origin}${mw.config.get("wgScriptPath")}/index.php`;
     const writeCountNum = (pages, plus) => {
         const $count = $("span#not-patrolled-count").empty();
         let page;

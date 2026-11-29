@@ -45,11 +45,11 @@
             }
         };
 
-        /** @param {JQuery} $content */
+        /** @param {JQuery | Element} $content */
         const fixLinks = ($content) => {
-            $content.find(linkSelector).addBack(linkSelector).each((_, link) => fixLink(link));
+            $($content).find(linkSelector).addBack(linkSelector).each((_, link) => fixLink(link));
         };
-        $(() => fixLinks($(document.body)));
+        $(() => fixLinks(document.body));
         mw.hook("wikipage.content").add(fixLinks);
 
         /** @param {Event} event */
@@ -60,7 +60,7 @@
             }
         };
         // 弹窗等可能在正文钩子触发之后插入。在链接处理器读取 href 前补正。
-        for (const eventName of ["mousedown", "touchstart", "focusin", "click"]) {
+        for (const eventName of ["mousedown", "touchstart", "focusin", "click", "contextmenu"]) {
             document.addEventListener(eventName, fixEventLink, { capture: true, passive: true });
         }
     };
