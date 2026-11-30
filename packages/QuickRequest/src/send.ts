@@ -82,12 +82,13 @@ const postTopic = (params: SendParams): JQuery.Promise<SendResult> =>
  * 向目标页面追加一段自带章节标题的正文（userGroup 等申请类模板）。
  *
  * 这些模板的正文以 `== X申请 - User:{{subst:REVISIONUSER}} ==` 开头，标题在存盘替换时
- * 生成——addtopic 会再叠一层 sectiontitle 标题造成重复，故走 action=edit + appendtext：
- * 只追加正文，与现行入口 `section=new&nosummary=1`（隐藏标题框，MediaWiki 因此不写标题行）的
- * 保存结果一致。首尾各补一个换行与页尾内容分隔。
+ * 生成——addtopic 会再叠一层 sectiontitle 标题造成重复，故走 action=edit + section=new +
+ * 空 sectiontitle（与 UserMessages 一致）：由 MediaWiki 按新章节拼接，自动在已有内容后以
+ * `\n\n`（空一行）分隔、空页/新建页时不加前导空行，且不额外写入标题行，与现行入口
+ * `section=new&nosummary=1`（隐藏标题框）的保存结果一致。
  * nocreate 缺省生效：目标页不存在时直接失败，避免凭空建页（版面页不可能不存在）；
  * banAppeal 例外——本人讨论页可能不存在，现行 section=new 会直接建页，allowCreate 与之对齐。
- * 不传 summary：与现行入口一致，由服务端自动生成摘要。
+ * 不传 summary：与现行入口 `section=new&nosummary=1` 一致（sectiontitle 为空时服务端不生成新段落摘要）。
  *
  * 失败处理与 postTopic 相同（.then/.catch 而非 try/catch 的原因见其注释）；
  * append 同样非幂等，传输层失败后的重试可能重复发帖，同样标记 ambiguous。
@@ -99,7 +100,9 @@ const appendTopic = (params: AppendParams): JQuery.Promise<SendResult> =>
         action: "edit",
         formatversion: 2,
         title: params.page,
-        appendtext: `\n${params.wikitext}\n`,
+        section: "new",
+        sectiontitle: "",
+        text: params.wikitext,
         ...params.allowCreate === true ? {} : { nocreate: true },
         ...commonEditParams(params.applyTag),
     })

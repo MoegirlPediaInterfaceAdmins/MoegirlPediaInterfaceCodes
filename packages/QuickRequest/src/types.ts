@@ -182,8 +182,8 @@ interface RequestTypeDefinition {
     sectionTitle?: (ctx: QuickRequestContext) => string;
     /**
      * 发帖方式：addtopic（缺省，DT 新话题，带 sectiontitle）或
-     * append（action=edit 追加正文——正文以 `== 标题 ==` 开头，标题由模板生成，
-     * 加 topic 标题会造成重复；userGroup 等申请类模板属此类）。
+     * append（action=edit + section=new + 空 sectiontitle——正文以 `== 标题 ==` 开头，
+     * 标题由模板生成，加 topic 标题会造成重复；userGroup 等申请类模板属此类）。
      */
     postMode?: "addtopic" | "append";
     /**

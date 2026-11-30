@@ -57,10 +57,14 @@ describe("send.ts 的编辑标签与参数组装", () => {
         expect(postWithToken).toHaveBeenNthCalledWith(1, "csrf", expect.objectContaining({
             action: "edit",
             title: "萌娘百科_talk:讨论版/权限变更",
-            appendtext: "\nbody\n",
+            section: "new",
+            sectiontitle: "",
+            text: "body",
             nocreate: true,
             tags: CHANGE_TAG,
         }));
+        const firstCallParams = postWithToken.mock.calls[0][1] as Record<string, unknown>;
+        expect(Object.hasOwn(firstCallParams, "appendtext")).toBe(false);
 
         await appendTopic({
             page: "User_talk:Someone",
@@ -73,10 +77,13 @@ describe("send.ts 的编辑标签与参数组装", () => {
         expect(secondCallParams).toMatchObject({
             action: "edit",
             title: "User_talk:Someone",
-            appendtext: "\nappeal body\n",
+            section: "new",
+            sectiontitle: "",
+            text: "appeal body",
             assertuser: "Someone",
             watchlist: "nochange",
         });
+        expect(Object.hasOwn(secondCallParams, "appendtext")).toBe(false);
         expect(Object.hasOwn(secondCallParams, "nocreate")).toBe(false);
         expect(Object.hasOwn(secondCallParams, "tags")).toBe(false);
     });
