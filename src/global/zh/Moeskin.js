@@ -5,7 +5,7 @@
  * 著作权协定：知识共享 署名-非商业性使用-相同方式共享 4.0
  */
 (async () => {
-    const IS_MOEPAD_APP = location.hostname === "mobile.moegirl.org.cn";
+    const isMoepadApp = () => /Moepad/i.test(navigator.userAgent) || typeof Reflect.get(window, "callFlutterUserFeedback") === "function";
     // 侧栏“自定义工具”标题在 site-lib 加载完成后换成对应变体，避免加载完成前调用时出错
     let customSidenavBlockTitle = "自定义工具";
 
@@ -312,7 +312,7 @@
     fixImage();
     /* PageTools */
     applyPageTools();
-    !IS_MOEPAD_APP && externalLinkConfirm(); // App 有自己的链接处理逻辑
+    !isMoepadApp() && externalLinkConfirm(); // App 有自己的链接处理逻辑
     setupHeimuClickListener();
     /* noteTAIcon */
     if ($(".noteTA").length > 0) {

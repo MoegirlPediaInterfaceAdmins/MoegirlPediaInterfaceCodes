@@ -6,7 +6,16 @@ $(() => {
         if (regex.test(mw.config.get("wgPageName"))) {
             window.onbeforeunload = undefined;
             $(window).off("beforeunload");
-            location.replace(`${mw.config.get("wgServer")}${mw.config.get("wgScriptPath")}/index.php?action=edit&title=${mw.config.get("wgPageName").replace(/ |_/g, "").replace(/^([^/]*)[/\\].*$/i, "$1").split(regex).map((n) => toUpperFirstCase(n)).join("")}`);
+            // 直接跳转也要遵循主站 Common.js 的域名选择规则。
+            const server = new URL(location.origin);
+            const appHost = "mobile.moegirl.org.cn";
+            const mzhHost = "mzh.moegirl.org.cn";
+            if (["zh.moegirl.org.cn", mzhHost, appHost].includes(server.hostname)) {
+                const isMoepadApp = /Moepad/i.test(navigator.userAgent) || typeof Reflect.get(window, "callFlutterUserFeedback") === "function";
+                const webHost = server.hostname === appHost ? mzhHost : server.hostname;
+                server.hostname = isMoepadApp ? appHost : webHost;
+            }
+            location.replace(`${server.origin}${mw.config.get("wgScriptPath")}/index.php?action=edit&title=${mw.config.get("wgPageName").replace(/ |_/g, "").replace(/^([^/]*)[/\\].*$/i, "$1").split(regex).map((n) => toUpperFirstCase(n)).join("")}`);
             return;
         }
         const flag = `wg${mw.config.get("wgTitle")}`.replace(/ /g, "");

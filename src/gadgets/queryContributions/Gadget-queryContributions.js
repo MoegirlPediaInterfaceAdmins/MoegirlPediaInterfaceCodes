@@ -62,7 +62,7 @@ $(() => (async () => {
             globalInfo.distinct.add(item.title);
         });
         let GHIAEditCount = 0;
-        if (["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(mw.config.get("wgServerName"))) {
+        if (["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname)) {
             const { query: { pages: [{ revisions: [{ content }] }] } } = await api.post({
                 action: "query",
                 assertuser: wgUserName,

@@ -4,8 +4,70 @@
  */
 "use strict";
 (async () => {
+    // 三个域名共用页面缓存，按访问端校正配置与缓存中的链接。
+    const fixSharedCacheServer = () => {
+        const appHost = "mobile.moegirl.org.cn";
+        const mzhHost = "mzh.moegirl.org.cn";
+        const sharedHosts = new Set(["zh.moegirl.org.cn", mzhHost, appHost]);
+        const { hostname, protocol } = location;
+        if (!sharedHosts.has(hostname)) {
+            return;
+        }
+
+        // 页面反馈小工具也使用这个原生桥接函数识别萌娘百科 App。
+        const isMoepadApp = /Moepad/i.test(navigator.userAgent) || typeof Reflect.get(window, "callFlutterUserFeedback") === "function";
+        // zh 和 mzh 是不同皮肤的桌面站，浏览器沿用当前桌面站的域名。
+        const webHost = hostname === appHost ? mzhHost : hostname;
+        const expectedHost = isMoepadApp ? appHost : webHost;
+        const server = mw.config.get("wgServer");
+        const expectedServer = server?.startsWith("//") ? `//${expectedHost}` : `${protocol}//${expectedHost}`;
+        if (server !== expectedServer || mw.config.get("wgServerName") !== expectedHost) {
+            mw.config.set({ wgServer: expectedServer, wgServerName: expectedHost });
+        }
+
+        const linkSelector = "a[href]";
+        /** @param {Element} link */
+        const fixLink = (link) => {
+            const href = link.getAttribute("href")?.trim();
+            if (!href || !/^(?:https?:)?\/\//i.test(href) || link.closest("pre, code, .no-fix-server")) {
+                return;
+            }
+
+            try {
+                const url = new URL(href, document.baseURI);
+                if (!sharedHosts.has(url.hostname) || url.hostname === expectedHost) {
+                    return;
+                }
+                url.hostname = expectedHost;
+                link.setAttribute("href", href.startsWith("//") ? url.href.slice(url.protocol.length) : url.href);
+            } catch {
+                // 无效的链接保留原值。
+            }
+        };
+
+        /** @param {JQuery | Element} $content */
+        const fixLinks = ($content) => {
+            $($content).find(linkSelector).addBack(linkSelector).each((_, link) => fixLink(link));
+        };
+        $(() => fixLinks(document.body));
+        mw.hook("wikipage.content").add(fixLinks);
+
+        /** @param {Event} event */
+        const fixEventLink = (event) => {
+            const link = event.target instanceof Element && event.target.closest(linkSelector);
+            if (link) {
+                fixLink(link);
+            }
+        };
+        // 弹窗等可能在正文钩子触发之后插入。在链接处理器读取 href 前补正。
+        for (const eventName of ["mousedown", "touchstart", "focusin", "click", "contextmenu"]) {
+            document.addEventListener(eventName, fixEventLink, { capture: true, passive: true });
+        }
+    };
+    fixSharedCacheServer();
+
     /* 函数定义体 */
-    const { wgUserGroups, wgServer, wgServerName, wgScriptPath, wgPageName, wgAction, skin, wgNamespaceNumber, wgMainPageTitle } = mw.config.get();
+    const { wgUserGroups, wgServer, wgScriptPath, wgPageName, wgAction, skin, wgNamespaceNumber, wgMainPageTitle } = mw.config.get();
     /* 以下为允许添加著作权声明的命名空间列表 */
     const copyRightsNameSpaces = [
         0, // （主）
@@ -85,7 +147,7 @@
         const link = url.searchParams.get("title");
         const domain = url.hostname;
         const crossDomain = $("<div/>");
-        const anchor = $("<a/>");
+        const anchor = $("<a/>").addClass("no-fix-server");
         crossDomain.text("＜");
         anchor.attr("href", `${url}`).text(`${link} ${wgULS(`【来自 ${domain} 的跨站重定向】`, `【來自 ${domain} 的跨站重新導向】`)}`);
         crossDomain.append(anchor);
@@ -99,7 +161,7 @@
         const link = url.searchParams.get("title");
         const domain = url.hostname;
         const crossDomain = $("<div/>");
-        const anchor = $("<a/>");
+        const anchor = $("<a/>").addClass("no-fix-server");
         crossDomain.html('<span class="moe-icon"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 512"><path d="M31.7 239l136-136c9.4-9.4 24.6-9.4 33.9 0l22.6 22.6c9.4 9.4 9.4 24.6 0 33.9L127.9 256l96.4 96.4c9.4 9.4 9.4 24.6 0 33.9L201.7 409c-9.4 9.4-24.6 9.4-33.9 0l-136-136c-9.5-9.4-9.5-24.6-.1-34z" fill="currentColor"></path></svg></span>');
         anchor.attr("href", `${url}`).text(`${link} ${wgULS(`【来自 ${domain} 的跨站重定向】`, `【來自 ${domain} 的跨站重新導向】`)}`);
         crossDomain.append(anchor);
@@ -388,13 +450,6 @@
     // 禁止移动被挂删的页面
     if (!allowedInGroup && $(".will2Be2Deleted")[0]) {
         $("#ca-move").remove();
-    }
-    // 修正navbar、T:User中编辑链接从zh/mzh跳转到其他
-    if (["mzh.moegirl.org.cn", "zh.moegirl.org.cn"].includes(wgServerName)) {
-        $('a.external.text[href$="&action=edit"], .plainlinks.userlink .external').each((_, ele) => {
-            const $ele = $(ele);
-            $ele.attr("href", $ele.attr("href").replace(/(?:mobile|mzh|zh)\.moegirl\.org\.cn/, wgServerName));
-        });
     }
     // 以下代码必须在全部内容加载完成后才能正常工作
     $(window).on("load", () => {
