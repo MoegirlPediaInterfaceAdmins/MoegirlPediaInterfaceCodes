@@ -282,6 +282,43 @@ describe("setPopupHTML", () => {
         setPopupHTML("cur", "popupData");
         expect(document.getElementById("popupData7")?.innerHTML).toBe("cur");
     });
+
+    it("连续多次写入只排一次 100ms 位置检查", () => {
+        mount(slot("popupData", 1));
+        mount(slot("popupPreview", 1));
+        const check = vi.fn();
+        registerPositionChecker(check);
+        setPopupHTML("a", "popupData", 1);
+        setPopupHTML("b", "popupPreview", 1);
+        vi.advanceTimersByTime(99);
+        expect(check).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(check).toHaveBeenCalledTimes(1);
+    });
+
+    it("检查排定后、触发前注销回调：到点不调用，且之后可重新排期", () => {
+        mount(slot("popupData", 1));
+        const check = vi.fn();
+        registerPositionChecker(check);
+        setPopupHTML("a", "popupData", 1);
+        registerPositionChecker(null);
+        vi.advanceTimersByTime(100);
+        expect(check).not.toHaveBeenCalled();
+        registerPositionChecker(check);
+        setPopupHTML("b", "popupData", 1);
+        vi.advanceTimersByTime(99);
+        expect(check).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(check).toHaveBeenCalledTimes(1);
+    });
+
+    it("重试达到上限后放弃，不再排下一轮", () => {
+        expect(setPopupHTML("never", "popupData", 99)).toBeNull();
+        // 10 次 600ms 重试后放弃，定时器全部耗尽
+        vi.advanceTimersByTime(6000);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(document.getElementById("popupData99")).toBeNull();
+    });
 });
 
 describe("setPopupTrailer", () => {

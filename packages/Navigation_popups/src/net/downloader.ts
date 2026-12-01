@@ -106,7 +106,9 @@ const newDownload = (
     d.setTarget();
     const f = function (this: XMLHttpRequest): void {
         if (d.getReadyState() === 4) {
-            Reflect.deleteProperty(downloadsInProgress, String((this as unknown as { id?: number }).id));
+            // 登记表写入键是 String(d.id)（start()），删除也必须按同一键：
+            // this 是 XHR，没有 id 属性，按 this.id 删的是 "undefined"
+            Reflect.deleteProperty(downloadsInProgress, String(d.id));
             try {
                 if (d.getStatus() === 200) {
                     d.data = d.getData();

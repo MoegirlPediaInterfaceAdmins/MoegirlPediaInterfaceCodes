@@ -27,6 +27,10 @@ const findInPageCache = (url: string): number => {
     return -1;
 };
 
+// legacy 的 pg.cache.pages 无上限，会话越长内存越高。超过上限按插入顺序淘汰
+// 最旧条目（性能修复，见 semantic-notes）；仍保持数组形态与线性查找的对外面
+const MAX_CACHED_PAGES = 100;
+
 const addPageToCache = (download: Downloader): void => {
     log(`addPageToCache ${download.url}`);
     pages.push({
@@ -34,6 +38,9 @@ const addPageToCache = (download: Downloader): void => {
         data: download.data,
         lastModified: download.lastModified,
     });
+    if (pages.length > MAX_CACHED_PAGES) {
+        pages.splice(0, pages.length - MAX_CACHED_PAGES);
+    }
 };
 
 const getPage = (url: string, onComplete: (d: Downloader) => void | Promise<void>, owner: GetPageOwner): Downloader => {

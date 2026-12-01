@@ -26,6 +26,7 @@ export class Mousetracker {
 
     addHook(f: MousetrackFn) {
         this.hooks.push(f);
+        this.startTimer();
     }
 
     runHooks() {
@@ -55,6 +56,9 @@ export class Mousetracker {
             }
         }
         this.hooks = newHooks;
+        if (!this.hooks.length) {
+            this.stopTimer();
+        }
     }
 
     track(_e?: MouseEvent) {
@@ -114,11 +118,7 @@ export class Mousetracker {
         document.onmousemove = (e) => {
             this.track(e);
         };
-        if (this.loopDelay) {
-            this.timer = setInterval(() => {
-                this.runHooks();
-            }, this.loopDelay);
-        }
+        this.startTimer();
     }
 
     disable() {
@@ -132,9 +132,25 @@ export class Mousetracker {
             // 已设置的 handler——上游“半心半意”的保存/恢复即指此；照搬
             Reflect.deleteProperty(document, "onmousemove");
         }
-        if (this.timer) {
-            clearInterval(this.timer);
-        }
+        this.stopTimer();
         this.active = false;
+    }
+
+    // 400ms 兜底轮询只在存在 hooks 时运行：无 hooks 时每拍都无事可做，
+    // 常驻只会白唤醒主线程（性能修复，见 semantic-notes）
+    startTimer() {
+        if (!this.active || !this.loopDelay || this.timer !== null || !this.hooks.length) {
+            return;
+        }
+        this.timer = setInterval(() => {
+            this.runHooks();
+        }, this.loopDelay);
+    }
+
+    stopTimer() {
+        if (this.timer !== null) {
+            clearInterval(this.timer);
+            this.timer = null;
+        }
     }
 }

@@ -619,14 +619,22 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         const banished = new f.popup.Navpopup();
         banished.visible = false;
         const keep = document.createElement("a");
+        keep.href = "https://example/Keep";
         keep.navpopup = banished as EventsNs.BoundNavpopup;
         keep.simpleNoMore = true;
+        const otherKeep = document.createElement("a");
+        otherKeep.href = "https://example/Other";
+        const otherPopup = new f.popup.Navpopup();
+        otherKeep.navpopup = otherPopup as EventsNs.BoundNavpopup;
         const plain = document.createElement("a");
         plain.simpleNoMore = true;
         const nullPopup = document.createElement("a");
         nullPopup.navpopup = null;
         nullPopup.simpleNoMore = true;
-        f.events.eventsState.current.links = [keep, plain, nullPopup];
+        f.events.eventsState.current.links = [keep, otherKeep, plain, nullPopup];
+        f.events.eventsState.current.linksHash[keep.href] = keep.navpopup;
+        const newerPopup = new f.popup.Navpopup() as EventsNs.BoundNavpopup;
+        f.events.eventsState.current.linksHash[otherKeep.href] = newerPopup;
         f.cache.pages.push({ url: "https://example/x", data: "d", lastModified: null });
         // 选项缓存先落一个键，purge 后应清空
         f.options.getValueOf("simplePopups");
@@ -636,8 +644,11 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         expect(f.downloader.downloadsInProgress["4"]).toBe(d);
         f.links.purgePopups();
         expect(banished.noshow).toBe(true);
+        expect(document.body.contains(banished.mainDiv)).toBe(false);
         expect(keep.navpopup).toBeNull();
         expect(keep.simpleNoMore).toBe(false);
+        expect(f.events.eventsState.current.linksHash[keep.href]).toBeUndefined();
+        expect(f.events.eventsState.current.linksHash[otherKeep.href]).toBe(newerPopup);
         // 无 navpopup（undefined / null）的链接直接跳过，simpleNoMore 不动
         expect(plain.simpleNoMore).toBe(true);
         expect(nullPopup.simpleNoMore).toBe(true);

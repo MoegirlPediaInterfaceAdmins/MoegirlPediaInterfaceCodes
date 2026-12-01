@@ -37,9 +37,9 @@ describe("Downloader", () => {
         expect(sent[0]?.headers["Api-User-Agent"]).toBe("Navigation popups/1.0 (zh.moegirl.org.cn)");
         expect(d.data).toBe(OK_BODY);
         expect(d.lastModified).toEqual(new Date("Mon, 01 Sep 2026 00:00:00 GMT"));
-        // legacy 完成移除的键错位（onreadystatechange 的 this 是 XHR，其上无
-        // id，实际删的是 "undefined" 键）——完成的下载留在登记表，照搬勿修
-        expect(net.downloadsInProgress["7"]).toBe(d);
+        // 完成即按 String(d.id) 从登记表移除（修复前按 XHR 的 this.id 删的是
+        // "undefined" 键，完成的下载会连同响应体一直留在表里）
+        expect(Object.keys(net.downloadsInProgress)).toHaveLength(0);
     });
 
     it("200 无 Last-Modified 头：lastModified 为 null", async () => {

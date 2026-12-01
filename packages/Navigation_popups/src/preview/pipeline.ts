@@ -125,9 +125,8 @@ const insertPreviewNow = (download: Downloader): void => {
     }
     makeFixDabs(wikiText, navpop);
     if (getValueOf("popupSummaryData")) {
-        // getPageInfo 调用两次、首次返回值丢弃是 legacy 原样（副作用层面两次
-        // 结果一致）——照搬勿修
-        getPageInfo(wikiText, download);
+        // 单次计算：legacy 在此调用两次（第一次返回值丢弃），两次结果一致，
+        // 但八个默认过滤器要对全文各扫一遍（性能修复，见 semantic-notes）
         setPopupTrailer(getPageInfo(wikiText, download), navpop.idNumber);
     }
     let imagePage: string | null;

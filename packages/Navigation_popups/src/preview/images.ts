@@ -12,7 +12,7 @@
 // wiki.re.image 是 "img" 全局正则（legacy init.ts 同款）：exec 推进
 // lastIndex，getValidImageFromWikiText 的 while 循环据此逐个命中推进，
 // 结束后显式归零 lastIndex（legacy 原样，见函数内注释）。
-import { pendingNavpopTask } from "./pipeline.ts";
+import { completedNavpopTask, pendingNavpopTask } from "./pipeline.ts";
 import { getPageWithCaching } from "../net/cache.ts";
 import type { Downloader } from "../net/downloader.ts";
 import { eventsState } from "../core/events.ts";
@@ -58,6 +58,9 @@ export const loadImage = (image: Title, navpop: Navpopup): false | undefined => 
     pendingNavpopTask(navpop);
     const callback = (d: Downloader): void => {
         popupsInsertImage(navpop.idNumber, navpop, d);
+        // 查询结束即配平 pending（legacy 漏了这一步，pending 长期非 0，
+        // 导致每次重新悬停同一链接都整块重渲染；见 semantic-notes）
+        completedNavpopTask(navpop);
     };
     const go = (): boolean => {
         getPageWithCaching(url, callback, navpop);

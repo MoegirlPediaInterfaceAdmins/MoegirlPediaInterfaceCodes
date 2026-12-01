@@ -87,6 +87,40 @@ export const registerAbortAll = (fn: (() => void) | null): void => {
     abortAllFn = fn;
 };
 
+// 600ms 位置检查的停止入口。legacy 只在下次悬停或 killPopup 时停表，弹窗隐藏后
+// 仍每 600ms 读一次布局；改为在“当前弹窗隐藏”时停（见 newNavpopup 的 hide 钩子）
+export const stopPositionChecker = (): void => {
+    if (eventsState.checkPopupPositionTimer) {
+        clearInterval(eventsState.checkPopupPositionTimer);
+        eventsState.checkPopupPositionTimer = null;
+    }
+};
+
+// 悬停过的链接各留一个 div.navpopup 与一份预览 HTML，legacy 从不回收，
+// 会话越长内存越高。上限内按创建顺序淘汰最旧的不可见弹窗（性能修复，见 semantic-notes）
+const MAX_LIVE_POPUPS = 100;
+
+const evictOldestPopup = (): void => {
+    const links = eventsState.current.links;
+    for (let i = 0; i < links.length; ++i) {
+        const anchor = links[i];
+        const navpop = anchor.navpopup;
+        if (navpop?.isVisible()) {
+            continue;
+        }
+        links.splice(i, 1);
+        if (navpop) {
+            if (eventsState.current.linksHash[anchor.href] === navpop) {
+                Reflect.deleteProperty(eventsState.current.linksHash, anchor.href);
+            }
+            navpop.destroy();
+        }
+        anchor.navpopup = null;
+        anchor.simpleNoMore = false;
+        return;
+    }
+};
+
 export const setupTooltips = (root?: Element | Document | null, remove = false, force = false, popData: AnchorPopData | null = null): void => {
     let container = root;
     // eslint-disable-next-line @typescript-eslint/no-base-to-string -- 调试日志照搬 legacy 的 String(container) 形态
@@ -273,6 +307,12 @@ export const mouseOverWikiLink2 = (a: HTMLAnchorElement, evt?: MouseEvent): void
     const article = Title.fromAnchor(a);
     eventsState.current.article = article;
     if (!a.navpopup) {
+        // purgePopups / togglePreviews 会清掉 a.navpopup 但保留 links 登记项；
+        // 重建前先摘除旧占位，避免同一锚点重复入队导致后续按“最旧顺序”误淘汰新弹窗
+        const existingIndex = eventsState.current.links.indexOf(a);
+        if (existingIndex !== -1) {
+            eventsState.current.links.splice(existingIndex, 1);
+        }
         a.navpopup = newNavpopup(a, article);
         eventsState.current.linksHash[a.href] = a.navpopup;
         eventsState.current.links.push(a);
@@ -347,6 +387,9 @@ const registerHooks = (np: Navpopup): void => {
 };
 
 const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup => {
+    if (eventsState.current.links.length >= MAX_LIVE_POPUPS) {
+        evictOldestPopup();
+    }
     // 构造后立即补齐 idNumber/parentAnchor/delay，满足 BoundNavpopup 不变式
     const navpopup = new Navpopup() as BoundNavpopup;
     navpopup.fuzz = 5;
@@ -358,6 +401,13 @@ const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup => {
     navpopup.parentPopup = a.popData?.owner;
     navpopup.article = article;
     registerHooks(navpopup);
+    // 当前弹窗隐藏时停掉 600ms 位置轮询；其他弹窗（如仍可见的父弹窗）隐藏
+    // 不影响该定时器，避免误停别人的监控
+    navpopup.addHook(() => {
+        if (eventsState.current.link?.navpopup === navpopup) {
+            stopPositionChecker();
+        }
+    }, "hide", "before");
     return navpopup;
 };
 
@@ -374,10 +424,7 @@ export function killPopup(this: GlobalEventHandlers): boolean {
     if (abortAllFn) {
         abortAllFn();
     }
-    if (eventsState.checkPopupPositionTimer) {
-        clearInterval(eventsState.checkPopupPositionTimer);
-        eventsState.checkPopupPositionTimer = null;
-    }
+    stopPositionChecker();
     return true;
 }
 
@@ -462,6 +509,8 @@ export const runStopPopupTimer = (navpop: Navpopup): void => {
         navpop.stopPopupTimer = setInterval(posCheckerHook(navpop), 500);
         navpop.addHook(() => {
             clearInterval(navpop.stopPopupTimer);
+            navpop.stopPopupTimer = undefined;
+            return true;
         }, "hide", "before");
     }
 };

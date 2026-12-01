@@ -98,4 +98,23 @@ describe("getPageWithCaching", () => {
         const d = cb.mock.calls[0]?.[0] as { data?: string };
         expect(d.data).toBe("A2");
     });
+
+    it("超过上限按插入顺序淘汰最旧条目", async () => {
+        const cache = await fresh();
+        installMw();
+        installXhr(() => ({ status: 200, responseText: "body" }));
+        const owner = makeOwner(15);
+        // 顺序发起 101 个不同 URL（每个都等回调完成，保证插入顺序确定）
+        for (let i = 0; i < 101; ++i) {
+            await new Promise<void>((resolve) => {
+                cache.getPageWithCaching(`https://example/p${String(i)}`, () => {
+                    resolve();
+                }, owner);
+            });
+        }
+        expect(cache.pages).toHaveLength(100);
+        // 最旧的 p0 被淘汰，最新的 p100 保留
+        expect(cache.pages[0]?.url).toBe("https://example/p1");
+        expect(cache.pages.at(-1)?.url).toBe("https://example/p100");
+    });
 });

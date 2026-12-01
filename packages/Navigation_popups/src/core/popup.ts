@@ -45,8 +45,9 @@ export class Navpopup {
     // 静止检测的上一稳定点；引导值 -1e4 保证首轮必判为“未静止”
     stable_x = 0;
     stable_y = 0;
-    // ReturnType 形式兼容 DOM（number）与 Node（Timeout）两套定时器类型环境
-    showSoonStableTimer?: ReturnType<typeof setInterval>;
+    // ReturnType 形式兼容 DOM（number）与 Node（Timeout）两套定时器类型环境；
+    // exactOptionalPropertyTypes 下显式 undefined 需在类型里声明
+    showSoonStableTimer?: ReturnType<typeof setInterval> | undefined;
     className?: string;
     // 以下字段由 events/actions 等外域装配（legacy 同款分工）：
     // pending=下载记账、idNumber=跨弹窗编号（把手 id/预览槽位用）、
@@ -72,7 +73,7 @@ export class Navpopup {
     parentAnchor?: HTMLAnchorElement | null;
     mouseLeavingTime?: number | null;
     // ReturnType 形式兼容 DOM（number）与 Node（Timeout）两套定时器类型环境
-    stopPopupTimer?: ReturnType<typeof setInterval>;
+    stopPopupTimer?: ReturnType<typeof setInterval> | undefined;
     // redirect-following state driven by preview pipeline（legacy 注释同义）：
     // redir=已跟随重定向次数、redirTarget=跟随后的目标——由 pipeline 域的
     // loadPreviewFromRedir 驱动
@@ -151,6 +152,11 @@ export class Navpopup {
         if (this.visible) {
             return;
         }
+        // 重复调用时先停旧轮询：句柄被覆盖后旧 interval 再也无法清理，会按
+        // delay/2 持续跑 reposition/show 并反复读布局（性能修复，见 semantic-notes）
+        if (typeof this.showSoonStableTimer !== "undefined") {
+            clearInterval(this.showSoonStableTimer);
+        }
         this.noshow = false;
         this.stable_x = -1e4;
         this.stable_y = -1e4;
@@ -165,6 +171,7 @@ export class Navpopup {
             if (dx * dx <= 0 && dy * dy <= 0) {
                 log("mouse is stable");
                 clearInterval(this.showSoonStableTimer);
+                this.showSoonStableTimer = undefined;
                 this.reposition(new_x + 2, new_y + 2);
                 this.show();
                 this.limitHorizontalPosition();
@@ -178,11 +185,28 @@ export class Navpopup {
     banish() {
         log("banish called");
         this.noshow = true;
-        if (this.showSoonStableTimer) {
+        if (typeof this.showSoonStableTimer !== "undefined") {
             log("clearing showSoonStableTimer");
             clearInterval(this.showSoonStableTimer);
+            this.showSoonStableTimer = undefined;
         }
         this.hide();
+    }
+
+    // 彻底回收：隐藏、停表、摘除主 div，供事件域的实例上限淘汰调用。
+    // tracker hooks 不在此逐个摘除——隐藏后 posCheckerHook 下一次运行会返回
+    // true 自行注销（mousetracker 的移除协议）。
+    destroy() {
+        this.banish();
+        if (typeof this.stopPopupTimer !== "undefined") {
+            clearInterval(this.stopPopupTimer);
+            this.stopPopupTimer = undefined;
+        }
+        this.mainDiv.remove();
+        this.hooks = { create: [], unhide: [], hide: [] };
+        this.hookIds = {};
+        this.downloads.clear();
+        this.parentAnchor = null;
     }
 
     runHooks(key: string, when?: string) {

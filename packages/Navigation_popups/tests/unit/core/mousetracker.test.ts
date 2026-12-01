@@ -183,7 +183,7 @@ describe("Mousetracker", () => {
     });
 
     describe("enable / disable", () => {
-        it("enable 接管 document.onmousemove 并启动 400ms 轮询", () => {
+        it("enable 接管 document.onmousemove；addHook 后启动 400ms 轮询", () => {
             const prior = () => "prior";
             document.onmousemove = prior;
             tracker.enable();
@@ -248,6 +248,42 @@ describe("Mousetracker", () => {
                 tracker.disable();
             }).not.toThrow();
             expect(tracker.active).toBe(false);
+        });
+
+        it("无 hooks 时 enable 不启动轮询；addHook 启动、hooks 清空后停止", () => {
+            tracker.enable();
+            expect(tracker.timer).toBeNull();
+            const hook = vi.fn(() => true);
+            tracker.addHook(hook);
+            expect(tracker.timer).not.toBeNull();
+            tracker.x = 1;
+            tracker.y = 2;
+            tracker.runHooks();
+            expect(hook).toHaveBeenCalledTimes(1);
+            // hook 返回 true 请求注销 → hooks 清空 → 轮询停止
+            expect(tracker.hooks).toHaveLength(0);
+            expect(tracker.timer).toBeNull();
+        });
+
+        it("重复 addHook 不重复启动轮询", () => {
+            tracker.enable();
+            tracker.addHook(vi.fn(() => false));
+            tracker.addHook(vi.fn(() => false));
+            expect(vi.getTimerCount()).toBe(1);
+        });
+
+        it("未激活时 addHook 不启动轮询", () => {
+            tracker.addHook(vi.fn(() => false));
+            expect(tracker.timer).toBeNull();
+        });
+
+        it("loopDelay 为 0 时 hooks 清空不报错（无定时器可停）", () => {
+            tracker.loopDelay = 0;
+            tracker.enable();
+            tracker.addHook(vi.fn(() => true));
+            tracker.runHooks();
+            expect(tracker.hooks).toHaveLength(0);
+            expect(tracker.timer).toBeNull();
         });
     });
 });

@@ -215,6 +215,31 @@
 - **用户可见性**：可见（修复的是部署链引入的空格丢失；jsdom 与未压缩环境的源码行为前后不变）。
 - **论据**：这不是 legacy 继承的源码缺陷——源码与 wiki 页产物一直正确，损坏发生在萌百 RL 服务端压缩的再加工（该压缩器还会改写模板字面量内容，如 `<hr />`→`<hr/>`；同文件其余空格字面量在本次实测产物中幸存，损坏点随产物字节布局漂移）。因此防御必须落在「不产生可损坏的字面量」上：`String.fromCharCode` 对任意压缩器缺陷免疫。首版只改了标题链路，评审指出 `urlString` 的 `split(" ")` 同在 URL 拼装路径（重定向 href 与跟随查询的 `titles=` 会变成逐字插下划线的畸形标题），据此把全包空格字面量一次清空——损坏点随产物字节布局漂移，逐点修补没有意义。门禁落在 `scripts/terser-check.js` 的 Gate 3：对 tsc es2020 + 部署链 terser 之后的产物同时断言「无仅含空白的字符串字面量」与「`String.fromCharCode(32)` 仍在」，`unsafe: true` 折叠或有人改回字面量都会让 CI 直接失败。上游同步时不要以「legacy 用字面量」为由改回 `" "`。测试覆盖见 `tests/unit/boot.test.ts`（setMisc 装配后 `safeDecodeURI` 对 `_`/`%2C`/`%24`/`%26` 映射效果的回归）与 `tests/unit/title/title.test.ts`（fromWikiText 中日英混排下划线转空格）。
 
+### A18. 性能修复批次：定时器、缓存与弹窗实例的有界化（**性能修复**，2026-12-01）
+
+- **legacy 行为**：多处资源只增不减。
+  ① `showSoonIfStable` 每次调用新建 interval 并覆盖句柄，旧 interval 再也无法清理（弹窗显示前，链接触发的多次 mouseover 都会调到这里）。
+  ② 600ms 位置检查只在下次悬停与 `killPopup` 停止，`mouseOut`/`banish` 之后仍每 600ms 读 `offsetWidth`/`offsetHeight`。
+  ③ 每个槽写入各排一个 100ms 位置检查，默认结构一次悬停排七八次同样的测量。
+  ④ `setPopupHTML` 找不到目标槽时每 600ms 无限重试（lite 等缺槽结构下每次预览留下几条永不结束的轮询链）。
+  ⑤ 400ms 鼠标追踪轮询在 `boot` 后常驻，无 hooks 时空跑。
+  ⑥ 悬停过的链接各留一个 `div.navpopup` 与已渲染的预览 HTML，全包没有摘除路径。
+  ⑦ 图片查询只 `pendingNavpopTask` 不配平，pending 长期非 0，每次重新悬停同一链接整块重渲染。
+  ⑧ `downloadsInProgress` 完成时按 XHR 的 `this.id` 删键（XHR 无 id，实际删 `"undefined"`），完成的请求连同响应体常驻；页面缓存数组无上限。
+  ⑨ `setupPopups` 只判断 `completed`，页面加载时会被 ready 扫描、`wikipage.content` 与 window load 并发重复执行；`getPageInfo` 在同段算两次。
+- **重写版行为**：对应改为有界或按需。
+  ① `src/core/popup.ts` 赋值前 `clearInterval` 旧定时器，静止分支与 `banish` 清后置 `undefined`；新增 `destroy()`（停表、摘 div、清 hooks 与下载集合）。
+  ② `src/core/events.ts` 新增 `stopPositionChecker`，经弹窗 `hide` 前置钩子调用，且仅当隐藏的是当前悬停弹窗时停表（不误停仍可见父弹窗的监控）。
+  ③ `src/core/htmlout.ts` 位置检查合并为单个 100ms 定时器，期间后续写入不再追加。
+  ④ 同上文件重试上限 10 次（约 6 秒），超限写一行 log 后放弃。
+  ⑤ `src/core/mousetracker.ts` 轮询改为有 hooks 才启动、hooks 清空即停。
+  ⑥ `src/core/events.ts` 弹窗实例上限 100：建新弹窗前淘汰最旧的不可见弹窗（`destroy()` 并摘除 `linksHash` 条目），可见弹窗跳过；重悬停已登记但 `navpopup` 被置空的锚点时先移除旧占位再入队；`src/navlinks/links.ts` 的 `processAllPopups` 置空时同步 `destroy()` 并清理对应 `linksHash` 条目。
+  ⑦ `src/preview/images.ts` 查询回调结束时 `completedNavpopTask`。
+  ⑧ `src/net/downloader.ts` 按 `String(d.id)` 删除登记项；`src/net/cache.ts` 上限 100 条，超限按插入顺序淘汰。
+  ⑨ `src/boot.ts` 共享进行中的初始化 Promise，各调用方回调都在同一轮结束后触发；`src/preview/pipeline.ts` 的 `getPageInfo` 只算一次。
+- **用户可见性**：界面行为不变。可察觉处只有性能表现：长时间浏览不再持续升温与掉帧、连续悬停不再重复整块重渲染。超过 100 个悬停链接后重新悬停旧链接会重建弹窗（视觉结果相同）；缓存超过 100 条后旧条目重新请求；缺槽结构的重试 6 秒后放弃（此前静默无限重试，槽内容不会因此出现差异）。
+- **论据**：以上各项都是无界增长点，与 legacy 的行为基准（弹窗时机、内容、DOM0 绑定、菜单与快捷键）无关；有界化只影响资源生命周期。修改前各项均单测覆盖并保持 100% 覆盖率门禁；`tests/unit/core/popup.test.ts`、`tests/unit/core/events.test.ts`、`tests/unit/core/htmlout.test.ts`、`tests/unit/core/mousetracker.test.ts`、`tests/unit/net/downloader.test.ts`、`tests/unit/net/cache.test.ts`、`tests/unit/boot.test.ts`、`tests/unit/preview/images.test.ts`、`tests/unit/navlinks/links2.test.ts` 与 `tests/integration/article-preview.test.ts` 已同步更新。
+
 ## B. 明知故留的 legacy 死分支（`istanbul ignore` 清单）
 
 重写版在以下位置**保留** legacy 结构性不可达的防御分支，逐条配 `// istanbul ignore …`

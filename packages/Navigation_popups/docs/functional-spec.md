@@ -22,7 +22,7 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 - 入口时序：ready 后 `readyState === "complete"` 直接启动，否则等 window load；启动 = 装配层接线（`abortAll`/`setupPopups`/`modifyWatchlist`）+ 遗留 localStorage 清理 + `window.popupNoTranslation` 挂载 + autoEdit（编辑页自动操作）+ setupPopups（初始化）。
 - 双载入守卫：`window.pg` 已存在且非元素节点 ⇒ 静默退出；守卫通过后**加载期立即**装配 `window.pg`（不能推迟到 ready：ready 前的窗口期内第二份实例会通过守卫——legacy 的守卫在 ready 回调内，重写版提前到加载期，语义等价且窗口更小）。
 - 动态内容重扫（兼容约定第 6 条）：注册 `mw.hook("wikipage.content")` 与 `mw.hook("ext.echo.overlay.beforeShowingOverlay")`（每段内容重置标记后重新绑定，首个 `#mw-content-text` 跳过一次；echo 面板内 `.mw-echo-state` 重扫），并在启动时对现有 `.mw-parser-output` 各跑一遍；语义见 legacy `entry.ts:47-87`（单文件版 `6496-6528`）。重写版已落地（`src/entry.ts` ready 回调，与 boot 调度并列；详见 `docs/semantic-notes.md` A1）。
-- setupPopups（一次性，可带回调）：查 `specialpagealiases`〔萌百：`uselang=content&maxage=3600`〕→ 设置 siteinfo/标题基址/选项/用户信息（`popupReview` 开时查 `list=users&usprop=rights` 得 canReview）/命名空间/interwiki/正则/重定向表/杂项 → setupTooltips → 启用全局鼠标追踪。重写版时序（`src/boot.ts`）：`fetchSpecialPageNames` → `setSiteInfo` → `setTitleBase` → `setOptions` → `void setUserInfo()`（不 await，后台查权限）→ `setNamespaces` → `setInterwiki` → `setRegexps` → `setRedirs` → `setMisc`（状态重置）→ `setupLivePreview(站点配置)` → `setupTooltips()` → `Navpopup.tracker.enable()` → 标记完成。
+- setupPopups（一次性，可带回调；并发调用共享同一轮初始化）：查 `specialpagealiases`〔萌百：`uselang=content&maxage=3600`〕→ 设置 siteinfo/标题基址/选项/用户信息（`popupReview` 开时查 `list=users&usprop=rights` 得 canReview）/命名空间/interwiki/正则/重定向表/杂项 → setupTooltips → 启用全局鼠标追踪。重写版时序（`src/boot.ts`）：`fetchSpecialPageNames` → `setSiteInfo` → `setTitleBase` → `setOptions` → `void setUserInfo()`（不 await，后台查权限）→ `setNamespaces` → `setInterwiki` → `setRegexps` → `setRedirs` → `setMisc`（状态重置）→ `setupLivePreview(站点配置)` → `setupTooltips()` → `Navpopup.tracker.enable()` → 标记完成。
 - 绑定：分批（每批 250 个 `<A>`、间隔 100ms）绑 mouseover/mouseout/mousedown；容器选择器链〔萌百：`.skin-vector-2022 .vector-body` → `#mw_content` → `#content` → `#article` → moeskin `<article>`〕；`popupTocLinks=false`〔默认〕时移除 `#toc` 内链接。
 - 链接过滤（isPopupLink）：`.nopopups` 容器 / `nopopup` 属性 / 本页 `#` 锚 / 非本站链接 / Special 页与 `section=N` 等正则排除；但 email/contribs/whatlinkshere/Special:Diff 四类 Special 链接且无 `&limit=` 时放行；vector 菜单标题链排除。
 
@@ -30,7 +30,7 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 
 - `popupModifier` 开启时响应修饰键（enable=按下才弹 / disable=按下不弹）。
 - `removeTitles=true`〔默认〕时暂存并清空锚点原生 title；同链接弹窗已可见则跳过。
-- 静止检测：悬停后 `popupDelay`〔默认 0.5s〕内鼠标静止（间隔 delay/2 轮询）才显示；显示后每 600ms 检查重定位。
+- 静止检测：悬停后 `popupDelay`〔默认 0.5s〕内鼠标静止（间隔 delay/2 轮询）才显示；显示后每 600ms 检查重定位，弹窗隐藏即停表。
 - simplePopups 模式：先渲染简版骨架，`popupPreviewButton` 时附「show preview」按钮转完整预览。
 - 隐藏：mouseout 后鼠标仍在弹窗内（fuzz=5 容差）或菜单展开中则保留；`popupHideDelay`〔默认 0.5s〕延迟隐藏；killPopup（mousedown）中止该弹窗全部下载。
 - 拖拽：`popupDraggable=true`〔默认〕，150ms 后可拖；无 handle 时需按住 Shift（`shiftKey` 读取保留 try/catch，上游老浏览器路径）；`popupDragHandle` 指定把手。
@@ -40,7 +40,7 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 
 - 每弹窗一个 `div.navpopup`（absolute、minWidth 350、id=`navpopup_maindiv<uid>`、点击置顶）；hooks：create/unhide/hide × before/after（uid 去重、返回 true 注销）——懒加载〔默认开〕、maxWidth〔默认 350〕、快捷键挂载都靠 hooks。
 - 定位：右溢出时移出屏幕测量宽度再贴右缘（tooWide 一次性豁免）。
-- 结构 7 种：original/nostalgia/fancy/fancy2/menus/shortmenus〔默认〕/lite；布局槽顺序见 popupLayout（menus 系列把 TopLinks 提到 Title 前）；`setPopupHTML` 目标不存在时 600ms 轮询重试；`popupActiveNavlinks` 时 TopLinks 槽内递归绑定子弹窗〔`popupSubpopups=true` 默认〕。
+- 结构 7 种：original/nostalgia/fancy/fancy2/menus/shortmenus〔默认〕/lite；布局槽顺序见 popupLayout（menus 系列把 TopLinks 提到 Title 前）；`setPopupHTML` 目标不存在时 600ms 轮询重试（至多 10 次）；`popupActiveNavlinks` 时 TopLinks 槽内递归绑定子弹窗〔`popupSubpopups=true` 默认〕。
 - 槽位与 id 约定：`.navpopup` 容器 + `popup<槽名><idNumber>` 形式的槽 div（`popupTitle`/`popupTopLinks`/`popupData`/`popupPreview`/`popupPreviewMore`/`popupRedir*`/`popupMiscTools`/`popupPostPreview`/`popupFixDab`/`popupError` 等）；`popupSecondPreview` 复用 `popupPreview` 样式类（id 仍按槽名生成）；`popupImage` 槽骨架为 `<a id="popupImageLink<N>"><img id="popupImg<N>">`。结构表在 `src/core/structures.ts`，槽填充器由 `src/navlinks/navlinks.ts` 与 `src/preview/images.ts` 在模块求值时注册（`registerSlotFiller`）。
 - 重定向态：`popupRedir*` 槽显示目标与「修复重定向」链接〔`popupFixRedirs` 默认关，开启时输出「修复重定向」+ 目标/目标与标签两条 autoedit 链接，关闭时输出「重定向 至 <目标链>」〕；`lite` 结构无重定向槽表，重定向状态下无槽可填。
 
@@ -125,9 +125,9 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 
 ## 13. 下载层与外部依赖
 
-- 自建 Downloader：裸 XHR 拼 `apiwikibase + "?format=json&formatversion=2&action=query&…"`，header `Api-User-Agent: Navigation popups/1.0 (wgServerName)`〔萌百〕，可 abort（弹窗隐藏/清缓存时中止其全部请求），内存缓存 getPageWithCaching（URL 级）+ `fakeDownload` 缓存命中直接填充。**更正**：文档早前写的「失败重试 2 次」源自 legacy 的重试递归代码，但该递归返回值被丢弃、从不重新发送请求——legacy 实际行为即「非 200 不回调、不重发」，重写版删除该死代码（见 `docs/semantic-notes.md` A3）。
+- 自建 Downloader：裸 XHR 拼 `apiwikibase + "?format=json&formatversion=2&action=query&…"`，header `Api-User-Agent: Navigation popups/1.0 (wgServerName)`〔萌百〕，可 abort（弹窗隐藏/清缓存时中止其全部请求），内存缓存 getPageWithCaching（URL 级，至多 100 条，超限按插入顺序淘汰）+ `fakeDownload` 缓存命中直接填充。**更正**：文档早前写的「失败重试 2 次」源自 legacy 的重试递归代码，但该递归返回值被丢弃、从不重新发送请求——legacy 实际行为即「非 200 不回调、不重发」，重写版删除该死代码（见 `docs/semantic-notes.md` A3）。
 - mw.Api 仅用于：specialpagealiases、users rights、compare、flagged、watch/review 提交、loadMessagesIfMissing。
-- mw.* 面（重写版实际引用，核对方法 `grep -rn "mw\.[a-zA-Z]*" src/`）：`mw.config.get`（键全集，共 12 个：wgArticlePath/wgContentLanguage/wgDBname/wgFormattedNamespaces/wgNamespaceIds/wgPageName/wgScript/wgScriptPath/wgServerName/wgUserGroups/wgUserLanguage/wgUserName）、`mw.util.getParamValue`/`mw.util.escapeRegExp`、`mw.user.options.get`/`mw.user.sessionId`、`mw.Api`（构造）、`mw.loader.load`、`mw.message`、`mw.notify`、`mw.Title.newFromText`（`src/navlinks/links.ts:613`）。`mw.hook`（动态内容重扫，见 §1）与 `mw.loader.using`（legacy 中即被注释，见 `diffpreview.ts`）当前未被引用。
+- mw.* 面（重写版实际引用，核对方法 `grep -rn "mw\.[a-zA-Z]*" src/`）：`mw.config.get`（键全集，共 12 个：wgArticlePath/wgContentLanguage/wgDBname/wgFormattedNamespaces/wgNamespaceIds/wgPageName/wgScript/wgScriptPath/wgServerName/wgUserGroups/wgUserLanguage/wgUserName）、`mw.util.getParamValue`/`mw.util.escapeRegExp`、`mw.user.options.get`/`mw.user.sessionId`、`mw.Api`（构造）、`mw.loader.load`、`mw.message`、`mw.notify`、`mw.Title.newFromText`（`src/navlinks/links.ts:613`）。`mw.hook`（动态内容重扫，见 §1）已由 `src/entry.ts` 引用；`mw.loader.using`（legacy 中即被注释，见 `diffpreview.ts`）当前未被引用。
 - interwiki〔萌百：zh→en|ja、en→zh|ja、ja→zh|en；表外语言保持缺省〕，装配在 `src/title/namespaces.ts` 的 `setInterwiki`。
 
 ## 14. DOM / CSS 约定（不得改动）

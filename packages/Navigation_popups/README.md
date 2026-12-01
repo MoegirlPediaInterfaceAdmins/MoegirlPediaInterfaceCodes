@@ -54,7 +54,7 @@ docs/                   # functional-spec.md（功能基准）、semantic-notes.
 1. **模块顶层零副作用**——模块顶层只做定义（含纯数据表构建与模块内注册表写入：`structures.ts` 的 7 种结构定义、`navlinks.ts`/`images.ts` 向槽填充器注册表 `registerSlotFiller` 的注册，都只写模块内状态）；**只有 `entry.ts` 在模块顶层触碰外部世界**（守卫 + `window.pg = state` + jQuery-ready 注册）。一切初始化经 ready/load 回调调用 `boot()` 显式展开。这是可测性基础（测试可直接 import 任意模块），也是与 legacy「全部代码在 DOM ready 回调内求值」等价性的来源。
 2. **循环依赖白名单**——`rollup.config.js` 的 `onwarn` 对 `CIRCULAR_DEPENDENCY` 做白名单判定：环中模块全部在 `KNOWN_CYCLE_MODULES`（options/events/selection/shortcutkeys/queries/pipeline/images/pageinfo/dispatch/dab/diffpreview/links 十二个）内则放行，**任一模块越出白名单即抛错**；其余 rollup 警告一律 fatal。保留该白名单的依据是「模块顶层零副作用」约束（顶层从不求值跨模块绑定），故函数级环在运行期安全，且 preview/event 各域本就相互递归（上游原始设计）；把环全部拆掉需要在五个已定型的域之间引入注册接口，且没有运行期收益。跨域解耦仍优先走显式注册接口（`registerAbortAll`/`registerSetupPopups`/`registerModifyWatchlist`/`registerPositionChecker`/`registerTooltipScanner`/`registerSlotFiller`），**新代码不应扩大环**。
 3. **状态收敛**——legacy 的 `pg` 动态域拆为各域模块级单例（`eventsState`/`optionStore`/`nsState`/`siteState`/`userState`），`window.pg` 只保留对外兼容四域（`fn`/`option`/`string`/`wiki`，函数值与模块导出引用相等）。
-4. **保持 legacy 行为语义**：DOM0 事件属性接管、`setPopupHTML` 轮询重试、`javascript:` URL 菜单项、XHR 直连下载器等按原行为实现（功能一致优先，不为现代化改变行为）；legacy 的怪癖按注释「照搬勿修」保留。
+4. **保持 legacy 行为语义**：DOM0 事件属性接管、`setPopupHTML` 轮询重试、`javascript:` URL 菜单项、XHR 直连下载器等按原行为实现（功能一致优先，不为现代化改变行为）；legacy 的怪癖按注释「照搬勿修」保留。只对无界增长点做了有界化（定时器回收、重试与缓存上限、弹窗实例上限、pending 配平），差异登记在 `docs/semantic-notes.md` A18。
 5. **不可测防御按「不过度防御」删除**，不写 coverage ignore；legacy 结构性不可达的防御分支经评审后保留的，逐条配 `// istanbul ignore …` 与理由（清单见 `docs/semantic-notes.md` §B）。
 
 ## 开发与质量门禁

@@ -441,9 +441,9 @@ describe("端到端：条目预览（阶段 2 验收）", () => {
         expect(typeof assume(imageLink).onclick).toBe("function");
         // imagerepository=local：不加载共享资源页
         expect(f.mw.loader.load).not.toHaveBeenCalled();
-        // 图片查询的 pending 不计回（legacy images.ts 原样：callback 不调
-        // completedNavpopTask）——正文查询完成后的余量 1 保持
-        expect(navpop.pending).toBe(1);
+        // 图片查询完成即配平 pending（修复前 legacy 漏掉递减，余量会一直停在 1，
+        // 导致每次重新悬停同一链接都整块重渲染）
+        expect(navpop.pending).toBe(0);
     });
 
     it("惰性下载（默认）：不可见时不发请求，挂 DOWNLOAD hook；unhide 后照常渲染", async () => {

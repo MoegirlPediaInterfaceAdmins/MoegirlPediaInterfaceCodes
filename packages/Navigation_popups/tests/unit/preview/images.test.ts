@@ -140,7 +140,8 @@ describe("loadImage", () => {
 
     it("URL 装配：apiwikibase + imageinfo + iiprop + iiurlwidth + titles（空格转下划线）", async () => {
         const f = await fresh({ popupLazyDownloads: false });
-        const { sent } = installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO) }));
+        // 延迟响应：先观察「发起即计数」，再等回调完成后配平
+        const { sent } = installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 30 }));
         const navpop = ownerWith(f, 3);
         f.images.loadImage(new f.title.Title("File:Example image.jpg"), navpop);
         await vi.waitFor(() => {
@@ -149,6 +150,10 @@ describe("loadImage", () => {
         expect(sent[0]?.url).toBe(`${APIBASE}?format=json&formatversion=2&action=query&prop=imageinfo&iiprop=url|mime&iiurlwidth=200&titles=File:Example_image.jpg`);
         // 发起即计数（回调尚未完成时 pending 已 +1）
         expect(navpop.pending).toBe(1);
+        // 回调完成即配平（修复前 legacy 漏掉递减，pending 会一直停在 1）
+        await vi.waitFor(() => {
+            expect(navpop.pending).toBe(0);
+        });
     });
 
     it("lazy 态（不可见 + popupLazyDownloads）：挂 DOWNLOAD_IMAGE_QUERY_DATA hook，unhide 后才发包", async () => {

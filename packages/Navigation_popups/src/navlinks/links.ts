@@ -574,6 +574,10 @@ const processAllPopups = (nullify?: boolean, banish?: boolean): void => {
         }
         link.simpleNoMore = false;
         if (nullify) {
+            if (eventsState.current.linksHash[link.href] === link.navpopup) {
+                Reflect.deleteProperty(eventsState.current.linksHash, link.href);
+            }
+            assume(link.navpopup).destroy();
             link.navpopup = null;
         }
     }
