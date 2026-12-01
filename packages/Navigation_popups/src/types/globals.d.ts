@@ -13,18 +13,6 @@ declare const WikEdUpdateFrame: () => void;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- a global script d.ts cannot use module imports
 declare const moment: typeof import("moment");
 
-interface String {
-    // Polyfill installed by parensplit.ts at module init; isNative marks
-    // whether the native (non-polyfilled) split implementation is in use
-    parenSplit: {
-        // the polyfill path (String.split) also accepts a "/pattern/" string
-        (re: RegExp | string): string[];
-        isNative?: boolean;
-    };
-    // Extension installed by tools.ts at module init
-    entify(): string;
-}
-
 interface Window {
     pg?: unknown;
     popupDebug?: boolean;
