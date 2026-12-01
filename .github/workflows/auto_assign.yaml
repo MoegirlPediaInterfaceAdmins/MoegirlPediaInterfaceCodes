@@ -18,6 +18,7 @@ env:
 
 jobs:
   add-reviews:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
