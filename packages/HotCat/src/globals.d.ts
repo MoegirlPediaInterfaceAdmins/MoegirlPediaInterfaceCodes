@@ -39,12 +39,6 @@ declare global {
         UIElements?: unknown;
         UploadForm?: UploadFormGlobal;
     }
-
-    /** OOUI 对话框封装 */
-    const oouiDialog: {
-        alert(textORjQuery: string | JQuery, option?: { title?: string }): JQuery.Promise<void>;
-        sanitize(text: string): string;
-    };
 }
 
 export {};

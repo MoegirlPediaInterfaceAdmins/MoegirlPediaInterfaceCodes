@@ -96,7 +96,7 @@ const formatExtraBlocks = (blocks: BlockEntry[]): string => blocks
  * @throws 主查询失败（网络错误等）时抛出
  */
 const fetchBlockInfoText = async (): Promise<string | null> => {
-    const userName = (mw.config.get("wgUserName") as string | null | undefined) ?? "";
+    const userName = mw.config.get("wgUserName") ?? "";
     const res = await getApi().post({
         action: "query",
         list: "users",

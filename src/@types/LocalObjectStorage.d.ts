@@ -8,7 +8,7 @@ interface Transformer {
     decode: (value: string) => any;
 }
 
-type LocalObjectStorageExpires = [amount: number, unit: moment.unitOfTime.DurationConstructor];
+type LocalObjectStorageExpires = [amount: number, unit: import("moment").unitOfTime.DurationConstructor];
 
 interface LocalObjectStorageOptions {
     expires?: LocalObjectStorageExpires;

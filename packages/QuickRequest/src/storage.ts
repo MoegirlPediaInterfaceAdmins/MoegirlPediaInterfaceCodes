@@ -18,12 +18,12 @@ const getStorage = (): LocalObjectStorage => {
  * @returns 偏好值（字符串形态）；两处都没有时为 null
  */
 const getPreference = (key: string, legacy?: { name: string; key: string }): string | null => {
-    const value = getStorage().getItem(key);
+    const value = getStorage().getItem<unknown>(key);
     if (typeof value === "string") {
         return value;
     }
     if (legacy !== undefined) {
-        const legacyValue = new LocalObjectStorage(legacy.name).getItem(legacy.key);
+        const legacyValue = new LocalObjectStorage(legacy.name).getItem<unknown>(legacy.key);
         if (legacyValue !== null && legacyValue !== undefined) {
             // 旧键存的是任意 JSON 值（requestDeletion 的 enterToSubmit 是布尔），统一转字符串形态
             return typeof legacyValue === "string" ? legacyValue : JSON.stringify(legacyValue);

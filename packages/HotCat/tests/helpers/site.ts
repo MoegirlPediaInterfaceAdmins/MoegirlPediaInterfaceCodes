@@ -36,6 +36,7 @@ export const installMw = (conf: SiteConfig = TEST_CONF): void => {
     vi.stubGlobal("mw", {
         config: {
             values: { ...conf },
+            get: vi.fn(() => ({ ...conf })),
             set: vi.fn(),
         },
         user: { getRights: vi.fn(() => Promise.resolve(["autopatrol"])) },

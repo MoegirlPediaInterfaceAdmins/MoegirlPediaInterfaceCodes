@@ -1,4 +1,5 @@
 import { API_TIMEOUT_MS, MAX_QUERY_TITLES } from "./constants.ts";
+import { asRecord, stringValue } from "./util.ts";
 import { isCategoryPrefixedTitle, normalizeCatName } from "./wikitext.ts";
 import type { ApiClient, CategoryTree, EditPageParams, PageWikitext } from "./types.ts";
 
@@ -66,11 +67,6 @@ interface EditResponse {
     };
 }
 
-const asRecord = (value: unknown): Record<string, unknown> | null => typeof value === "object"
-    && value !== null
-    ? value as Record<string, unknown>
-    : null;
-
 const asArray = (value: unknown): readonly unknown[] => {
     if (!Array.isArray(value)) {
         return [];
@@ -78,8 +74,6 @@ const asArray = (value: unknown): readonly unknown[] => {
     const items: readonly unknown[] = value;
     return items;
 };
-
-const stringValue = (value: unknown): string => typeof value === "string" ? value : "";
 
 const readErrorPayload = (value: unknown): ApiErrorPayload => {
     const payload: ApiErrorPayload = {};

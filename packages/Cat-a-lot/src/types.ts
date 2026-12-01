@@ -17,15 +17,6 @@ interface CatALotPrefs {
 
 type CatALotPrefsInput = Partial<Record<keyof CatALotPrefs, unknown>>;
 
-interface SiteContext {
-    namespaceNumber: number;
-    canonicalSpecialPageName: string | false;
-    action: string;
-    title: string;
-    userName: string;
-    userGroups: string[];
-}
-
 interface CategoryTree {
     missing: boolean;
     parents: string[];
@@ -132,7 +123,6 @@ export type {
     ConfirmChoice,
     CatALotPrefs,
     CatALotPrefsInput,
-    SiteContext,
     CategoryTree,
     PageWikitext,
     EditPageParams,

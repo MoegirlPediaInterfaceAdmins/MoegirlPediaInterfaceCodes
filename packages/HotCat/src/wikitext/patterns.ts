@@ -28,7 +28,7 @@ const autoLocalize = (namespaceNumber: number, _fallback: string): string => {
         return regex_name.replace(/([\\^$.?*+()])/g, "\\$1").replace(wikiTextBlankRE, wikiTextBlank);
     };
     fallback = fallback.toLowerCase();
-    const canonical = formattedNamespaces[`${namespaceNumber}`].toLowerCase();
+    const canonical = formattedNamespaces[namespaceNumber].toLowerCase();
     let regexp = createRegexpStr(canonical);
     if (fallback && canonical !== fallback) {
         regexp += `|${createRegexpStr(fallback)}`;
@@ -47,9 +47,9 @@ let findCatsRE: RegExp;
 /** 写入 HC 正则并编译 findCatsRE。 */
 const initLocalization = (): void => {
     const formattedNamespaces = site.conf.wgFormattedNamespaces;
-    HC.category_canonical = formattedNamespaces["14"];
+    HC.category_canonical = formattedNamespaces[14];
     HC.category_regexp = autoLocalize(14, "category");
-    if (formattedNamespaces["10"]) {
+    if (formattedNamespaces[10]) {
         HC.template_regexp = autoLocalize(10, "template");
     }
     findCatsRE = new RegExp(`\\[\\[${wikiTextBlankOrBidi}(?:${HC.category_regexp})${wikiTextBlankOrBidi}:[^\\]]+\\]\\]`, "g");

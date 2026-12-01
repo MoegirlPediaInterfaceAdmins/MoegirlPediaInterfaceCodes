@@ -1,4 +1,4 @@
-class LibRequestAnimationFrame {
+declare class LibRequestAnimationFrame {
     #handle: ReturnType<typeof window.requestAnimationFrame> | null;
     #actions: Set<FrameRequestCallback>;
     request: typeof window.requestAnimationFrame;
