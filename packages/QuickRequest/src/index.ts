@@ -63,7 +63,7 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): void => {
     // rights: [edit] 只拦「默认自动加载」：pageInfo 的 mw.loader.using 路径与静态依赖链
     // 都不做 rights 过滤，匿名用户也能走到这里。萌百禁止匿名编辑、提交终会被服务端拒绝，
     // 但章节标题与编辑摘要都以用户名结尾——与其渲染一份必然发不出去的表单，不如入口直接提示
-    const userName = (mw.config.get("wgUserName") as string | null | undefined) ?? "";
+    const userName = mw.config.get("wgUserName") ?? "";
     if (userName === "") {
         mw.notify(wgULS("请登录后再使用此功能。", "請登入後再使用此功能。"));
         return;

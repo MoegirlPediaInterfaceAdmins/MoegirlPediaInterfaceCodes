@@ -35,7 +35,7 @@ interface AppendParams extends BaseSendParams {
  * @returns 共用请求参数
  */
 const commonEditParams = (applyTag?: boolean): { assertuser: string; watchlist: string; tags?: string } => ({
-    assertuser: (mw.config.get("wgUserName") as string | null | undefined) ?? "",
+    assertuser: mw.config.get("wgUserName") ?? "",
     watchlist: "nochange",
     ...applyTag === false ? {} : { tags: CHANGE_TAG },
 });
@@ -180,7 +180,7 @@ const newSectionUrl = (page: string, anchor: string, base = ""): string => {
  */
 const gotoNewSection = (page: string, anchor: string, base = ""): void => {
     const url = newSectionUrl(page, anchor, base);
-    if (base === "" && (mw.config.get("wgPageName") as string | undefined) === page.replace(/ /g, "_")) {
+    if (base === "" && mw.config.get("wgPageName") === page.replace(/ /g, "_")) {
         location.hash = new URL(url, location.href).hash;
         location.reload();
         return;

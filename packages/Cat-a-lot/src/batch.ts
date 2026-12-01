@@ -5,6 +5,8 @@ import {
     SYSOP_FLOOD_PROMPT_THRESHOLD,
     activeChangeTags,
 } from "./constants.ts";
+import { formatApiError } from "./localization.ts";
+import { asRecord, stringValue } from "./util.ts";
 import {
     computeNewWikitext,
     extractCategoryNames,
@@ -20,13 +22,6 @@ import type {
     EditMode,
     EditPageParams,
 } from "./types.ts";
-
-const asRecord = (value: unknown): Record<string, unknown> | null => typeof value === "object"
-    && value !== null
-    ? value as Record<string, unknown>
-    : null;
-
-const stringValue = (value: unknown): string => typeof value === "string" ? value : "";
 
 /** 错误是否带 API 业务错误码（网络/中止错误不带 error.code，需要回读核对）。 */
 const isApiBusinessError = (error: unknown): boolean => {
@@ -45,18 +40,6 @@ const isAbortError = (error: unknown): boolean => {
     const record = asRecord(error);
     return record !== null
         && (stringValue(record.statusText) === "abort" || stringValue(record.textStatus) === "abort");
-};
-
-const errorMessage = (error: unknown): string => {
-    if (error instanceof Error) {
-        return error.message;
-    }
-    if (typeof error === "string") {
-        return error;
-    }
-    const record = asRecord(error);
-    const message = record ? stringValue(record.message) : "";
-    return message || wgULS("未知错误", "未知錯誤");
 };
 
 // 编辑摘要写入页面历史，固定使用简体，不随界面语言变体转换。
@@ -308,8 +291,8 @@ const startBatch = (options: BatchOptions): BatchRun => {
                     } catch (error) {
                         hooks.notify(
                             wgULS(
-                                `替换分类重定向失败：${errorMessage(error)}`,
-                                `替換分類重定向失敗：${errorMessage(error)}`,
+                                `替换分类重定向失败：${formatApiError(error)}`,
+                                `替換分類重定向失敗：${formatApiError(error)}`,
                             ),
                             "error",
                         );
@@ -506,7 +489,7 @@ const startBatch = (options: BatchOptions): BatchRun => {
                                     if (isStopped() && isAbortError(error)) {
                                         throw error;
                                     }
-                                    variantSkipReason = `${title}（${wgULS("分类变体解析失败：", "分類變體解析失敗：")}${errorMessage(error)}）`;
+                                    variantSkipReason = `${title}（${wgULS("分类变体解析失败：", "分類變體解析失敗：")}${formatApiError(error)}）`;
                                 }
                             }
                         }
@@ -569,7 +552,7 @@ const startBatch = (options: BatchOptions): BatchRun => {
                         }
                     }
                     if (!reconciled && !aborted) {
-                        result.skippedServer.push(`${title}（${errorMessage(error)}）`);
+                        result.skippedServer.push(`${title}（${formatApiError(error)}）`);
                     }
                 }
 

@@ -1,25 +1,23 @@
-/** mw.config.values 中用到的键 */
-interface SiteConfig {
-    wgAction: string;
-    wgArticleId: number;
-    wgArticlePath: string;
-    wgCanonicalSpecialPageName: string | false;
-    wgCurRevisionId: number;
-    wgDBname: string;
-    wgFormattedNamespaces: Record<string, string>;
-    wgIsArticle: boolean;
-    wgNamespaceIds: Record<string, number>;
-    wgNamespaceNumber: number;
-    wgPageContentModel: string;
-    wgPageName: string;
-    wgScript: string;
-    wgScriptPath: string;
-    wgServer: string;
-    wgTitle: string;
-    wgUserLanguage: string;
-    wgUserName: string | null;
-    skin: string;
-}
+/** mw.config 快照；类型由 types-mediawiki 提供，这里只收束到本包用到的键。 */
+type SiteConfig = Pick<ReturnType<typeof mw.config.get>, "wgAction"
+    | "wgArticleId"
+    | "wgArticlePath"
+    | "wgCanonicalSpecialPageName"
+    | "wgCurRevisionId"
+    | "wgDBname"
+    | "wgFormattedNamespaces"
+    | "wgIsArticle"
+    | "wgNamespaceIds"
+    | "wgNamespaceNumber"
+    | "wgPageContentModel"
+    | "wgPageName"
+    | "wgScript"
+    | "wgScriptPath"
+    | "wgServer"
+    | "wgTitle"
+    | "wgUserLanguage"
+    | "wgUserName"
+    | "skin">;
 
 /** action=query 的 revisions 项（rvslots=main） */
 interface ApiRevision {

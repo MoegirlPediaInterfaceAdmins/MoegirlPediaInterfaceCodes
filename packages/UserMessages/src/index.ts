@@ -8,11 +8,7 @@ import { PreviewDialog } from "./previewDialog.ts";
 import type { MainDialogCloseResult, MainDialogData, PreviewDialogCloseResult, PreviewDialogData } from "./types.ts";
 
 (() => {
-    const { wgNamespaceNumber, wgCanonicalSpecialPageName, wgRelevantUserName } = mw.config.get() as {
-        wgNamespaceNumber: number;
-        wgCanonicalSpecialPageName: string | false;
-        wgRelevantUserName: string | undefined;
-    };
+    const { wgNamespaceNumber, wgCanonicalSpecialPageName, wgRelevantUserName } = mw.config.get();
 
     if (
         !ALLOWED_NAMESPACES.includes(wgNamespaceNumber)

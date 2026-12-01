@@ -62,9 +62,6 @@ export const anyChild = <T>(obj: Record<string, T>): T | null => {
 // 正则元字符字面量化：mw.util.escapeRegExp 的薄包装（legacy 同名透传）
 export const literalizeRegex = (str: string): string => mw.util.escapeRegExp(str);
 
-// legacy String.prototype.entify 的函数化：split/join 链按 & < > " 顺序替换
-export const entify = (str: string): string => str.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;");
-
 const removeNulls = (val: string | null): boolean => val !== null;
 
 // 拼接 URL 路径段，null 段剔除（legacy 同名）
@@ -110,6 +107,9 @@ const map_object = <T, U>(f: (x: T) => U, o: Record<string, T>): Record<string, 
 // legacy pg.escapeQuotesHTML 的函数化：replace 链 & 先行，避免 " 的实体再被
 // & 规则级联成 &amp;quot;
 export const escapeQuotesHTML = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// legacy String.prototype.entify 的函数化：与 escapeQuotesHTML 输出相同，保留独立名字供调用点沿用
+export const entify = (text: string): string => escapeQuotesHTML(text);
 
 // legacy pg.unescapeQuotesHTML 的函数化：浏览器 textarea 惯用法，实体经
 // innerHTML 赋值由引擎反解

@@ -16,7 +16,11 @@
         "*/tests",
         "*/vitest.config.ts",
         "../src/@types/site-lib.d.ts",
-        "../node_modules/moment/moment.d.ts",
+        "../src/@types/libOOUIDialog.d.ts",
+        "../src/@types/LocalObjectStorage.d.ts",
+        "../src/@types/mediawiki-widgets.d.ts",
+        "../src/@types/moeskin.d.ts",
+        "../src/@types/assets.d.ts",
         "../node_modules/types-mediawiki"
     ]
 }

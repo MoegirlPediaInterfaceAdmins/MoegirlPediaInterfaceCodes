@@ -1,8 +1,8 @@
 /*
- * 只补 @types 里确实没有的两处（其余全局类型都来自仓库既有声明）：
- *   —— mw.widgets：types-mediawiki 未收录 mediawiki.widgets 的两个输入框；
- *   —— OO.ui.ProcessDialog.$body：@types/oojs-ui 只在文档注释里提过，没有正式声明。
- * 本文件是全局脚本声明文件（不带 import/export）。
+ * 站点运行时提供的扩展类型，由 packages 下各小工具共用：
+ *   —— mw.widgets：types-mediawiki 有意不收录 mediawiki.widgets 的两个联想输入框；
+ *   —— OO.ui.ProcessDialog.$body 与 getEscapeAction：@types/oojs-ui 只在文档注释里提过。
+ * 本文件是全局脚本声明（不带 import/export），声明才能并入全局命名空间。
  */
 
 declare namespace mw.widgets {
@@ -42,12 +42,14 @@ declare namespace mw.widgets {
 
 declare namespace OO.ui {
     /**
-     * 补充 @types/oojs-ui 未声明的 ProcessDialog 实例属性：$body 是对话框内容区
+     * 补充 @types/oojs-ui 未声明的 ProcessDialog 实例成员：$body 是对话框内容区
      * （OOUI 运行时真实存在，见 oojs-ui-windows.js；类型定义里只出现在示例注释中）。
      * $overlay / $content / $frame 已由 Window.Props 声明，无需重复补充。
      */
     interface ProcessDialog {
         /** 对话框内容区域的 jQuery 节点 */
         $body: JQuery;
+        /** 返回按 Esc 时触发的动作名；返回 null 可阻止 Esc 关闭对话框 */
+        getEscapeAction(): string | null;
     }
 }
