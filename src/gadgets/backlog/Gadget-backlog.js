@@ -175,10 +175,12 @@ $(() => (async () => {
                     const message = mw.msg("blanknamespace");
                     return message === "blanknamespace" ? "（主）" : message;
                 }
-                return libLocalizedNamespaces?.[index] ?? mw.config.get("wgFormattedNamespaces")?.[index] ?? `ns${index}`;
+                const localizedNamespaces = libLocalizedNamespaces ?? {};
+                const formattedNamespaces = mw.config.get("wgFormattedNamespaces") ?? {};
+                return localizedNamespaces[index] ?? formattedNamespaces[index] ?? `ns${index}`;
             };
             const buildPageLink = (page) => {
-                const title = typeof page === "string" ? page : page?.page_title ?? page?.title ?? "";
+                const title = typeof page === "string" ? page : page !== null && typeof page === "object" ? page.page_title ?? page.title ?? "" : "";
                 const text = mw.html.escape(title);
                 return `<a href="${mw.html.escape(mw.util.getUrl(title))}" title="${text}">${text}</a>`;
             };
@@ -188,9 +190,12 @@ $(() => (async () => {
             };
             const renderBlockRestrictions = (restrictions) => {
                 const groups = [];
-                const restrictedPages = restrictions?.pages;
-                const restrictedNamespaces = restrictions?.namespaces;
-                const restrictedActions = restrictions?.actions;
+                if (restrictions === null || typeof restrictions !== "object") {
+                    return "";
+                }
+                const restrictedPages = restrictions.pages;
+                const restrictedNamespaces = restrictions.namespaces;
+                const restrictedActions = restrictions.actions;
                 if (Array.isArray(restrictedPages) && restrictedPages.length > 0) {
                     groups.push(`页面：${restrictedPages.map((page) => buildPageLink(page)).join("、")}`);
                 }
