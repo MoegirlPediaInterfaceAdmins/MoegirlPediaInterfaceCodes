@@ -10,6 +10,9 @@ import type { SubmissionRecord } from "../src/types.ts";
  * 固定一份后，beforeEach 清空后备即重置存储状态。
  */
 const backing = new Map<string, unknown>();
+/** 模拟 localStorage 不可用：getItem 抛 SecurityError、setItem 抛配额异常（真实实现会吞掉后者） */
+let throwOnGet = false;
+let throwOnSet = false;
 
 class LocalObjectStorageStub {
     readonly #keyPrefix: string;
@@ -19,11 +22,17 @@ class LocalObjectStorageStub {
     }
 
     getItem(key: string): unknown {
+        if (throwOnGet) {
+            throw new Error("storage denied");
+        }
         const value = backing.get(`${this.#keyPrefix}:${key}`);
         return value === undefined ? null : value;
     }
 
     setItem(key: string, value: unknown): void {
+        if (throwOnSet) {
+            throw new Error("quota exceeded");
+        }
         backing.set(`${this.#keyPrefix}:${key}`, value);
     }
 }
@@ -31,11 +40,14 @@ class LocalObjectStorageStub {
 describe("storage.ts 的提交记录读写", () => {
     beforeEach(() => {
         backing.clear();
+        throwOnGet = false;
+        throwOnSet = false;
         vi.stubGlobal("LocalObjectStorage", LocalObjectStorageStub);
     });
 
     afterEach(() => {
         vi.unstubAllGlobals();
+        vi.restoreAllMocks();
     });
 
     it("未写过时读取返回空数组", () => {
@@ -71,5 +83,62 @@ describe("storage.ts 的提交记录读写", () => {
         // 最早的 5 条被截去：首条是第 6 次提交，最新一条（末位）仍在
         expect(records[0]?.page).toBe("Example_talk/5");
         expect(records.at(-1)?.page).toBe(`Example_talk/${total - 1}`);
+    });
+
+    it("存储不可用时读返回空表、写静默失败，均不外抛", () => {
+        // localStorage 被禁用时 getItem 会抛 SecurityError，写入失败则可能是配额异常：
+        // 重复检测只是软提示，两条路径都不得中断发送或把成功发送报成失败
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        addSubmissionRecord({ page: "Example_talk", wikitext: "正文", time: Date.now() });
+
+        throwOnGet = true;
+        expect(() => getSubmissionRecords()).not.toThrow();
+        expect(getSubmissionRecords()).toEqual([]);
+
+        throwOnGet = false;
+        throwOnSet = true;
+        expect(() => {
+            addSubmissionRecord({ page: "Example_talk", wikitext: "新正文", time: Date.now() });
+        }).not.toThrow();
+    });
+
+    it("未来时间戳（时钟回拨）读取时被清，不进入返回列表", () => {
+        // 只看 now − time < 窗口会把未来时间戳当成「刚刚」，记录将永远命中
+        backing.set("AnnTools-QuickRequest:submissionRecords", [
+            { page: "Example_talk", wikitext: "正文", time: Date.now() + 60000 },
+        ]);
+
+        expect(getSubmissionRecords()).toEqual([]);
+    });
+
+    it("读取时的清理结果回写存储，过期正文不长期滞留", () => {
+        const now = Date.now();
+        const stale: SubmissionRecord = { page: "Example_talk", wikitext: "过期正文", time: now - DUPLICATE_SUBMIT_WINDOW_MS - 1 };
+        const fresh: SubmissionRecord = { page: "Example_talk", wikitext: "近期正文", time: now };
+        backing.set("AnnTools-QuickRequest:submissionRecords", [stale, fresh]);
+
+        expect(getSubmissionRecords()).toEqual([fresh]);
+        // 落盘的也只剩清理后的列表
+        expect(backing.get("AnnTools-QuickRequest:submissionRecords")).toEqual([fresh]);
+    });
+
+    it("损坏记录整条丢弃；targetBase 与 ambiguous 类型合法时保留", () => {
+        const now = Date.now();
+        const valid: SubmissionRecord = {
+            page: "Example_talk",
+            wikitext: "正文",
+            time: now - 1000,
+            targetBase: "https://zh.moegirl.org.cn",
+            ambiguous: true,
+        };
+        backing.set("AnnTools-QuickRequest:submissionRecords", [
+            valid,
+            { ...valid, page: 1 },
+            { ...valid, targetBase: 1 },
+            { ...valid, ambiguous: "yes" },
+            { ...valid, time: "now" },
+        ]);
+
+        expect(getSubmissionRecords()).toEqual([valid]);
     });
 });

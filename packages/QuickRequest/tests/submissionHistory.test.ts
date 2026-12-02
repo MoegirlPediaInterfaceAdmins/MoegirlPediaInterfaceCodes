@@ -45,6 +45,42 @@ describe("submissionHistory.ts 的同键命中判断", () => {
         ).toBeNull();
     });
 
+    it("跨站同名页不算命中：目标站必须一致", () => {
+        const now = 10_000_000_000;
+        const target = {
+            page: "萌娘百科_talk:讨论版/权限变更",
+            sectionTitle: "编辑请求 - Someone - 2026.12.02",
+            wikitext: "正文",
+            targetBase: "https://zh.moegirl.org.cn",
+        };
+        // 缺省 targetBase 的记录按当前站处理，与主站目标不命中
+        const currentSite: SubmissionRecord = { page: target.page, sectionTitle: target.sectionTitle, wikitext: target.wikitext, time: now - 1000 };
+        const mainSite: SubmissionRecord = { ...currentSite, targetBase: "https://zh.moegirl.org.cn" };
+
+        expect(findRecentDuplicate([currentSite], target, now, DUPLICATE_SUBMIT_WINDOW_MS)).toBeNull();
+        expect(findRecentDuplicate([mainSite], target, now, DUPLICATE_SUBMIT_WINDOW_MS)).toBe(mainSite);
+    });
+
+    it("append 正文键不与 addtopic 记录互相命中", () => {
+        const now = 10_000_000_000;
+        const body = "== 维护姬申请 - User:{{subst:REVISIONUSER}} ==\n正文";
+        // 同页同正文，但这条记录是带章节标题的 addtopic 提交
+        const addtopic: SubmissionRecord = { page: "萌娘百科_talk:讨论版/权限变更", sectionTitle: "维护姬申请", wikitext: body, time: now - 1000 };
+
+        expect(
+            findRecentDuplicate([addtopic], { page: "萌娘百科_talk:讨论版/权限变更", wikitext: body }, now, DUPLICATE_SUBMIT_WINDOW_MS),
+        ).toBeNull();
+    });
+
+    it("未来时间戳（时钟回拨）不算窗口内", () => {
+        const now = 10_000_000_000;
+        const record: SubmissionRecord = { page: "Example_talk", sectionTitle: "标题", wikitext: "正文", time: now + 1000 };
+
+        expect(
+            findRecentDuplicate([record], { page: "Example_talk", sectionTitle: "标题", wikitext: "正文" }, now, DUPLICATE_SUBMIT_WINDOW_MS),
+        ).toBeNull();
+    });
+
     it("append 正文键：目标无章节标题时按页名＋正文逐字比对", () => {
         const now = 10_000_000_000;
         const records: SubmissionRecord[] = [
@@ -103,6 +139,14 @@ describe("submissionHistory.ts 的重复确认正文", () => {
         const record: SubmissionRecord = { ...target, time: now - 1000 };
 
         expect(buildDuplicateNotice(target, record, now)).toBe("您刚刚提交过相同标题的请求，确定要再次提交吗？");
+    });
+
+    it("结果未知（ambiguous）的记录换用保留不确定性的措辞", () => {
+        const now = 10_000_000_000;
+        const target = { page: "Example_talk", sectionTitle: "编辑请求 - Someone - 2026.12.02", wikitext: "正文" };
+        const record: SubmissionRecord = { ...target, time: now - 1000, ambiguous: true };
+
+        expect(buildDuplicateNotice(target, record, now)).toBe("您刚刚提交过相同标题的请求，但当时结果未知（可能已经发出），确定要再次提交吗？");
     });
 
     it("append 正文键形态：相同内容，耗时取命中的那条记录", () => {

@@ -306,8 +306,8 @@ interface PreviewDialogCloseResult {
 type SendResult = { ok: true; newrevid: number | undefined } | { ok: false; code: string; detail: string; ambiguous: boolean };
 
 /**
- * 已成功提交的请求记录（重复提交检测用，经 LocalObjectStorage 持久化在本浏览器）。
- * 同键 = 目标页 ＋ 章节标题；append 类无章节标题，键退化为正文逐字比对（见 submissionHistory.ts）。
+ * 已提交的请求记录（重复提交检测用，经 LocalObjectStorage 持久化在本浏览器）。
+ * 同键 = 目标站 ＋ 目标页 ＋ 章节标题；append 类无章节标题，键退化为正文逐字比对（见 submissionHistory.ts）。
  */
 interface SubmissionRecord {
     /** 发帖目标页面（含命名空间） */
@@ -316,8 +316,16 @@ interface SubmissionRecord {
     sectionTitle?: string;
     /** 最终提交正文，已含 subst 改写 */
     wikitext: string;
-    /** 提交成功时刻（Date.now()，窗口判断与耗时文案用） */
+    /** 提交时刻（Date.now()，窗口判断与耗时文案用） */
     time: number;
+    /**
+     * 发帖目标站基址；目标即当前站时为空串，旧记录缺省同样按当前站处理。
+     * 同一浏览器可能先后向当前站与主站提交（delete 在共享站发起时经 ForeignApi 到主站），
+     * 同名讨论页在两个站上是不同页面，故键必须带站点。
+     */
+    targetBase?: string;
+    /** 传输层失败（结果未知，服务器可能已接受）时写入的标记；确认文案据此换措辞 */
+    ambiguous?: boolean;
 }
 
 export type {

@@ -389,6 +389,34 @@ describe("submitRequest 发送编排", () => {
         expect(confirmRetry).not.toHaveBeenCalled();
         expect(postWithToken).toHaveBeenCalledTimes(1);
         expect(setSending).toHaveBeenLastCalledWith(false);
+        // 结果未知就此收手：补写带标记的记录，下次同键提交仍会给出提示
+        expect(addSubmissionRecord).toHaveBeenCalledTimes(1);
+        expect(addSubmissionRecord).toHaveBeenCalledWith(expect.objectContaining({ ambiguous: true }));
+    });
+
+    it("提交记录带上目标站基址：跨站同名页不会被当作重复", async () => {
+        const postWithToken = vi.fn().mockResolvedValue({ discussiontoolsedit: { newrevid: 101 } });
+        const api = { postWithToken } as unknown as mw.Api;
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "萌娘百科_talk:讨论版/页面相关",
+                wikitext: "body",
+                getSectionTitle: () => "请求删除页面：Example",
+                api,
+                // delete 在共享站发起时目标在主站：记录须带上该基址
+                targetBase: "https://zh.moegirl.org.cn",
+            },
+            { setSending, onSent },
+        );
+
+        expect(addSubmissionRecord).toHaveBeenCalledWith(expect.objectContaining({
+            page: "萌娘百科_talk:讨论版/页面相关",
+            targetBase: "https://zh.moegirl.org.cn",
+        }));
+        expect(onSent).toHaveBeenCalledTimes(1);
     });
 
     it("append 模式发送失败选「重试」：同一流程内重新提交，成功后按最后一节回读锚点", async () => {

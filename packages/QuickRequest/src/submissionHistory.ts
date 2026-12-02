@@ -10,8 +10,8 @@ type SubmissionKey = Omit<SubmissionRecord, "time">;
 
 /**
  * 在提交记录里找窗口内最近的一条同键记录。
- * 键 = 目标页 ＋ 章节标题（addtopic）；目标无章节标题时（append 类）退化为正文逐字比对。
- * 「10 分钟内」不含边界：恰好满窗口视为已出窗。
+ * 键 = 目标站基址 ＋ 目标页 ＋ 章节标题（addtopic）；目标无章节标题时（append 类）退化为正文逐字比对。
+ * 「10 分钟内」不含边界，未来时间戳（设备时钟回拨）同样不算窗口内。
  * @param records 候选记录（经 storage 读时清理后的列表）
  * @param target 本次提交的目标键
  * @param now 当前时刻
@@ -26,12 +26,15 @@ const findRecentDuplicate = (
 ): SubmissionRecord | null => {
     let matched: SubmissionRecord | null = null;
     for (const record of records) {
-        if (record.page !== target.page) {
+        if (record.page !== target.page || (record.targetBase ?? "") !== (target.targetBase ?? "")) {
             continue;
         }
-        // 标题键：目标带章节标题时只比对标题；append 类无标题，比对正文逐字相等
-        const sameKey = target.sectionTitle ? record.sectionTitle === target.sectionTitle : record.wikitext === target.wikitext;
-        if (sameKey && now - record.time < windowMs && (matched === null || record.time > matched.time)) {
+        // 标题键：目标带章节标题时只比对标题；append 类无标题，比对正文逐字相等。
+        // 正文键额外要求记录本身也无章节标题——addtopic 记录不能与 append 正文互相命中
+        const sameKey = target.sectionTitle
+            ? record.sectionTitle === target.sectionTitle
+            : record.sectionTitle === undefined && record.wikitext === target.wikitext;
+        if (sameKey && record.time <= now && now - record.time < windowMs && (matched === null || record.time > matched.time)) {
             matched = record;
         }
     }
@@ -64,6 +67,13 @@ const formatElapsed = (from: number, now: number): string => {
 const buildDuplicateNotice = (target: SubmissionKey, record: SubmissionRecord, now: number): string => {
     const elapsed = formatElapsed(record.time, now);
     const kind = target.sectionTitle ? wgULS("标题", "標題") : wgULS("内容", "內容");
+    // 结果未知的记录：不能用「提交过」断言，服务器可能并未接受，措辞须保留不确定性
+    if (record.ambiguous === true) {
+        return wgULS(
+            `您${elapsed}提交过相同${kind}的请求，但当时结果未知（可能已经发出），确定要再次提交吗？`,
+            `您${elapsed}提交過相同${kind}的請求，但當時結果未知（可能已經發出），確定要再次提交嗎？`,
+        );
+    }
     return wgULS(
         `您${elapsed}提交过相同${kind}的请求，确定要再次提交吗？`,
         `您${elapsed}提交過相同${kind}的請求，確定要再次提交嗎？`,

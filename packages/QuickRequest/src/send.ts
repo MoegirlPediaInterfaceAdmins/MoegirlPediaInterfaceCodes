@@ -185,6 +185,8 @@ interface SubmitRequestParams {
     applyTag?: boolean;
     /** 发帖所用 API（目标站） */
     api: mw.Api;
+    /** 发帖目标站基址；目标即当前站为空串。重复检测按站隔离，缺省按当前站 */
+    targetBase?: string;
     /** 提交前确认项的惰性提供者；缺省表示该类型无需确认 */
     getWarnings?: () => Promise<Warning[]>;
 }
@@ -221,9 +223,14 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
         // append 模式正文自带章节标题；addtopic 的标题（含日期）在此刻生成，日期取提交时刻
         const append = params.postMode === "append";
         const sectionTitle = append ? "" : params.getSectionTitle?.() ?? "";
-        // 重复提交检测：本浏览器窗口内提交过同键内容（标题键；append 无标题退化为正文键）时先过软确认，
+        // 重复提交检测：本浏览器窗口内提交过同键内容（目标站＋标题键；append 无标题退化为正文键）时先过软确认，
         // 不选「仍要提交」即止，表单原样保留
-        const target = { page: params.page, ...sectionTitle === "" ? {} : { sectionTitle }, wikitext: params.wikitext };
+        const target = {
+            page: params.page,
+            ...sectionTitle === "" ? {} : { sectionTitle },
+            wikitext: params.wikitext,
+            targetBase: params.targetBase ?? "",
+        };
         const now = Date.now();
         const duplicate = findRecentDuplicate(getSubmissionRecords(), target, now, DUPLICATE_SUBMIT_WINDOW_MS);
         if (duplicate !== null) {
@@ -263,6 +270,11 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                 ? await confirmAmbiguousRetry(wgULS("发送结果未知", "發送結果未知"), result.detail)
                 : await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail);
             if (choice !== "retry") {
+                // 结果未知就此收手时记一条带标记的记录：服务器可能已经接受，
+                // 不记的话下次同键提交会绕过重复确认直接再发一次
+                if (result.ambiguous) {
+                    addSubmissionRecord({ ...target, time: Date.now(), ambiguous: true });
+                }
                 hooks.setSending(false);
                 return;
             }

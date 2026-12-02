@@ -60,32 +60,62 @@ const isSubmissionRecord = (value: unknown): value is SubmissionRecord => {
     return typeof record.page === "string"
         && (record.sectionTitle === undefined || typeof record.sectionTitle === "string")
         && typeof record.wikitext === "string"
-        && typeof record.time === "number";
+        && typeof record.time === "number"
+        && (record.targetBase === undefined || typeof record.targetBase === "string")
+        && (record.ambiguous === undefined || typeof record.ambiguous === "boolean");
 };
 
 /**
- * 读取提交记录（重复提交检测用）。读时即清理：丢弃超出窗口的项、按上限截断保留最新。
- * 清理结果不回写存储（读取无副作用，与偏好的迁移语义一致），下次写入时自然落盘为清理后的列表。
- * @returns 窗口内的提交记录（至多 SUBMISSION_RECORD_LIMIT 条）
+ * 按窗口与上限清理记录列表：丢弃超出窗口的项、按上限截断保留最新。
+ * 未来时间戳（设备时钟回拨）同样丢弃——now − time 为负会让它一直落在「窗口内」。
+ * @param value 存储里的原始值（可能是损坏数据）
+ * @param now 当前时刻
+ * @returns 清理后的记录列表
  */
-const getSubmissionRecords = (): SubmissionRecord[] => {
-    const value = getStorage().getItem<unknown>(SUBMISSION_RECORDS_KEY);
+const pruneRecords = (value: unknown, now: number): SubmissionRecord[] => {
     if (!Array.isArray(value)) {
         return [];
     }
-    const now = Date.now();
     return value
         .filter(isSubmissionRecord)
-        .filter((record) => now - record.time < DUPLICATE_SUBMIT_WINDOW_MS)
+        .filter((record) => record.time <= now && now - record.time < DUPLICATE_SUBMIT_WINDOW_MS)
         .slice(-SUBMISSION_RECORD_LIMIT);
 };
 
 /**
- * 追加一条提交记录（发送成功后调用）：以读时清理后的列表为基础追加，按上限截断保留最新后落盘。
+ * 读取提交记录（重复提交检测用）。读时即清理，清理结果有变化则回写：
+ * 记录只在窗口内有意义，过期项留在存储里等于让请求正文无谓地长期滞留。
+ * 存储不可用（localStorage 被禁用等）时按无记录处理——重复检测只是软提示，
+ * 不得因此中断发送，更不能把已成功的发送报成失败。
+ * @returns 窗口内的提交记录（至多 SUBMISSION_RECORD_LIMIT 条）
+ */
+const getSubmissionRecords = (): SubmissionRecord[] => {
+    try {
+        const value = getStorage().getItem<unknown>(SUBMISSION_RECORDS_KEY);
+        const records = pruneRecords(value, Date.now());
+        if (Array.isArray(value) && records.length !== value.length) {
+            getStorage().setItem(SUBMISSION_RECORDS_KEY, records);
+        }
+        return records;
+    } catch (error) {
+        console.warn("[QuickRequest] 读取提交记录失败", error);
+        return [];
+    }
+};
+
+/**
+ * 追加一条提交记录：以清理后的列表为基础追加，按上限截断保留最新后落盘。
+ * 写入失败同样不外抛（LocalObjectStorage 内部本就吞掉配额异常）：重复检测静默降级为无记录，
+ * 绝不改变已经拿到的发送结果。
  * @param record 新记录
  */
 const addSubmissionRecord = (record: SubmissionRecord): void => {
-    getStorage().setItem(SUBMISSION_RECORDS_KEY, [...getSubmissionRecords(), record].slice(-SUBMISSION_RECORD_LIMIT));
+    try {
+        const records = pruneRecords(getStorage().getItem<unknown>(SUBMISSION_RECORDS_KEY), Date.now());
+        getStorage().setItem(SUBMISSION_RECORDS_KEY, [...records, record].slice(-SUBMISSION_RECORD_LIMIT));
+    } catch (error) {
+        console.warn("[QuickRequest] 写入提交记录失败", error);
+    }
 };
 
 export { addSubmissionRecord, getPreference, getSubmissionRecords, setPreference };
