@@ -1,9 +1,10 @@
 import type { ApiParseResponse } from "types-mediawiki-response";
 import { getApi } from "./api.ts";
 import { CHANGE_TAG } from "./constants.ts";
-import { describeSendError } from "./errors.ts";
+import { describeSendError, toErrorMessage } from "./errors.ts";
 import type { ApiRejectPayload } from "./errors.ts";
-import type { SendResult } from "./types.ts";
+import { confirmAmbiguousRetry, confirmContinue, confirmRetry, showError } from "./messageDialog.ts";
+import type { SendResult, Warning } from "./types.ts";
 
 /** 发帖共用参数。 */
 interface BaseSendParams {
@@ -42,7 +43,8 @@ const commonEditParams = (applyTag?: boolean): { assertuser: string; watchlist: 
 
 /*
  * 发送域：提交新话题（postTopic）、追加自带标题的正文（appendTopic），
- * 以及发送成功后把用户带到新话题所需的锚点回读（fetchLastSectionAnchor）与跳转（newSectionUrl / gotoNewSection）。
+ * 以及发送成功后把用户带到新话题所需的锚点回读（fetchLastSectionAnchor）与跳转（newSectionUrl / gotoNewSection），
+ * 加上主框直发与预览框提交共用的发送编排（submitRequest）。
  */
 /**
  * 向目标页面追加一个新话题。
@@ -156,6 +158,99 @@ const fetchLastSectionAnchor = async (revid: number | undefined, sectionTitle?: 
     }
 };
 
+/** 提交请求的发送参数；主对话框直发与预览框提交共用同一编排。 */
+interface SubmitRequestParams {
+    /** 发帖目标页面（含命名空间） */
+    page: string;
+    /** 最终提交正文，已含 subst 改写（由 buildSubmitText 生成） */
+    wikitext: string;
+    /**
+     * 章节标题的惰性生成：在提交时调用，日期取提交时刻（预览停留跨午夜不会带前一天的日期发出）。
+     * postMode 为 append 时省略——标题由模板正文在存盘替换时生成。
+     */
+    getSectionTitle?: () => string;
+    /** 发帖方式，缺省 addtopic；语义见 RequestTypeDefinition.postMode */
+    postMode?: "addtopic" | "append";
+    /** append 模式下是否允许创建目标页；语义见 RequestTypeDefinition.allowCreate */
+    allowCreate?: boolean;
+    /** 是否应用编辑标签；语义见 RequestTypeDefinition.applyTag */
+    applyTag?: boolean;
+    /** 发帖所用 API（目标站） */
+    api: mw.Api;
+    /** 提交前确认项的惰性提供者；缺省表示该类型无需确认 */
+    getWarnings?: () => Promise<Warning[]>;
+}
+
+/** 提交过程的界面回调；主对话框与预览对话框各自实现，发送编排据此驱动界面。 */
+interface SubmitHooks {
+    /** 提交状态切换：置 true 时调用方应禁用提交入口防重复投递，中止/失败时置 false 恢复 */
+    setSending(sending: boolean): void;
+    /** 发送成功（锚点已回读）后触发；调用方在此关框并跳转 */
+    onSent(anchor: string): void;
+}
+
+/**
+ * 共享发送编排：确认项逐条过（任一条拒绝即止）→ 发帖循环（失败可重试，传输层失败换警示文案）→
+ * 成功回读新章节锚点后交 hooks.onSent。主对话框直发与预览框提交共用。
+ *
+ * 整个流程不向外抛错：OOUI Process 步骤一旦 reject 会落到它内置的英文错误界面，
+ * 异常一律由末尾的 catch 兜底转 showError 提示，并以 setSending(false) 恢复调用方界面。
+ * @param params 发送参数
+ * @param hooks 界面回调
+ */
+const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): Promise<void> => {
+    hooks.setSending(true);
+    try {
+        // 确认项逐条过：任何一条选择「返回修改」即中止，表单原样保留
+        const warnings = params.getWarnings === undefined ? [] : await params.getWarnings();
+        for (const warning of warnings) {
+            if (await confirmContinue(warning.title, warning.message) !== "continue") {
+                hooks.setSending(false);
+                return;
+            }
+        }
+        // append 模式正文自带章节标题；addtopic 的标题（含日期）在此刻生成，日期取提交时刻
+        const append = params.postMode === "append";
+        const sectionTitle = append ? "" : params.getSectionTitle?.() ?? "";
+        for (;;) {
+            const result = append
+                ? await appendTopic({
+                    page: params.page,
+                    wikitext: params.wikitext,
+                    ...params.allowCreate === undefined ? {} : { allowCreate: params.allowCreate },
+                    ...params.applyTag === undefined ? {} : { applyTag: params.applyTag },
+                    api: params.api,
+                })
+                : await postTopic({
+                    page: params.page,
+                    sectionTitle,
+                    wikitext: params.wikitext,
+                    ...params.applyTag === undefined ? {} : { applyTag: params.applyTag },
+                    api: params.api,
+                });
+            if (result.ok) {
+                // 锚点必须在关框前回读：用户看到的是连续的「正在提交…」，而不是框已关闭却在干等
+                const anchor = await fetchLastSectionAnchor(result.newrevid, append ? undefined : sectionTitle, params.api);
+                // 成功后不恢复按钮态：调用方将在 onSent 里关框
+                hooks.onSent(anchor);
+                return;
+            }
+            // 传输层失败结果未知（请求可能已提交），换警示文案、不默认引导重试
+            const choice = result.ambiguous
+                ? await confirmAmbiguousRetry(wgULS("发送结果未知", "發送結果未知"), result.detail)
+                : await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail);
+            if (choice !== "retry") {
+                hooks.setSending(false);
+                return;
+            }
+        }
+    } catch (error) {
+        // 步骤内绝不能抛：一旦 reject，OOUI 会显示它内置的英文错误界面
+        hooks.setSending(false);
+        void showError(wgULS("发送失败", "傳送失敗"), toErrorMessage(error));
+    }
+};
+
 /**
  * 目标页面新话题的 URL。锚点为空时只给页面本身。
  * @param page 目标页面名
@@ -188,4 +283,4 @@ const gotoNewSection = (page: string, anchor: string, base = ""): void => {
     location.assign(url);
 };
 
-export { type AppendParams, fetchLastSectionAnchor, gotoNewSection, newSectionUrl, postTopic, appendTopic, type SendParams };
+export { type AppendParams, fetchLastSectionAnchor, gotoNewSection, newSectionUrl, postTopic, appendTopic, type SendParams, type SubmitHooks, type SubmitRequestParams, submitRequest };

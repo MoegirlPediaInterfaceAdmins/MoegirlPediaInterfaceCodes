@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANGE_TAG } from "../src/constants.ts";
-import { appendTopic, postTopic } from "../src/send.ts";
+import { confirmAmbiguousRetry, confirmContinue, confirmRetry, showError } from "../src/messageDialog.ts";
+import { appendTopic, postTopic, submitRequest } from "../src/send.ts";
+
+// submitRequest 的发送编排依赖确认/提示对话框；整模块桩掉，测试无需 OOUI / openWindow 运行时
+vi.mock("../src/messageDialog.ts", () => ({
+    confirmAmbiguousRetry: vi.fn((): Promise<"retry" | "close"> => Promise.resolve("close")),
+    confirmContinue: vi.fn((): Promise<"continue" | "close"> => Promise.resolve("continue")),
+    confirmRetry: vi.fn((): Promise<"retry" | "close"> => Promise.resolve("close")),
+    showError: vi.fn((): Promise<void> => Promise.resolve()),
+}));
 
 describe("send.ts 的编辑标签与参数组装", () => {
     beforeEach(() => {
@@ -86,5 +95,198 @@ describe("send.ts 的编辑标签与参数组装", () => {
         expect(Object.hasOwn(secondCallParams, "appendtext")).toBe(false);
         expect(Object.hasOwn(secondCallParams, "nocreate")).toBe(false);
         expect(Object.hasOwn(secondCallParams, "tags")).toBe(false);
+    });
+});
+
+describe("submitRequest 发送编排", () => {
+    beforeEach(() => {
+        vi.stubGlobal("mw", {
+            config: {
+                get: vi.fn((key: string) => key === "wgUserName" ? "Someone" : undefined),
+            },
+        });
+        // 失败路径会经 postTopic / appendTopic 打 console.warn；静音保持测试输出干净
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        // 工厂桩是模块级单例，清掉调用记录以免跨用例累计
+        vi.mocked(confirmAmbiguousRetry).mockClear();
+        vi.mocked(confirmContinue).mockClear();
+        vi.mocked(confirmRetry).mockClear();
+        vi.mocked(showError).mockClear();
+    });
+
+    it("确认项逐条确认，任一条选「返回修改」即中止：不发起发送并恢复按钮态", async () => {
+        const postWithToken = vi.fn();
+        const api = { postWithToken } as unknown as mw.Api;
+        vi.mocked(confirmContinue)
+            .mockResolvedValueOnce("continue")
+            .mockResolvedValueOnce("close");
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                api,
+                getWarnings: () => Promise.resolve([
+                    { title: "方针修改提醒", message: "该页面属于萌娘百科方针或指引。" },
+                    { title: "第二条提醒", message: "请再次确认。" },
+                ]),
+            },
+            { setSending, onSent },
+        );
+
+        expect(confirmContinue).toHaveBeenCalledTimes(2);
+        expect(postWithToken).not.toHaveBeenCalled();
+        expect(onSent).not.toHaveBeenCalled();
+        expect(setSending).toHaveBeenNthCalledWith(1, true);
+        expect(setSending).toHaveBeenLastCalledWith(false);
+    });
+
+    it("发送成功：回读新修订的锚点后经 onSent 交出，且不恢复按钮态", async () => {
+        const postWithToken = vi.fn().mockResolvedValue({ discussiontoolsedit: { newrevid: 101 } });
+        const post = vi.fn().mockResolvedValue({
+            parse: {
+                sections: [
+                    { line: "旧话题", anchor: "旧话题锚点" },
+                    { line: "编辑请求 - Someone - 2026.12.02", anchor: "编辑请求_-_Someone_-_2026.12.02" },
+                ],
+            },
+        });
+        const api = { postWithToken, post } as unknown as mw.Api;
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                // addtopic 的标题在提交时刻惰性生成，日期取提交时刻
+                getSectionTitle: () => "编辑请求 - Someone - 2026.12.02",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(postWithToken).toHaveBeenCalledWith("csrf", expect.objectContaining({
+            action: "discussiontoolsedit",
+            sectiontitle: "编辑请求 - Someone - 2026.12.02",
+        }));
+        // 锚点回读固定在刚保存的修订上
+        expect(post).toHaveBeenCalledWith(expect.objectContaining({ action: "parse", oldid: 101 }));
+        expect(onSent).toHaveBeenCalledTimes(1);
+        expect(onSent).toHaveBeenCalledWith("编辑请求_-_Someone_-_2026.12.02");
+        // 成功路径不恢复按钮态：调用方将在 onSent 里关框
+        expect(setSending).not.toHaveBeenCalledWith(false);
+    });
+
+    it("发送失败（非 ambiguous）选「关闭」：恢复按钮态且不再重发", async () => {
+        const postWithToken = vi.fn().mockRejectedValue("ratelimited");
+        const api = { postWithToken } as unknown as mw.Api;
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                getSectionTitle: () => "编辑请求 - Someone - 2026.12.02",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(confirmRetry).toHaveBeenCalledTimes(1);
+        expect(confirmRetry).toHaveBeenCalledWith("发送失败", expect.any(String));
+        expect(confirmAmbiguousRetry).not.toHaveBeenCalled();
+        expect(postWithToken).toHaveBeenCalledTimes(1);
+        expect(setSending).toHaveBeenLastCalledWith(false);
+        expect(onSent).not.toHaveBeenCalled();
+    });
+
+    it("传输层失败（ambiguous）换「发送结果未知」警示，不默认引导重试", async () => {
+        const postWithToken = vi.fn().mockRejectedValue("http");
+        const api = { postWithToken } as unknown as mw.Api;
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                getSectionTitle: () => "编辑请求 - Someone - 2026.12.02",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(confirmAmbiguousRetry).toHaveBeenCalledTimes(1);
+        expect(confirmAmbiguousRetry).toHaveBeenCalledWith("发送结果未知", expect.any(String));
+        expect(confirmRetry).not.toHaveBeenCalled();
+        expect(postWithToken).toHaveBeenCalledTimes(1);
+        expect(setSending).toHaveBeenLastCalledWith(false);
+    });
+
+    it("append 模式发送失败选「重试」：同一流程内重新提交，成功后按最后一节回读锚点", async () => {
+        const postWithToken = vi.fn()
+            .mockRejectedValueOnce("ratelimited")
+            .mockResolvedValueOnce({ edit: { newrevid: 202 } });
+        const post = vi.fn().mockResolvedValue({
+            parse: {
+                sections: [
+                    { line: "旧话题", anchor: "旧话题锚点" },
+                    { line: "维护姬申请 - User:Someone", anchor: "维护姬申请_-_User:Someone" },
+                ],
+            },
+        });
+        const api = { postWithToken, post } as unknown as mw.Api;
+        vi.mocked(confirmRetry).mockResolvedValueOnce("retry");
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "萌娘百科_talk:讨论版/权限变更",
+                wikitext: "== 维护姬申请 - User:{{subst:REVISIONUSER}} ==\nbody",
+                postMode: "append",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(confirmRetry).toHaveBeenCalledTimes(1);
+        // append 分发：action=edit + section=new，重试也走同一条追加发帖
+        expect(postWithToken).toHaveBeenNthCalledWith(1, "csrf", expect.objectContaining({ action: "edit", section: "new" }));
+        expect(postWithToken).toHaveBeenNthCalledWith(2, "csrf", expect.objectContaining({ action: "edit", section: "new" }));
+        // append 的标题由模板正文在存盘替换时生成，客户端拼不出准确文本，回读退化为最后一节
+        expect(onSent).toHaveBeenCalledTimes(1);
+        expect(onSent).toHaveBeenCalledWith("维护姬申请_-_User:Someone");
+    });
+
+    it("流程内异常不外抛：兜底转 showError 并恢复按钮态", async () => {
+        const postWithToken = vi.fn();
+        const api = { postWithToken } as unknown as mw.Api;
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await expect(submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                api,
+                getWarnings: () => Promise.reject(new Error("确认项拉取失败")),
+            },
+            { setSending, onSent },
+        )).resolves.toBeUndefined();
+
+        expect(showError).toHaveBeenCalledTimes(1);
+        expect(showError).toHaveBeenCalledWith("发送失败", "确认项拉取失败");
+        expect(postWithToken).not.toHaveBeenCalled();
+        expect(setSending).toHaveBeenLastCalledWith(false);
+        expect(onSent).not.toHaveBeenCalled();
     });
 });

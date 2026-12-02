@@ -1,8 +1,6 @@
 import { DIALOG_SIZE, MAX_PREVIEW_BODY_HEIGHT } from "./constants.ts";
-import { toErrorMessage } from "./errors.ts";
-import { confirmAmbiguousRetry, confirmContinue, confirmRetry, showError } from "./messageDialog.ts";
-import { fetchLastSectionAnchor, appendTopic, postTopic } from "./send.ts";
-import type { PreviewDialogData, Warning } from "./types.ts";
+import { submitRequest } from "./send.ts";
+import type { PreviewDialogData } from "./types.ts";
 
 /**
  * 预览对话框：展示 action=parse 渲染出的 HTML，可折叠查看待提交正文，并执行提交。
@@ -27,7 +25,6 @@ class PreviewDialog extends OO.ui.ProcessDialog {
     };
 
     private payload: PreviewDialogData | null = null;
-    private getWarnings: (() => Promise<Warning[]>) | undefined;
     private sending = false;
 
     private htmlPanel!: OO.ui.PanelLayout;
@@ -77,7 +74,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
     }
 
     /**
-     * 从打开数据里取出渲染结果、发送参数与确认项提供者。
+     * 从打开数据里取出渲染结果与发送参数（含确认项提供者，提交时经 submitRequest 使用）。
      * @param data 打开数据
      * @returns 设置流程
      */
@@ -113,7 +110,6 @@ class PreviewDialog extends OO.ui.ProcessDialog {
             this.setWikitextExpanded(notice !== undefined);
             this.getActions().setAbilities({ send: true });
             this.payload = payload;
-            this.getWarnings = payload.getWarnings;
         }, this);
     }
 
@@ -157,56 +153,28 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                 if (this.sending || !payload) {
                     return;
                 }
-                this.setSending(true);
-                try {
-                    // 确认项逐条过：任何一条选择「返回修改」即中止，表单原样保留
-                    const warnings = this.getWarnings === undefined ? [] : await this.getWarnings();
-                    for (const warning of warnings) {
-                        if (await confirmContinue(warning.title, warning.message) !== "continue") {
-                            this.setSending(false);
-                            return;
-                        }
-                    }
-                    // append 模式正文自带章节标题；addtopic 的标题（含日期）在此刻生成，日期取提交时刻
-                    const append = payload.postMode === "append";
-                    const sectionTitle = append ? "" : payload.getSectionTitle?.() ?? "";
-                    for (;;) {
-                        const result = append
-                            ? await appendTopic({
-                                page: payload.targetPage,
-                                wikitext: payload.submittedText,
-                                ...payload.allowCreate === undefined ? {} : { allowCreate: payload.allowCreate },
-                                ...payload.applyTag === undefined ? {} : { applyTag: payload.applyTag },
-                                api: payload.api,
-                            })
-                            : await postTopic({
-                                page: payload.targetPage,
-                                sectionTitle,
-                                wikitext: payload.submittedText,
-                                ...payload.applyTag === undefined ? {} : { applyTag: payload.applyTag },
-                                api: payload.api,
-                            });
-                        if (result.ok) {
-                            // 锚点必须在关框前回读：用户看到的是连续的「正在提交…」，而不是框已关闭却在干等
-                            const anchor = await fetchLastSectionAnchor(result.newrevid, append ? undefined : sectionTitle, payload.api);
-                            // 对话框即将关闭，无需恢复按钮状态
+                // 发送编排（确认项 → 发帖 → 锚点回读）在 send.ts 的 submitRequest 里，供主对话框直发共用；
+                // 本框只负责重入守卫与界面回调：按钮态切换与成功关框
+                await submitRequest(
+                    {
+                        page: payload.targetPage,
+                        wikitext: payload.submittedText,
+                        ...payload.getSectionTitle === undefined ? {} : { getSectionTitle: payload.getSectionTitle },
+                        ...payload.postMode === undefined ? {} : { postMode: payload.postMode },
+                        ...payload.allowCreate === undefined ? {} : { allowCreate: payload.allowCreate },
+                        ...payload.applyTag === undefined ? {} : { applyTag: payload.applyTag },
+                        api: payload.api,
+                        ...payload.getWarnings === undefined ? {} : { getWarnings: payload.getWarnings },
+                    },
+                    {
+                        setSending: (sending: boolean) => {
+                            this.setSending(sending);
+                        },
+                        onSent: (anchor: string) => {
                             this.close({ action: "sent", anchor });
-                            return;
-                        }
-                        // 传输层失败结果未知（请求可能已提交），换警示文案、不默认引导重试
-                        const choice = result.ambiguous
-                            ? await confirmAmbiguousRetry(wgULS("发送结果未知", "發送結果未知"), result.detail)
-                            : await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail);
-                        if (choice !== "retry") {
-                            this.setSending(false);
-                            return;
-                        }
-                    }
-                } catch (error) {
-                    // 步骤内绝不能抛：一旦 reject，OOUI 会显示它内置的英文错误界面
-                    this.setSending(false);
-                    void showError(wgULS("发送失败", "傳送失敗"), toErrorMessage(error));
-                }
+                        },
+                    },
+                );
             }) as unknown as OO.ui.Process.Step<this>,
             this,
         );
