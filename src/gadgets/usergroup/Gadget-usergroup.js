@@ -317,7 +317,7 @@
                             }
                             if (blockInfo.restrictions.namespaces) {
                                 blockInfo.restrictions.namespaces.forEach((ns) => {
-                                    restrictions.push(`${wgULS("命名空间", "命名空間")}：${libLocalizedNamespaces[ns]}`);
+                                    restrictions.push(`${wgULS("命名空间", "命名空間")}：${Number(ns) === 0 ? mw.msg("blanknamespace") : libLocalizedNamespaces[ns] ?? ns}`);
                                 });
                             }
                             if (blockInfo.restrictions.actions) {
