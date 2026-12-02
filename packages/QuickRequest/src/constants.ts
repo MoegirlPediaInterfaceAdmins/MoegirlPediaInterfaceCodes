@@ -21,8 +21,17 @@ const MAX_MAIN_BODY_HEIGHT = 520;
 /** 预览对话框内容区最大高度（px），超出则滚动。 */
 const MAX_PREVIEW_BODY_HEIGHT = 560;
 
+/** 核对区随表单重拼的防抖时长（ms）：程序化表单的正文构建要查重定向，逐键重拼会放大成请求风暴。 */
+const WIKITEXT_REFRESH_DELAY_MS = 200;
+
 /** 提交成功后延迟跳转的时长（ms）。 */
 const REDIRECT_DELAY = 3000;
+
+/** 重复提交检测的窗口时长（ms）：窗口内同键提交先过「返回 / 仍要提交」软确认。 */
+const DUPLICATE_SUBMIT_WINDOW_MS = 600000;
+
+/** 持久化的提交记录上限（条）：超出截断，保留最新。 */
+const SUBMISSION_RECORD_LIMIT = 20;
 
 /** 编辑标签，沿用 Automation tool 前缀；需在站内预先定义（部署前置事项）。 */
 const CHANGE_TAG = "Automation tool|QuickRequest";
@@ -74,6 +83,7 @@ export {
     CONFIG_PAGE,
     CONVERSION_TABLE_PATTERN,
     DIALOG_SIZE,
+    DUPLICATE_SUBMIT_WINDOW_MS,
     MAX_MAIN_BODY_HEIGHT,
     MAX_PREVIEW_BODY_HEIGHT,
     OPERATIONS_BOARD,
@@ -81,7 +91,9 @@ export {
     REDIRECT_DELAY,
     RIGHTS_BOARD,
     SITE_ORIGINS,
+    SUBMISSION_RECORD_LIMIT,
     VANDAL_BOARD,
     WARNING_SKIP_GROUPS,
+    WIKITEXT_REFRESH_DELAY_MS,
     titleSuffix,
 };

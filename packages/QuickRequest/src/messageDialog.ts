@@ -82,4 +82,19 @@ const confirmAmbiguousRetry = async (title: string, message: string): Promise<"r
     return action === "retry" ? "retry" : "close";
 };
 
-export { confirmAmbiguousRetry, confirmContinue, confirmRetry, showError };
+/**
+ * 短时间内重复提交相同标题/内容时的「返回 / 仍要提交」软确认。
+ * 排布对齐 confirmAmbiguousRetry：「返回」为主按钮，默认引导不重发，用户显式选择才继续提交。
+ * @param title 标题
+ * @param message 正文（buildDuplicateNotice 产出）
+ * @returns 用户的选择
+ */
+const confirmDuplicateSubmit = async (title: string, message: string): Promise<"resubmit" | "close"> => {
+    const action = await showMessage({ title, message }, [
+        { action: "close", label: wgULS("返回", "返回"), flags: ["safe", "primary"] },
+        { action: "resubmit", label: wgULS("仍要提交", "仍要提交"), flags: ["progressive"] },
+    ]);
+    return action === "resubmit" ? "resubmit" : "close";
+};
+
+export { confirmAmbiguousRetry, confirmContinue, confirmDuplicateSubmit, confirmRetry, showError };

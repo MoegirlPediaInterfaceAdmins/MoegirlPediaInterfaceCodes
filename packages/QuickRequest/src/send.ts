@@ -1,9 +1,18 @@
 import type { ApiParseResponse } from "types-mediawiki-response";
 import { getApi } from "./api.ts";
-import { CHANGE_TAG } from "./constants.ts";
-import { describeSendError } from "./errors.ts";
+import { CHANGE_TAG, DUPLICATE_SUBMIT_WINDOW_MS } from "./constants.ts";
+import { describeSendError, toErrorMessage } from "./errors.ts";
 import type { ApiRejectPayload } from "./errors.ts";
-import type { SendResult } from "./types.ts";
+import {
+    confirmAmbiguousRetry,
+    confirmContinue,
+    confirmDuplicateSubmit,
+    confirmRetry,
+    showError,
+} from "./messageDialog.ts";
+import { addSubmissionRecord, getSubmissionRecords } from "./storage.ts";
+import { buildDuplicateNotice, findRecentDuplicate } from "./submissionHistory.ts";
+import type { SendResult, Warning } from "./types.ts";
 
 /** 发帖共用参数。 */
 interface BaseSendParams {
@@ -42,7 +51,8 @@ const commonEditParams = (applyTag?: boolean): { assertuser: string; watchlist: 
 
 /*
  * 发送域：提交新话题（postTopic）、追加自带标题的正文（appendTopic），
- * 以及发送成功后把用户带到新话题所需的锚点回读（fetchLastSectionAnchor）与跳转（newSectionUrl / gotoNewSection）。
+ * 以及发送成功后把用户带到新话题所需的锚点回读（fetchLastSectionAnchor）与跳转（newSectionUrl / gotoNewSection），
+ * 加上主框直发与预览框提交共用的发送编排（submitRequest，含重复提交软确认与提交记录写入）。
  */
 /**
  * 向目标页面追加一个新话题。
@@ -156,6 +166,132 @@ const fetchLastSectionAnchor = async (revid: number | undefined, sectionTitle?: 
     }
 };
 
+/** 提交请求的发送参数；主对话框直发与预览框提交共用同一编排。 */
+interface SubmitRequestParams {
+    /** 发帖目标页面（含命名空间） */
+    page: string;
+    /** 最终提交正文，已含 subst 改写（由 buildSubmitText 生成） */
+    wikitext: string;
+    /**
+     * 章节标题的惰性生成：在提交时调用，日期取提交时刻（预览停留跨午夜不会带前一天的日期发出）。
+     * postMode 为 append 时省略——标题由模板正文在存盘替换时生成。
+     */
+    getSectionTitle?: () => string;
+    /** 发帖方式，缺省 addtopic；语义见 RequestTypeDefinition.postMode */
+    postMode?: "addtopic" | "append";
+    /** append 模式下是否允许创建目标页；语义见 RequestTypeDefinition.allowCreate */
+    allowCreate?: boolean;
+    /** 是否应用编辑标签；语义见 RequestTypeDefinition.applyTag */
+    applyTag?: boolean;
+    /** 发帖所用 API（目标站） */
+    api: mw.Api;
+    /** 发帖目标站基址；目标即当前站为空串。重复检测按站隔离，缺省按当前站 */
+    targetBase?: string;
+    /** 提交前确认项的惰性提供者；缺省表示该类型无需确认 */
+    getWarnings?: () => Promise<Warning[]>;
+}
+
+/** 提交过程的界面回调；主对话框与预览对话框各自实现，发送编排据此驱动界面。 */
+interface SubmitHooks {
+    /** 提交状态切换：置 true 时调用方应禁用提交入口防重复投递，中止/失败时置 false 恢复 */
+    setSending(sending: boolean): void;
+    /** 发送成功（锚点已回读）后触发；调用方在此关框并跳转 */
+    onSent(anchor: string): void;
+}
+
+/**
+ * 共享发送编排：确认项逐条过（任一条拒绝即止）→ 重复提交软确认（窗口内同键命中时）→
+ * 发帖循环（失败可重试，传输层失败换警示文案）→ 成功即写提交记录、回读新章节锚点后交 hooks.onSent。
+ * 主对话框直发与预览框提交共用。
+ *
+ * 整个流程不向外抛错：OOUI Process 步骤一旦 reject 会落到它内置的英文错误界面，
+ * 异常一律由末尾的 catch 兜底转 showError 提示，并以 setSending(false) 恢复调用方界面。
+ * @param params 发送参数
+ * @param hooks 界面回调
+ */
+const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): Promise<void> => {
+    hooks.setSending(true);
+    try {
+        // 确认项逐条过：任何一条选择「返回修改」即中止，表单原样保留
+        const warnings = params.getWarnings === undefined ? [] : await params.getWarnings();
+        for (const warning of warnings) {
+            if (await confirmContinue(warning.title, warning.message) !== "continue") {
+                hooks.setSending(false);
+                return;
+            }
+        }
+        // append 模式正文自带章节标题；addtopic 的标题（含日期）在此刻生成，日期取提交时刻
+        const append = params.postMode === "append";
+        const sectionTitle = append ? "" : params.getSectionTitle?.() ?? "";
+        // 重复提交检测：本浏览器窗口内提交过同键内容（目标站＋标题键；append 无标题退化为正文键）时先过软确认，
+        // 不选「仍要提交」即止，表单原样保留。
+        // 边界：这是单浏览器内的启发式软提示，不是并发保证——同一请求在两个标签页几乎同时提交时，
+        // 两边的检查都可能读到对方尚未写入记录的旧状态；localStorage 没有原子读改写，预占记录同样
+        // 消除不了竞争，只会引入「请求没发出去却被当成重复」的假阳性，故不在此实现跨标签页互斥。
+        const target = {
+            page: params.page,
+            ...sectionTitle === "" ? {} : { sectionTitle },
+            wikitext: params.wikitext,
+            targetBase: params.targetBase ?? "",
+        };
+        const now = Date.now();
+        const duplicate = findRecentDuplicate(getSubmissionRecords(), target, now, DUPLICATE_SUBMIT_WINDOW_MS);
+        if (duplicate !== null) {
+            const choice = await confirmDuplicateSubmit(wgULS("重复提交", "重複提交"), buildDuplicateNotice(target, duplicate, now));
+            if (choice !== "resubmit") {
+                hooks.setSending(false);
+                return;
+            }
+        }
+        // 任一轮出现「结果未知」都算可能已发出：即使之后重试遇到明确失败再放弃，也要留下记录
+        let hadAmbiguous = false;
+        for (;;) {
+            const result = append
+                ? await appendTopic({
+                    page: params.page,
+                    wikitext: params.wikitext,
+                    ...params.allowCreate === undefined ? {} : { allowCreate: params.allowCreate },
+                    ...params.applyTag === undefined ? {} : { applyTag: params.applyTag },
+                    api: params.api,
+                })
+                : await postTopic({
+                    page: params.page,
+                    sectionTitle,
+                    wikitext: params.wikitext,
+                    ...params.applyTag === undefined ? {} : { applyTag: params.applyTag },
+                    api: params.api,
+                });
+            if (result.ok) {
+                // 成功即写提交记录（先于锚点回读）：锚点查询失败不影响重复检测的记录留存
+                addSubmissionRecord({ ...target, time: Date.now() });
+                // 锚点必须在关框前回读：用户看到的是连续的「正在提交…」，而不是框已关闭却在干等
+                const anchor = await fetchLastSectionAnchor(result.newrevid, append ? undefined : sectionTitle, params.api);
+                // 成功后不恢复按钮态：调用方将在 onSent 里关框
+                hooks.onSent(anchor);
+                return;
+            }
+            // 传输层失败结果未知（请求可能已提交），换警示文案、不默认引导重试
+            hadAmbiguous ||= result.ambiguous;
+            const choice = result.ambiguous
+                ? await confirmAmbiguousRetry(wgULS("发送结果未知", "發送結果未知"), result.detail)
+                : await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail);
+            if (choice !== "retry") {
+                // 本次流程里出现过结果未知就此收手时记一条带标记的记录：服务器可能已经接受，
+                // 不记的话下次同键提交会绕过重复确认直接再发一次
+                if (hadAmbiguous) {
+                    addSubmissionRecord({ ...target, time: Date.now(), ambiguous: true });
+                }
+                hooks.setSending(false);
+                return;
+            }
+        }
+    } catch (error) {
+        // 步骤内绝不能抛：一旦 reject，OOUI 会显示它内置的英文错误界面
+        hooks.setSending(false);
+        void showError(wgULS("发送失败", "傳送失敗"), toErrorMessage(error));
+    }
+};
+
 /**
  * 目标页面新话题的 URL。锚点为空时只给页面本身。
  * @param page 目标页面名
@@ -188,4 +324,4 @@ const gotoNewSection = (page: string, anchor: string, base = ""): void => {
     location.assign(url);
 };
 
-export { type AppendParams, fetchLastSectionAnchor, gotoNewSection, newSectionUrl, postTopic, appendTopic, type SendParams };
+export { type AppendParams, fetchLastSectionAnchor, gotoNewSection, newSectionUrl, postTopic, appendTopic, type SendParams, type SubmitHooks, type SubmitRequestParams, submitRequest };

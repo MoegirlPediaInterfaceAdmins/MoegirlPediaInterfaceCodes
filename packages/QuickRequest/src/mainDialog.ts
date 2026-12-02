@@ -1,9 +1,10 @@
-import { parseWikitext } from "./api.ts";
+import { canPreviewParse, parseWikitext } from "./api.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
-import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT } from "./constants.ts";
+import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT, WIKITEXT_REFRESH_DELAY_MS } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
 import { createParamField, readValues, validateFields } from "./fields.ts";
 import type { ParamField } from "./fields.ts";
+import { submitRequest } from "./send.ts";
 import { buildSubmitText, buildTemplateWikitext } from "./wikitext.ts";
 import { showError } from "./messageDialog.ts";
 import { setPreference } from "./storage.ts";
@@ -28,7 +29,9 @@ type ActiveSpec = Pick<TemplateSpec, "parameters"> & Pick<TypeConfig, "requireAn
 type TemplateActiveSpec = ActiveSpec & TemplateSpec;
 
 /**
- * 主对话框：按请求类型展示参数表单，然后进入预览。
+ * 主对话框：按请求类型展示参数表单，提交请求直发。
+ * 「预览」按钮仅自动确认用户可见（渲染预览须经 action=parse）；所有用户都可展开
+ * 「查看待提交的 wikitext」折叠区核对待提交正文。
  *
  * 类型配置（站内 JSON 页）在打开时才可用，因此 initialize 只搭出「加载中 / 表单」
  * 两个容器，真正的表单在 getSetupProcess 里等预取落定后再构建。
@@ -46,9 +49,12 @@ class MainDialog extends OO.ui.ProcessDialog {
         tagName: "div",
         escapable: true,
         actions: [
-            { action: "preview", label: wgULS("预览", "預覽"), flags: ["primary", "progressive"] },
+            // ActionSet#setMode 会把未列出当前模式的动作全部隐藏（未声明 modes 的动作同样被隐藏），
+            // 提交与取消因此须列全两态；「预览」仅在 parse 态（自动确认用户）出现
+            { action: "submit", label: wgULS("提交请求", "提交請求"), flags: ["primary", "progressive"], modes: ["parse", "default"] },
+            { action: "preview", label: wgULS("预览", "預覽"), flags: ["progressive"], modes: ["parse"] },
             // 没有 action 名：OO.ui.Dialog 会自动关闭对话框
-            { label: wgULS("取消", "取消"), flags: ["safe"] },
+            { label: wgULS("取消", "取消"), flags: ["safe"], modes: ["parse", "default"] },
         ],
     };
 
@@ -57,7 +63,7 @@ class MainDialog extends OO.ui.ProcessDialog {
     private onPreview: ((data: PreviewDialogData) => void) | undefined;
     /** 入口预填值（封禁申诉的封禁信息等）；无预填的类型为 undefined */
     private preset: Record<string, string> | undefined;
-    /** 预览解析所用 API 与目标站基址（delete 在共享站发起时指向主站） */
+    /** 预览解析与发帖所用 API 与目标站基址（delete 在共享站发起时指向主站） */
     private api!: mw.Api;
     private targetBase = "";
     private typeConfig: TypeConfig | null = null;
@@ -71,11 +77,20 @@ class MainDialog extends OO.ui.ProcessDialog {
     private hiddenValues: Record<string, string> = {};
     /** 提交前确认项的会话级缓存，避免开框横幅与提交确认重复发查询 */
     private warningsPromise: Promise<Warning[]> | null = null;
+    /** 提交中标志：Esc 关框与按钮态据此收紧，防止重复投递 */
+    private sending = false;
+    /** 核对区填写的代次：表单在异步拼装期间再次变更时，旧结果据此作废 */
+    private wikitextGeneration = 0;
+    /** 核对区延迟重拼的计时器：连续输入期间只重拼一次 */
+    private wikitextRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
     private loadingPanel!: OO.ui.PanelLayout;
     private formPanel!: OO.ui.PanelLayout;
     private paramFieldset!: OO.ui.FieldsetLayout;
     private groupHint!: OO.ui.MessageWidget;
+    private wikitextToggle!: OO.ui.ToggleButtonWidget;
+    private wikitextInput!: OO.ui.MultilineTextInputWidget;
+    private wikitextLayout!: OO.ui.FieldLayout<OO.ui.MultilineTextInputWidget>;
 
     /**
      * 搭出「加载中」与「表单」两个容器，不碰配置（此时类型条目还未知）。
@@ -91,6 +106,37 @@ class MainDialog extends OO.ui.ProcessDialog {
         );
 
         this.formPanel = new OO.ui.PanelLayout({ padded: true, expanded: false, scrollable: true });
+
+        // 待提交正文的折叠核对区：所有用户可用，展开时现拼、收起不占位；
+        // 控件在此一次建好，buildForm 时挂到表单尾部（参数区随变体重建，折叠区不动）
+        this.wikitextInput = new OO.ui.MultilineTextInputWidget({
+            value: "",
+            readOnly: true,
+            rows: 8,
+            autosize: true,
+            maxRows: 16,
+        });
+        this.wikitextLayout = new OO.ui.FieldLayout(this.wikitextInput, {
+            label: wgULS("待提交的 wikitext", "待提交的 wikitext"),
+            align: "top",
+        });
+        this.wikitextToggle = new OO.ui.ToggleButtonWidget({ label: wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"), value: false });
+        this.wikitextToggle.on("change", () => {
+            const expanded = this.wikitextToggle.getValue();
+            this.setWikitextExpanded(expanded);
+            if (expanded) {
+                void this.fillWikitext();
+            } else {
+                // 收起即作废在途重拼：排队的定时器不该再触发，在途的异步构建也不该再写隐藏的核对区
+                this.cancelWikitextRefresh();
+            }
+            // 折叠区展开会改变内容高度，需要重算框架尺寸；
+            // 对话框关闭后不再重算（与 previewDialog 的守卫模式一致）
+            if (this.isOpened()) {
+                this.updateSize();
+            }
+        });
+        this.setWikitextExpanded(false);
 
         this.$body.append(this.loadingPanel.$element, this.formPanel.$element);
         return this;
@@ -112,7 +158,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                 this.preset = preset;
                 this.api = api;
                 this.targetBase = targetBase;
-                this.getActions().setAbilities({ preview: false });
+                this.getActions().setAbilities({ submit: false, preview: false });
 
                 // 程序化表单类型（delete）不经配置页：字段（含动态下拉选项与权限显隐）现取现建
                 const programmatic = definition.programmaticForm;
@@ -158,61 +204,140 @@ class MainDialog extends OO.ui.ProcessDialog {
                 this.loadingPanel.$element.detach();
             }) as unknown as OO.ui.Process.Step<this>,
             this,
-        );
+        )
+            .next(() => {
+                // 预览按钮按解析能力显隐（modes 机制）：自动确认用户可发起 action=parse，落在
+                // parse 态；其余用户落在 default 态，「预览」按钮隐藏、直发不受影响。
+                // 表单构建失败的关闭路径也会走到这一步——setMode 只调整动作显隐，无副作用
+                this.getActions().setMode(canPreviewParse(this.context.userGroups) ? "parse" : "default");
+            }, this);
     }
 
     /**
-     * 处理底部动作：仅拦截 preview，其余交给父类。
-     * 不手动 pushPending：OOUI 的 executeAction 已在整个流程（含其中的 await）外挂了一层 pending。
+     * 处理底部动作：拦截 submit 与 preview，其余（取消等）交给父类。
+     * 不手动 pushPending：OOUI 的 executeAction 已在整个流程（含其中的 await）外挂了一层
+     * pending，鼠标点击被 onActionClick 的 isPending 守卫拦下；但 Ctrl+Enter 是 OOUI 的
+     * 主动作快捷键、直接 executeAction 不经该守卫——故两个分支入口都先同步认领 sending
+     * 作重入锁，任一流程在途时其余动作（含重复的自身）不再进入。
      * @param action 动作名
      * @returns 动作流程
      */
     public override getActionProcess(action?: string): OO.ui.Process {
+        if (action === "submit") {
+            return new OO.ui.Process(
+                (async () => {
+                    if (this.sending) {
+                        return;
+                    }
+                    // 只置标志不动按钮态：可视的「正在提交…」留给 submitRequest 的 setSending
+                    // 钩子接管（幂等）；此处认领只堵 collectSubmission 窗口内的 Ctrl+Enter 重入，
+                    // 并行进入会让双发帖各自绕过对方的重复确认
+                    this.sending = true;
+                    try {
+                        const submission = await this.collectSubmission();
+                        if (!this.isOpened() || !submission) {
+                            this.setSending(false);
+                            return;
+                        }
+                        // 发送编排（确认项逐条确认 → 重复确认 → 发帖循环 → 锚点回读）在 send.ts 的 submitRequest，
+                        // 与预览框提交共用；onSent 只做关框收尾——它运行在 submitRequest 的通用
+                        // try/catch 内，跳转必须交给关闭之后的 index 收尾，不可在此处做
+                        await submitRequest(
+                            {
+                                page: submission.targetPage,
+                                wikitext: submission.submittedText,
+                                ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
+                                ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
+                                ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
+                                ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                                api: this.api,
+                                targetBase: this.targetBase,
+                                ...this.definition.warnings === undefined
+                                    ? {}
+                                    : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
+                            },
+                            {
+                                setSending: (sending: boolean) => {
+                                    this.setSending(sending);
+                                },
+                                onSent: (anchor: string) => {
+                                    this.close({ action: "sent", page: submission.targetPage, anchor });
+                                },
+                            },
+                        );
+                    } catch (error) {
+                        // 步骤内绝不能抛：一旦 reject，OOUI 会显示内置的英文错误界面，
+                        // 且 sending 不会复位——表单锁死、Esc 也关不掉
+                        this.setSending(false);
+                        void showError(wgULS("提交失败", "提交失敗"), toErrorMessage(error));
+                    }
+                }) as unknown as OO.ui.Process.Step<this>,
+                this,
+            );
+        }
         if (action !== "preview") {
             return super.getActionProcess(action);
         }
         return new OO.ui.Process(
             (async () => {
-                const submission = await this.collectSubmission();
-                if (!this.isOpened() || !submission) {
+                // 同款重入锁：预览解析在途时按 Ctrl+Enter 不应触发直发提交，反向同理
+                if (this.sending) {
                     return;
                 }
-
-                let previewHtml: string;
+                this.sending = true;
                 try {
-                    // title 传发帖目标页：{{ARTICLEPAGENAME}} 等页面上下文相关魔法字
-                    // 必须按目标页解析，预览才与真实保存结果一致；API 也按目标站取
-                    // （delete 在共享站发起时经 ForeignApi 到主站解析）
-                    previewHtml = await parseWikitext(submission.submittedText, submission.targetPage, this.api);
-                } catch (error) {
-                    if (!this.isOpened()) {
+                    const submission = await this.collectSubmission();
+                    if (!this.isOpened() || !submission) {
+                        this.setSending(false);
                         return;
                     }
-                    void showError(wgULS("预览失败", "預覽失敗"), wgULS(`无法渲染预览：${toErrorMessage(error)}`, `無法產生預覽：${toErrorMessage(error)}`));
-                    return;
-                }
-                if (!this.isOpened()) {
-                    return;
-                }
 
-                const data: PreviewDialogData = {
-                    title: wgULS(`预览：${this.definition.label}`, `預覽：${this.definition.label}`),
-                    previewHtml,
-                    submittedText: submission.submittedText,
-                    targetPage: submission.targetPage,
-                    ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
-                    ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
-                    // allowCreate 同样由 collectSubmission 产出（banAppeal 建页），漏传会让
-                    // append 退回 nocreate、新用户讨论页建页失败
-                    ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
-                    ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
-                    api: this.api,
-                    targetBase: this.targetBase,
-                    ...this.definition.warnings === undefined
-                        ? {}
-                        : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
-                };
-                this.onPreview?.(data);
+                    // 「预览」按钮仅自动确认用户可见（setup 时按 canPreviewParse 定 modes），
+                    // 此处不再有降级形态：解析失败提示后留在主框，用户可继续直发
+                    let previewHtml: string;
+                    try {
+                        // title 传发帖目标页：{{ARTICLEPAGENAME}} 等页面上下文相关魔法字
+                        // 必须按目标页解析，预览才与真实保存结果一致；API 也按目标站取
+                        // （delete 在共享站发起时经 ForeignApi 到主站解析）
+                        previewHtml = await parseWikitext(submission.submittedText, submission.targetPage, this.api);
+                    } catch (error) {
+                        // 失败细节只留控制台，提示不展开技术缘由
+                        console.warn("[QuickRequest] 预览渲染失败", error);
+                        void showError(wgULS("预览失败", "預覽失敗"), wgULS("暂时无法生成预览，可直接提交请求。", "暫時無法產生預覽，可直接提交請求。"));
+                        this.setSending(false);
+                        return;
+                    }
+                    if (!this.isOpened()) {
+                        this.setSending(false);
+                        return;
+                    }
+
+                    const data: PreviewDialogData = {
+                        title: wgULS(`预览：${this.definition.label}`, `預覽：${this.definition.label}`),
+                        previewHtml,
+                        submittedText: submission.submittedText,
+                        targetPage: submission.targetPage,
+                        ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
+                        ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
+                        // allowCreate 同样由 collectSubmission 产出（banAppeal 建页），漏传会让
+                        // append 退回 nocreate、新用户讨论页建页失败
+                        ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
+                        ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                        api: this.api,
+                        targetBase: this.targetBase,
+                        ...this.definition.warnings === undefined
+                            ? {}
+                            : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
+                    };
+                    // 预览数据已产出即视为本流程完成，交还提交入口（预览框叠加其上，主框待命）
+                    this.setSending(false);
+                    this.onPreview?.(data);
+                } catch (error) {
+                    // 步骤内绝不能抛：一旦 reject，OOUI 会显示内置的英文错误界面，
+                    // 且 sending 不会复位——表单锁死、Esc 也关不掉
+                    this.setSending(false);
+                    void showError(wgULS("预览失败", "預覽失敗"), toErrorMessage(error));
+                }
             }) as unknown as OO.ui.Process.Step<this>,
             this,
         );
@@ -224,6 +349,14 @@ class MainDialog extends OO.ui.ProcessDialog {
      */
     public override getBodyHeight(): number {
         return Math.min(super.getBodyHeight(), MAX_MAIN_BODY_HEIGHT);
+    }
+
+    /**
+     * 提交中禁止按 Esc 关闭主框，防止请求仍在发出时误关窗口导致重复提交。
+     * @returns Esc 触发的动作名；提交中返回 null
+     */
+    public override getEscapeAction(): string | null {
+        return this.sending ? null : super.getEscapeAction();
     }
 
     /**
@@ -288,11 +421,13 @@ class MainDialog extends OO.ui.ProcessDialog {
         // 排布，由 rebuildParamArea 把它嵌到组字段紧后
         this.groupHint = new OO.ui.MessageWidget({ type: "warning" });
 
-        this.formPanel.$element.append(fieldset.$element);
+        // 折叠核对区挂在表单尾部：随参数区一同滚动，收起时不占位
+        this.formPanel.$element.append(fieldset.$element, this.wikitextToggle.$element, this.wikitextLayout.$element);
         this.rebuildParamArea(initialSpec);
 
         // 确认项（方针修改提醒等）在表单出现时即以横幅告知，不等到提交才拦；
-        // 提交前的逐条确认仍保留（previewDialog）。横幅只展示正文，标题（如「提醒」）信息量低不重复；
+        // 提交前的逐条确认仍保留（send.ts 的 submitRequest，主框直发与预览框提交共用）。
+        // 横幅只展示正文，标题（如「提醒」）信息量低不重复；
         // 逆序 prepend 以保持与 warnings 数组一致的展示顺序
         void this.loadWarnings()
             .then((warnings) => {
@@ -435,7 +570,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         }
     }
 
-    /** enterSubmits 字段的回车回调：表单有效、非提交中且任一 storageKey 偏好开启时，回车直达「预览」。 */
+    /** enterSubmits 字段的回车回调：表单有效、非提交中且任一 storageKey 偏好开启时，回车直达「提交请求」。 */
     private onEnterKey(): void {
         if (!this.activeSpec || this.isPending()) {
             return;
@@ -447,10 +582,10 @@ class MainDialog extends OO.ui.ProcessDialog {
         if (validateFields(this.paramFields) !== null || !isGroupSatisfied(this.activeSpec, this.collectValues())) {
             return;
         }
-        void this.executeAction("preview");
+        void this.executeAction("submit");
     }
 
-    /** 重算「预览」按钮的可用性，并刷新可见性、字段级校验提示与组约束提示。 */
+    /** 重算「提交请求」与「预览」的可用性，并刷新可见性、字段级校验提示与组约束提示。 */
     private onFormChanged(): void {
         if (!this.activeSpec) {
             return;
@@ -459,7 +594,123 @@ class MainDialog extends OO.ui.ProcessDialog {
         const firstInvalid = validateFields(this.paramFields);
         const groupSatisfied = isGroupSatisfied(this.activeSpec, this.collectValues());
         this.groupHint.toggle(!groupSatisfied);
-        this.getActions().setAbilities({ preview: firstInvalid === null && groupSatisfied });
+        // 两个入口共用同一判定：预览同样要收集并校验表单，表单无效时它和直发一样点不动
+        const submittable = firstInvalid === null && groupSatisfied;
+        this.getActions().setAbilities({ submit: submittable, preview: submittable });
+        // 核对区已展开就随表单重拼：它存在的意义是「所见即所发」，
+        // 内容停在展开那一刻就等于让用户按旧正文做最后确认
+        if (this.wikitextToggle.getValue()) {
+            this.scheduleWikitextRefresh();
+        }
+    }
+
+    /**
+     * 安排核对区重拼（防抖）。程序化表单（delete）的正文构建要查批量清单的重定向，
+     * 逐键重拼会把网络查询放大成风暴，故统一延后一拍：连续输入只在停顿时拼一次。
+     */
+    private scheduleWikitextRefresh(): void {
+        if (this.wikitextRefreshTimer !== null) {
+            clearTimeout(this.wikitextRefreshTimer);
+        }
+        this.wikitextRefreshTimer = setTimeout(() => {
+            this.wikitextRefreshTimer = null;
+            // 框已关就不再填：迟到的重拼没有意义
+            if (this.isOpened()) {
+                void this.fillWikitext();
+            }
+        }, WIKITEXT_REFRESH_DELAY_MS);
+    }
+
+    /** 取消排队中的核对区重拼，并作废在途的异步填写（收起核对区时调用）。 */
+    private cancelWikitextRefresh(): void {
+        if (this.wikitextRefreshTimer !== null) {
+            clearTimeout(this.wikitextRefreshTimer);
+            this.wikitextRefreshTimer = null;
+        }
+        this.wikitextGeneration++;
+    }
+
+    /**
+     * 统一施加 wikitext 折叠区的展开状态（标签与折叠区一起切换）；
+     * initialize 的初始收起与用户手动切换共用，保证两条路径表现一致。
+     * @param expanded 是否展开
+     */
+    private setWikitextExpanded(expanded: boolean): void {
+        this.wikitextToggle.setLabel(expanded
+            ? wgULS("收起待提交的 wikitext", "收起待提交的 wikitext")
+            : wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"));
+        this.wikitextLayout.toggle(expanded);
+    }
+
+    /**
+     * 现拼待提交正文填入折叠区。展开时现拼、表单变更与再次展开都按当前表单重拼；
+     * 模板类型同步拼装（与 collectSubmission 同一路径，所见即所发），程序化类型
+     * （delete）异步构建正文，构建失败（批量清单解析报错等）把错误文案写进框内——
+     * 展开核对的意义正在于提交前当场发现它。
+     * @returns 填入完成时兑现
+     */
+    private async fillWikitext(): Promise<void> {
+        const generation = ++this.wikitextGeneration;
+        const programmatic = this.definition.programmaticForm;
+        let text: string;
+        if (programmatic) {
+            try {
+                text = await programmatic.buildBody(this.collectValues(), this.context);
+            } catch (error) {
+                text = toErrorMessage(error);
+            }
+        } else {
+            if (!this.templateSpec) {
+                return;
+            }
+            text = buildSubmitText(buildTemplateWikitext(this.templateSpec, this.collectValues()));
+        }
+        // 等待期间表单又变过：本次结果已过期，丢弃——否则旧正文会覆盖新一轮填写的更新正文
+        if (generation !== this.wikitextGeneration) {
+            return;
+        }
+        this.wikitextInput.setValue(text);
+        // 程序化类型异步填入后内容高度才定，补一次框架尺寸重算
+        if (this.isOpened()) {
+            this.updateSize();
+        }
+    }
+
+    /**
+     * 提交中禁用提交与预览按钮并改文案，防止重复投递；同时锁定表单控件。
+     * 锁定是必须的：本次发出的正文已在进入发送前快照，期间继续编辑不会进入请求，
+     * 界面却会显示成「已改」，收尾时用户看到的表单与实际发出的内容便分叉了。
+     * 变体下拉单独锁：它不在 paramFields 里，切换会重建整个参数区。
+     * 「取消」没有 action 名、不经 setAbilities，但提交中的动作点击已被
+     * executeAction 的 pending 状态整体拦下，无需单独处理。
+     * @param sending 是否正在提交
+     */
+    private setSending(sending: boolean): void {
+        this.sending = sending;
+        if (sending) {
+            this.getActions().setAbilities({ submit: false, preview: false });
+        } else {
+            // 不能无条件置 true：collectSubmission 校验失败也会走到这里，
+            // 那样会让无效表单的「提交请求」变成可点的死路
+            this.restoreActionAbilities();
+        }
+        this.getActions()
+            .get({ actions: "submit" })
+            .at(0)
+            ?.setLabel(sending ? wgULS("正在提交…", "正在提交…") : wgULS("提交请求", "提交請求"));
+        for (const { widget } of this.paramFields) {
+            widget.setDisabled(sending);
+        }
+        this.variantInput?.setDisabled(sending);
+        this.wikitextToggle.setDisabled(sending);
+    }
+
+    /** 按当前表单有效性恢复「提交请求」与「预览」的可用性（提交中解除后调用）。 */
+    private restoreActionAbilities(): void {
+        const submittable = this.activeSpec !== null
+            && validateFields(this.paramFields) === null
+            && isGroupSatisfied(this.activeSpec, this.collectValues());
+        this.getActions().setAbilities({ submit: submittable, preview: submittable });
     }
 
     /**

@@ -27,9 +27,25 @@ $(mountEntries);
 const describeConfigFailure = (reason: string): string => wgULS(`${CONFIG_PAGE} 读取或解析失败：${reason}`, `${CONFIG_PAGE} 讀取或解析失敗：${reason}`);
 
 /**
+ * 提交成功后的统一收尾：通知与延迟跳转。主框直发与预览框提交共用；
+ * 关框在前、收尾在后——此刻对话框已关闭，通知在页面上可见。
+ * @param page 发帖目标页面
+ * @param anchor 新话题的章节锚点；取不到时为空串
+ * @param targetBase 发帖目标站的站点基址；目标即当前站时为空串（跳转 URL 用）
+ */
+const finishSubmission = (page: string, anchor: string, targetBase: string): void => {
+    mw.notify(wgULS("提交成功，3 秒后跳转", "提交成功，3 秒後跳轉"), { type: "success" });
+    // 提示先露个脸，再离场：这一步是刻意延迟的，故此刻页面还能看见通知；
+    // 共享站发起的请求目标在主站，跳转 URL 需带站点基址
+    window.setTimeout(() => {
+        gotoNewSection(page, anchor, targetBase);
+    }, REDIRECT_DELAY);
+};
+
+/**
  * 在主对话框之上叠开预览对话框；主对话框保持开启。
  * 「返回」（或按 Esc）仅关掉预览，主对话框原样回到前台；
- * 提交成功则一并关掉主对话框，提示 REDIRECT_DELAY 后再跳到新话题。
+ * 提交成功则一并关掉主对话框，共用主框直发的收尾。
  * @param data 预览数据
  * @param mainDialog 主对话框实例
  */
@@ -37,12 +53,7 @@ const openPreview = (data: PreviewDialogData, mainDialog: MainDialog): void => {
     openWindow<PreviewDialogCloseResult>(new PreviewDialog({ size: DIALOG_SIZE }), data, (result) => {
         if (result?.action === "sent") {
             mainDialog.close();
-            mw.notify(wgULS("提交成功，3 秒后跳转", "提交成功，3 秒後跳轉"), { type: "success" });
-            // 提示先露个脸，再离场：这一步是刻意延迟的，故此刻页面还能看见通知；
-            // 共享站发起的请求目标在主站，跳转 URL 需带站点基址
-            window.setTimeout(() => {
-                gotoNewSection(data.targetPage, result.anchor ?? "", data.targetBase);
-            }, REDIRECT_DELAY);
+            finishSubmission(data.targetPage, result.anchor ?? "", data.targetBase);
         }
     });
 };
@@ -96,6 +107,11 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): void => {
         },
     };
     openWindow<MainDialogCloseResult>(mainDialog, data, (result) => {
+        // 主框直发成功：与预览框提交共用同一收尾（通知＋延迟跳转），跳转在关框之后进行
+        if (result?.action === "sent") {
+            finishSubmission(result.page, result.anchor, data.targetBase);
+            return;
+        }
         if (result?.action === "configError") {
             void showError(wgULS("无法加载请求配置", "無法載入請求組態"), describeConfigFailure(result.message));
             return;
