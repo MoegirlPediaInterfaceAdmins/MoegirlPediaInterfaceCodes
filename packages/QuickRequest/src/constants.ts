@@ -21,6 +21,9 @@ const MAX_MAIN_BODY_HEIGHT = 520;
 /** 预览对话框内容区最大高度（px），超出则滚动。 */
 const MAX_PREVIEW_BODY_HEIGHT = 560;
 
+/** 核对区随表单重拼的防抖时长（ms）：程序化表单的正文构建要查重定向，逐键重拼会放大成请求风暴。 */
+const WIKITEXT_REFRESH_DELAY_MS = 200;
+
 /** 提交成功后延迟跳转的时长（ms）。 */
 const REDIRECT_DELAY = 3000;
 
@@ -91,5 +94,6 @@ export {
     SUBMISSION_RECORD_LIMIT,
     VANDAL_BOARD,
     WARNING_SKIP_GROUPS,
+    WIKITEXT_REFRESH_DELAY_MS,
     titleSuffix,
 };

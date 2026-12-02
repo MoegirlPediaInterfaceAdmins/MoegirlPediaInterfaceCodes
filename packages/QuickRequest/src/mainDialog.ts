@@ -1,6 +1,6 @@
 import { canPreviewParse, parseWikitext } from "./api.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
-import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT } from "./constants.ts";
+import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT, WIKITEXT_REFRESH_DELAY_MS } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
 import { createParamField, readValues, validateFields } from "./fields.ts";
 import type { ParamField } from "./fields.ts";
@@ -81,6 +81,8 @@ class MainDialog extends OO.ui.ProcessDialog {
     private sending = false;
     /** 核对区填写的代次：表单在异步拼装期间再次变更时，旧结果据此作废 */
     private wikitextGeneration = 0;
+    /** 核对区延迟重拼的计时器：连续输入期间只重拼一次 */
+    private wikitextRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
     private loadingPanel!: OO.ui.PanelLayout;
     private formPanel!: OO.ui.PanelLayout;
@@ -579,8 +581,25 @@ class MainDialog extends OO.ui.ProcessDialog {
         // 核对区已展开就随表单重拼：它存在的意义是「所见即所发」，
         // 内容停在展开那一刻就等于让用户按旧正文做最后确认
         if (this.wikitextToggle.getValue()) {
-            void this.fillWikitext();
+            this.scheduleWikitextRefresh();
         }
+    }
+
+    /**
+     * 安排核对区重拼（防抖）。程序化表单（delete）的正文构建要查批量清单的重定向，
+     * 逐键重拼会把网络查询放大成风暴，故统一延后一拍：连续输入只在停顿时拼一次。
+     */
+    private scheduleWikitextRefresh(): void {
+        if (this.wikitextRefreshTimer !== null) {
+            clearTimeout(this.wikitextRefreshTimer);
+        }
+        this.wikitextRefreshTimer = setTimeout(() => {
+            this.wikitextRefreshTimer = null;
+            // 框已关就不再填：迟到的重拼没有意义
+            if (this.isOpened()) {
+                void this.fillWikitext();
+            }
+        }, WIKITEXT_REFRESH_DELAY_MS);
     }
 
     /**
