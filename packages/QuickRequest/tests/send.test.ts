@@ -1,14 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANGE_TAG } from "../src/constants.ts";
-import { confirmAmbiguousRetry, confirmContinue, confirmRetry, showError } from "../src/messageDialog.ts";
+import { confirmAmbiguousRetry, confirmContinue, confirmDuplicateSubmit, confirmRetry, showError } from "../src/messageDialog.ts";
 import { appendTopic, postTopic, submitRequest } from "../src/send.ts";
+import { addSubmissionRecord, getSubmissionRecords } from "../src/storage.ts";
+import type { SubmissionRecord } from "../src/types.ts";
 
 // submitRequest 的发送编排依赖确认/提示对话框；整模块桩掉，测试无需 OOUI / openWindow 运行时
 vi.mock("../src/messageDialog.ts", () => ({
     confirmAmbiguousRetry: vi.fn((): Promise<"retry" | "close"> => Promise.resolve("close")),
     confirmContinue: vi.fn((): Promise<"continue" | "close"> => Promise.resolve("continue")),
+    confirmDuplicateSubmit: vi.fn((): Promise<"resubmit" | "close"> => Promise.resolve("close")),
     confirmRetry: vi.fn((): Promise<"retry" | "close"> => Promise.resolve("close")),
     showError: vi.fn((): Promise<void> => Promise.resolve()),
+}));
+
+// 发送编排还会读写提交记录（重复提交检测）；整模块桩掉，测试无需 LocalObjectStorage 运行时
+vi.mock("../src/storage.ts", () => ({
+    addSubmissionRecord: vi.fn(),
+    getPreference: vi.fn((): string | null => null),
+    getSubmissionRecords: vi.fn((): SubmissionRecord[] => []),
+    setPreference: vi.fn(),
 }));
 
 describe("send.ts 的编辑标签与参数组装", () => {
@@ -111,11 +122,16 @@ describe("submitRequest 发送编排", () => {
 
     afterEach(() => {
         vi.unstubAllGlobals();
+        // console.warn 的 spy 须还原（不还原会一路泄漏到本文件之外的用例输出）
+        vi.restoreAllMocks();
         // 工厂桩是模块级单例，清掉调用记录以免跨用例累计
         vi.mocked(confirmAmbiguousRetry).mockClear();
         vi.mocked(confirmContinue).mockClear();
+        vi.mocked(confirmDuplicateSubmit).mockClear();
         vi.mocked(confirmRetry).mockClear();
         vi.mocked(showError).mockClear();
+        vi.mocked(getSubmissionRecords).mockClear();
+        vi.mocked(addSubmissionRecord).mockClear();
     });
 
     it("确认项逐条确认，任一条选「返回修改」即中止：不发起发送并恢复按钮态", async () => {
@@ -145,6 +161,144 @@ describe("submitRequest 发送编排", () => {
         expect(onSent).not.toHaveBeenCalled();
         expect(setSending).toHaveBeenNthCalledWith(1, true);
         expect(setSending).toHaveBeenLastCalledWith(false);
+    });
+
+    it("重复提交检测：命中窗口内同键记录且选「返回」→ 不发起发送并恢复按钮态", async () => {
+        const postWithToken = vi.fn();
+        const api = { postWithToken } as unknown as mw.Api;
+        // 窗口内同键记录（标题键）：记录正文与本次不同，标题相同即命中
+        vi.mocked(getSubmissionRecords).mockReturnValueOnce([{
+            page: "Example_talk",
+            sectionTitle: "编辑请求 - Someone - 2026.12.02",
+            wikitext: "上次的正文",
+            time: Date.now() - 1000,
+        }]);
+        vi.mocked(confirmDuplicateSubmit).mockResolvedValueOnce("close");
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                getSectionTitle: () => "编辑请求 - Someone - 2026.12.02",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(getSubmissionRecords).toHaveBeenCalledTimes(1);
+        expect(confirmDuplicateSubmit).toHaveBeenCalledTimes(1);
+        expect(confirmDuplicateSubmit).toHaveBeenCalledWith("重复提交", "您刚刚提交过相同标题的请求，确定要再次提交吗？");
+        expect(postWithToken).not.toHaveBeenCalled();
+        expect(setSending).toHaveBeenNthCalledWith(1, true);
+        expect(setSending).toHaveBeenLastCalledWith(false);
+        expect(onSent).not.toHaveBeenCalled();
+    });
+
+    it("重复提交检测：选「仍要提交」后照常发送，成功后照常写记录与锚点回读", async () => {
+        const postWithToken = vi.fn().mockResolvedValue({ discussiontoolsedit: { newrevid: 101 } });
+        const post = vi.fn().mockResolvedValue({
+            parse: {
+                sections: [
+                    { line: "编辑请求 - Someone - 2026.12.02", anchor: "编辑请求_-_Someone_-_2026.12.02" },
+                ],
+            },
+        });
+        const api = { postWithToken, post } as unknown as mw.Api;
+        vi.mocked(getSubmissionRecords).mockReturnValueOnce([{
+            page: "Example_talk",
+            sectionTitle: "编辑请求 - Someone - 2026.12.02",
+            wikitext: "上次的正文",
+            time: Date.now() - 1000,
+        }]);
+        vi.mocked(confirmDuplicateSubmit).mockResolvedValueOnce("resubmit");
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                getSectionTitle: () => "编辑请求 - Someone - 2026.12.02",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(confirmDuplicateSubmit).toHaveBeenCalledTimes(1);
+        expect(postWithToken).toHaveBeenCalledTimes(1);
+        expect(onSent).toHaveBeenCalledWith("编辑请求_-_Someone_-_2026.12.02");
+        expect(addSubmissionRecord).toHaveBeenCalledTimes(1);
+    });
+
+    it("发送 ok 后立即写提交记录，先于锚点回读", async () => {
+        // 用标记序列钉死时序：发送成功 → 写记录 → 锚点查询
+        const order: string[] = [];
+        const postWithToken = vi.fn().mockImplementation(() => {
+            order.push("send");
+            return Promise.resolve({ discussiontoolsedit: { newrevid: 101 } });
+        });
+        const post = vi.fn().mockImplementation(() => {
+            order.push("anchor");
+            return Promise.resolve({ parse: { sections: [] } });
+        });
+        vi.mocked(addSubmissionRecord).mockImplementationOnce(() => {
+            order.push("record");
+        });
+        const api = { postWithToken, post } as unknown as mw.Api;
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                getSectionTitle: () => "编辑请求 - Someone - 2026.12.02",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(order).toEqual(["send", "record", "anchor"]);
+        // 记录含目标键（页名/章节标题/正文）与提交时刻
+        expect(addSubmissionRecord).toHaveBeenCalledTimes(1);
+        expect(addSubmissionRecord).toHaveBeenCalledWith(expect.objectContaining({
+            page: "Example_talk",
+            sectionTitle: "编辑请求 - Someone - 2026.12.02",
+            wikitext: "body",
+        }));
+        expect(onSent).toHaveBeenCalledTimes(1);
+    });
+
+    it("重复提交检测：append 模式按正文键命中，确认正文为「相同内容」", async () => {
+        const postWithToken = vi.fn();
+        const api = { postWithToken } as unknown as mw.Api;
+        // append 记录无章节标题（标题由模板正文自带），键退化为正文逐字比对
+        vi.mocked(getSubmissionRecords).mockReturnValueOnce([{
+            page: "萌娘百科_talk:讨论版/权限变更",
+            wikitext: "== 维护姬申请 - User:{{subst:REVISIONUSER}} ==\nbody",
+            time: Date.now() - 1000,
+        }]);
+        vi.mocked(confirmDuplicateSubmit).mockResolvedValueOnce("close");
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "萌娘百科_talk:讨论版/权限变更",
+                wikitext: "== 维护姬申请 - User:{{subst:REVISIONUSER}} ==\nbody",
+                postMode: "append",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        expect(confirmDuplicateSubmit).toHaveBeenCalledTimes(1);
+        expect(confirmDuplicateSubmit).toHaveBeenCalledWith("重复提交", "您刚刚提交过相同内容的请求，确定要再次提交吗？");
+        expect(postWithToken).not.toHaveBeenCalled();
+        expect(setSending).toHaveBeenLastCalledWith(false);
+        expect(onSent).not.toHaveBeenCalled();
     });
 
     it("发送成功：回读新修订的锚点后经 onSent 交出，且不恢复按钮态", async () => {
@@ -187,6 +341,8 @@ describe("submitRequest 发送编排", () => {
     it("发送失败（非 ambiguous）选「关闭」：恢复按钮态且不再重发", async () => {
         const postWithToken = vi.fn().mockRejectedValue("ratelimited");
         const api = { postWithToken } as unknown as mw.Api;
+        // 选「关闭」显式钉在本用例内，不依赖文件顶部的工厂缺省
+        vi.mocked(confirmRetry).mockResolvedValue("close");
         const setSending = vi.fn();
         const onSent = vi.fn();
 

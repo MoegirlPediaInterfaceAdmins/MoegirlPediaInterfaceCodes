@@ -305,6 +305,21 @@ interface PreviewDialogCloseResult {
 /** 发送结果。失败不抛错，以便「重试」；ambiguous 表示传输层失败——请求可能已提交，重试可能重复发帖。 */
 type SendResult = { ok: true; newrevid: number | undefined } | { ok: false; code: string; detail: string; ambiguous: boolean };
 
+/**
+ * 已成功提交的请求记录（重复提交检测用，经 LocalObjectStorage 持久化在本浏览器）。
+ * 同键 = 目标页 ＋ 章节标题；append 类无章节标题，键退化为正文逐字比对（见 submissionHistory.ts）。
+ */
+interface SubmissionRecord {
+    /** 发帖目标页面（含命名空间） */
+    page: string;
+    /** 新话题的章节标题；append 模式省略（标题由模板正文在存盘时生成） */
+    sectionTitle?: string;
+    /** 最终提交正文，已含 subst 改写 */
+    wikitext: string;
+    /** 提交成功时刻（Date.now()，窗口判断与耗时文案用） */
+    time: number;
+}
+
 export type {
     ConfigurableParamType,
     ConfigResult,
@@ -324,6 +339,7 @@ export type {
     RequestTypeId,
     SendResult,
     SiteId,
+    SubmissionRecord,
     TemplateSpec,
     TypeConfig,
     TypeVariant,

@@ -1,9 +1,17 @@
 import type { ApiParseResponse } from "types-mediawiki-response";
 import { getApi } from "./api.ts";
-import { CHANGE_TAG } from "./constants.ts";
+import { CHANGE_TAG, DUPLICATE_SUBMIT_WINDOW_MS } from "./constants.ts";
 import { describeSendError, toErrorMessage } from "./errors.ts";
 import type { ApiRejectPayload } from "./errors.ts";
-import { confirmAmbiguousRetry, confirmContinue, confirmRetry, showError } from "./messageDialog.ts";
+import {
+    confirmAmbiguousRetry,
+    confirmContinue,
+    confirmDuplicateSubmit,
+    confirmRetry,
+    showError,
+} from "./messageDialog.ts";
+import { addSubmissionRecord, getSubmissionRecords } from "./storage.ts";
+import { buildDuplicateNotice, findRecentDuplicate } from "./submissionHistory.ts";
 import type { SendResult, Warning } from "./types.ts";
 
 /** 发帖共用参数。 */
@@ -44,7 +52,7 @@ const commonEditParams = (applyTag?: boolean): { assertuser: string; watchlist: 
 /*
  * 发送域：提交新话题（postTopic）、追加自带标题的正文（appendTopic），
  * 以及发送成功后把用户带到新话题所需的锚点回读（fetchLastSectionAnchor）与跳转（newSectionUrl / gotoNewSection），
- * 加上主框直发与预览框提交共用的发送编排（submitRequest）。
+ * 加上主框直发与预览框提交共用的发送编排（submitRequest，含重复提交软确认与提交记录写入）。
  */
 /**
  * 向目标页面追加一个新话题。
@@ -190,8 +198,9 @@ interface SubmitHooks {
 }
 
 /**
- * 共享发送编排：确认项逐条过（任一条拒绝即止）→ 发帖循环（失败可重试，传输层失败换警示文案）→
- * 成功回读新章节锚点后交 hooks.onSent。主对话框直发与预览框提交共用。
+ * 共享发送编排：确认项逐条过（任一条拒绝即止）→ 重复提交软确认（窗口内同键命中时）→
+ * 发帖循环（失败可重试，传输层失败换警示文案）→ 成功即写提交记录、回读新章节锚点后交 hooks.onSent。
+ * 主对话框直发与预览框提交共用。
  *
  * 整个流程不向外抛错：OOUI Process 步骤一旦 reject 会落到它内置的英文错误界面，
  * 异常一律由末尾的 catch 兜底转 showError 提示，并以 setSending(false) 恢复调用方界面。
@@ -212,6 +221,18 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
         // append 模式正文自带章节标题；addtopic 的标题（含日期）在此刻生成，日期取提交时刻
         const append = params.postMode === "append";
         const sectionTitle = append ? "" : params.getSectionTitle?.() ?? "";
+        // 重复提交检测：本浏览器窗口内提交过同键内容（标题键；append 无标题退化为正文键）时先过软确认，
+        // 不选「仍要提交」即止，表单原样保留
+        const target = { page: params.page, ...sectionTitle === "" ? {} : { sectionTitle }, wikitext: params.wikitext };
+        const now = Date.now();
+        const duplicate = findRecentDuplicate(getSubmissionRecords(), target, now, DUPLICATE_SUBMIT_WINDOW_MS);
+        if (duplicate !== null) {
+            const choice = await confirmDuplicateSubmit(wgULS("重复提交", "重複提交"), buildDuplicateNotice(target, duplicate, now));
+            if (choice !== "resubmit") {
+                hooks.setSending(false);
+                return;
+            }
+        }
         for (;;) {
             const result = append
                 ? await appendTopic({
@@ -229,6 +250,8 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                     api: params.api,
                 });
             if (result.ok) {
+                // 成功即写提交记录（先于锚点回读）：锚点查询失败不影响重复检测的记录留存
+                addSubmissionRecord({ ...target, time: Date.now() });
                 // 锚点必须在关框前回读：用户看到的是连续的「正在提交…」，而不是框已关闭却在干等
                 const anchor = await fetchLastSectionAnchor(result.newrevid, append ? undefined : sectionTitle, params.api);
                 // 成功后不恢复按钮态：调用方将在 onSent 里关框
