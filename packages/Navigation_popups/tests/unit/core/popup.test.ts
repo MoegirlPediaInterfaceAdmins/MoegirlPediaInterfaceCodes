@@ -452,6 +452,20 @@ describe("show / showSoonIfStable / banish", () => {
         }).not.toThrow();
         expect(document.body.querySelector("div.navpopup")).toBeNull();
     });
+
+    it("destroy：已 banish 的弹窗不重复触发 hide hooks，但仍中止后续新增下载", () => {
+        const navpop = new Navpopup();
+        const hideHook = vi.fn(() => false);
+        navpop.addHook(hideHook, "hide", "before");
+        navpop.banish();
+        expect(hideHook).toHaveBeenCalledTimes(1);
+        const lateDownload = { abort: vi.fn() };
+        navpop.downloads.add(lateDownload);
+        navpop.destroy();
+        expect(hideHook).toHaveBeenCalledTimes(1);
+        expect(lateDownload.abort).toHaveBeenCalledTimes(1);
+        expect(navpop.downloads.size).toBe(0);
+    });
 });
 
 describe("hide / unhide / 下载中止集合", () => {

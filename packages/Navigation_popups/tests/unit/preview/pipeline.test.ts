@@ -195,7 +195,7 @@ describe("任务计数三件套", () => {
         expect(document.getElementById("popupError4")?.innerHTML).toBe("idNumber=4, pending=1");
     });
 
-    it("completedNavpopTask 在 0 时不减、非 0 时递减", async () => {
+    it("completedNavpopTask 在 0 时不减、非 0 时递减，代次不匹配时跳过", async () => {
         const f = await fresh();
         const navpop = new f.popup.Navpopup();
         navpop.pending = 0;
@@ -204,6 +204,33 @@ describe("任务计数三件套", () => {
         navpop.pending = 2;
         f.pipeline.completedNavpopTask(navpop);
         expect(navpop.pending).toBe(1);
+        // 代次一致时正常递减，代次不匹配时不扣减
+        const gen = f.pipeline.pendingNavpopTask(navpop);
+        expect(navpop.pending).toBe(2);
+        f.pipeline.completedNavpopTask(navpop, gen + 1);
+        expect(navpop.pending).toBe(2);
+        f.pipeline.completedNavpopTask(navpop, gen);
+        expect(navpop.pending).toBe(1);
+    });
+
+    it("resetNavpopTasks：置零 pending、推进代次并摘除未执行的 DOWNLOAD_* 钩子", async () => {
+        const f = await fresh();
+        const navpop = new f.popup.Navpopup();
+        const keepHook = vi.fn(() => false);
+        const onceHook = vi.fn(() => true);
+        const dlHook = vi.fn(() => true);
+        navpop.addHook(onceHook, "unhide", "after");
+        navpop.addHook(keepHook, "unhide", "after", "PREVIEW_HOOK");
+        navpop.addHook(dlHook, "unhide", "after", "DOWNLOAD_IMAGE_QUERY_DATA");
+        // 先触发一次 unhide 让无 uid 的 onceHook 槽位置 null，再保留其他槽
+        navpop.runHooks("unhide", "after");
+        navpop.addHook(dlHook, "unhide", "after", "DOWNLOAD_IMAGE_QUERY_DATA");
+        const gen0 = f.pipeline.pendingNavpopTask(navpop);
+        f.pipeline.resetNavpopTasks(navpop);
+        expect(navpop.pending).toBe(0);
+        expect(navpop.taskGeneration).toBe(gen0 + 1);
+        expect(navpop.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBeUndefined();
+        expect(navpop.hookIds["unhide|after|PREVIEW_HOOK"]).toBe(true);
     });
 });
 

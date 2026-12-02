@@ -19,7 +19,7 @@
 //   收窄为 string 的位置保持 legacy 原样的裸内插）
 import { autoClickToken } from "../actions/autoedit.ts";
 import { getMwApi, siteState } from "../api/siteinfo.ts";
-import { eventsState, setupTooltips } from "../core/events.ts";
+import { eventsState, removePopupFromLinksHash, setupTooltips } from "../core/events.ts";
 import { errlog, log } from "../core/log.ts";
 import { getValueOf, optionStore } from "../core/options.ts";
 import { addPopupShortcut } from "../core/shortcutkeys.ts";
@@ -574,9 +574,7 @@ const processAllPopups = (nullify?: boolean, banish?: boolean): void => {
         }
         link.simpleNoMore = false;
         if (nullify) {
-            if (eventsState.current.linksHash[link.href] === link.navpopup) {
-                Reflect.deleteProperty(eventsState.current.linksHash, link.href);
-            }
+            removePopupFromLinksHash(link, assume(link.navpopup));
             assume(link.navpopup).destroy();
             link.navpopup = null;
         }

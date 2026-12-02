@@ -74,6 +74,9 @@ export class Navpopup {
     mouseLeavingTime?: number | null;
     // ReturnType 形式兼容 DOM（number）与 Node（Timeout）两套定时器类型环境
     stopPopupTimer?: ReturnType<typeof setInterval> | undefined;
+    // 预览管线任务代次：每次 nonsimplePopupContent 重置 pending 时自增，
+    // 防止上一轮渲染的过期回调误扣新渲染的 pending 计数
+    taskGeneration = 0;
     // redirect-following state driven by preview pipeline（legacy 注释同义）：
     // redir=已跟随重定向次数、redirTarget=跟随后的目标——由 pipeline 域的
     // loadPreviewFromRedir 驱动
@@ -197,7 +200,10 @@ export class Navpopup {
     // tracker hooks 不在此逐个摘除——隐藏后 posCheckerHook 下一次运行会返回
     // true 自行注销（mousetracker 的移除协议）。
     destroy() {
-        this.banish();
+        if (!this.noshow) {
+            this.banish();
+        }
+        this.abortDownloads();
         if (typeof this.stopPopupTimer !== "undefined") {
             clearInterval(this.stopPopupTimer);
             this.stopPopupTimer = undefined;
@@ -205,7 +211,6 @@ export class Navpopup {
         this.mainDiv.remove();
         this.hooks = { create: [], unhide: [], hide: [] };
         this.hookIds = {};
-        this.downloads.clear();
         this.parentAnchor = null;
     }
 

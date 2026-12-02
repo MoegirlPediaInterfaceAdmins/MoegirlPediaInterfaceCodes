@@ -1098,7 +1098,7 @@ describe("弹窗实例上限与回收", () => {
         a.dispatchEvent(mouseEvent("mouseover"));
         expect(mod.events.eventsState.current.links).toHaveLength(100);
         expect(mod.events.eventsState.current.links[0]?.href).toBe(`${TITLEBASE}Ghost1`);
-        expect(a.navpopup).toBeDefined();
+        expect(a.navpopup).toBeTruthy();
     });
 
     it("淘汰跳过可见弹窗，销毁不可见弹窗并从 linksHash 摘除", async () => {
@@ -1130,19 +1130,21 @@ describe("弹窗实例上限与回收", () => {
         expect(mod.events.eventsState.current.linksHash[hiddenAnchor.href]).toBeUndefined();
     });
 
-    it("淘汰时 anchor.href 已变更：不删除 linksHash 中的其他条目", async () => {
+    it("淘汰时 anchor.href 已变更：按注册时记录的键摘除 linksHash，不误删新 href 条目", async () => {
         const mod = await fresh();
         stubClientWidth(1000);
         const content = contentHost();
         const hiddenAnchor = wikiAnchor("Hidden");
-        content.append(hiddenAnchor);
+        const otherAnchor = wikiAnchor("Changed");
+        content.append(hiddenAnchor, otherAnchor);
         mod.events.setupTooltips();
-        const hiddenPopup = boundPopup(mod, hiddenAnchor, 3);
-        mod.events.eventsState.current.links.push(hiddenAnchor);
-        mod.events.eventsState.current.linksHash[hiddenAnchor.href] = hiddenPopup;
         const oldHref = hiddenAnchor.href;
-        // 绑定后 href 变更：淘汰时按新 href 查 linksHash 会落空，旧键不能被误删
+        hiddenAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(mod.events.eventsState.current.linksHash[oldHref]).toBe(hiddenAnchor.navpopup);
+        const otherPopup = boundPopup(mod, otherAnchor, 4);
+        // 绑定后 href 变更：淘汰时必须按注册时记录的旧键清除，且不触碰新 href 对应条目
         hiddenAnchor.href = `${TITLEBASE}Changed`;
+        mod.events.eventsState.current.linksHash[hiddenAnchor.href] = otherPopup;
         for (let i = 1; i < 100; ++i) {
             mod.events.eventsState.current.links.push(wikiAnchor(`Ghost${String(i)}`));
         }
@@ -1152,7 +1154,31 @@ describe("弹窗实例上限与回收", () => {
         mod.popup.Navpopup.tracker.setPosition(30, 40);
         freshAnchor.dispatchEvent(mouseEvent("mouseover"));
         expect(hiddenAnchor.navpopup).toBeNull();
-        expect(mod.events.eventsState.current.linksHash[oldHref]).toBe(hiddenPopup);
+        expect(mod.events.eventsState.current.linksHash[oldHref]).toBeUndefined();
+        expect(mod.events.eventsState.current.linksHash[hiddenAnchor.href]).toBe(otherPopup);
+    });
+
+    it("所有已注册弹窗均可见且无法驱逐时停止新建弹窗，严格守住 100 上限", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        for (let i = 0; i < 100; ++i) {
+            const visibleAnchor = wikiAnchor(`Visible${String(i)}`);
+            content.append(visibleAnchor);
+            const vp = boundPopup(mod, visibleAnchor, i + 1);
+            vp.unhide();
+            mod.events.eventsState.current.links.push(visibleAnchor);
+            mod.events.eventsState.current.linksHash[visibleAnchor.href] = vp;
+        }
+        const overflowAnchor = wikiAnchor("Overflow");
+        content.append(overflowAnchor);
+        mod.events.setupTooltips();
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        overflowAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(overflowAnchor.navpopup).toBeUndefined();
+        expect(mod.events.eventsState.current.links).toHaveLength(100);
+        expect(document.body.querySelectorAll("div.navpopup")).toHaveLength(100);
+        expect(mod.events.eventsState.current.linksHash[overflowAnchor.href]).toBeUndefined();
     });
 
     it("purgePopups 后再次悬停已登记锚点：移除旧占位，不重复入队也不误淘汰新弹窗", async () => {
@@ -1174,7 +1200,7 @@ describe("弹窗实例上限与回收", () => {
         reusedAnchor.dispatchEvent(mouseEvent("mouseover"));
         expect(mod.events.eventsState.current.links).toHaveLength(100);
         expect(mod.events.eventsState.current.links.filter((x) => x === reusedAnchor)).toHaveLength(1);
-        expect(reusedAnchor.navpopup).toBeDefined();
+        expect(reusedAnchor.navpopup).toBeTruthy();
 
         // 再建一个新弹窗触发淘汰：应淘汰队首最旧的 victimAnchor，而不是刚重建的 reusedAnchor
         const extraAnchor = wikiAnchor("Extra");
@@ -1183,6 +1209,6 @@ describe("弹窗实例上限与回收", () => {
         extraAnchor.dispatchEvent(mouseEvent("mouseover"));
         expect(victimAnchor.navpopup).toBeNull();
         expect(document.body.contains(victimPopup.mainDiv)).toBe(false);
-        expect(reusedAnchor.navpopup).not.toBeNull();
+        expect(reusedAnchor.navpopup).toBeTruthy();
     });
 });

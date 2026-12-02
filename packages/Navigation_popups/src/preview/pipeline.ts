@@ -25,16 +25,33 @@ import { redirLink } from "../navlinks/links.ts";
 import type { Downloader } from "../net/downloader.ts";
 import type { Navpopup } from "../core/popup.ts";
 
-export const pendingNavpopTask = (navpop: Navpopup): void => {
+export const resetNavpopTasks = (navpop: Navpopup): void => {
+    navpop.pending = 0;
+    ++navpop.taskGeneration;
+    const unhideHooks = assume(navpop.hooks.unhide);
+    for (let i = 0; i < unhideHooks.length; ++i) {
+        const entry = unhideHooks[i];
+        if (entry?.hookId?.includes("|DOWNLOAD_")) {
+            Reflect.deleteProperty(navpop.hookIds, entry.hookId);
+            unhideHooks[i] = null;
+        }
+    }
+};
+
+export const pendingNavpopTask = (navpop: Navpopup): number => {
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- ??= downgrades to a lintable pattern in the es2020 artifact
     if (navpop.pending === null) {
         navpop.pending = 0;
     }
     ++navpop.pending;
     debugData(navpop);
+    return navpop.taskGeneration;
 };
 
-export const completedNavpopTask = (navpop: Navpopup): void => {
+export const completedNavpopTask = (navpop: Navpopup, generation?: number): void => {
+    if (generation !== undefined && generation !== navpop.taskGeneration) {
+        return;
+    }
     if (navpop.pending) {
         --navpop.pending;
     }

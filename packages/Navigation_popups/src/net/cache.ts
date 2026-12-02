@@ -43,7 +43,12 @@ const addPageToCache = (download: Downloader): void => {
     }
 };
 
-const getPage = (url: string, onComplete: (d: Downloader) => void | Promise<void>, owner: GetPageOwner): Downloader => {
+const getPage = (
+    url: string,
+    onComplete: (d: Downloader) => void | Promise<void>,
+    owner: GetPageOwner,
+    onFinish?: () => void,
+): Downloader => {
     log("getPage");
     const callback = (d: Downloader): void => {
         if (!d.aborted) {
@@ -51,21 +56,26 @@ const getPage = (url: string, onComplete: (d: Downloader) => void | Promise<void
             void onComplete(d);
         }
     };
-    return startDownload(url, owner.idNumber, callback);
+    return startDownload(url, owner.idNumber, callback, onFinish);
 };
 
 // 归属弹窗最小接口：中止集合 + 弹窗编号（缓存命中的 fakeDownload id 参数）
 export type GetPageOwner = DownloadOwner & { idNumber?: number };
 
-export const getPageWithCaching = (url: string, onComplete: (d: Downloader) => void | Promise<void>, owner: GetPageOwner): void => {
+export const getPageWithCaching = (
+    url: string,
+    onComplete: (d: Downloader) => void | Promise<void>,
+    owner: GetPageOwner,
+    onFinish?: () => void,
+): void => {
     log(`getPageWithCaching, url=${url}`);
     const i = findInPageCache(url);
     if (i > -1) {
         const page = pages[i];
-        fakeDownload(url, owner.idNumber, onComplete, page.data, page.lastModified, owner);
+        fakeDownload(url, owner.idNumber, onComplete, page.data, page.lastModified, owner, onFinish);
         return;
     }
-    const d = getPage(url, onComplete, owner);
+    const d = getPage(url, onComplete, owner, onFinish);
     owner.downloads.add(d);
     d.owner = owner;
 };

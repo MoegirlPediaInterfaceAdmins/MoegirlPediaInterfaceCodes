@@ -55,15 +55,24 @@ export const loadImage = (image: Title, navpop: Navpopup): false | undefined => 
     let url = `${siteState.apiwikibase}?format=json&formatversion=2&action=query`;
     url += `&prop=imageinfo&iiprop=url|mime&iiurlwidth=${getValueOf("popupImageSizeLarge") as string}`;
     url += `&titles=${art}`;
-    pendingNavpopTask(navpop);
+    const generation = pendingNavpopTask(navpop);
+    let settled = false;
+    const finishTask = (): void => {
+        if (!settled) {
+            settled = true;
+            completedNavpopTask(navpop, generation);
+        }
+    };
     const callback = (d: Downloader): void => {
-        popupsInsertImage(navpop.idNumber, navpop, d);
+        if (generation === navpop.taskGeneration) {
+            popupsInsertImage(navpop.idNumber, navpop, d);
+        }
         // 查询结束即配平 pending（legacy 漏了这一步，pending 长期非 0，
         // 导致每次重新悬停同一链接都整块重渲染；见 semantic-notes）
-        completedNavpopTask(navpop);
+        finishTask();
     };
     const go = (): boolean => {
-        getPageWithCaching(url, callback, navpop);
+        getPageWithCaching(url, callback, navpop, finishTask);
         return true;
     };
     if (navpop.visible || !getValueOf("popupLazyDownloads")) {

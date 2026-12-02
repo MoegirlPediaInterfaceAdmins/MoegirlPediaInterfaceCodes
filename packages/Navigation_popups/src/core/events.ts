@@ -31,6 +31,7 @@ declare module "./popup.ts" {
         parentPopup?: Navpopup | null | undefined;
         delay?: number;
         hasPopupMenu?: boolean;
+        linksHashKey?: string | undefined;
     }
 }
 
@@ -96,11 +97,18 @@ export const stopPositionChecker = (): void => {
     }
 };
 
+export const removePopupFromLinksHash = (anchor: HTMLAnchorElement, navpop: Navpopup): void => {
+    const key = navpop.linksHashKey ?? anchor.href;
+    if (eventsState.current.linksHash[key] === navpop) {
+        Reflect.deleteProperty(eventsState.current.linksHash, key);
+    }
+};
+
 // 悬停过的链接各留一个 div.navpopup 与一份预览 HTML，legacy 从不回收，
 // 会话越长内存越高。上限内按创建顺序淘汰最旧的不可见弹窗（性能修复，见 semantic-notes）
 const MAX_LIVE_POPUPS = 100;
 
-const evictOldestPopup = (): void => {
+const evictOldestPopup = (): boolean => {
     const links = eventsState.current.links;
     for (let i = 0; i < links.length; ++i) {
         const anchor = links[i];
@@ -110,15 +118,14 @@ const evictOldestPopup = (): void => {
         }
         links.splice(i, 1);
         if (navpop) {
-            if (eventsState.current.linksHash[anchor.href] === navpop) {
-                Reflect.deleteProperty(eventsState.current.linksHash, anchor.href);
-            }
+            removePopupFromLinksHash(anchor, navpop);
             navpop.destroy();
         }
         anchor.navpopup = null;
         anchor.simpleNoMore = false;
-        return;
+        return true;
     }
+    return false;
 };
 
 export const setupTooltips = (root?: Element | Document | null, remove = false, force = false, popData: AnchorPopData | null = null): void => {
@@ -293,19 +300,10 @@ export const mouseOverWikiLink2 = (a: HTMLAnchorElement, evt?: MouseEvent): void
     if (!isCorrectModifier(a, evt)) {
         return;
     }
-    if (getValueOf("removeTitles")) {
-        removeTitle(a);
-    }
     if (a === eventsState.current.link && a.navpopup?.isVisible()) {
         return;
     }
-    eventsState.current.link = a;
-    if (getValueOf("simplePopups") && !optionStore.popupStructure) {
-        // 仅在运行时缓存尚未固化结构时改默认值：用户 window 覆盖仍随后生效
-        setDefault("popupStructure", "original");
-    }
     const article = Title.fromAnchor(a);
-    eventsState.current.article = article;
     if (!a.navpopup) {
         // purgePopups / togglePreviews 会清掉 a.navpopup 但保留 links 登记项；
         // 重建前先摘除旧占位，避免同一锚点重复入队导致后续按“最旧顺序”误淘汰新弹窗
@@ -313,10 +311,24 @@ export const mouseOverWikiLink2 = (a: HTMLAnchorElement, evt?: MouseEvent): void
         if (existingIndex !== -1) {
             eventsState.current.links.splice(existingIndex, 1);
         }
-        a.navpopup = newNavpopup(a, article);
-        eventsState.current.linksHash[a.href] = a.navpopup;
+        const created = newNavpopup(a, article);
+        if (!created) {
+            return;
+        }
+        a.navpopup = created;
+        created.linksHashKey = a.href;
+        eventsState.current.linksHash[a.href] = created;
         eventsState.current.links.push(a);
     }
+    if (getValueOf("removeTitles")) {
+        removeTitle(a);
+    }
+    eventsState.current.link = a;
+    if (getValueOf("simplePopups") && !optionStore.popupStructure) {
+        // 仅在运行时缓存尚未固化结构时改默认值：用户 window 覆盖仍随后生效
+        setDefault("popupStructure", "original");
+    }
+    eventsState.current.article = article;
     const navpop = a.navpopup;
     if (navpop.pending === null || navpop.pending !== 0) {
         simplePopupContent(a, article);
@@ -386,9 +398,11 @@ const registerHooks = (np: Navpopup): void => {
     np.addHook(rmPopupShortcuts, "hide", "before");
 };
 
-const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup => {
-    if (eventsState.current.links.length >= MAX_LIVE_POPUPS) {
-        evictOldestPopup();
+const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup | null => {
+    while (eventsState.current.links.length >= MAX_LIVE_POPUPS) {
+        if (!evictOldestPopup()) {
+            return null;
+        }
     }
     // 构造后立即补齐 idNumber/parentAnchor/delay，满足 BoundNavpopup 不变式
     const navpopup = new Navpopup() as BoundNavpopup;
