@@ -157,6 +157,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                         ...payload.allowCreate === undefined ? {} : { allowCreate: payload.allowCreate },
                         ...payload.applyTag === undefined ? {} : { applyTag: payload.applyTag },
                         api: payload.api,
+                        targetBase: payload.targetBase,
                         ...payload.getWarnings === undefined ? {} : { getWarnings: payload.getWarnings },
                     },
                     {

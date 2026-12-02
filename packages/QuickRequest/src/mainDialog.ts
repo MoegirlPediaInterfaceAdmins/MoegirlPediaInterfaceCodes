@@ -79,6 +79,8 @@ class MainDialog extends OO.ui.ProcessDialog {
     private warningsPromise: Promise<Warning[]> | null = null;
     /** 提交中标志：Esc 关框与按钮态据此收紧，防止重复投递 */
     private sending = false;
+    /** 核对区填写的代次：表单在异步拼装期间再次变更时，旧结果据此作废 */
+    private wikitextGeneration = 0;
 
     private loadingPanel!: OO.ui.PanelLayout;
     private formPanel!: OO.ui.PanelLayout;
@@ -243,6 +245,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                             ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
                             ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
                             api: this.api,
+                            targetBase: this.targetBase,
                             ...this.definition.warnings === undefined
                                 ? {}
                                 : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
@@ -573,6 +576,11 @@ class MainDialog extends OO.ui.ProcessDialog {
         const groupSatisfied = isGroupSatisfied(this.activeSpec, this.collectValues());
         this.groupHint.toggle(!groupSatisfied);
         this.getActions().setAbilities({ submit: firstInvalid === null && groupSatisfied });
+        // 核对区已展开就随表单重拼：它存在的意义是「所见即所发」，
+        // 内容停在展开那一刻就等于让用户按旧正文做最后确认
+        if (this.wikitextToggle.getValue()) {
+            void this.fillWikitext();
+        }
     }
 
     /**
@@ -588,13 +596,14 @@ class MainDialog extends OO.ui.ProcessDialog {
     }
 
     /**
-     * 现拼待提交正文填入折叠区。展开时现拼、再次展开按当前表单重拼；
+     * 现拼待提交正文填入折叠区。展开时现拼、表单变更与再次展开都按当前表单重拼；
      * 模板类型同步拼装（与 collectSubmission 同一路径，所见即所发），程序化类型
      * （delete）异步构建正文，构建失败（批量清单解析报错等）把错误文案写进框内——
      * 展开核对的意义正在于提交前当场发现它。
      * @returns 填入完成时兑现
      */
     private async fillWikitext(): Promise<void> {
+        const generation = ++this.wikitextGeneration;
         const programmatic = this.definition.programmaticForm;
         let text: string;
         if (programmatic) {
@@ -609,6 +618,10 @@ class MainDialog extends OO.ui.ProcessDialog {
             }
             text = buildSubmitText(buildTemplateWikitext(this.templateSpec, this.collectValues()));
         }
+        // 等待期间表单又变过：本次结果已过期，丢弃——否则旧正文会覆盖新一轮填写的更新正文
+        if (generation !== this.wikitextGeneration) {
+            return;
+        }
         this.wikitextInput.setValue(text);
         // 程序化类型异步填入后内容高度才定，补一次框架尺寸重算
         if (this.isOpened()) {
@@ -617,7 +630,9 @@ class MainDialog extends OO.ui.ProcessDialog {
     }
 
     /**
-     * 提交中禁用提交与预览按钮并改文案，防止重复投递。
+     * 提交中禁用提交与预览按钮并改文案，防止重复投递；同时锁定表单控件。
+     * 锁定是必须的：本次发出的正文已在进入发送前快照，期间继续编辑不会进入请求，
+     * 界面却会显示成「已改」，收尾时用户看到的表单与实际发出的内容便分叉了。
      * 「取消」没有 action 名、不经 setAbilities，但提交中的动作点击已被
      * executeAction 的 pending 状态整体拦下，无需单独处理。
      * @param sending 是否正在提交
@@ -629,6 +644,10 @@ class MainDialog extends OO.ui.ProcessDialog {
             .get({ actions: "submit" })
             .at(0)
             ?.setLabel(sending ? wgULS("正在提交…", "正在提交…") : wgULS("提交请求", "提交請求"));
+        for (const { widget } of this.paramFields) {
+            widget.setDisabled(sending);
+        }
+        this.wikitextToggle.setDisabled(sending);
     }
 
     /**
