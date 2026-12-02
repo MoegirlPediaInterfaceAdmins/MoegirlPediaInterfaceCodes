@@ -97,8 +97,7 @@ src/
 ├── messageDialog.ts   # 通用消息框、「关闭」错误提示、「关闭/重试」确认、「返回修改/继续提交」确认、传输层失败的「关闭/仍要重试」确认、重复提交的「返回/仍要提交」确认
 ├── send.ts            # addtopic 发帖与 append 追加发帖（多参 reject 取错误码、按目标站选 API）、回读新章节锚点、跳转（跨站带基址），以及主框直发与预览框提交共用的发送编排（确认项 → 重复确认 → 发帖循环 → 记录写入与锚点回读）
 ├── mainDialog.ts      # 主对话框：发至展示、申请类型下拉（变体）、程序化表单路径、字段显隐与持久偏好、组约束提示、开框确认横幅、校验、wikitext 折叠核对区、提交/预览动作与提交中按钮态
-├── previewDialog.ts   # 预览对话框：渲染 HTML、折叠 wikitext、提交前确认、发送/重试、提交中按钮态
-└── oo.d.ts            # 类型补充：mw.widgets 的两个输入框、OO.ui.ProcessDialog.$body
+└── previewDialog.ts   # 预览对话框：渲染 HTML、折叠 wikitext、提交前确认、发送/重试、提交中按钮态
 tests/
 ├── wikitext.test.ts   # 模板调用拼装（含固定参数、封禁信息内链管道）、subst
 ├── config.test.ts     # 配置校验/丢弃/变体、组约束、targetPage、UIText 对象形态、随包配置页整页解析
@@ -127,6 +126,6 @@ npm test                # 全仓门禁（eslint / stylelint / tsc 覆盖本包�
 ```
 
 - 打包器与 [UserMessages](../UserMessages/scripts/build.js) 同款：esbuild `bundle` + `format: "esm"` + `target: "es2020"` + `minifySyntax`，产物不压缩（压缩交给界面库部署侧的 terser）；`charset: "utf8"` 保留中文字面量，`banner` 带 `"use strict"`。
-- 类型来自 `@types/oojs-ui`（列在 `packages/tsconfig.json` 的 `types` 里）、`types-mediawiki`，以及仓库共享的 [`src/@types/site-lib.d.ts`](../../src/@types/site-lib.d.ts)（`wgULS` / `libPrefixNumber` / `libGetPageNames`）。包内 `oo.d.ts` 只声明这两个类型包没收录的 `mw.widgets.TitleInputWidget` / `UserInputWidget` 与 `OO.ui.ProcessDialog.$body`。
+- 类型来自 `@types/oojs-ui`（列在 `packages/tsconfig.json` 的 `types` 里）、`types-mediawiki`，以及仓库共享的 [`src/@types/site-lib.d.ts`](../../src/@types/site-lib.d.ts)（`wgULS` / `libPrefixNumber` / `libGetPageNames`）与 [`src/@types/mediawiki-widgets.d.ts`](../../src/@types/mediawiki-widgets.d.ts)（这两个类型包没收录的 `mw.widgets.TitleInputWidget` / `UserInputWidget` 与 `OO.ui.ProcessDialog.$body`）。
 - 产物不进入仓库（生成到 `dist/_generated/`，gitignore 覆盖），不参与 lint；`Gadget-QuickRequest.json` 为手写配置页，随包目录 `src/gadgets/QuickRequest/` 维护，产物文件名声明在包内 `artifacts.yaml`（供 `definition.yaml` 的 `_files` 对账）。包内不写行内 `eslint-disable`：与 jQuery Promise / OOUI 打交道的三条规则在 `eslint.config.js` 里对 `packages/QuickRequest/src` 整目录关闭（与 UserMessages 相同）。
 - 单元测试只覆盖纯逻辑与可打桩模块：`src/wikitext.ts`（模板调用拼装——空值省略、固定参数；`{{` → `{{subst:`）、`src/config.ts`（校验/丢弃/变体、组约束、targetPage）、`src/blockInfo.ts`（封禁信息拼装）、`src/deleteContent.ts`（删除请求正文/标题/批量清单解析）、`src/registry.ts`（类型级校验与阶段 5 注册记录）、`src/uitext.ts`（界面文案解析）、`src/storage.ts`（提交记录读写与读时清理，`vi.stubGlobal` 桩 LocalObjectStorage）、`src/submissionHistory.ts`（同键命中/耗时文案/确认正文）、`src/api.ts` 的 `canPreviewParse`（渲染预览能力判断；api.ts 其余函数需 `mw.Api` 运行时）与 `src/send.ts` 的 `submitRequest` 编排（`vi.mock` 桩掉消息框与存储，断言确认项、重复确认、重试分支与记录时序）。其余模块要完整的 OOUI 对话框运行时，不在单测范围内；覆盖率报告写到 `.cache/coverage/QuickRequest`（已 gitignore）。

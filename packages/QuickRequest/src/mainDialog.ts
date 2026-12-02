@@ -209,7 +209,9 @@ class MainDialog extends OO.ui.ProcessDialog {
     /**
      * 处理底部动作：拦截 submit 与 preview，其余（取消等）交给父类。
      * 不手动 pushPending：OOUI 的 executeAction 已在整个流程（含其中的 await）外挂了一层
-     * pending，期间的动作点击一律被其 onActionClick 守卫拦下，无需自建重入锁。
+     * pending，鼠标点击被 onActionClick 的 isPending 守卫拦下；但 Ctrl+Enter 是 OOUI 的
+     * 主动作快捷键、直接 executeAction 不经该守卫——故两个分支入口都先同步认领 sending
+     * 作重入锁，任一流程在途时其余动作（含重复的自身）不再进入。
      * @param action 动作名
      * @returns 动作流程
      */
@@ -217,11 +219,19 @@ class MainDialog extends OO.ui.ProcessDialog {
         if (action === "submit") {
             return new OO.ui.Process(
                 (async () => {
-                    const submission = await this.collectSubmission();
-                    if (!this.isOpened() || !submission) {
+                    if (this.sending) {
                         return;
                     }
-                    // 发送编排（确认项逐条确认 → 发帖循环 → 锚点回读）在 send.ts 的 submitRequest，
+                    // 只置标志不动按钮态：可视的「正在提交…」留给 submitRequest 的 setSending
+                    // 钩子接管（幂等）；此处认领只堵 collectSubmission 窗口内的 Ctrl+Enter 重入，
+                    // 并行进入会让双发帖各自绕过对方的重复确认
+                    this.sending = true;
+                    const submission = await this.collectSubmission();
+                    if (!this.isOpened() || !submission) {
+                        this.setSending(false);
+                        return;
+                    }
+                    // 发送编排（确认项逐条确认 → 重复确认 → 发帖循环 → 锚点回读）在 send.ts 的 submitRequest，
                     // 与预览框提交共用；onSent 只做关框收尾——它运行在 submitRequest 的通用
                     // try/catch 内，跳转必须交给关闭之后的 index 收尾，不可在此处做
                     await submitRequest(
@@ -255,8 +265,14 @@ class MainDialog extends OO.ui.ProcessDialog {
         }
         return new OO.ui.Process(
             (async () => {
+                // 同款重入锁：预览解析在途时按 Ctrl+Enter 不应触发直发提交，反向同理
+                if (this.sending) {
+                    return;
+                }
+                this.sending = true;
                 const submission = await this.collectSubmission();
                 if (!this.isOpened() || !submission) {
+                    this.setSending(false);
                     return;
                 }
 
@@ -272,9 +288,11 @@ class MainDialog extends OO.ui.ProcessDialog {
                     // 失败细节只留控制台，提示不展开技术缘由
                     console.warn("[QuickRequest] 预览渲染失败", error);
                     void showError(wgULS("预览失败", "預覽失敗"), wgULS("暂时无法生成预览，可直接提交请求。", "暫時無法產生預覽，可直接提交請求。"));
+                    this.setSending(false);
                     return;
                 }
                 if (!this.isOpened()) {
+                    this.setSending(false);
                     return;
                 }
 
@@ -295,6 +313,8 @@ class MainDialog extends OO.ui.ProcessDialog {
                         ? {}
                         : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
                 };
+                // 预览数据已产出即视为本流程完成，交还提交入口（预览框叠加其上，主框待命）
+                this.setSending(false);
                 this.onPreview?.(data);
             }) as unknown as OO.ui.Process.Step<this>,
             this,
@@ -384,7 +404,8 @@ class MainDialog extends OO.ui.ProcessDialog {
         this.rebuildParamArea(initialSpec);
 
         // 确认项（方针修改提醒等）在表单出现时即以横幅告知，不等到提交才拦；
-        // 提交前的逐条确认仍保留（previewDialog）。横幅只展示正文，标题（如「提醒」）信息量低不重复；
+        // 提交前的逐条确认仍保留（send.ts 的 submitRequest，主框直发与预览框提交共用）。
+        // 横幅只展示正文，标题（如「提醒」）信息量低不重复；
         // 逆序 prepend 以保持与 warnings 数组一致的展示顺序
         void this.loadWarnings()
             .then((warnings) => {

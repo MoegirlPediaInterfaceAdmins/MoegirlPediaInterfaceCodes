@@ -100,8 +100,8 @@ const parseWikitext = async (wikitext: string, title: string, api: mw.Api = getA
 };
 
 /**
- * 是否发起渲染预览请求：自动确认用户发起 action=parse，其余用户跳过请求、
- * 直接进入纯文本预览（与渲染失败时的降级一致，见 mainDialog / previewDialog）。
+ * 是否发起渲染预览请求：自动确认用户发起 action=parse 渲染预览，其余用户不发起——
+ * 主框「预览」按钮对其隐藏（modes 设定见 mainDialog）。
  * @param userGroups 当前用户的用户组（mw.config 的 wgUserGroups）
  * @returns 是否发起渲染预览请求
  */

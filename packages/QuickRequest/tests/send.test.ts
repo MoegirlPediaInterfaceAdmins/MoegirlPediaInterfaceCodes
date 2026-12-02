@@ -158,6 +158,8 @@ describe("submitRequest 发送编排", () => {
 
         expect(confirmContinue).toHaveBeenCalledTimes(2);
         expect(postWithToken).not.toHaveBeenCalled();
+        // 确认在前、查重在后：中止于确认环节时不应读取提交记录
+        expect(getSubmissionRecords).not.toHaveBeenCalled();
         expect(onSent).not.toHaveBeenCalled();
         expect(setSending).toHaveBeenNthCalledWith(1, true);
         expect(setSending).toHaveBeenLastCalledWith(false);
@@ -267,6 +269,8 @@ describe("submitRequest 发送编排", () => {
             page: "Example_talk",
             sectionTitle: "编辑请求 - Someone - 2026.12.02",
             wikitext: "body",
+            // expect.any 的签名返回 any，对象字面量属性位需窄化标注以过 no-unsafe-assignment
+            time: expect.any(Number) as number,
         }));
         expect(onSent).toHaveBeenCalledTimes(1);
     });
