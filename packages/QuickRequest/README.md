@@ -12,8 +12,8 @@
 
 - **全局入口**：`window.libQuickRequest.open(type)`——edit / pageInfo 等调用方经此发起请求（与 site-lib 暴露 `window.libGetPageNames` 的做法一致）。加载方式按调用方受众选择：受众与本包一致（`rights: [edit]`）的入口（如 edit）可用静态依赖；对匿名用户也加载的入口（pageInfo）应去掉静态依赖、点击时 `mw.loader.using("ext.gadget.QuickRequest")` 按需加载——依赖链不受 rights 过滤（站内 lib 类 gadget 以 `rights: [hidden]` 靠依赖拉起即是此机制），静态依赖会把本包及其重依赖拉给全站。`open("edit")` 在转换表页面（`MediaWiki:Conversiontable/zh-*`）自动落到 `editConversiontable` 类型。
 - **加载形态**：definition 为 `default: true` + `hidden: true`，与 site-js 相同——默认全站启用、不出现在偏好设置，入口可见性由各类型的 availability 与 `rights: [edit]` 控制。模块求值不发起任何 API 请求，配置页在首次 `open` 时才预取（幂等）。
-- **发送流程**：填参数（必填项即时校验、组约束整组提示）→「预览」查看渲染结果 →「提交请求」。预览是叠在主对话框之上的独立对话框，「返回」只关预览、主框原样保留，可反复修改再次预览；也可展开查看待提交的 wikitext。
-- **预览**：`action=parse` 带 `pst=1`，先做保存前变换（`{{subst:}}`、模板内的 `~~~~`）再解析，与真实保存后的渲染一致；`title` 传发帖目标页，`{{ARTICLEPAGENAME}}` 等页面上下文相关魔法字按目标页解析。渲染预览不可用（未自动确认用户或渲染失败）时不拦截：预览区显示提示并自动展开待提交的 wikitext，核对后即可提交。
+- **发送流程**：填参数（必填项即时校验、组约束整组提示）→「提交请求」直发（自动确认用户可先「预览」）。预览是叠在主对话框之上的独立对话框，「返回」只关预览、主框原样保留，可反复修改再次预览；所有用户都可展开主框的「查看待提交的 wikitext」折叠区核对待提交正文。
+- **预览**：`action=parse` 带 `pst=1`，先做保存前变换（`{{subst:}}`、模板内的 `~~~~`）再解析，与真实保存后的渲染一致；`title` 传发帖目标页，`{{ARTICLEPAGENAME}}` 等页面上下文相关魔法字按目标页解析。「预览」按钮仅自动确认用户可见；渲染失败提示后留在主框，可直接提交。
 - **发送**：默认 `action=discussiontoolsedit` + `paction=addtopic`（requestDeletion 已验证），带 `sectiontitle` 与编辑标签 `Automation tool|QuickRequest`（需站内预先定义，部署前置事项；封禁申诉提交时不应用标签）；成功后回读新章节锚点，提示「提交成功，3 秒后跳转」后跳到新话题，已在目标页时用 hash + reload。
 - **用户组申请（阶段 2）**：`open("userGroup")` 打开「权限申请」对话框——顶部「申请类型」下拉切换 14 个变体（维护姬 / 管理员 / 用户查核员 / 监督员 / 界面管理员 / 机器人（含追加任务、机器用户）/ 文件维护员 / 优质编辑者、技术编辑员、荣誉维护人员、IP封禁豁免者、手动确认用户），映射 7 个基模板（`Template:权限申请/*`）。发帖走 **append 模式**（`action=edit` + `section=new` + 空 `sectiontitle`）：申请族模板的正文以 `== X申请 - User:{{subst:REVISIONUSER}} ==` 开头、标题由模板在存盘替换时生成，addtopic 的 sectiontitle 会再叠一层标题造成重复——`section=new` 配合空 `sectiontitle` 由 MediaWiki 自动在原有内容后空一行拼接正文且不额外写标题行，与现行入口 `section=new&nosummary=1`（隐藏标题框，MediaWiki 因此不写标题行）的保存结果一致。**无自有入口**（第五轮评审决定）：站内直接把现行申请按钮（Widget:Applybutton / Module:权限申请按钮）改为调用 `window.libQuickRequest.open("userGroup")`（部署前置事项，与配置页同批）；守卫（自动确认用户）保留在 open 层兜底。站内无辞职模板（辞职历来是自由发帖），本类型只覆盖申请/提名。
 - **封禁申诉（阶段 3）**：封禁提示屏（`MediaWiki:Blockedtext*` → `Template:BlockedUserHelp`，服务端渲染 `<div id="BlockedUserHelp">`）上追加「寻求帮助」按钮。点击时以现行 `Widget:BlockedUserHelp` 的同一条查询（`list=users&usprop=blockinfo`）现查封禁详情，按其逐字格式拼出「封禁信息」文本，经 `open("banAppeal", { 1: 封禁信息 })` 预填进只读字段；用户只填「求助理由」。在此之上补查 `list=blocks&bkusers=` 列出同账号并行的其余封禁（部分封禁可多条并存，blockinfo 只报一条；查询失败或为空不影响主信息；IP 侧自动封禁在客户端拿不到自身 IP，不在覆盖内）。正文模板 `Template:BlockedUserHelp/request` 同样以 `== 用户被封禁而寻求帮助 ==` 开头（标题由模板生成），故发帖走 **append 模式**，目标为 `User_talk:<用户名>`——新用户的讨论页可能不存在，append 以 `allowCreate` 放开 `nocreate`，与现行 `section=new` 直接建页的行为一致；提交时不应用 `Automation tool|QuickRequest` 编辑标签（`applyTag: false`）。现行 Widget 注入的同名表单与本按钮并存，替换需站内配合（去掉模板里的 `{{#Widget:BlockedUserHelp}}`），列入部署前置事项。
@@ -61,7 +61,7 @@
 | `types.<id>.parameters[].placeholder` | 否 | 占位提示文本（text / multiline）；同 `label` 支持对象形态（形态非法只丢自身） |
 | `types.<id>.parameters[].default` | 否 | 初始值，缺省为空；入口预填（preset）的优先级高于它（也高于 `auto`） |
 | `types.<id>.requireAnyOf` | 否 | 组约束：所列键至少填一项。edit 的 `original`/`new` 用它表达「仅删除 / 仅新增 / 修改」三态（模板仅在全空时报错）；只保留真实存在的键 |
-| `types.<id>.fixedParams` | 否 | 固定参数：每次调用都带上、不在表单中展示（值原样输出，不做管道转义——预览为强制步骤，含管道的输入若拆参在预览可见，用户自行修正；客户端改写反而会破坏 nowiki / pre 等合法输入）。值是写进正文的 wikitext，保持简体（存盘后的显示由站内语言转换处理），不做对象形态 |
+| `types.<id>.fixedParams` | 否 | 固定参数：每次调用都带上、不在表单中展示（值原样输出，不做管道转义——主框 wikitext 折叠区承担核对，含管道的输入若拆参展开即见，用户自行修正；客户端改写反而会破坏 nowiki / pre 等合法输入）。值是写进正文的 wikitext，保持简体（存盘后的显示由站内语言转换处理），不做对象形态 |
 | `types.<id>.targetPage` | 否 | 发帖目标页，设置时优先于代码里的目标版面/页（vandalReport 的版面在其模板 doc 标注「目前是」，故做成配置项；其余类型的目标页是稳定约定，留在代码里） |
 | `types.<id>.variants[]` | 否 | 同型多模板变体（userGroup 用）：存在时表单顶部出现「申请类型」下拉，类型级 `template`/`parameters`/`requireAnyOf` 不再使用 |
 | `types.<id>.variants[].id` | 是 | 变体 id，类型内唯一（重复 id 只保留首个） |
@@ -71,13 +71,13 @@
 
 值为空的参数不会写进模板调用（不产生 `|key=`）；固定参数先于用户参数输出。校验不通过的条目（含变体）会被静默丢弃；整页解析失败或一个合法类型都没有时，点入口会提示配置读取失败。
 
-以上是**配置页类型**的字段。删除请求（delete）走**程序化表单**、不经配置页：字段与正文/标题构建写在代码里（`src/deleteContent.ts`），可使用配置页暂不提供的控件与行为属性——`dropdown`（选项经 `options` 动态提供）、`checkbox`（值为 `"1"`/空）、`placeholder`（占位提示）、`visibleIf`（按另一字段的值显隐，隐藏字段不参与校验）、`storageKey`（值持久化到 LocalObjectStorage 而不进入正文）、`enterSubmits`（回车触发预览，偏好开启时生效）。
+以上是**配置页类型**的字段。删除请求（delete）走**程序化表单**、不经配置页：字段与正文/标题构建写在代码里（`src/deleteContent.ts`），可使用配置页暂不提供的控件与行为属性——`dropdown`（选项经 `options` 动态提供）、`checkbox`（值为 `"1"`/空）、`placeholder`（占位提示）、`visibleIf`（按另一字段的值显隐，隐藏字段不参与校验）、`storageKey`（值持久化到 LocalObjectStorage 而不进入正文）、`enterSubmits`（回车触发提交，偏好开启时生效）。
 
 ## 目录结构
 
 ```text
 src/
-├── index.ts           # 全局入口 window.libQuickRequest、登录守卫、主/预览对话框编排与配置失败归因
+├── index.ts           # 全局入口 window.libQuickRequest、登录守卫、主/预览对话框编排、提交成功收尾与配置失败归因
 ├── constants.ts       # 配置页名、对话框尺寸与高度上限、change tag、目标版面、转换表/方针分类/跳过名单常量、标题后缀
 ├── types.ts           # 配置/参数/类型定义、对话框数据与关闭结果、window 增广（QuickRequest / libQuickRequest）
 ├── errors.ts          # 错误码 → 中文说明（含防滥用过滤器分支）、从 reject 载荷取服务端 info
@@ -94,7 +94,7 @@ src/
 ├── openWindow.ts      # 独立 WindowManager 挂载对话框，关闭后清理并回调（嵌套弹窗的前提）
 ├── messageDialog.ts   # 通用消息框、「关闭」错误提示、「关闭/重试」确认、「返回修改/继续提交」确认、传输层失败的「关闭/仍要重试」确认
 ├── send.ts            # addtopic 发帖与 append 追加发帖（多参 reject 取错误码、按目标站选 API）、回读新章节锚点、跳转（跨站带基址）
-├── mainDialog.ts      # 主对话框：发至展示、申请类型下拉（变体）、程序化表单路径、字段显隐与持久偏好、组约束提示、开框确认横幅、校验与预览请求
+├── mainDialog.ts      # 主对话框：发至展示、申请类型下拉（变体）、程序化表单路径、字段显隐与持久偏好、组约束提示、开框确认横幅、校验、wikitext 折叠核对区、提交/预览动作与提交中按钮态
 ├── previewDialog.ts   # 预览对话框：渲染 HTML、折叠 wikitext、提交前确认、发送/重试、提交中按钮态
 └── oo.d.ts            # 类型补充：mw.widgets 的两个输入框、OO.ui.ProcessDialog.$body
 tests/

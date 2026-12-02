@@ -50,7 +50,7 @@ interface RequestParam {
     visibleIf?: { param: string; equals: string };
     /** 值持久化到 LocalObjectStorage（QuickRequest 键）而不进入正文；用于「按回车提交」等偏好。仅程序化表单使用，配置页写入会被校验静默丢弃 */
     storageKey?: string;
-    /** 在此字段按回车即触发「预览」（表单内任一 storageKey 偏好开启时才生效）。仅程序化表单使用，配置页写入会被校验静默丢弃 */
+    /** 在此字段按回车即触发「提交请求」（表单内任一 storageKey 偏好开启时才生效）。仅程序化表单使用，配置页写入会被校验静默丢弃 */
     enterSubmits?: boolean;
     /** 初始值，缺省为空 */
     "default"?: string;
@@ -253,11 +253,6 @@ interface PreviewDialogData {
     title: string;
     /** action=parse 渲染出的 HTML */
     previewHtml: string;
-    /**
-     * 渲染预览不可用时的提示文案；存在时不渲染 previewHtml，预览区显示该提示
-     * 并自动展开待提交的 wikitext，提交不受影响。
-     */
-    previewNotice?: string;
     /** 最终提交正文，已含 subst 改写 */
     submittedText: string;
     /** 发帖目标页面 */
@@ -282,21 +277,23 @@ interface PreviewDialogData {
 }
 
 /**
- * 主对话框在渲染预览之前能产出的部分。
+ * 主对话框汇总表单产出的待提交内容：主框直发与预览共用。
  * api 与 targetBase 由主对话框按目标站补齐（描述的是发送路径，不属于表单产物）。
  */
-type PreviewSubmission = Omit<PreviewDialogData, "title" | "previewHtml" | "previewNotice" | "getWarnings" | "api" | "targetBase">;
+type PreviewSubmission = Omit<PreviewDialogData, "title" | "previewHtml" | "getWarnings" | "api" | "targetBase">;
 /**
  * 主对话框的关闭结果。
- * 「取消」按钮没有 action 名，由 OOUI 基类 close() 关闭且不带数据，故只列出两条会带 message 的失败路径：
- * configError 来自配置读取，formError 来自表单构建 —— 分开归因，避免控件报错被说成配置读取失败。
+ * 「取消」按钮没有 action 名，由 OOUI 基类 close() 关闭且不带数据，故只列出带数据的路径：
+ * sent 为主框直发成功（携带目标页与锚点，由 index 收尾跳转）；configError 来自配置读取，
+ * formError 来自表单构建 —— 分开归因，避免控件报错被说成配置读取失败。
  */
 type MainDialogResult =
+    | { action: "sent"; page: string; anchor: string }
     | { action: "configError"; message: string }
     | { action: "formError"; message: string }
     | undefined;
 
-/** 主对话框关闭时实际带出的数据：失败路径一定带 message。 */
+/** 主对话框关闭时实际带出的数据：直发成功路径带 page 与 anchor，失败路径一定带 message。 */
 type MainDialogCloseResult = NonNullable<MainDialogResult>;
 
 /** 预览对话框的关闭数据：发送成功时附带回读到的章节锚点。 */

@@ -4,7 +4,6 @@ import type { PreviewDialogData } from "./types.ts";
 
 /**
  * 预览对话框：展示 action=parse 渲染出的 HTML，可折叠查看待提交正文，并执行提交。
- * 渲染不可用时以提示替代渲染区并自动展开 wikitext 供核对，提交不受影响。
  *
  * 提交流程：先过该类型的确认项（如方针修改提醒，逐条「继续提交 / 返回修改」），
  * 再发帖；发送失败时本对话框保持开启、输入原样保留，「重试」直接在同一流程内重新提交。
@@ -81,33 +80,27 @@ class PreviewDialog extends OO.ui.ProcessDialog {
     public override getSetupProcess(data?: OO.ui.Dialog.SetupDataMap & Record<string, unknown>): OO.ui.Process {
         return super.getSetupProcess(data).next(() => {
             const payload = data as unknown as PreviewDialogData;
-            // 渲染预览不可用：提示替代渲染区，正文核对转由自动展开的 wikitext 区承担
-            const notice = payload.previewNotice;
-            if (notice !== undefined) {
-                this.htmlPanel.$element.empty().append(new OO.ui.MessageWidget({ type: "warning", label: notice }).$element);
-            } else {
-                this.htmlPanel.$element.html(payload.previewHtml);
-                // 跨站预览（共享站发起删除请求）时渲染 HTML 来自目标站，链接与图片是目标站的相对路径——
-                // 不处理的话点击/加载会落到当前站的同名路径，补上目标站基址才指向正确
-                if (payload.targetBase !== "") {
-                    const rewriteAttr = (selector: string, attr: string): void => {
-                        this.htmlPanel.$element.find(selector).each((_, element) => {
-                            const value = element.getAttribute(attr);
-                            // 只改写站内相对路径（"/zh/…"、"/index.php?…"）；协议相对（//…）与绝对地址保持原样
-                            if (value !== null && value.startsWith("/") && !value.startsWith("//")) {
-                                element.setAttribute(attr, `${payload.targetBase}${value}`);
-                            }
-                        });
-                    };
-                    rewriteAttr("a", "href");
-                    rewriteAttr("img", "src");
-                }
+            this.htmlPanel.$element.html(payload.previewHtml);
+            // 跨站预览（共享站发起删除请求）时渲染 HTML 来自目标站，链接与图片是目标站的相对路径——
+            // 不处理的话点击/加载会落到当前站的同名路径，补上目标站基址才指向正确
+            if (payload.targetBase !== "") {
+                const rewriteAttr = (selector: string, attr: string): void => {
+                    this.htmlPanel.$element.find(selector).each((_, element) => {
+                        const value = element.getAttribute(attr);
+                        // 只改写站内相对路径（"/zh/…"、"/index.php?…"）；协议相对（//…）与绝对地址保持原样
+                        if (value !== null && value.startsWith("/") && !value.startsWith("//")) {
+                            element.setAttribute(attr, `${payload.targetBase}${value}`);
+                        }
+                    });
+                };
+                rewriteAttr("a", "href");
+                rewriteAttr("img", "src");
             }
             this.wikitextInput.setValue(payload.submittedText);
-            // 降级时自动展开：setValue 触发的 change 与此处的直接调用都经由 setWikitextExpanded
-            // 施加同一状态，重复一次是幂等的；未降级时值未变化不触发事件，同样由此就位
-            this.wikitextToggle.setValue(notice !== undefined);
-            this.setWikitextExpanded(notice !== undefined);
+            // 折叠区初始收起：新实例的 toggle 本就是 false（setValue 不触发 change），
+            // setWikitextExpanded 负责隐藏折叠区并置收起标签，与 change 处理器共用同一路径
+            this.wikitextToggle.setValue(false);
+            this.setWikitextExpanded(false);
             this.getActions().setAbilities({ send: true });
             this.payload = payload;
         }, this);
