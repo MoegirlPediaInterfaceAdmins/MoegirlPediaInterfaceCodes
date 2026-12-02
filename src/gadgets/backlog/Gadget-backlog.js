@@ -71,12 +71,8 @@ $(() => (async () => {
 
         const sections = Object.fromEntries(sectionDefinitions.map(({ key, label }) => {
             const root = $("<section/>").addClass(`Anntools-backlog-section Anntools-backlog-section-${key}`);
-            const status = $("<div/>").addClass("Anntools-backlog-section-status").css({
-                "text-align": "center",
-                color: "#54595d",
-                margin: "8px 0",
-            });
-            const body = $("<div/>").addClass("Anntools-backlog-section-body").html(`<div style="text-align: center;">${label}正在等待加载……</div>`);
+            const status = $("<div/>").addClass("Anntools-backlog-section-status");
+            const body = $("<div/>").addClass("Anntools-backlog-section-body").html(`<div class="Anntools-backlog-placeholder">${label}正在等待加载……</div>`);
             root.append("<hr>", status, body);
             container.append(root);
             return [key, { root, status, body }];
@@ -93,7 +89,7 @@ $(() => (async () => {
             sections[key].status.text(text);
         };
         const renderSectionError = (key, reason) => {
-            sections[key].body.html(`<div style="border: 2px solid rgb(0, 0, 0); margin: 14px 40px 10px; padding: 10px 15px; background-color: rgb(254, 237, 232);">${formatErrorHtml(reason)}</div>`);
+            sections[key].body.html(`<div class="Anntools-backlog-error">${formatErrorHtml(reason)}</div>`);
         };
         const now = moment();
         const nowYear = RegExp(`${new Date().getFullYear()}年`, "g");
@@ -145,7 +141,7 @@ $(() => (async () => {
             body.empty();
 
             if (blocklogevents.length === 0) {
-                body.html('<div style="text-align: center;">最近7天内无封禁记录=。=</div>');
+                body.html('<div class="Anntools-backlog-placeholder">最近7天内无封禁记录=。=</div>');
                 return { detail: "最近7天内无记录", scrollFlag: false };
             }
 
@@ -251,13 +247,13 @@ $(() => (async () => {
 
             const blocklogeventCellClasses = [
                 "style-justify",
-                "style-justify userColumn",
-                "style-justify",
+                "backlog-user-cell userColumn",
+                "backlog-user-cell",
                 "style-justify",
                 "blocklogevents-scope",
                 "style-justify",
-                "",
-                "word-break-all",
+                "blocklogevents-flags-cell",
+                "blocklogevents-comment-cell word-break-all",
                 "style-justify",
             ];
             const blocklogeventTemplate = $("<tr/>");
@@ -342,7 +338,7 @@ $(() => (async () => {
                     }
                 });
                 if (lastBlockLogIdFromLocalStorage !== -1 && logid > lastBlockLogIdFromLocalStorage) {
-                    blocklogevent.attr("data-new-log", "true").children().css("background-color", "#eef").attr("title", "上次查看后出现的新的封禁日志");
+                    blocklogevent.attr("data-new-log", "true").children().attr("title", "上次查看后出现的新的封禁日志");
                 }
                 if (logid > lastBlockLogIdFromBlockLogEvents) {
                     lastBlockLogIdFromBlockLogEvents = logid;
@@ -382,13 +378,13 @@ $(() => (async () => {
             body.empty();
 
             if (abuselogevents.length === 0) {
-                body.html('<div style="text-align: center;">无新的滥用日志</div>');
+                body.html('<div class="Anntools-backlog-placeholder">无新的滥用日志</div>');
                 return { detail: "最近500条内无匹配记录", scrollFlag: false };
             }
 
             const abuselogFlags = {
                 tag: "标签",
-                block: '<span style="color: red;">封禁</span>',
+                block: '<span class="abuselogevents-result-block">封禁</span>',
                 blockautopromote: '<span style="font-weight: bold;">撤销自动确认</span>',
                 warn: "警告",
                 degroup: '<span style="font-weight: bold;">从用户组移除</span>',
@@ -411,8 +407,18 @@ $(() => (async () => {
                 abuselogeventsContainerRoot.toggleClass("expand");
             });
 
+            const abuselogeventCellClasses = [
+                "style-justify",
+                "backlog-user-cell",
+                "abuselogevents-page-cell word-break-all",
+                "style-justify",
+                "style-justify",
+                "abuselogevents-filter-cell",
+                "style-justify",
+                "style-justify",
+            ];
             const abuselogeventTemplate = $("<tr/>");
-            abuselogeventTemplate.html("<td class=\"style-justify\"></td>".repeat(8));
+            abuselogeventTemplate.html(abuselogeventCellClasses.map((className) => `<td class="${className}"></td>`).join(""));
             abuselogevents.forEach(({
                 action: _action,
                 filter: description,
@@ -428,7 +434,7 @@ $(() => (async () => {
                 const abuselogevent = abuselogeventTemplate.clone();
                 [
                     `<span title="${timestamp}">${moment(timestamp).format("YYYY[年]M[月]D[日 (]dd[) ]HH[:]mm[:]ss").replace(nowYear, "")}</span>`,
-                    `<a href="/User:${encodeURIComponent(user)}" class="mw-userlink" title="User:${user}"><bdi>${user}</bdi></a><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(user)}" class="mw-usertoollinks-talk" title="User talk:${user}">讨论</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(user)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${user}">贡献</a><span class="checkuser-show"> | <a href="/Special:用户查核/${encodeURIComponent(user)}" class="mw-usertoollinks-checkuser" title="Special:用户查核/${user}">查核</a></span>）</span>`,
+                    `<a href="/User:${encodeURIComponent(user)}" class="mw-userlink" title="User:${user}"><bdi>${user}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(user)}" class="mw-usertoollinks-talk" title="User talk:${user}">讨论</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(user)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${user}">贡献</a><span class="checkuser-show"> | <a href="/Special:用户查核/${encodeURIComponent(user)}" class="mw-usertoollinks-checkuser" title="Special:用户查核/${user}">查核</a></span>）</span>`,
                     `<a href="/${encodeURIComponent(title)}" title="${title}">${title}</a>`,
                     `<span title="${_action}">${action}</span>`,
                     `<a href="/Special:%E6%BB%A5%E7%94%A8%E8%BF%87%E6%BB%A4%E5%99%A8/${encodeURIComponent(filterID)}" title="Special:滥用过滤器/${filterID}">过滤器${filterID}</a>`,
@@ -439,7 +445,7 @@ $(() => (async () => {
                     abuselogevent.children("td").eq(index).html(data);
                 });
                 if (lastAbuseLogIdFromLocalStorage !== -1 && id > lastAbuseLogIdFromLocalStorage) {
-                    abuselogevent.attr("data-new-log", "true").children().css("background-color", "#eef").attr("title", "上次查看后出现的新的滥用日志");
+                    abuselogevent.attr("data-new-log", "true").children().attr("title", "上次查看后出现的新的滥用日志");
                 }
                 if (id > lastAbuseLogIdFromAbuseLogEvents) {
                     lastAbuseLogIdFromAbuseLogEvents = id;
@@ -565,12 +571,7 @@ $(() => (async () => {
         }
     } catch (reason) {
         console.error(reason);
-        const errorInfoNode = $("<div>").css({
-            border: "2px solid rgb(0, 0, 0)",
-            margin: "14px 40px 10px",
-            padding: "10px 15px",
-            "background-color": "rgb(254, 237, 232)",
-        });
+        const errorInfoNode = $("<div>").addClass("Anntools-backlog-error");
         $("#__anntools__inject__").after(errorInfoNode);
         errorInfoNode.html(formatErrorHtml(reason));
     } finally {
