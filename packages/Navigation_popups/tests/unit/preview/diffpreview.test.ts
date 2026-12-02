@@ -754,6 +754,50 @@ describe("diffpreview · 内部辅助直调", () => {
         expect(f.api.get).not.toHaveBeenCalled();
     });
 
+    it("任务代次推进或弹窗销毁后忽略过期 loadDiff / addReviewLink / doneDiff 结果", async () => {
+        const f = await fresh();
+        f.site.userState.canReview = true;
+        slotDivs(1, ["popupPreview", "popupMiscTools"]);
+        let resolveCompare!: (v: unknown) => void;
+        f.api.get.mockReturnValueOnce(new Promise((resolve) => {
+            resolveCompare = resolve;
+        }));
+        const { sent } = installXhr(() => ({ status: 200, responseText: CONTENT_JSON }));
+        const navpop = navpopWith(f);
+        f.diffpreview.loadDiff(new f.title.Title("Foo"), "100", "123", navpop);
+        // compare 在途期间销毁弹窗：返回后不改 diffData、不调 addReviewLink、不发 XHR
+        navpop.destroy();
+        resolveCompare(COMPARE_OK);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(navpop.diffData?.oldRev.revid).toBeUndefined();
+        expect(sent).toHaveLength(0);
+        expect(f.api.get).toHaveBeenCalledTimes(1);
+
+        // addReviewLink 在 await flagged 期间代次推进：不追加巡查链接
+        const navpop2 = navpopWith(f);
+        navpop2.diffData = { oldRev: { revid: 100 }, newRev: { revid: 200 } };
+        let resolveFlagged!: (v: unknown) => void;
+        f.api.get.mockReturnValueOnce(new Promise((resolve) => {
+            resolveFlagged = resolve;
+        }));
+        const gen = navpop2.taskGeneration;
+        const reviewPromise = f.diffpreview.addReviewLink(navpop2, "popupMiscTools", gen);
+        navpop2.taskGeneration++;
+        resolveFlagged({ query: { pages: [{ flagged: { stable_revid: 100 } }] } });
+        await reviewPromise;
+        expect(document.getElementById("popupMiscTools1")?.innerHTML).toBe("");
+
+        // doneDiff 携带过期 generation 时不扣减 pending 也不渲染
+        const d = new f.downloader.Downloader("https://example/api");
+        d.owner = navpop2;
+        d.data = CONTENT_JSON;
+        navpop2.pending = 3;
+        f.diffpreview.doneDiff(d, gen);
+        expect(navpop2.pending).toBe(3);
+        expect(document.getElementById("popupPreview1")?.innerHTML).toBe("");
+    });
+
     it("rmBoringLines：交叉块起始于弹窗窗口内时按上下文标记邻行（b 侧 0.5 回填）", async () => {
         const f = await fresh();
         const a = [{ text: "A", row: 0, paired: true }, { text: "B", row: 2, paired: true }, "pa", "pb"];

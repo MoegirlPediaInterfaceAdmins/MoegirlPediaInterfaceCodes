@@ -106,6 +106,7 @@ const unregisterDownload = (d: Downloader): void => {
         }
         d.registryKey = null;
     }
+    d.owner?.downloads.delete(d);
 };
 
 const settleDownload = (d: Downloader): void => {

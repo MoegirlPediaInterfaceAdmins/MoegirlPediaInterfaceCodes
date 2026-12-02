@@ -29,13 +29,18 @@ export const resetNavpopTasks = (navpop: Navpopup): void => {
     navpop.pending = 0;
     ++navpop.taskGeneration;
     const unhideHooks = assume(navpop.hooks.unhide);
-    for (let i = 0; i < unhideHooks.length; ++i) {
-        const entry = unhideHooks[i];
-        if (entry?.hookId?.includes("|DOWNLOAD_")) {
-            Reflect.deleteProperty(navpop.hookIds, entry.hookId);
-            unhideHooks[i] = null;
+    let write = 0;
+    for (const entry of unhideHooks) {
+        if (!entry) {
+            continue;
         }
+        if (entry.hookId?.includes("|DOWNLOAD_")) {
+            Reflect.deleteProperty(navpop.hookIds, entry.hookId);
+            continue;
+        }
+        unhideHooks[write++] = entry;
     }
+    unhideHooks.length = write;
 };
 
 export const pendingNavpopTask = (navpop: Navpopup): number => {
@@ -122,9 +127,12 @@ export const insertPreview = (download: Downloader): void => {
     if (navpop.visible || !getValueOf("popupLazyPreviews")) {
         insertPreviewNow(download);
     } else {
+        const generation = navpop.taskGeneration;
         const id = navpop.redir ? "PREVIEW_REDIR_HOOK" : "PREVIEW_HOOK";
         navpop.addHook(() => {
-            insertPreviewNow(download);
+            if (generation === navpop.taskGeneration) {
+                insertPreviewNow(download);
+            }
             return true;
         }, "unhide", "after", id);
     }

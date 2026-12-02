@@ -200,6 +200,7 @@ export class Navpopup {
     // tracker hooks 不在此逐个摘除——隐藏后 posCheckerHook 下一次运行会返回
     // true 自行注销（mousetracker 的移除协议）。
     destroy() {
+        ++this.taskGeneration;
         if (!this.noshow) {
             this.banish();
         }

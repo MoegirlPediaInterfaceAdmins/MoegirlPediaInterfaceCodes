@@ -142,15 +142,21 @@ export const loadAPIPreview = (queryType: string, article: Title, navpop: Navpop
             htmlGenerator = APIrevisionPreviewHTML;
             break;
     }
-    pendingNavpopTask(navpop);
+    const generation = pendingNavpopTask(navpop);
     const callback = async (d: Downloader): Promise<void> => {
         log("callback of API functions was hit");
-        if (queryType === "userinfo") {
-            await fetchUserGroupNames(d.data);
-            showAPIPreview(queryType, htmlGenerator(article, d, navpop), navpop.idNumber, navpop, d);
+        if (generation !== navpop.taskGeneration) {
             return;
         }
-        showAPIPreview(queryType, htmlGenerator(article, d, navpop), navpop.idNumber, navpop, d);
+        if (queryType === "userinfo") {
+            await fetchUserGroupNames(d.data);
+            if (generation !== navpop.taskGeneration) {
+                return;
+            }
+            showAPIPreview(queryType, htmlGenerator(article, d, navpop), navpop.idNumber, navpop, d, generation);
+            return;
+        }
+        showAPIPreview(queryType, htmlGenerator(article, d, navpop), navpop.idNumber, navpop, d, generation);
     };
     const go = () => {
         getPageWithCaching(url, callback, navpop);
@@ -377,9 +383,13 @@ export const showAPIPreview = (
     id: number | undefined,
     navpop: Navpopup,
     download?: Downloader,
+    generation?: number,
 ): void => {
+    if (generation !== undefined && generation !== navpop.taskGeneration) {
+        return;
+    }
     let target = "popupPreview";
-    completedNavpopTask(navpop);
+    completedNavpopTask(navpop, generation);
     switch (queryType) {
         case "imagelinks":
         case "category":

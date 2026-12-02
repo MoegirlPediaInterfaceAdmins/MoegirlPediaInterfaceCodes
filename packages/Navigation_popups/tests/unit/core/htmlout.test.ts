@@ -378,6 +378,16 @@ describe("popTipsSoonFn", () => {
         vi.advanceTimersByTime(1000);
         expect(scan).not.toHaveBeenCalled();
     });
+
+    it("目标槽在定时器触发前已被移除时跳过重扫，不传 null", () => {
+        const host = mount(slot("popupTopLinks", 3));
+        const scan = vi.fn();
+        registerTooltipScanner(scan);
+        popTipsSoonFn("popupTopLinks3")();
+        host.innerHTML = "";
+        vi.advanceTimersByTime(250);
+        expect(scan).not.toHaveBeenCalled();
+    });
 });
 
 describe("setPopupTipsAndHTML", () => {

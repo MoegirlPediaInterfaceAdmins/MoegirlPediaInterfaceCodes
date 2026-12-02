@@ -213,13 +213,15 @@ describe("任务计数三件套", () => {
         expect(navpop.pending).toBe(1);
     });
 
-    it("resetNavpopTasks：置零 pending、推进代次并摘除未执行的 DOWNLOAD_* 钩子", async () => {
+    it("resetNavpopTasks：置零 pending、推进代次、移除 DOWNLOAD_* 与空槽并保留其余钩子顺序", async () => {
         const f = await fresh();
         const navpop = new f.popup.Navpopup();
+        const keepNoUid = vi.fn(() => false);
         const keepHook = vi.fn(() => false);
         const onceHook = vi.fn(() => true);
         const dlHook = vi.fn(() => true);
         navpop.addHook(onceHook, "unhide", "after");
+        navpop.addHook(keepNoUid, "unhide", "before");
         navpop.addHook(keepHook, "unhide", "after", "PREVIEW_HOOK");
         navpop.addHook(dlHook, "unhide", "after", "DOWNLOAD_IMAGE_QUERY_DATA");
         // 先触发一次 unhide 让无 uid 的 onceHook 槽位置 null，再保留其他槽
@@ -231,6 +233,14 @@ describe("任务计数三件套", () => {
         expect(navpop.taskGeneration).toBe(gen0 + 1);
         expect(navpop.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBeUndefined();
         expect(navpop.hookIds["unhide|after|PREVIEW_HOOK"]).toBe(true);
+        // 空槽与旧 DOWNLOAD_* 均已清除，其余钩子保持原相对顺序
+        expect(navpop.hooks.unhide?.map((entry) => entry?.hook)).toEqual([keepNoUid, keepHook]);
+        // 反复重置并重新登记惰性下载钩子时数组长度保持有界
+        for (let i = 0; i < 10; ++i) {
+            navpop.addHook(dlHook, "unhide", "after", "DOWNLOAD_IMAGE_QUERY_DATA");
+            f.pipeline.resetNavpopTasks(navpop);
+        }
+        expect(navpop.hooks.unhide).toHaveLength(2);
     });
 });
 
@@ -327,6 +337,17 @@ describe("insertPreview", () => {
         expect(document.getElementById("popupData1")?.innerHTML).toBe(PLAIN_TRAILER);
         // hook 返回 true：执行后自注销
         expect(assume(navpop.hooks.unhide).filter((e) => e !== null)).toHaveLength(0);
+    });
+
+    it("惰性挂载的 PREVIEW_HOOK 在代次推进后不再写入过期内容", async () => {
+        const f = await fresh();
+        slotDivs(1, ["popupData"]);
+        const navpop = ownerWith(f, "Foo");
+        navpop.originalArticle = assume(navpop.article);
+        f.pipeline.insertPreview(downloadWith(f, "stale text", navpop));
+        f.pipeline.resetNavpopTasks(navpop);
+        navpop.unhide();
+        expect(document.getElementById("popupData1")?.innerHTML).toBe("");
     });
 });
 

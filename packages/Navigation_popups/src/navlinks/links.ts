@@ -576,8 +576,13 @@ const processAllPopups = (nullify?: boolean, banish?: boolean): void => {
         if (nullify) {
             removePopupFromLinksHash(link, assume(link.navpopup));
             assume(link.navpopup).destroy();
+            assume(link.navpopup).parentPopup = null;
             link.navpopup = null;
         }
+    }
+    if (nullify) {
+        eventsState.current.links.length = 0;
+        eventsState.current.link = null;
     }
 };
 // legacy pg.fn.disablePopups（window.pg 兼容面阶段 5 装配）

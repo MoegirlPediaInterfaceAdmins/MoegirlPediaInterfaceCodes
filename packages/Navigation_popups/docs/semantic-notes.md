@@ -228,17 +228,17 @@
   ⑧ `downloadsInProgress` 完成时按 XHR 的 `this.id` 删键（XHR 无 id，实际删 `"undefined"`），完成的请求连同响应体常驻；页面缓存数组无上限。
   ⑨ `setupPopups` 只判断 `completed`，页面加载时会被 ready 扫描、`wikipage.content` 与 window load 并发重复执行；`getPageInfo` 在同段算两次。
 - **重写版行为**：对应改为有界或按需。
-  ① `src/core/popup.ts` 赋值前 `clearInterval` 旧定时器，静止分支与 `banish` 清后置 `undefined`；新增 `destroy()`（未 `banish` 时先 `banish()`、停表、经 `abortDownloads()` 中止并清空下载集合、摘 div、清 hooks；已 `banish` 则不重复触发隐藏钩子）。
+  ① `src/core/popup.ts` 赋值前 `clearInterval` 旧定时器，静止分支与 `banish` 清后置 `undefined`；新增 `destroy()`（推进 `taskGeneration` 使旧异步任务失效、未 `banish` 时先 `banish()`、停表、经 `abortDownloads()` 中止并清空下载集合、摘 div、清 hooks；已 `banish` 则不重复触发隐藏钩子）。
   ② `src/core/events.ts` 新增 `stopPositionChecker`，经弹窗 `hide` 前置钩子调用，且仅当隐藏的是当前悬停弹窗时停表（不误停仍可见父弹窗的监控）。
-  ③ `src/core/htmlout.ts` 位置检查合并为单个 100ms 定时器，期间后续写入不再追加。
+  ③ `src/core/htmlout.ts` 位置检查合并为单个 100ms 定时器，期间后续写入不再追加；`popTipsSoonFn` 目标槽已不存在时跳过扫描（避免 `setupTooltips(null, ...)` 重扫正文并挂入已销毁弹窗）。
   ④ 同上文件重试上限 10 次（约 6 秒），超限写一行 log 后放弃。
   ⑤ `src/core/mousetracker.ts` 轮询改为有 hooks 才启动、hooks 清空即停。
-  ⑥ `src/core/events.ts` 弹窗实例上限 100：建新弹窗前淘汰最旧的不可见弹窗（`destroy()` 并按注册时记录的键摘除 `linksHash` 条目），可见弹窗跳过；若 100 个弹窗全员可见而无法驱逐则停止新建以守住上限；重悬停已登记但 `navpopup` 被置空的锚点时先移除旧占位再入队；`src/navlinks/links.ts` 的 `processAllPopups` 置空时同步经同一辅助摘除 `linksHash` 并 `destroy()`。
-  ⑦ `src/preview/images.ts` 与 `src/preview/pipeline.ts`：图片查询在成功、非 200 失败与中止时均配平 `pending`，且完成回调按渲染代次校验，忽略上一代重渲染前的过期请求。
-  ⑧ `src/net/downloader.ts` 同 ID 并发下载在 `downloadsInProgress` 中以避让键独立登记、完成或中止只移除自身；`src/net/cache.ts` 上限 100 条，超限按插入顺序淘汰。
+  ⑥ `src/core/events.ts` 弹窗实例上限 100：建新弹窗前淘汰最旧的不可见且无可见后代的弹窗（连同其不可见后代一起 `destroy()`、清 `parentPopup` / 命中时的 `current.link` 并按注册时记录的键摘除 `linksHash` 条目），可见弹窗与仍有可见后代的祖先跳过；若无法驱逐则停止新建以守住上限（保留原锚点 title）；复用仍可见弹窗时仍按 `removeTitles` 剥离原生 title；重悬停已登记但 `navpopup` 被置空的锚点时先移除旧占位再入队；`src/navlinks/links.ts` 的 `processAllPopups` 置空时同步经同一辅助摘除 `linksHash`、`destroy()` 并在结束后清空 `eventsState.current.links` 与 `current.link`（不影响仅隐藏弹窗的 `disablePopups`）。
+  ⑦ `src/preview/images.ts`、`src/preview/pipeline.ts`、`src/api/queries.ts` 与 `src/preview/diffpreview.ts`：图片查询在成功、非 200 失败与中止时均配平 `pending`（对未收到响应内容的图片在同一轮预览下次 `unhide` 时单独重试），`resetNavpopTasks` 原地清除旧 `DOWNLOAD_*` 钩子与空槽同时保留其余钩子顺序；`loadImage`、`loadAPIPreview`、`loadDiff`、`addReviewLink`、`doneDiff` 与惰性 `PREVIEW_HOOK` 均按渲染代次校验，忽略重渲染或销毁后的过期异步结果。
+  ⑧ `src/net/downloader.ts` 同 ID 并发下载在 `downloadsInProgress` 中以避让键独立登记、完成或中止只移除自身并同步从 `owner.downloads` 删除当前请求（保留 `d.owner` 供预览回调使用）；`src/net/cache.ts` 上限 100 条，超限按插入顺序淘汰。
   ⑨ `src/boot.ts` 共享进行中的初始化 Promise，各调用方回调都在同一轮结束后触发；`src/preview/pipeline.ts` 的 `getPageInfo` 只算一次。
 - **用户可见性**：界面行为不变。可察觉处只有性能表现：长时间浏览不再持续升温与掉帧、连续悬停不再重复整块重渲染。超过 100 个悬停链接后重新悬停旧链接会重建弹窗（视觉结果相同）；缓存超过 100 条后旧条目重新请求；缺槽结构的重试 6 秒后放弃（此前静默无限重试，槽内容不会因此出现差异）。
-- **论据**：以上各项都是无界增长点，与 legacy 的行为基准（弹窗时机、内容、DOM0 绑定、菜单与快捷键）无关；有界化只影响资源生命周期。修改前各项均单测覆盖并保持 100% 覆盖率门禁；`tests/unit/core/popup.test.ts`、`tests/unit/core/events.test.ts`、`tests/unit/core/htmlout.test.ts`、`tests/unit/core/mousetracker.test.ts`、`tests/unit/net/downloader.test.ts`、`tests/unit/net/cache.test.ts`、`tests/unit/boot.test.ts`、`tests/unit/preview/images.test.ts`、`tests/unit/navlinks/links2.test.ts` 与 `tests/integration/article-preview.test.ts` 已同步更新。
+- **论据**：以上各项都是无界增长点，与 legacy 的行为基准（弹窗时机、内容、DOM0 绑定、菜单与快捷键）无关；有界化只影响资源生命周期。修改前各项均单测覆盖并保持 100% 覆盖率门禁；`tests/unit/core/popup.test.ts`、`tests/unit/core/events.test.ts`、`tests/unit/core/htmlout.test.ts`、`tests/unit/core/mousetracker.test.ts`、`tests/unit/net/downloader.test.ts`、`tests/unit/net/cache.test.ts`、`tests/unit/boot.test.ts`、`tests/unit/api/queries.test.ts`、`tests/unit/preview/diffpreview.test.ts`、`tests/unit/preview/images.test.ts`、`tests/unit/preview/pipeline.test.ts`、`tests/unit/navlinks/links2.test.ts` 与 `tests/integration/article-preview.test.ts` 已同步更新。
 
 ## B. 明知故留的 legacy 死分支（`istanbul ignore` 清单）
 

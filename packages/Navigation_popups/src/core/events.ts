@@ -108,21 +108,68 @@ export const removePopupFromLinksHash = (anchor: HTMLAnchorElement, navpop: Navp
 // 会话越长内存越高。上限内按创建顺序淘汰最旧的不可见弹窗（性能修复，见 semantic-notes）
 const MAX_LIVE_POPUPS = 100;
 
+const isDescendantPopup = (candidate: BoundNavpopup, parent: BoundNavpopup): boolean => {
+    let cur = candidate.parentPopup;
+    while (cur) {
+        if (cur === parent) {
+            return true;
+        }
+        cur = cur.parentPopup;
+    }
+    return false;
+};
+
+const evictAnchor = (anchor: HTMLAnchorElement): void => {
+    const navpop = anchor.navpopup;
+    if (navpop) {
+        removePopupFromLinksHash(anchor, navpop);
+        navpop.destroy();
+        navpop.parentPopup = null;
+    }
+    if (eventsState.current.link === anchor) {
+        eventsState.current.link = null;
+    }
+    anchor.navpopup = null;
+    anchor.simpleNoMore = false;
+};
+
 const evictOldestPopup = (): boolean => {
     const links = eventsState.current.links;
     for (let i = 0; i < links.length; ++i) {
         const anchor = links[i];
         const navpop = anchor.navpopup;
-        if (navpop?.isVisible()) {
+        if (!navpop) {
+            links.splice(i, 1);
+            evictAnchor(anchor);
+            return true;
+        }
+        if (navpop.isVisible()) {
             continue;
         }
-        links.splice(i, 1);
-        if (navpop) {
-            removePopupFromLinksHash(anchor, navpop);
-            navpop.destroy();
+        const subtree: HTMLAnchorElement[] = [anchor];
+        let hasVisibleDescendant = false;
+        for (const other of links) {
+            const otherPop = other.navpopup;
+            if (otherPop && isDescendantPopup(otherPop, navpop)) {
+                if (otherPop.isVisible()) {
+                    hasVisibleDescendant = true;
+                    break;
+                }
+                subtree.push(other);
+            }
         }
-        anchor.navpopup = null;
-        anchor.simpleNoMore = false;
+        if (hasVisibleDescendant) {
+            continue;
+        }
+        const toRemove = new Set(subtree);
+        for (let k = links.length - 1; k >= 0; --k) {
+            if (toRemove.has(links[k])) {
+                links.splice(k, 1);
+            }
+        }
+        for (const target of subtree) {
+            evictAnchor(target);
+        }
         return true;
     }
     return false;
@@ -301,6 +348,9 @@ export const mouseOverWikiLink2 = (a: HTMLAnchorElement, evt?: MouseEvent): void
         return;
     }
     if (a === eventsState.current.link && a.navpopup?.isVisible()) {
+        if (getValueOf("removeTitles")) {
+            removeTitle(a);
+        }
         return;
     }
     const article = Title.fromAnchor(a);

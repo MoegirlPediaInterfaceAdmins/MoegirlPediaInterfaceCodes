@@ -435,7 +435,9 @@ describe("show / showSoonIfStable / banish", () => {
         }, 500);
         const download = { abort: vi.fn() };
         navpop.downloads.add(download);
+        const genBefore = navpop.taskGeneration;
         navpop.destroy();
+        expect(navpop.taskGeneration).toBeGreaterThan(genBefore);
         expect(download.abort).toHaveBeenCalledTimes(1);
         expect(navpop.downloads.size).toBe(0);
         expect(hideHook).toHaveBeenCalledTimes(1);

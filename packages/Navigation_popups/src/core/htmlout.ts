@@ -238,7 +238,10 @@ export const popTipsSoonFn = (id: string, _when?: number | null, popData?: PopDa
     }
     const popTips = (): void => {
         if (tooltipScanner) {
-            tooltipScanner(document.getElementById(id), popData);
+            const target = document.getElementById(id);
+            if (target) {
+                tooltipScanner(target, popData);
+            }
         }
     };
     return () => {

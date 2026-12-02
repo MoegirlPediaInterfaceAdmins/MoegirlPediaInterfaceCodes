@@ -56,29 +56,42 @@ export const loadImage = (image: Title, navpop: Navpopup): false | undefined => 
     url += `&prop=imageinfo&iiprop=url|mime&iiurlwidth=${getValueOf("popupImageSizeLarge") as string}`;
     url += `&titles=${art}`;
     const generation = pendingNavpopTask(navpop);
-    let settled = false;
-    const finishTask = (): void => {
-        if (!settled) {
-            settled = true;
-            completedNavpopTask(navpop, generation);
+    const runImageQuery = (alreadyPending: boolean): void => {
+        if (!alreadyPending) {
+            pendingNavpopTask(navpop);
         }
-    };
-    const callback = (d: Downloader): void => {
-        if (generation === navpop.taskGeneration) {
-            popupsInsertImage(navpop.idNumber, navpop, d);
-        }
-        // 查询结束即配平 pending（legacy 漏了这一步，pending 长期非 0，
-        // 导致每次重新悬停同一链接都整块重渲染；见 semantic-notes）
-        finishTask();
-    };
-    const go = (): boolean => {
+        let settled = false;
+        let receivedContent = false;
+        const finishTask = (): void => {
+            if (!settled) {
+                settled = true;
+                completedNavpopTask(navpop, generation);
+                if (!receivedContent && generation === navpop.taskGeneration) {
+                    navpop.addHook(() => {
+                        runImageQuery(false);
+                        return true;
+                    }, "unhide", "after", "DOWNLOAD_IMAGE_QUERY_DATA");
+                }
+            }
+        };
+        const callback = (d: Downloader): void => {
+            receivedContent = true;
+            if (generation === navpop.taskGeneration) {
+                popupsInsertImage(navpop.idNumber, navpop, d);
+            }
+            // 查询结束即配平 pending（legacy 漏了这一步，pending 长期非 0，
+            // 导致每次重新悬停同一链接都整块重渲染；见 semantic-notes）
+            finishTask();
+        };
         getPageWithCaching(url, callback, navpop, finishTask);
-        return true;
     };
     if (navpop.visible || !getValueOf("popupLazyDownloads")) {
-        go();
+        runImageQuery(true);
     } else {
-        navpop.addHook(go, "unhide", "after", "DOWNLOAD_IMAGE_QUERY_DATA");
+        navpop.addHook(() => {
+            runImageQuery(true);
+            return true;
+        }, "unhide", "after", "DOWNLOAD_IMAGE_QUERY_DATA");
     }
     return undefined;
 };

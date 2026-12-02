@@ -350,6 +350,55 @@ describe("loadAPIPreview · XHR 完整回调链", () => {
         });
         expect(f.apiInstances[0]?.loadMessagesIfMissing).toHaveBeenCalledWith(["group-*-member", "group-sysop-member"]);
     });
+
+    it("任务代次推进或弹窗销毁后忽略过期 loadAPIPreview 与 showAPIPreview 结果", async () => {
+        const f = await fresh({ userOptions: { timecorrection: "0|0" } });
+        f.cache.clearPages();
+        const { resetNavpopTasks } = await import("../../../src/preview/pipeline.ts");
+        installXhr(() => ({
+            status: 200,
+            responseText: JSON.stringify({ query: { pages: { 1: { title: "StaleHistoryPage", revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "fix" }] } } } }),
+            delay: 20,
+        }));
+        slotDivs(1, ["popupPreview", "popupUserData"]);
+        const navpop = navpopWith(f);
+        f.queries.loadAPIPreview("history", new f.title.Title("StaleHistoryPage"), navpop);
+        expect(navpop.pending).toBe(1);
+        resetNavpopTasks(navpop);
+        navpop.pending = 2;
+        await new Promise((resolve) => {
+            setTimeout(resolve, 40);
+        });
+        expect(document.getElementById("popupPreview1")?.innerHTML).toBe("");
+        expect(navpop.pending).toBe(2);
+
+        // userinfo 在 await fetchUserGroupNames 期间代次推进：同样跳过写槽与扣减 pending
+        let resolveMsgs!: () => void;
+        f.site.getMwApi();
+        f.apiInstances[0]?.loadMessagesIfMissing.mockReturnValueOnce(new Promise<void>((resolve) => {
+            resolveMsgs = resolve;
+        }));
+        installXhr(() => ({
+            status: 200,
+            responseText: JSON.stringify({ query: { users: { StaleExample: { groups: ["sysop"], editcount: 1, registration: "2006-02-05T18:29:00Z" } } } }),
+        }));
+        f.queries.loadAPIPreview("userinfo", new f.title.Title("User:StaleExample"), navpop);
+        await vi.waitFor(() => {
+            expect(resolveMsgs).toBeDefined();
+        });
+        navpop.destroy();
+        navpop.pending = 5;
+        resolveMsgs();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(document.getElementById("popupUserData1")?.innerHTML).toBe("");
+        expect(navpop.pending).toBe(5);
+
+        // showAPIPreview 直调带过期 generation 时早退
+        f.queries.showAPIPreview("history", "<p>stale</p>", 1, navpop, undefined, navpop.taskGeneration - 1);
+        expect(document.getElementById("popupPreview1")?.innerHTML).toBe("");
+        expect(navpop.pending).toBe(5);
+    });
 });
 
 describe("时区链", () => {

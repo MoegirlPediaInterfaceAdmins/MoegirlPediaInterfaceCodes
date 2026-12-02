@@ -156,9 +156,10 @@ describe("loadImage", () => {
         });
     });
 
-    it("非 200 响应与请求中止时同样配平 pending", async () => {
+    it("非 200 响应与请求中止时同样配平 pending，且在同一轮下次 unhide 时单独重试", async () => {
         const f = await fresh({ popupLazyDownloads: false });
-        // 非 200 响应
+        const { img: errImg } = imageSlots(11, false);
+        // 非 200 响应：先配平 pending 到 0，同时挂出下次 unhide 重试钩子
         installXhr(() => ({ status: 500, responseText: "", delay: 10 }));
         const navpopErr = ownerWith(f, 11);
         f.images.loadImage(new f.title.Title("File:err.png"), navpopErr);
@@ -166,8 +167,18 @@ describe("loadImage", () => {
         await vi.waitFor(() => {
             expect(navpopErr.pending).toBe(0);
         });
+        expect(navpopErr.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBe(true);
+        // 同一轮预览再次展开（unhide）：单独重试图片并成功后落槽、pending 归零
+        installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 10 }));
+        navpopErr.unhide();
+        expect(navpopErr.pending).toBe(1);
+        await vi.waitFor(() => {
+            expect(navpopErr.pending).toBe(0);
+        });
+        expect(errImg.src).toBe("https://img/thumb.jpg");
 
-        // 中止请求
+        // 中止请求：hide() 中止在途图片请求 → pending 归零并挂出重试钩子 → 下次 unhide 重试成功
+        const { img: abortImg } = imageSlots(12, false);
         installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 60 }));
         const navpopAbort = ownerWith(f, 12);
         f.images.loadImage(new f.title.Title("File:abort.png"), navpopAbort);
@@ -177,6 +188,24 @@ describe("loadImage", () => {
         expect(navpopAbort.pending).toBe(1);
         navpopAbort.hide();
         expect(navpopAbort.pending).toBe(0);
+        expect(navpopAbort.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBe(true);
+        installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 10 }));
+        navpopAbort.unhide();
+        expect(navpopAbort.pending).toBe(1);
+        await vi.waitFor(() => {
+            expect(navpopAbort.pending).toBe(0);
+        });
+        expect(abortImg.src).toBe("https://img/thumb.jpg");
+
+        // 弹窗销毁时中止在途图片请求：不挂重试钩子
+        installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 60 }));
+        const navpopDestroyed = ownerWith(f, 14);
+        f.images.loadImage(new f.title.Title("File:gone.png"), navpopDestroyed);
+        await vi.waitFor(() => {
+            expect(navpopDestroyed.downloads.size).toBe(1);
+        });
+        navpopDestroyed.destroy();
+        expect(navpopDestroyed.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBeUndefined();
     });
 
     it("重渲染后上一代过期图片回调不扣减新一代 pending 也不写入旧图", async () => {
