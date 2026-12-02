@@ -6,6 +6,7 @@ import type { PreviewDialogData, Warning } from "./types.ts";
 
 /**
  * 预览对话框：展示 action=parse 渲染出的 HTML，可折叠查看待提交正文，并执行提交。
+ * 渲染不可用时以提示替代渲染区并自动展开 wikitext 供核对，提交不受影响。
  *
  * 提交流程：先过该类型的确认项（如方针修改提醒，逐条「继续提交 / 返回修改」），
  * 再发帖；发送失败时本对话框保持开启、输入原样保留，「重试」直接在同一流程内重新提交。
@@ -57,13 +58,12 @@ class PreviewDialog extends OO.ui.ProcessDialog {
         });
         this.wikitextToggle = new OO.ui.ToggleButtonWidget({ label: wgULS("显示待提交的 wikitext", "顯示待提交的 wikitext"), value: false });
         this.wikitextToggle.on("change", () => {
-            const expanded = this.wikitextToggle.getValue();
-            this.wikitextToggle.setLabel(expanded
-                ? wgULS("隐藏待提交的 wikitext", "隱藏待提交的 wikitext")
-                : wgULS("显示待提交的 wikitext", "顯示待提交的 wikitext"));
-            this.wikitextLayout.toggle(expanded);
-            // 折叠区展开会改变内容高度，需要重算框架尺寸
-            this.updateSize();
+            this.setWikitextExpanded(this.wikitextToggle.getValue());
+            // 折叠区展开会改变内容高度，需要重算框架尺寸；
+            // setup 阶段的自动展开不在此刻重算（对话框尚未就绪），就绪后框架自会测量
+            if (this.isOpened()) {
+                this.updateSize();
+            }
         });
 
         this.contentPanel = new OO.ui.PanelLayout({ padded: false, expanded: false, scrollable: true });
@@ -84,25 +84,33 @@ class PreviewDialog extends OO.ui.ProcessDialog {
     public override getSetupProcess(data?: OO.ui.Dialog.SetupDataMap & Record<string, unknown>): OO.ui.Process {
         return super.getSetupProcess(data).next(() => {
             const payload = data as unknown as PreviewDialogData;
-            this.htmlPanel.$element.html(payload.previewHtml);
-            // 跨站预览（共享站发起删除请求）时渲染 HTML 来自目标站，链接与图片是目标站的相对路径——
-            // 不处理的话点击/加载会落到当前站的同名路径，补上目标站基址才指向正确
-            if (payload.targetBase !== "") {
-                const rewriteAttr = (selector: string, attr: string): void => {
-                    this.htmlPanel.$element.find(selector).each((_, element) => {
-                        const value = element.getAttribute(attr);
-                        // 只改写站内相对路径（"/zh/…"、"/index.php?…"）；协议相对（//…）与绝对地址保持原样
-                        if (value !== null && value.startsWith("/") && !value.startsWith("//")) {
-                            element.setAttribute(attr, `${payload.targetBase}${value}`);
-                        }
-                    });
-                };
-                rewriteAttr("a", "href");
-                rewriteAttr("img", "src");
+            // 渲染预览不可用：提示替代渲染区，正文核对转由自动展开的 wikitext 区承担
+            const notice = payload.previewNotice;
+            if (notice !== undefined) {
+                this.htmlPanel.$element.empty().append(new OO.ui.MessageWidget({ type: "warning", label: notice }).$element);
+            } else {
+                this.htmlPanel.$element.html(payload.previewHtml);
+                // 跨站预览（共享站发起删除请求）时渲染 HTML 来自目标站，链接与图片是目标站的相对路径——
+                // 不处理的话点击/加载会落到当前站的同名路径，补上目标站基址才指向正确
+                if (payload.targetBase !== "") {
+                    const rewriteAttr = (selector: string, attr: string): void => {
+                        this.htmlPanel.$element.find(selector).each((_, element) => {
+                            const value = element.getAttribute(attr);
+                            // 只改写站内相对路径（"/zh/…"、"/index.php?…"）；协议相对（//…）与绝对地址保持原样
+                            if (value !== null && value.startsWith("/") && !value.startsWith("//")) {
+                                element.setAttribute(attr, `${payload.targetBase}${value}`);
+                            }
+                        });
+                    };
+                    rewriteAttr("a", "href");
+                    rewriteAttr("img", "src");
+                }
             }
             this.wikitextInput.setValue(payload.submittedText);
-            this.wikitextToggle.setValue(false);
-            this.wikitextLayout.toggle(false);
+            // 降级时自动展开：setValue 触发的 change 与此处的直接调用都经由 setWikitextExpanded
+            // 施加同一状态，重复一次是幂等的；未降级时值未变化不触发事件，同样由此就位
+            this.wikitextToggle.setValue(notice !== undefined);
+            this.setWikitextExpanded(notice !== undefined);
             this.getActions().setAbilities({ send: true });
             this.payload = payload;
             this.getWarnings = payload.getWarnings;
@@ -202,6 +210,18 @@ class PreviewDialog extends OO.ui.ProcessDialog {
             }) as unknown as OO.ui.Process.Step<this>,
             this,
         );
+    }
+
+    /**
+     * 统一施加 wikitext 折叠区的展开状态（标签与折叠区一起切换）；
+     * setup 阶段的自动展开与用户手动切换共用，保证两条路径表现一致。
+     * @param expanded 是否展开
+     */
+    private setWikitextExpanded(expanded: boolean): void {
+        this.wikitextToggle.setLabel(expanded
+            ? wgULS("隐藏待提交的 wikitext", "隱藏待提交的 wikitext")
+            : wgULS("显示待提交的 wikitext", "顯示待提交的 wikitext"));
+        this.wikitextLayout.toggle(expanded);
     }
 
     /**

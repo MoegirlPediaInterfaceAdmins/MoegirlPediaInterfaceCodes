@@ -253,6 +253,11 @@ interface PreviewDialogData {
     title: string;
     /** action=parse 渲染出的 HTML */
     previewHtml: string;
+    /**
+     * 渲染预览不可用时的提示文案；存在时不渲染 previewHtml，预览区显示该提示
+     * 并自动展开待提交的 wikitext，提交不受影响。
+     */
+    previewNotice?: string;
     /** 最终提交正文，已含 subst 改写 */
     submittedText: string;
     /** 发帖目标页面 */
@@ -280,7 +285,7 @@ interface PreviewDialogData {
  * 主对话框在渲染预览之前能产出的部分。
  * api 与 targetBase 由主对话框按目标站补齐（描述的是发送路径，不属于表单产物）。
  */
-type PreviewSubmission = Omit<PreviewDialogData, "title" | "previewHtml" | "getWarnings" | "api" | "targetBase">;
+type PreviewSubmission = Omit<PreviewDialogData, "title" | "previewHtml" | "previewNotice" | "getWarnings" | "api" | "targetBase">;
 /**
  * 主对话框的关闭结果。
  * 「取消」按钮没有 action 名，由 OOUI 基类 close() 关闭且不带数据，故只列出两条会带 message 的失败路径：

@@ -1,4 +1,4 @@
-import { parseWikitext } from "./api.ts";
+import { canPreviewParse, parseWikitext } from "./api.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
 import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
@@ -26,6 +26,12 @@ import type {
 type ActiveSpec = Pick<TemplateSpec, "parameters"> & Pick<TypeConfig, "requireAnyOf">;
 /** 配置模板类型的生效规格（含模板调用拼装所需字段）；程序化类型无此形态。 */
 type TemplateActiveSpec = ActiveSpec & TemplateSpec;
+
+/** 渲染预览不可用时替代渲染结果的提示文案；不展开具体原因，只引导核对正文。 */
+const PREVIEW_UNAVAILABLE_NOTICE = wgULS(
+    "无法渲染预览。请核对下方待提交的 wikitext，确认无误后即可提交请求。",
+    "無法渲染預覽。請核對下方待提交的 wikitext，確認無誤後即可提交請求。",
+);
 
 /**
  * 主对话框：按请求类型展示参数表单，然后进入预览。
@@ -178,18 +184,23 @@ class MainDialog extends OO.ui.ProcessDialog {
                     return;
                 }
 
-                let previewHtml: string;
-                try {
-                    // title 传发帖目标页：{{ARTICLEPAGENAME}} 等页面上下文相关魔法字
-                    // 必须按目标页解析，预览才与真实保存结果一致；API 也按目标站取
-                    // （delete 在共享站发起时经 ForeignApi 到主站解析）
-                    previewHtml = await parseWikitext(submission.submittedText, submission.targetPage, this.api);
-                } catch (error) {
-                    if (!this.isOpened()) {
-                        return;
+                // 渲染预览是尽力而为：可发起渲染的用户请求解析，其余用户与渲染失败的情形
+                // 一律降级为纯文本预览，不拦截提交（正文在客户端拼好，渲染只承担展示）
+                let previewHtml = "";
+                let previewNotice: string | undefined;
+                if (canPreviewParse(this.context.userGroups)) {
+                    try {
+                        // title 传发帖目标页：{{ARTICLEPAGENAME}} 等页面上下文相关魔法字
+                        // 必须按目标页解析，预览才与真实保存结果一致；API 也按目标站取
+                        // （delete 在共享站发起时经 ForeignApi 到主站解析）
+                        previewHtml = await parseWikitext(submission.submittedText, submission.targetPage, this.api);
+                    } catch (error) {
+                        // 失败细节只留控制台，界面统一走降级提示
+                        console.warn("[QuickRequest] 预览渲染失败", error);
+                        previewNotice = PREVIEW_UNAVAILABLE_NOTICE;
                     }
-                    void showError(wgULS("预览失败", "預覽失敗"), wgULS(`无法渲染预览：${toErrorMessage(error)}`, `無法產生預覽：${toErrorMessage(error)}`));
-                    return;
+                } else {
+                    previewNotice = PREVIEW_UNAVAILABLE_NOTICE;
                 }
                 if (!this.isOpened()) {
                     return;
@@ -198,6 +209,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                 const data: PreviewDialogData = {
                     title: wgULS(`预览：${this.definition.label}`, `預覽：${this.definition.label}`),
                     previewHtml,
+                    ...previewNotice === undefined ? {} : { previewNotice },
                     submittedText: submission.submittedText,
                     targetPage: submission.targetPage,
                     ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },

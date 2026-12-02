@@ -99,4 +99,12 @@ const parseWikitext = async (wikitext: string, title: string, api: mw.Api = getA
     return res.parse?.text ?? "";
 };
 
-export { fetchPageContent, getApi, getApiForSite, isCurrentHost, isZhHost, parseWikitext };
+/**
+ * 是否发起渲染预览请求：自动确认用户发起 action=parse，其余用户跳过请求、
+ * 直接进入纯文本预览（与渲染失败时的降级一致，见 mainDialog / previewDialog）。
+ * @param userGroups 当前用户的用户组（mw.config 的 wgUserGroups）
+ * @returns 是否发起渲染预览请求
+ */
+const canPreviewParse = (userGroups: string[]): boolean => userGroups.includes("autoconfirmed");
+
+export { canPreviewParse, fetchPageContent, getApi, getApiForSite, isCurrentHost, isZhHost, parseWikitext };

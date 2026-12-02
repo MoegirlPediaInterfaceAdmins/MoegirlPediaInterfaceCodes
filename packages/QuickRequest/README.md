@@ -13,7 +13,7 @@
 - **全局入口**：`window.libQuickRequest.open(type)`——edit / pageInfo 等调用方经此发起请求（与 site-lib 暴露 `window.libGetPageNames` 的做法一致）。加载方式按调用方受众选择：受众与本包一致（`rights: [edit]`）的入口（如 edit）可用静态依赖；对匿名用户也加载的入口（pageInfo）应去掉静态依赖、点击时 `mw.loader.using("ext.gadget.QuickRequest")` 按需加载——依赖链不受 rights 过滤（站内 lib 类 gadget 以 `rights: [hidden]` 靠依赖拉起即是此机制），静态依赖会把本包及其重依赖拉给全站。`open("edit")` 在转换表页面（`MediaWiki:Conversiontable/zh-*`）自动落到 `editConversiontable` 类型。
 - **加载形态**：definition 为 `default: true` + `hidden: true`，与 site-js 相同——默认全站启用、不出现在偏好设置，入口可见性由各类型的 availability 与 `rights: [edit]` 控制。模块求值不发起任何 API 请求，配置页在首次 `open` 时才预取（幂等）。
 - **发送流程**：填参数（必填项即时校验、组约束整组提示）→「预览」查看渲染结果 →「提交请求」。预览是叠在主对话框之上的独立对话框，「返回」只关预览、主框原样保留，可反复修改再次预览；也可展开查看待提交的 wikitext。
-- **预览**：`action=parse` 带 `pst=1`，先做保存前变换（`{{subst:}}`、模板内的 `~~~~`）再解析，与真实保存后的渲染一致；`title` 传发帖目标页，`{{ARTICLEPAGENAME}}` 等页面上下文相关魔法字按目标页解析。
+- **预览**：`action=parse` 带 `pst=1`，先做保存前变换（`{{subst:}}`、模板内的 `~~~~`）再解析，与真实保存后的渲染一致；`title` 传发帖目标页，`{{ARTICLEPAGENAME}}` 等页面上下文相关魔法字按目标页解析。渲染预览不可用（未自动确认用户或渲染失败）时不拦截：预览区显示提示并自动展开待提交的 wikitext，核对后即可提交。
 - **发送**：默认 `action=discussiontoolsedit` + `paction=addtopic`（requestDeletion 已验证），带 `sectiontitle` 与编辑标签 `Automation tool|QuickRequest`（需站内预先定义，部署前置事项；封禁申诉提交时不应用标签）；成功后回读新章节锚点，提示「提交成功，3 秒后跳转」后跳到新话题，已在目标页时用 hash + reload。
 - **用户组申请（阶段 2）**：`open("userGroup")` 打开「权限申请」对话框——顶部「申请类型」下拉切换 14 个变体（维护姬 / 管理员 / 用户查核员 / 监督员 / 界面管理员 / 机器人（含追加任务、机器用户）/ 文件维护员 / 优质编辑者、技术编辑员、荣誉维护人员、IP封禁豁免者、手动确认用户），映射 7 个基模板（`Template:权限申请/*`）。发帖走 **append 模式**（`action=edit` + `section=new` + 空 `sectiontitle`）：申请族模板的正文以 `== X申请 - User:{{subst:REVISIONUSER}} ==` 开头、标题由模板在存盘替换时生成，addtopic 的 sectiontitle 会再叠一层标题造成重复——`section=new` 配合空 `sectiontitle` 由 MediaWiki 自动在原有内容后空一行拼接正文且不额外写标题行，与现行入口 `section=new&nosummary=1`（隐藏标题框，MediaWiki 因此不写标题行）的保存结果一致。**无自有入口**（第五轮评审决定）：站内直接把现行申请按钮（Widget:Applybutton / Module:权限申请按钮）改为调用 `window.libQuickRequest.open("userGroup")`（部署前置事项，与配置页同批）；守卫（自动确认用户）保留在 open 层兜底。站内无辞职模板（辞职历来是自由发帖），本类型只覆盖申请/提名。
 - **封禁申诉（阶段 3）**：封禁提示屏（`MediaWiki:Blockedtext*` → `Template:BlockedUserHelp`，服务端渲染 `<div id="BlockedUserHelp">`）上追加「寻求帮助」按钮。点击时以现行 `Widget:BlockedUserHelp` 的同一条查询（`list=users&usprop=blockinfo`）现查封禁详情，按其逐字格式拼出「封禁信息」文本，经 `open("banAppeal", { 1: 封禁信息 })` 预填进只读字段；用户只填「求助理由」。在此之上补查 `list=blocks&bkusers=` 列出同账号并行的其余封禁（部分封禁可多条并存，blockinfo 只报一条；查询失败或为空不影响主信息；IP 侧自动封禁在客户端拿不到自身 IP，不在覆盖内）。正文模板 `Template:BlockedUserHelp/request` 同样以 `== 用户被封禁而寻求帮助 ==` 开头（标题由模板生成），故发帖走 **append 模式**，目标为 `User_talk:<用户名>`——新用户的讨论页可能不存在，append 以 `allowCreate` 放开 `nocreate`，与现行 `section=new` 直接建页的行为一致；提交时不应用 `Automation tool|QuickRequest` 编辑标签（`applyTag: false`）。现行 Widget 注入的同名表单与本按钮并存，替换需站内配合（去掉模板里的 `{{#Widget:BlockedUserHelp}}`），列入部署前置事项。
@@ -81,7 +81,7 @@ src/
 ├── constants.ts       # 配置页名、对话框尺寸与高度上限、change tag、目标版面、转换表/方针分类/跳过名单常量、标题后缀
 ├── types.ts           # 配置/参数/类型定义、对话框数据与关闭结果、window 增广（QuickRequest / libQuickRequest）
 ├── errors.ts          # 错误码 → 中文说明（含防滥用过滤器分支）、从 reject 载荷取服务端 info
-├── api.ts             # mw.Api 惰性单例；目标站 API 选择（ForeignApi 单例）、读取页面 wikitext、parse 预览（pst=true）
+├── api.ts             # mw.Api 惰性单例；目标站 API 选择（ForeignApi 单例）、读取页面 wikitext、parse 预览（pst=true）、渲染预览能力判断（canPreviewParse）
 ├── blockInfo.ts       # 封禁信息：blockinfo 主查询（格式逐字沿用现行 Widget）+ list=blocks 并行封禁补充
 ├── deleteContent.ts   # 删除请求：批量清单解析/重定向检测/正文与标题拼装、理由下拉解析、表单字段构建（程序化表单）
 ├── storage.ts         # 持久偏好（LocalObjectStorage，QuickRequest 键；读取回退旧 requestDeletion 键）
@@ -104,10 +104,11 @@ tests/
 ├── deleteContent.test.ts # 删除请求正文/标题拼装、批量清单解析与去重/非法行报错、重定向检测（vi.mock 桩掉站点 API）
 ├── uitext.test.ts     # 界面文案解析（字符串直书、对象形态、hant 回落）
 ├── registry.test.ts   # move 的移动到自身校验（同名/下划线空格/首字母大小写/放行）、阶段 5 类型注册（可见性/目标页/append）
+├── api.test.ts        # 渲染预览能力判断（canPreviewParse：自动确认用户才发起 parse）
 └── setup.ts           # wgULS / libPrefixNumber 直通实现（node 环境没有 site-lib，且 errors.ts 的文案表在模块求值时调用它）
 artifacts.yaml         # 本包产物文件名清单（供 definition.yaml 的 _files 对账；产物不入库）
 scripts/build.js       # esbuild 打包（产物写 dist/_generated/gadgets/QuickRequest）+ 完整性自检 + 幂等检查
-vitest.config.ts       # vitest 配置（node 环境，覆盖率只统计六个纯逻辑模块）
+vitest.config.ts       # vitest 配置（node 环境，覆盖率只统计七个源文件；api.ts 仅 canPreviewParse 属纯逻辑）
 ```
 
 ## 构建与门禁
@@ -123,4 +124,4 @@ npm test                # 全仓门禁（eslint / stylelint / tsc 覆盖本包�
 - 打包器与 [UserMessages](../UserMessages/scripts/build.js) 同款：esbuild `bundle` + `format: "esm"` + `target: "es2020"` + `minifySyntax`，产物不压缩（压缩交给界面库部署侧的 terser）；`charset: "utf8"` 保留中文字面量，`banner` 带 `"use strict"`。
 - 类型来自 `@types/oojs-ui`（列在 `packages/tsconfig.json` 的 `types` 里）、`types-mediawiki`，以及仓库共享的 [`src/@types/site-lib.d.ts`](../../src/@types/site-lib.d.ts)（`wgULS` / `libPrefixNumber` / `libGetPageNames`）。包内 `oo.d.ts` 只声明这两个类型包没收录的 `mw.widgets.TitleInputWidget` / `UserInputWidget` 与 `OO.ui.ProcessDialog.$body`。
 - 产物不进入仓库（生成到 `dist/_generated/`，gitignore 覆盖），不参与 lint；`Gadget-QuickRequest.json` 为手写配置页，随包目录 `src/gadgets/QuickRequest/` 维护，产物文件名声明在包内 `artifacts.yaml`（供 `definition.yaml` 的 `_files` 对账）。包内不写行内 `eslint-disable`：与 jQuery Promise / OOUI 打交道的三条规则在 `eslint.config.js` 里对 `packages/QuickRequest/src` 整目录关闭（与 UserMessages 相同）。
-- 单元测试只覆盖纯逻辑：`src/wikitext.ts`（模板调用拼装——空值省略、固定参数；`{{` → `{{subst:`）、`src/config.ts`（校验/丢弃/变体、组约束、targetPage）、`src/blockInfo.ts`（封禁信息拼装）、`src/deleteContent.ts`（删除请求正文/标题/批量清单解析）、`src/registry.ts`（类型级校验与阶段 5 注册记录）与 `src/uitext.ts`（界面文案解析）。其余模块要完整的 OOUI / `mw.Api` 运行时，不在单测范围内；覆盖率报告写到 `.cache/coverage/QuickRequest`（已 gitignore）。
+- 单元测试只覆盖纯逻辑：`src/wikitext.ts`（模板调用拼装——空值省略、固定参数；`{{` → `{{subst:`）、`src/config.ts`（校验/丢弃/变体、组约束、targetPage）、`src/blockInfo.ts`（封禁信息拼装）、`src/deleteContent.ts`（删除请求正文/标题/批量清单解析）、`src/registry.ts`（类型级校验与阶段 5 注册记录）、`src/uitext.ts`（界面文案解析）与 `src/api.ts` 的 `canPreviewParse`（渲染预览能力判断；api.ts 其余函数需 `mw.Api` 运行时）。其余模块要完整的 OOUI / `mw.Api` 运行时，不在单测范围内；覆盖率报告写到 `.cache/coverage/QuickRequest`（已 gitignore）。
