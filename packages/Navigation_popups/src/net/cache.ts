@@ -27,6 +27,10 @@ const findInPageCache = (url: string): number => {
     return -1;
 };
 
+// legacy 的 pg.cache.pages 无上限，会话越长内存越高。超过上限按插入顺序淘汰
+// 最旧条目（性能修复，见 semantic-notes）；仍保持数组形态与线性查找的对外面
+const MAX_CACHED_PAGES = 100;
+
 const addPageToCache = (download: Downloader): void => {
     log(`addPageToCache ${download.url}`);
     pages.push({
@@ -34,9 +38,17 @@ const addPageToCache = (download: Downloader): void => {
         data: download.data,
         lastModified: download.lastModified,
     });
+    if (pages.length > MAX_CACHED_PAGES) {
+        pages.splice(0, pages.length - MAX_CACHED_PAGES);
+    }
 };
 
-const getPage = (url: string, onComplete: (d: Downloader) => void | Promise<void>, owner: GetPageOwner): Downloader => {
+const getPage = (
+    url: string,
+    onComplete: (d: Downloader) => void | Promise<void>,
+    owner: GetPageOwner,
+    onFinish?: () => void,
+): Downloader => {
     log("getPage");
     const callback = (d: Downloader): void => {
         if (!d.aborted) {
@@ -44,21 +56,26 @@ const getPage = (url: string, onComplete: (d: Downloader) => void | Promise<void
             void onComplete(d);
         }
     };
-    return startDownload(url, owner.idNumber, callback);
+    return startDownload(url, owner.idNumber, callback, onFinish);
 };
 
 // 归属弹窗最小接口：中止集合 + 弹窗编号（缓存命中的 fakeDownload id 参数）
 export type GetPageOwner = DownloadOwner & { idNumber?: number };
 
-export const getPageWithCaching = (url: string, onComplete: (d: Downloader) => void | Promise<void>, owner: GetPageOwner): void => {
+export const getPageWithCaching = (
+    url: string,
+    onComplete: (d: Downloader) => void | Promise<void>,
+    owner: GetPageOwner,
+    onFinish?: () => void,
+): void => {
     log(`getPageWithCaching, url=${url}`);
     const i = findInPageCache(url);
     if (i > -1) {
         const page = pages[i];
-        fakeDownload(url, owner.idNumber, onComplete, page.data, page.lastModified, owner);
+        fakeDownload(url, owner.idNumber, onComplete, page.data, page.lastModified, owner, onFinish);
         return;
     }
-    const d = getPage(url, onComplete, owner);
+    const d = getPage(url, onComplete, owner, onFinish);
     owner.downloads.add(d);
     d.owner = owner;
 };

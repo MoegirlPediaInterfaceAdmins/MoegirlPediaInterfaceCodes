@@ -359,6 +359,20 @@ describe("setupPopups 幂等与 callback 语义", () => {
         expect(callback).toHaveBeenCalledTimes(1);
         expect(f.boot.setupPopups.completed).toBe(true);
     });
+
+    it("并发调用共享同一次初始化：序列只跑一遍，回调都触发一次", async () => {
+        const f = await fresh();
+        const first = vi.fn();
+        const second = vi.fn();
+        const p1 = f.boot.setupPopups(first);
+        const p2 = f.boot.setupPopups(second);
+        await Promise.all([p1, p2]);
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).toHaveBeenCalledTimes(1);
+        // 首个请求返回前不会重复跑整套序列
+        expect(f.api.get).toHaveBeenCalledTimes(1);
+        expect(f.boot.setupPopups.completed).toBe(true);
+    });
 });
 
 describe("window.pg 兼容面（四域）", () => {

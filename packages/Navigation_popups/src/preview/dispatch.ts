@@ -24,7 +24,7 @@ import { nsState } from "../title/namespaces.ts";
 import { anchorContainsImage, parseParams, Title, wiki } from "../title/title.ts";
 import { loadDiff } from "./diffpreview.ts";
 import { loadImage } from "./images.ts";
-import { startArticlePreview } from "./pipeline.ts";
+import { resetNavpopTasks, startArticlePreview } from "./pipeline.ts";
 import type { Navpopup } from "../core/popup.ts";
 
 // 引用/脚注目标探测（legacy :160-184）：锚点须形如 #cite_note-…/#_note-…/
@@ -88,8 +88,9 @@ export const nonsimplePopupContent = (a: HTMLAnchorElement, article: Title): voi
     if (shouldShow(a, "popupPreviewHistory")) {
         history = params.action === "history";
     }
-    // 置 0 = 首轮装配完成；mouseOverWikiLink2 的重入判定据此决定是否重渲染骨架
-    navpop.pending = 0;
+    // 置 0 并推进渲染代次：mouseOverWikiLink2 据 pending === 0 决定是否重渲染骨架，
+    // 推进代次则使上一轮在途请求的过期回调不再误扣新渲染的 pending 计数
+    resetNavpopTasks(navpop);
     const referenceElement = footnoteTarget(a);
     if (referenceElement) {
         footnotePreview(referenceElement, navpop);

@@ -618,15 +618,35 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         const f = await fresh();
         const banished = new f.popup.Navpopup();
         banished.visible = false;
+        banished.parentPopup = new f.popup.Navpopup();
+        const hideHook = vi.fn(() => false);
+        banished.addHook(hideHook, "hide", "before");
         const keep = document.createElement("a");
+        keep.href = "https://example/Keep";
         keep.navpopup = banished as EventsNs.BoundNavpopup;
         keep.simpleNoMore = true;
+        f.events.eventsState.current.link = keep;
+        const otherKeep = document.createElement("a");
+        otherKeep.href = "https://example/Other";
+        const otherPopup = new f.popup.Navpopup();
+        otherKeep.navpopup = otherPopup as EventsNs.BoundNavpopup;
+        const renamedKeep = document.createElement("a");
+        const oldRenamedHref = "https://example/OldName";
+        renamedKeep.href = oldRenamedHref;
+        const renamedPopup = new f.popup.Navpopup() as EventsNs.BoundNavpopup;
+        renamedPopup.linksHashKey = oldRenamedHref;
+        renamedKeep.navpopup = renamedPopup;
+        renamedKeep.href = "https://example/NewName";
         const plain = document.createElement("a");
         plain.simpleNoMore = true;
         const nullPopup = document.createElement("a");
         nullPopup.navpopup = null;
         nullPopup.simpleNoMore = true;
-        f.events.eventsState.current.links = [keep, plain, nullPopup];
+        f.events.eventsState.current.links = [keep, otherKeep, renamedKeep, plain, nullPopup];
+        f.events.eventsState.current.linksHash[keep.href] = keep.navpopup;
+        const newerPopup = new f.popup.Navpopup() as EventsNs.BoundNavpopup;
+        f.events.eventsState.current.linksHash[otherKeep.href] = newerPopup;
+        f.events.eventsState.current.linksHash[oldRenamedHref] = renamedPopup;
         f.cache.pages.push({ url: "https://example/x", data: "d", lastModified: null });
         // 选项缓存先落一个键，purge 后应清空
         f.options.getValueOf("simplePopups");
@@ -636,8 +656,16 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         expect(f.downloader.downloadsInProgress["4"]).toBe(d);
         f.links.purgePopups();
         expect(banished.noshow).toBe(true);
+        expect(banished.parentPopup).toBeNull();
+        expect(hideHook).toHaveBeenCalledTimes(1);
+        expect(document.body.contains(banished.mainDiv)).toBe(false);
         expect(keep.navpopup).toBeNull();
         expect(keep.simpleNoMore).toBe(false);
+        expect(f.events.eventsState.current.links).toEqual([]);
+        expect(f.events.eventsState.current.link).toBeNull();
+        expect(f.events.eventsState.current.linksHash[keep.href]).toBeUndefined();
+        expect(f.events.eventsState.current.linksHash[otherKeep.href]).toBe(newerPopup);
+        expect(f.events.eventsState.current.linksHash[oldRenamedHref]).toBeUndefined();
         // 无 navpopup（undefined / null）的链接直接跳过，simpleNoMore 不动
         expect(plain.simpleNoMore).toBe(true);
         expect(nullPopup.simpleNoMore).toBe(true);
@@ -654,11 +682,14 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         const keep = document.createElement("a");
         keep.navpopup = banished as EventsNs.BoundNavpopup;
         f.events.eventsState.current.links = [keep];
+        f.events.eventsState.current.link = keep;
         document.ranSetupTooltipsAlready = true;
         f.links.disablePopups();
         expect(banished.noshow).toBe(true);
-        // nullify=false：navpopup 保留（与 purgePopups 的差异）
+        // nullify=false：navpopup 与 links/link 保留（与 purgePopups 的差异）
         expect(keep.navpopup).toBe(banished);
+        expect(f.events.eventsState.current.links).toEqual([keep]);
+        expect(f.events.eventsState.current.link).toBe(keep);
         expect(keep.simpleNoMore).toBe(false);
         // setupTooltips(null, true) 已执行：装配标记被置回 false
         expect(document.ranSetupTooltipsAlready).toBe(false);
@@ -671,6 +702,7 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         const a = document.createElement("a");
         a.navpopup = navpop as EventsNs.BoundNavpopup;
         f.events.eventsState.current.links = [a];
+        f.events.eventsState.current.link = a;
         installXhr(() => ({ status: 200, responseText: "{}", delay: 50 }));
         const d = f.downloader.startDownload("https://example/api", 6, vi.fn());
         // 先经 getValueOf 落默认 false，避免 undefined 的默认化干扰断言
@@ -678,6 +710,8 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         f.links.togglePreviews();
         expect(f.options.optionStore.simplePopups).toBe(true);
         expect(a.navpopup).toBeNull();
+        expect(f.events.eventsState.current.links).toEqual([]);
+        expect(f.events.eventsState.current.link).toBeNull();
         expect(navpop.noshow).toBe(true);
         expect(d.aborted).toBe(true);
         f.links.togglePreviews();

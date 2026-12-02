@@ -19,7 +19,7 @@
 //   收窄为 string 的位置保持 legacy 原样的裸内插）
 import { autoClickToken } from "../actions/autoedit.ts";
 import { getMwApi, siteState } from "../api/siteinfo.ts";
-import { eventsState, setupTooltips } from "../core/events.ts";
+import { eventsState, removePopupFromLinksHash, setupTooltips } from "../core/events.ts";
 import { errlog, log } from "../core/log.ts";
 import { getValueOf, optionStore } from "../core/options.ts";
 import { addPopupShortcut } from "../core/shortcutkeys.ts";
@@ -574,8 +574,15 @@ const processAllPopups = (nullify?: boolean, banish?: boolean): void => {
         }
         link.simpleNoMore = false;
         if (nullify) {
+            removePopupFromLinksHash(link, assume(link.navpopup));
+            assume(link.navpopup).destroy();
+            assume(link.navpopup).parentPopup = null;
             link.navpopup = null;
         }
+    }
+    if (nullify) {
+        eventsState.current.links.length = 0;
+        eventsState.current.link = null;
     }
 };
 // legacy pg.fn.disablePopups（window.pg 兼容面阶段 5 装配）

@@ -140,7 +140,8 @@ describe("loadImage", () => {
 
     it("URL 装配：apiwikibase + imageinfo + iiprop + iiurlwidth + titles（空格转下划线）", async () => {
         const f = await fresh({ popupLazyDownloads: false });
-        const { sent } = installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO) }));
+        // 延迟响应：先观察「发起即计数」，再等回调完成后配平
+        const { sent } = installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 30 }));
         const navpop = ownerWith(f, 3);
         f.images.loadImage(new f.title.Title("File:Example image.jpg"), navpop);
         await vi.waitFor(() => {
@@ -149,6 +150,99 @@ describe("loadImage", () => {
         expect(sent[0]?.url).toBe(`${APIBASE}?format=json&formatversion=2&action=query&prop=imageinfo&iiprop=url|mime&iiurlwidth=200&titles=File:Example_image.jpg`);
         // 发起即计数（回调尚未完成时 pending 已 +1）
         expect(navpop.pending).toBe(1);
+        // 回调完成即配平（修复前 legacy 漏掉递减，pending 会一直停在 1）
+        await vi.waitFor(() => {
+            expect(navpop.pending).toBe(0);
+        });
+    });
+
+    it("非 200 响应与请求中止时同样配平 pending，且在同一轮下次 unhide 时单独重试", async () => {
+        const f = await fresh({ popupLazyDownloads: false });
+        const { img: errImg } = imageSlots(11, false);
+        // 非 200 响应：先配平 pending 到 0，同时挂出下次 unhide 重试钩子
+        installXhr(() => ({ status: 500, responseText: "", delay: 10 }));
+        const navpopErr = ownerWith(f, 11);
+        f.images.loadImage(new f.title.Title("File:err.png"), navpopErr);
+        expect(navpopErr.pending).toBe(1);
+        await vi.waitFor(() => {
+            expect(navpopErr.pending).toBe(0);
+        });
+        expect(navpopErr.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBe(true);
+        // 同一轮预览再次展开（unhide）：单独重试图片并成功后落槽、pending 归零
+        installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 10 }));
+        navpopErr.unhide();
+        expect(navpopErr.pending).toBe(1);
+        await vi.waitFor(() => {
+            expect(navpopErr.pending).toBe(0);
+        });
+        expect(errImg.src).toBe("https://img/thumb.jpg");
+
+        // 中止请求：hide() 中止在途图片请求 → pending 归零并挂出重试钩子 → 下次 unhide 重试成功
+        const { img: abortImg } = imageSlots(12, false);
+        installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 60 }));
+        const navpopAbort = ownerWith(f, 12);
+        f.images.loadImage(new f.title.Title("File:abort.png"), navpopAbort);
+        await vi.waitFor(() => {
+            expect(navpopAbort.downloads.size).toBe(1);
+        });
+        expect(navpopAbort.pending).toBe(1);
+        navpopAbort.hide();
+        expect(navpopAbort.pending).toBe(0);
+        expect(navpopAbort.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBe(true);
+        installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 10 }));
+        navpopAbort.unhide();
+        expect(navpopAbort.pending).toBe(1);
+        await vi.waitFor(() => {
+            expect(navpopAbort.pending).toBe(0);
+        });
+        expect(abortImg.src).toBe("https://img/thumb.jpg");
+
+        // 弹窗销毁时中止在途图片请求：不挂重试钩子
+        installXhr(() => ({ status: 200, responseText: imageJson(FULL_INFO), delay: 60 }));
+        const navpopDestroyed = ownerWith(f, 14);
+        f.images.loadImage(new f.title.Title("File:gone.png"), navpopDestroyed);
+        await vi.waitFor(() => {
+            expect(navpopDestroyed.downloads.size).toBe(1);
+        });
+        navpopDestroyed.destroy();
+        expect(navpopDestroyed.hookIds["unhide|after|DOWNLOAD_IMAGE_QUERY_DATA"]).toBeUndefined();
+    });
+
+    it("重渲染后上一代过期图片回调不扣减新一代 pending 也不写入旧图", async () => {
+        const f = await fresh({ popupLazyDownloads: false });
+        const { resetNavpopTasks } = await import("../../../src/preview/pipeline.ts");
+        const { img } = imageSlots(13, false);
+        installXhr((req) => ({
+            status: 200,
+            responseText: imageJson(
+                JSON.stringify({
+                    imageinfo: [
+                        req.url.includes("Old.png")
+                            ? { thumburl: "https://img/old.jpg", url: "https://img/old-full.jpg", mime: "image/jpeg", descriptionurl: "https://zh.moegirl.org.cn/index.php?title=File:Old.png" }
+                            : { thumburl: "https://img/new.jpg", url: "https://img/new-full.jpg", mime: "image/jpeg", descriptionurl: "https://zh.moegirl.org.cn/index.php?title=File:New.png" },
+                    ],
+                }),
+            ),
+            delay: req.url.includes("Old.png") ? 15 : 50,
+        }));
+        const navpop = ownerWith(f, 13);
+        f.images.loadImage(new f.title.Title("File:Old.png"), navpop);
+        expect(navpop.pending).toBe(1);
+        // 模拟在旧请求在途期间触发新一轮 nonsimplePopupContent 重渲染
+        resetNavpopTasks(navpop);
+        f.images.loadImage(new f.title.Title("File:New.png"), navpop);
+        expect(navpop.pending).toBe(1);
+        // 旧请求先返回：不得把新渲染的 pending 降为 0，也不得把旧图写入槽位
+        await new Promise((resolve) => {
+            setTimeout(resolve, 25);
+        });
+        expect(navpop.pending).toBe(1);
+        expect(img.src).toBe("");
+        // 新请求随后完成：写入新图并把 pending 配平到 0
+        await vi.waitFor(() => {
+            expect(navpop.pending).toBe(0);
+        });
+        expect(img.src).toBe("https://img/new.jpg");
     });
 
     it("lazy 态（不可见 + popupLazyDownloads）：挂 DOWNLOAD_IMAGE_QUERY_DATA hook，unhide 后才发包", async () => {

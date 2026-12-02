@@ -848,8 +848,12 @@ describe("mouseOut 与隐藏流", () => {
         mod.popup.Navpopup.tracker.setPosition(800, 800);
         vi.advanceTimersByTime(500);
         expect(navpop.isVisible()).toBe(false);
-        // hide 已清掉轮询定时器
+        // hide 已清掉轮询定时器并复位句柄，再次 unhide + runStopPopupTimer 可重启
         expect(vi.getTimerCount()).toBe(0);
+        expect(navpop.stopPopupTimer).toBeUndefined();
+        navpop.unhide();
+        mod.events.runStopPopupTimer(navpop);
+        expect(vi.getTimerCount()).toBe(1);
     });
 
     it("pending 中间态重入：|| 左假右真组合走 simple/nonsimple 两侧；菜单展开中 mouseOut 视为仍在弹窗", async () => {
@@ -1032,5 +1036,331 @@ describe("htmlout 注册缝接线", () => {
         mod.htmlout.popTipsSoonFn("popupTopLinks3")();
         vi.advanceTimersByTime(250);
         expect(freshLink.hasPopup).toBe(true);
+    });
+});
+
+describe("位置检查随弹窗隐藏停表", () => {
+    it("当前弹窗隐藏时停掉 600ms 位置检查", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const a = wikiAnchor("Foo");
+        content.append(a);
+        mod.events.setupTooltips();
+        hoverToShow(mod, a);
+        expect(mod.events.eventsState.checkPopupPositionTimer).not.toBeNull();
+        a.navpopup?.banish();
+        expect(mod.events.eventsState.checkPopupPositionTimer).toBeNull();
+    });
+
+    it("非当前弹窗隐藏不影响 600ms 位置检查", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const a = wikiAnchor("Foo");
+        const b = wikiAnchor("Bar");
+        content.append(a, b);
+        mod.events.setupTooltips();
+        hoverToShow(mod, a);
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        b.dispatchEvent(mouseEvent("mouseover"));
+        vi.advanceTimersByTime(500);
+        const timer = mod.events.eventsState.checkPopupPositionTimer;
+        expect(timer).not.toBeNull();
+        // 隐藏的弹窗不是当前悬停对象：定时器属于 B 的弹窗，不能被 A 的隐藏清掉
+        a.navpopup?.banish();
+        expect(mod.events.eventsState.checkPopupPositionTimer).toBe(timer);
+    });
+});
+
+describe("弹窗实例上限与回收", () => {
+    const boundPopup = (mod: Fresh, anchorEl: HTMLAnchorElement, idNumber: number): EventsNs.BoundNavpopup => {
+        const navpop = new mod.popup.Navpopup() as EventsNs.BoundNavpopup;
+        navpop.idNumber = idNumber;
+        navpop.parentAnchor = anchorEl;
+        navpop.delay = 0;
+        anchorEl.navpopup = navpop;
+        return navpop;
+    };
+
+    it("登记表达到上限时先淘汰最旧条目再建新弹窗（无弹窗条目直接移除）", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const a = wikiAnchor("Fresh");
+        content.append(a);
+        mod.events.setupTooltips();
+        // 预置 100 条无弹窗登记项（purgePopups 之后的形态）
+        for (let i = 0; i < 100; ++i) {
+            mod.events.eventsState.current.links.push(wikiAnchor(`Ghost${String(i)}`));
+        }
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        a.dispatchEvent(mouseEvent("mouseover"));
+        expect(mod.events.eventsState.current.links).toHaveLength(100);
+        expect(mod.events.eventsState.current.links[0]?.href).toBe(`${TITLEBASE}Ghost1`);
+        expect(a.navpopup).toBeTruthy();
+    });
+
+    it("淘汰跳过可见弹窗，销毁不可见弹窗并从 linksHash 摘除", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const visibleAnchor = wikiAnchor("Visible");
+        const hiddenAnchor = wikiAnchor("Hidden");
+        content.append(visibleAnchor, hiddenAnchor);
+        mod.events.setupTooltips();
+        const visiblePopup = boundPopup(mod, visibleAnchor, 1);
+        visiblePopup.unhide();
+        const hiddenPopup = boundPopup(mod, hiddenAnchor, 2);
+        mod.events.eventsState.current.links.push(visibleAnchor, hiddenAnchor);
+        mod.events.eventsState.current.linksHash[visibleAnchor.href] = visiblePopup;
+        mod.events.eventsState.current.linksHash[hiddenAnchor.href] = hiddenPopup;
+        for (let i = 2; i < 100; ++i) {
+            mod.events.eventsState.current.links.push(wikiAnchor(`Ghost${String(i)}`));
+        }
+        const freshAnchor = wikiAnchor("Fresh");
+        content.append(freshAnchor);
+        mod.events.setupTooltips(undefined, false, true);
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        freshAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(visibleAnchor.navpopup).toBe(visiblePopup);
+        expect(document.body.contains(visiblePopup.mainDiv)).toBe(true);
+        expect(hiddenAnchor.navpopup).toBeNull();
+        expect(document.body.contains(hiddenPopup.mainDiv)).toBe(false);
+        expect(mod.events.eventsState.current.linksHash[hiddenAnchor.href]).toBeUndefined();
+    });
+
+    it("淘汰时 anchor.href 已变更：按注册时记录的键摘除 linksHash，不误删新 href 条目", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const hiddenAnchor = wikiAnchor("Hidden");
+        const otherAnchor = wikiAnchor("Changed");
+        content.append(hiddenAnchor, otherAnchor);
+        mod.events.setupTooltips();
+        const oldHref = hiddenAnchor.href;
+        hiddenAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(mod.events.eventsState.current.linksHash[oldHref]).toBe(hiddenAnchor.navpopup);
+        const otherPopup = boundPopup(mod, otherAnchor, 4);
+        // 绑定后 href 变更：淘汰时必须按注册时记录的旧键清除，且不触碰新 href 对应条目
+        hiddenAnchor.href = `${TITLEBASE}Changed`;
+        mod.events.eventsState.current.linksHash[hiddenAnchor.href] = otherPopup;
+        for (let i = 1; i < 100; ++i) {
+            mod.events.eventsState.current.links.push(wikiAnchor(`Ghost${String(i)}`));
+        }
+        const freshAnchor = wikiAnchor("Fresh");
+        content.append(freshAnchor);
+        mod.events.setupTooltips(undefined, false, true);
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        freshAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(hiddenAnchor.navpopup).toBeNull();
+        expect(mod.events.eventsState.current.linksHash[oldHref]).toBeUndefined();
+        expect(mod.events.eventsState.current.linksHash[hiddenAnchor.href]).toBe(otherPopup);
+    });
+
+    it("所有已注册弹窗均可见且无法驱逐时停止新建弹窗，严格守住 100 上限", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        for (let i = 0; i < 100; ++i) {
+            const visibleAnchor = wikiAnchor(`Visible${String(i)}`);
+            content.append(visibleAnchor);
+            const vp = boundPopup(mod, visibleAnchor, i + 1);
+            vp.unhide();
+            mod.events.eventsState.current.links.push(visibleAnchor);
+            mod.events.eventsState.current.linksHash[visibleAnchor.href] = vp;
+        }
+        const overflowAnchor = wikiAnchor("Overflow");
+        content.append(overflowAnchor);
+        mod.events.setupTooltips();
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        overflowAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(overflowAnchor.navpopup).toBeUndefined();
+        expect(mod.events.eventsState.current.links).toHaveLength(100);
+        expect(document.body.querySelectorAll("div.navpopup")).toHaveLength(100);
+        expect(mod.events.eventsState.current.linksHash[overflowAnchor.href]).toBeUndefined();
+    });
+
+    it("purgePopups 后再次悬停已登记锚点：移除旧占位，不重复入队也不误淘汰新弹窗", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const reusedAnchor = wikiAnchor("Reused");
+        const victimAnchor = wikiAnchor("Victim");
+        content.append(reusedAnchor, victimAnchor);
+        mod.events.setupTooltips();
+        const victimPopup = boundPopup(mod, victimAnchor, 9);
+        // 模拟 purgePopups 后的登记表形态：reusedAnchor 仍在队首但 navpopup=null
+        reusedAnchor.navpopup = null;
+        mod.events.eventsState.current.links.push(reusedAnchor, victimAnchor);
+        for (let i = 2; i < 100; ++i) {
+            mod.events.eventsState.current.links.push(wikiAnchor(`Ghost${String(i)}`));
+        }
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        reusedAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(mod.events.eventsState.current.links).toHaveLength(100);
+        expect(mod.events.eventsState.current.links.filter((x) => x === reusedAnchor)).toHaveLength(1);
+        expect(reusedAnchor.navpopup).toBeTruthy();
+
+        // 再建一个新弹窗触发淘汰：应淘汰队首最旧的 victimAnchor，而不是刚重建的 reusedAnchor
+        const extraAnchor = wikiAnchor("Extra");
+        content.append(extraAnchor);
+        mod.events.setupTooltips(undefined, false, true);
+        extraAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(victimAnchor.navpopup).toBeNull();
+        expect(document.body.contains(victimPopup.mainDiv)).toBe(false);
+        expect(reusedAnchor.navpopup).toBeTruthy();
+    });
+
+    it("淘汰跳过有可见后代的祖先，无可见后代时连同不可见后代一起销毁并清空 current.link", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+
+        // 分支 A：不可见祖先有可见孙代 → 不可淘汰，跳过后淘汰独立不可见弹窗
+        const ancestorAnchor = wikiAnchor("Ancestor");
+        content.append(ancestorAnchor);
+        const ancestorPop = boundPopup(mod, ancestorAnchor, 1);
+        const childAnchor = wikiAnchor("Child");
+        ancestorPop.mainDiv.append(childAnchor);
+        const childPop = boundPopup(mod, childAnchor, 2);
+        childPop.parentPopup = ancestorPop;
+        const grandchildAnchor = wikiAnchor("Grandchild");
+        childPop.mainDiv.append(grandchildAnchor);
+        const grandchildPop = boundPopup(mod, grandchildAnchor, 3);
+        grandchildPop.parentPopup = childPop;
+        grandchildPop.unhide();
+
+        const disposableAnchor = wikiAnchor("Disposable");
+        content.append(disposableAnchor);
+        const disposablePop = boundPopup(mod, disposableAnchor, 4);
+
+        mod.events.eventsState.current.links.push(ancestorAnchor, childAnchor, grandchildAnchor, disposableAnchor);
+        mod.events.eventsState.current.linksHash[ancestorAnchor.href] = ancestorPop;
+        mod.events.eventsState.current.linksHash[childAnchor.href] = childPop;
+        mod.events.eventsState.current.linksHash[grandchildAnchor.href] = grandchildPop;
+        mod.events.eventsState.current.linksHash[disposableAnchor.href] = disposablePop;
+        for (let i = 4; i < 100; ++i) {
+            const visAnchor = wikiAnchor(`Vis${String(i)}`);
+            content.append(visAnchor);
+            const vp = boundPopup(mod, visAnchor, i + 1);
+            vp.unhide();
+            mod.events.eventsState.current.links.push(visAnchor);
+        }
+
+        const freshAnchor = wikiAnchor("Fresh");
+        content.append(freshAnchor);
+        mod.events.setupTooltips();
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        freshAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(ancestorAnchor.navpopup).toBe(ancestorPop);
+        expect(childAnchor.navpopup).toBe(childPop);
+        expect(disposableAnchor.navpopup).toBeNull();
+        expect(mod.events.eventsState.current.links).toHaveLength(100);
+
+        // 分支 B：孙代隐藏后，祖先及其全部不可见后代一起被淘汰，current.link 若命中亦清空
+        grandchildPop.hide();
+        mod.events.eventsState.current.link = childAnchor;
+        const freshAnchor2 = wikiAnchor("Fresh2");
+        content.append(freshAnchor2);
+        mod.events.setupTooltips(undefined, false, true);
+        freshAnchor2.dispatchEvent(mouseEvent("mouseover"));
+        expect(ancestorAnchor.navpopup).toBeNull();
+        expect(childAnchor.navpopup).toBeNull();
+        expect(grandchildAnchor.navpopup).toBeNull();
+        expect(ancestorPop.parentPopup).toBeNull();
+        expect(childPop.parentPopup).toBeNull();
+        expect(grandchildPop.parentPopup).toBeNull();
+        expect(document.body.contains(ancestorPop.mainDiv)).toBe(false);
+        expect(document.body.contains(childPop.mainDiv)).toBe(false);
+        expect(document.body.contains(grandchildPop.mainDiv)).toBe(false);
+        expect(mod.events.eventsState.current.linksHash[ancestorAnchor.href]).toBeUndefined();
+        expect(mod.events.eventsState.current.linksHash[childAnchor.href]).toBeUndefined();
+        expect(mod.events.eventsState.current.linksHash[grandchildAnchor.href]).toBeUndefined();
+        expect(mod.events.eventsState.current.link).toBe(freshAnchor2);
+        expect(mod.events.eventsState.current.links).toHaveLength(98);
+    });
+
+    it("淘汰后代时若 current.link 指向被淘汰祖先而后续中止建窗，current.link 归零", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const oldAnchor = wikiAnchor("Old");
+        content.append(oldAnchor);
+        const oldPop = boundPopup(mod, oldAnchor, 1);
+        mod.events.eventsState.current.links.push(oldAnchor);
+        mod.events.eventsState.current.link = oldAnchor;
+        for (let i = 1; i < 100; ++i) {
+            const visAnchor = wikiAnchor(`V${String(i)}`);
+            content.append(visAnchor);
+            const vp = boundPopup(mod, visAnchor, i + 1);
+            vp.unhide();
+            mod.events.eventsState.current.links.push(visAnchor);
+        }
+        const newAnchor = wikiAnchor("New");
+        content.append(newAnchor);
+        mod.events.setupTooltips();
+        mod.popup.Navpopup.tracker.setPosition(30, 40);
+        newAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(oldAnchor.navpopup).toBeNull();
+        expect(document.body.contains(oldPop.mainDiv)).toBe(false);
+        expect(newAnchor.navpopup).toBeTruthy();
+        expect(mod.events.eventsState.current.link).toBe(newAnchor);
+    });
+
+    it("复用仍可见的弹窗时仍遵守 removeTitles（mouseOut 恢复后重悬停再次剥离）；达到上限未建窗时保留原生 title", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const a = wikiAnchor("TitleKeep");
+        a.title = "原生标题";
+        content.append(a);
+        mod.events.setupTooltips();
+        hoverToShow(mod, a);
+        expect(a.title).toBe("");
+        a.dispatchEvent(mouseEvent("mouseout"));
+        expect(a.title).toBe("原生标题");
+        // 弹窗仍可见时移回同一链接：需重新剥离原生 title
+        a.dispatchEvent(mouseEvent("mouseover"));
+        expect(a.title).toBe("");
+        // removeTitles 关闭时复用可见弹窗不剥离 title
+        mod.options.optionStore.removeTitles = false;
+        a.dispatchEvent(mouseEvent("mouseout"));
+        expect(a.title).toBe("原生标题");
+        a.dispatchEvent(mouseEvent("mouseover"));
+        expect(a.title).toBe("原生标题");
+
+        // 100 个弹窗全员可见时新建被阻断：保留链接原生 title
+        mod.options.optionStore.removeTitles = true;
+        for (let i = 1; i < 100; ++i) {
+            const va = wikiAnchor(`Vis${String(i)}`);
+            content.append(va);
+            const vp = boundPopup(mod, va, i + 10);
+            vp.unhide();
+            mod.events.eventsState.current.links.push(va);
+        }
+        const blocked = wikiAnchor("Blocked");
+        blocked.title = "保留原标题";
+        content.append(blocked);
+        mod.events.setupTooltips(undefined, false, true);
+        blocked.dispatchEvent(mouseEvent("mouseover"));
+        expect(blocked.navpopup).toBeUndefined();
+        expect(blocked.title).toBe("保留原标题");
+    });
+
+    it("弹窗销毁后待触发的 popTipsSoonFn 跳过扫描，不污染正文链接 popData", async () => {
+        const mod = await fresh();
+        const content = contentHost();
+        const articleAnchor = wikiAnchor("ArticleLink");
+        content.append(articleAnchor);
+        mod.events.setupTooltips();
+        expect(articleAnchor.popData).toBeNull();
+        const np = new mod.popup.Navpopup() as EventsNs.BoundNavpopup;
+        np.idNumber = 77;
+        np.setInnerHTML('<div id="popupTopLinks77"><a href="https://zh.moegirl.org.cn/index.php?title=Sub">Sub</a></div>');
+        mod.htmlout.popTipsSoonFn("popupTopLinks77", null, { owner: np })();
+        np.destroy();
+        vi.advanceTimersByTime(250);
+        expect(articleAnchor.popData).toBeNull();
     });
 });

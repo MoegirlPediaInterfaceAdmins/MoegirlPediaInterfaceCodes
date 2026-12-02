@@ -414,6 +414,60 @@ describe("show / showSoonIfStable / banish", () => {
             navpop.banish();
         }).not.toThrow();
     });
+
+    it("重复调用 showSoonIfStable 先清旧定时器，只保留一个", () => {
+        const navpop = new Navpopup();
+        navpop.showSoonIfStable(200);
+        expect(vi.getTimerCount()).toBe(1);
+        // 覆盖之前的句柄不会停掉旧 interval（修复前的泄漏点），修复后应只剩一个
+        navpop.showSoonIfStable(200);
+        expect(vi.getTimerCount()).toBe(1);
+    });
+
+    it("destroy：中止下载、停表、摘除主 div 并清空 hooks", () => {
+        const navpop = new Navpopup();
+        stubGeometry(navpop.mainDiv, 300, 100);
+        const hideHook = vi.fn(() => false);
+        navpop.addHook(hideHook, "hide", "before");
+        navpop.showSoonIfStable(200);
+        navpop.stopPopupTimer = setInterval(() => {
+            /* noop */
+        }, 500);
+        const download = { abort: vi.fn() };
+        navpop.downloads.add(download);
+        const genBefore = navpop.taskGeneration;
+        navpop.destroy();
+        expect(navpop.taskGeneration).toBeGreaterThan(genBefore);
+        expect(download.abort).toHaveBeenCalledTimes(1);
+        expect(navpop.downloads.size).toBe(0);
+        expect(hideHook).toHaveBeenCalledTimes(1);
+        expect(document.body.querySelector("div.navpopup")).toBeNull();
+        expect(navpop.hooks.hide).toEqual([]);
+        expect(navpop.parentAnchor).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("destroy：无 stopPopupTimer 时也可直接回收", () => {
+        const navpop = new Navpopup();
+        expect(() => {
+            navpop.destroy();
+        }).not.toThrow();
+        expect(document.body.querySelector("div.navpopup")).toBeNull();
+    });
+
+    it("destroy：已 banish 的弹窗不重复触发 hide hooks，但仍中止后续新增下载", () => {
+        const navpop = new Navpopup();
+        const hideHook = vi.fn(() => false);
+        navpop.addHook(hideHook, "hide", "before");
+        navpop.banish();
+        expect(hideHook).toHaveBeenCalledTimes(1);
+        const lateDownload = { abort: vi.fn() };
+        navpop.downloads.add(lateDownload);
+        navpop.destroy();
+        expect(hideHook).toHaveBeenCalledTimes(1);
+        expect(lateDownload.abort).toHaveBeenCalledTimes(1);
+        expect(navpop.downloads.size).toBe(0);
+    });
 });
 
 describe("hide / unhide / 下载中止集合", () => {

@@ -37,9 +37,9 @@ describe("Downloader", () => {
         expect(sent[0]?.headers["Api-User-Agent"]).toBe("Navigation popups/1.0 (zh.moegirl.org.cn)");
         expect(d.data).toBe(OK_BODY);
         expect(d.lastModified).toEqual(new Date("Mon, 01 Sep 2026 00:00:00 GMT"));
-        // legacy 完成移除的键错位（onreadystatechange 的 this 是 XHR，其上无
-        // id，实际删的是 "undefined" 键）——完成的下载留在登记表，照搬勿修
-        expect(net.downloadsInProgress["7"]).toBe(d);
+        // 完成即按 String(d.id) 从登记表移除（修复前按 XHR 的 this.id 删的是
+        // "undefined" 键，完成的下载会连同响应体一直留在表里）
+        expect(Object.keys(net.downloadsInProgress)).toHaveLength(0);
     });
 
     it("200 无 Last-Modified 头：lastModified 为 null", async () => {
@@ -154,5 +154,76 @@ describe("Downloader", () => {
         // 假下载不发请求、不登记进行中
         expect(sent).toHaveLength(0);
         expect(Object.keys(net.downloadsInProgress)).toHaveLength(0);
+        // 带 onFinish 的 fakeDownload 同步收尾
+        const onFinish = vi.fn();
+        net.fakeDownload("https://example/cached2", 4, cb, "body", when, null, onFinish);
+        expect(onFinish).toHaveBeenCalledOnce();
+    });
+
+    it("同弹窗 ID 并发多个下载：各自独立登记、完成只移除自身、abortAllDownloads 仍可中止剩余请求", async () => {
+        const net = await fresh();
+        installMw();
+        installXhr((req) => ({
+            status: 200,
+            responseText: OK_BODY,
+            delay: req.url.includes("fast") ? 10 : 80,
+        }));
+        const fastCb = vi.fn();
+        const slowCb = vi.fn();
+        const fastFinish = vi.fn();
+        const slowFinish = vi.fn();
+        const dFast = net.startDownload("https://example/fast", 5, fastCb, fastFinish);
+        const dSlow = net.startDownload("https://example/slow", 5, slowCb, slowFinish);
+        expect(Object.values(net.downloadsInProgress)).toEqual([dFast, dSlow]);
+        await vi.waitFor(() => {
+            expect(fastCb).toHaveBeenCalledOnce();
+        });
+        expect(fastFinish).toHaveBeenCalledOnce();
+        // 先完成的 fast 只能删自身条目，进行中的 slow 仍在表里且可被全局中止
+        expect(Object.values(net.downloadsInProgress)).toEqual([dSlow]);
+        net.abortAllDownloads();
+        expect(dSlow.aborted).toBe(true);
+        expect(slowFinish).toHaveBeenCalledOnce();
+        expect(Object.keys(net.downloadsInProgress)).toHaveLength(0);
+        await new Promise((resolve) => {
+            setTimeout(resolve, 90);
+        });
+        expect(slowCb).not.toHaveBeenCalled();
+    });
+
+    it("onFinish 覆盖非 200、重复 abort、未 start 即 abort，以及外部替换登记表项时不误删", async () => {
+        const net = await fresh();
+        installMw();
+        installXhr(() => ({ status: 500, responseText: "" }));
+        const errFinish = vi.fn();
+        net.startDownload("https://example/err", 10, vi.fn(), errFinish);
+        await vi.waitFor(() => {
+            expect(errFinish).toHaveBeenCalledOnce();
+        });
+
+        // 未 start 的 Downloader 直接 abort（registryKey 为 null、无 onFinish）
+        const unstarted = new net.Downloader("https://example/unstarted");
+        unstarted.abort();
+        expect(unstarted.aborted).toBe(true);
+
+        // 开始后主动 abort 并再次 abort：onFinish 只执行一次
+        installXhr(() => ({ status: 200, responseText: OK_BODY, delay: 50 }));
+        const abortFinish = vi.fn();
+        const d1 = net.startDownload("https://example/abort", 11, vi.fn(), abortFinish);
+        d1.abort();
+        d1.abort();
+        expect(abortFinish).toHaveBeenCalledOnce();
+        expect(Object.keys(net.downloadsInProgress)).toHaveLength(0);
+
+        // 外部替换登记表项后完成：不误删他人条目
+        installXhr(() => ({ status: 200, responseText: OK_BODY, delay: 10 }));
+        const cb2 = vi.fn();
+        const d2 = net.startDownload("https://example/replaced", 12, cb2);
+        const stranger = new net.Downloader("https://example/stranger");
+        net.downloadsInProgress[String(d2.registryKey)] = stranger;
+        await vi.waitFor(() => {
+            expect(cb2).toHaveBeenCalledOnce();
+        });
+        expect(net.downloadsInProgress[String(12)]).toBe(stranger);
     });
 });

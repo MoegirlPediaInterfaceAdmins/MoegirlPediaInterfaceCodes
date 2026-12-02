@@ -22,13 +22,15 @@ const makeOwner = (idNumber: number): DownloadOwner & { idNumber: number } => ({
 const URL_A = "https://zh.moegirl.org.cn/api.php?titles=A";
 
 describe("getPageWithCaching", () => {
-    it("未命中：走网络，完成后回调并入缓存、登记 owner.downloads", async () => {
+    it("未命中：走网络，在途时登记 owner.downloads，完成后回调、移除登记并入缓存", async () => {
         const cache = await fresh();
         installMw();
-        installXhr(() => ({ status: 200, responseText: "BODY-A" }));
+        installXhr(() => ({ status: 200, responseText: "BODY-A", delay: 10 }));
         const owner = makeOwner(11);
         const cb = vi.fn();
         cache.getPageWithCaching(URL_A, cb, owner);
+        // 网络下载在途时登记进归属弹窗的中止集合
+        expect(owner.downloads.size).toBe(1);
         await vi.waitFor(() => {
             expect(cb).toHaveBeenCalledOnce();
         });
@@ -36,8 +38,8 @@ describe("getPageWithCaching", () => {
         expect(d.url).toBe(URL_A);
         expect(d.data).toBe("BODY-A");
         expect(d.owner).toBe(owner);
-        // 网络下载登记进归属弹窗的中止集合
-        expect(owner.downloads.size).toBe(1);
+        // 完成后从 owner.downloads 移除（保留 d.owner 供预览回调使用）
+        expect(owner.downloads.size).toBe(0);
         // 回填缓存（data/lastModified）
         expect(cache.pages).toHaveLength(1);
         expect(cache.pages[0]?.url).toBe(URL_A);
@@ -79,6 +81,7 @@ describe("getPageWithCaching", () => {
         });
         expect(cb).not.toHaveBeenCalled();
         expect(cache.pages).toHaveLength(0);
+        expect(owner.downloads.size).toBe(0);
     });
 
     it("clearPages：清空缓存（pg.fn.purgePopups 的等价入口）；查找跳过不匹配项", async () => {
@@ -97,5 +100,24 @@ describe("getPageWithCaching", () => {
         cache.getPageWithCaching(URL_A, cb, owner);
         const d = cb.mock.calls[0]?.[0] as { data?: string };
         expect(d.data).toBe("A2");
+    });
+
+    it("超过上限按插入顺序淘汰最旧条目", async () => {
+        const cache = await fresh();
+        installMw();
+        installXhr(() => ({ status: 200, responseText: "body" }));
+        const owner = makeOwner(15);
+        // 顺序发起 101 个不同 URL（每个都等回调完成，保证插入顺序确定）
+        for (let i = 0; i < 101; ++i) {
+            await new Promise<void>((resolve) => {
+                cache.getPageWithCaching(`https://example/p${String(i)}`, () => {
+                    resolve();
+                }, owner);
+            });
+        }
+        expect(cache.pages).toHaveLength(100);
+        // 最旧的 p0 被淘汰，最新的 p100 保留
+        expect(cache.pages[0]?.url).toBe("https://example/p1");
+        expect(cache.pages.at(-1)?.url).toBe("https://example/p100");
     });
 });

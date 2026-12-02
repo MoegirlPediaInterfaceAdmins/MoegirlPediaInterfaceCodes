@@ -26,6 +26,8 @@ export class Downloader {
     wikibaseRepo?: string;
     // exactOptionalPropertyTypes：cache 域的可选链赋值需显式含 undefined
     owner?: DownloadOwner | null | undefined;
+    registryKey: string | null = null;
+    onFinish?: (() => void) | undefined;
 
     constructor(url: string) {
         this.http = new XMLHttpRequest();
@@ -34,7 +36,12 @@ export class Downloader {
 
     abort(): void {
         this.aborted = true;
-        this.http.abort();
+        unregisterDownload(this);
+        try {
+            this.http.abort();
+        } finally {
+            settleDownload(this);
+        }
     }
 
     getData(): string {
@@ -51,7 +58,12 @@ export class Downloader {
     }
 
     start(): void {
-        downloadsInProgress[String(this.id)] = this;
+        const baseKey = String(this.id);
+        const key = Reflect.getOwnPropertyDescriptor(downloadsInProgress, baseKey)
+            ? `${baseKey}#${String(++nextRegistrySeq)}`
+            : baseKey;
+        this.registryKey = key;
+        downloadsInProgress[key] = this;
         this.http.send(null);
     }
 
@@ -83,8 +95,27 @@ export const setDownloaderUserAgent = (ua: string): void => {
     userAgent = ua;
 };
 
-// legacy pg.misc.downloadsInProgress：id → 在途下载
+// legacy pg.misc.downloadsInProgress：登记键 → 在途下载（同弹窗多请求并发时追加序号避让，确保只注销自身）
 export const downloadsInProgress: Record<string, Downloader> = {};
+let nextRegistrySeq = 0;
+
+const unregisterDownload = (d: Downloader): void => {
+    if (d.registryKey !== null) {
+        if (downloadsInProgress[d.registryKey] === d) {
+            Reflect.deleteProperty(downloadsInProgress, d.registryKey);
+        }
+        d.registryKey = null;
+    }
+    d.owner?.downloads.delete(d);
+};
+
+const settleDownload = (d: Downloader): void => {
+    const fn = d.onFinish;
+    if (fn) {
+        d.onFinish = undefined;
+        fn();
+    }
+};
 
 // typeof 守卫独立成早返回函数（v8 对内联三元/else 的合成边不计数）
 const numberIdOrNull = (id: number | string | ((d: Downloader) => void | Promise<void>) | null | undefined): number | null => {
@@ -106,7 +137,7 @@ const newDownload = (
     d.setTarget();
     const f = function (this: XMLHttpRequest): void {
         if (d.getReadyState() === 4) {
-            Reflect.deleteProperty(downloadsInProgress, String((this as unknown as { id?: number }).id));
+            unregisterDownload(d);
             try {
                 if (d.getStatus() === 200) {
                     d.data = d.getData();
@@ -117,6 +148,8 @@ const newDownload = (
                 // 发生），按「不过度防御」删除——行为一致（无回调、不重发）
             } catch {
                 // 回调异常不外泄（legacy 原样）
+            } finally {
+                settleDownload(d);
             }
         }
     };
@@ -131,6 +164,7 @@ export const fakeDownload = (
     data?: string,
     lastModified?: Date | string | null,
     owner?: DownloadOwner | null,
+    onFinish?: () => void,
 ): void => {
     // id 位传 null：fakeDownload 随后自行直填 id（legacy 的 id 归位顺序）
     const d = newDownload(url, null, callback);
@@ -138,15 +172,22 @@ export const fakeDownload = (
     d.id = id ?? null;
     d.data = data ?? undefined;
     d.lastModified = lastModified ?? null;
-    void callback(d);
+    d.onFinish = onFinish;
+    try {
+        void callback(d);
+    } finally {
+        settleDownload(d);
+    }
 };
 
 export const startDownload = (
     url: string,
     id: number | string | null | undefined,
     callback: (d: Downloader) => void,
+    onFinish?: () => void,
 ): Downloader => {
     const d = newDownload(url, id, callback);
+    d.onFinish = onFinish;
     d.start();
     return d;
 };

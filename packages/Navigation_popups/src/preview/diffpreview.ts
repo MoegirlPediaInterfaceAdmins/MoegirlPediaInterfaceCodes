@@ -57,6 +57,7 @@ declare module "../core/popup.ts" {
 }
 
 export const loadDiff = (article: Title, oldid: string | null, diff: string, navpop: Navpopup): void => {
+    const generation = navpop.taskGeneration;
     navpop.diffData = {
         oldRev: {},
         newRev: {},
@@ -106,17 +107,22 @@ export const loadDiff = (article: Title, oldid: string | null, diff: string, nav
     }
     void (async (): Promise<void> => {
         const data = await api.get(params) as { compare: { fromrevid: number; torevid: number } };
+        if (generation !== navpop.taskGeneration) {
+            return;
+        }
         // 闭包同步赋值前无人能清空（assume 承载该运行时不变量；legacy 裸属性访问）
         const diffData = assume(navpop.diffData);
         diffData.oldRev.revid = data.compare.fromrevid;
         diffData.newRev.revid = data.compare.torevid;
-        void addReviewLink(navpop, "popupMiscTools");
+        void addReviewLink(navpop, "popupMiscTools", generation);
         const go = () => {
             pendingNavpopTask(navpop);
             let url = `${siteState.apiwikibase}?format=json&formatversion=2&action=query&`;
             url += `revids=${String(navpop.diffData?.oldRev.revid)}|${String(navpop.diffData?.newRev.revid)}`;
             url += "&prop=revisions&rvslots=main&rvprop=ids|timestamp|content";
-            getPageWithCaching(url, doneDiff, navpop);
+            getPageWithCaching(url, (d) => {
+                doneDiff(d, generation);
+            }, navpop);
             return true;
         };
         if (navpop.visible || !getValueOf("popupLazyDownloads")) {
@@ -128,7 +134,7 @@ export const loadDiff = (article: Title, oldid: string | null, diff: string, nav
 };
 // 测试导出面：legacy 私有的巡查链接/回调/裁剪/diff 表格辅助在此导出为同名
 // 函数以便直接单测（queries 域同款约定），运行时调用关系不变。
-export const addReviewLink = async (navpop: Navpopup, target: string): Promise<void> => {
+export const addReviewLink = async (navpop: Navpopup, target: string, generation?: number): Promise<void> => {
     if (!userState.canReview) {
         return;
     }
@@ -147,6 +153,9 @@ export const addReviewLink = async (navpop: Navpopup, target: string): Promise<v
         formatversion: 2,
     };
     const data = await getMwApi().get(params) as { query: { pages: { flagged?: { stable_revid?: number } }[] } };
+    if (generation !== undefined && generation !== navpop.taskGeneration) {
+        return;
+    }
 
     const stable_revid = data.query.pages[0].flagged?.stable_revid ?? 0;
     if (stable_revid === diffData.oldRev.revid) {
@@ -169,7 +178,7 @@ export const addReviewLink = async (navpop: Navpopup, target: string): Promise<v
         setPopupHTML(a, target, navpop.idNumber, null, true);
     }
 };
-export const doneDiff = (download: Downloader): void => {
+export const doneDiff = (download: Downloader, generation?: number): void => {
     // owner 位由 getPageWithCaching(url, doneDiff, navpop) 装配；类型层 Downloader
     // 只约定最小中止面，收窄回 Navpopup（legacy 无类型直传，运行时同一对象）
     const navpop = download.owner as Navpopup | null | undefined;
@@ -177,7 +186,10 @@ export const doneDiff = (download: Downloader): void => {
     if (!navpop || !diffData) {
         return;
     }
-    completedNavpopTask(navpop);
+    if (generation !== undefined && generation !== navpop.taskGeneration) {
+        return;
+    }
+    completedNavpopTask(navpop, generation);
     let pages: { revisions?: RevisionData[] }[] | undefined;
     let revisions: RevisionData[] = [];
     try {

@@ -25,16 +25,38 @@ import { redirLink } from "../navlinks/links.ts";
 import type { Downloader } from "../net/downloader.ts";
 import type { Navpopup } from "../core/popup.ts";
 
-export const pendingNavpopTask = (navpop: Navpopup): void => {
+export const resetNavpopTasks = (navpop: Navpopup): void => {
+    navpop.pending = 0;
+    ++navpop.taskGeneration;
+    const unhideHooks = assume(navpop.hooks.unhide);
+    let write = 0;
+    for (const entry of unhideHooks) {
+        if (!entry) {
+            continue;
+        }
+        if (entry.hookId?.includes("|DOWNLOAD_")) {
+            Reflect.deleteProperty(navpop.hookIds, entry.hookId);
+            continue;
+        }
+        unhideHooks[write++] = entry;
+    }
+    unhideHooks.length = write;
+};
+
+export const pendingNavpopTask = (navpop: Navpopup): number => {
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- ??= downgrades to a lintable pattern in the es2020 artifact
     if (navpop.pending === null) {
         navpop.pending = 0;
     }
     ++navpop.pending;
     debugData(navpop);
+    return navpop.taskGeneration;
 };
 
-export const completedNavpopTask = (navpop: Navpopup): void => {
+export const completedNavpopTask = (navpop: Navpopup, generation?: number): void => {
+    if (generation !== undefined && generation !== navpop.taskGeneration) {
+        return;
+    }
     if (navpop.pending) {
         --navpop.pending;
     }
@@ -105,9 +127,12 @@ export const insertPreview = (download: Downloader): void => {
     if (navpop.visible || !getValueOf("popupLazyPreviews")) {
         insertPreviewNow(download);
     } else {
+        const generation = navpop.taskGeneration;
         const id = navpop.redir ? "PREVIEW_REDIR_HOOK" : "PREVIEW_HOOK";
         navpop.addHook(() => {
-            insertPreviewNow(download);
+            if (generation === navpop.taskGeneration) {
+                insertPreviewNow(download);
+            }
             return true;
         }, "unhide", "after", id);
     }
@@ -125,9 +150,8 @@ const insertPreviewNow = (download: Downloader): void => {
     }
     makeFixDabs(wikiText, navpop);
     if (getValueOf("popupSummaryData")) {
-        // getPageInfo 调用两次、首次返回值丢弃是 legacy 原样（副作用层面两次
-        // 结果一致）——照搬勿修
-        getPageInfo(wikiText, download);
+        // 单次计算：legacy 在此调用两次（第一次返回值丢弃），两次结果一致，
+        // 但八个默认过滤器要对全文各扫一遍（性能修复，见 semantic-notes）
         setPopupTrailer(getPageInfo(wikiText, download), navpop.idNumber);
     }
     let imagePage: string | null;

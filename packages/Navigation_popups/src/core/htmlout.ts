@@ -38,6 +38,27 @@ export const registerPositionChecker = (fn: (() => void) | null): void => {
     positionChecker = fn;
 };
 
+// 100ms 位置检查的待执行定时器。一次内容写入会触发多个槽的 setPopupHTML，
+// legacy 因此排队多次同样的检查；这里合并为单个定时器，首次写入排一次，
+// 期间后续写入不再追加（测量结果一致，省掉重复的强制布局）。
+let positionCheckTimer: ReturnType<typeof setTimeout> | null = null;
+
+const schedulePositionChecker = (): void => {
+    if (!positionChecker || positionCheckTimer !== null) {
+        return;
+    }
+    positionCheckTimer = setTimeout((): void => {
+        positionCheckTimer = null;
+        if (positionChecker) {
+            positionChecker();
+        }
+    }, 100);
+};
+
+// 目标槽不存在时的重试次数上限（每次 600ms，约 6 秒后放弃）。
+// legacy 为无限递归：lite 等缺槽结构下每次预览都会留下永不结束的轮询链。
+const MAX_POPUP_HTML_RETRIES = 10;
+
 // 「tips 重扫」回调注册点（legacy popTipsSoonFn 直调 setupTooltips(根, false,
 // true, popData)；fixed 实参由 actions 域的适配闭包补齐）
 let tooltipScanner: ((root: HTMLElement | null, popData: PopData | null | undefined) => void) | null = null;
@@ -54,7 +75,7 @@ export const setPopupIdNumber = (n: number): void => {
     currentIdNumber = n;
 };
 
-export const setPopupHTML = (str: string | Node | null | undefined, elementId: string, _popupId?: number, onSuccess?: (() => void) | null, append?: boolean): true | null => {
+const setPopupHTMLAttempt = (str: string | Node | null | undefined, elementId: string, _popupId: number | undefined, onSuccess: (() => void) | null | undefined, append: boolean | undefined, attempt: number): true | null => {
     let popupId = _popupId;
     if (typeof popupId === "undefined") {
         popupId = currentIdNumber;
@@ -72,18 +93,22 @@ export const setPopupHTML = (str: string | Node | null | undefined, elementId: s
         if (onSuccess) {
             onSuccess();
         }
-        if (positionChecker) {
-            setTimeout(positionChecker, 100);
-        }
+        schedulePositionChecker();
         return true;
     }
     // legacy 原样：重试不透传 append——下一轮命中元素时按「清空后写入」处理，
     // 带 append 的调用在重试路径上会丢失追加语义（上游行为，勿"修复"）
+    if (attempt >= MAX_POPUP_HTML_RETRIES) {
+        log(`setPopupHTML: giving up after ${String(attempt)} retries, element=${elementId}${String(popupId)}`);
+        return null;
+    }
     setTimeout((): void => {
-        setPopupHTML(str, elementId, popupId, onSuccess);
+        setPopupHTMLAttempt(str, elementId, popupId, onSuccess, undefined, attempt + 1);
     }, 600);
     return null;
 };
+
+export const setPopupHTML = (str: string | Node | null | undefined, elementId: string, _popupId?: number, onSuccess?: (() => void) | null, append?: boolean): true | null => setPopupHTMLAttempt(str, elementId, _popupId, onSuccess, append, 0);
 
 // 数据槽 trailer 的便捷写入口（legacy 预览管线的统计摘要统一落 popupData 槽）
 export const setPopupTrailer = (str: string | Node | null | undefined, id?: number): true | null => setPopupHTML(str, "popupData", id);
@@ -213,7 +238,10 @@ export const popTipsSoonFn = (id: string, _when?: number | null, popData?: PopDa
     }
     const popTips = (): void => {
         if (tooltipScanner) {
-            tooltipScanner(document.getElementById(id), popData);
+            const target = document.getElementById(id);
+            if (target) {
+                tooltipScanner(target, popData);
+            }
         }
     };
     return () => {
