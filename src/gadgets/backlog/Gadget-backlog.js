@@ -202,10 +202,14 @@ $(() => (async () => {
                 }
                 const knownKeys = ["pages", "namespaces", "actions"];
                 for (const [key, value] of Object.entries(restrictions ?? {})) {
-                    if (knownKeys.includes(key) || !Array.isArray(value) || value.length === 0) {
+                    if (knownKeys.includes(key) || value === null || value === undefined || value === "") {
                         continue;
                     }
-                    const items = value.map((item) => mw.html.escape(typeof item === "object" && item !== null ? String(item.page_title ?? item.title ?? JSON.stringify(item)) : String(item)));
+                    const values = Array.isArray(value) ? value : [value];
+                    if (values.length === 0) {
+                        continue;
+                    }
+                    const items = values.map((item) => mw.html.escape(typeof item === "object" && item !== null ? String(item.page_title ?? item.title ?? JSON.stringify(item)) : String(item)));
                     groups.push(`${mw.html.escape(key)}：${items.join("、")}`);
                 }
                 if (groups.length === 0) {
