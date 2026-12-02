@@ -99,7 +99,7 @@ $(() => (async () => {
         const nowYear = RegExp(`${new Date().getFullYear()}年`, "g");
         const loghiddenMsg = "<i><b>（日志被隐藏）</b></i>";
         const userhiddenMsg = "<i><b>（用户名被隐藏）</b></i>";
-        const wgUserName = mw.config.get("wgUserName");
+        const { wgUserName, libLocalizedNamespaces } = mw.config.get(["wgUserName", "libLocalizedNamespaces"]);
         const api = new mw.Api();
         let scrollFlag = false;
 
@@ -162,6 +162,74 @@ $(() => (async () => {
                 reblock: "更改封禁",
                 unblock: "解封",
             };
+            const partialBlockActionLabels = {
+                create: "创建",
+                edit: "编辑",
+                move: "移动",
+                thanks: "发送感谢",
+                upload: "上传",
+            };
+            const getNamespaceLabel = (ns) => {
+                const index = Number(ns);
+                if (index === 0) {
+                    const message = mw.msg("blanknamespace");
+                    return message === "blanknamespace" ? "（主）" : message;
+                }
+                return libLocalizedNamespaces?.[index] ?? mw.config.get("wgFormattedNamespaces")?.[index] ?? `ns${index}`;
+            };
+            const buildPageLink = (page) => {
+                const title = typeof page === "string" ? page : page?.page_title ?? page?.title ?? "";
+                const text = mw.html.escape(title);
+                return `<a href="${mw.html.escape(mw.util.getUrl(title))}" title="${text}">${text}</a>`;
+            };
+            const buildNamespaceLink = (ns) => {
+                const label = mw.html.escape(getNamespaceLabel(ns));
+                return `<a href="${mw.html.escape(mw.util.getUrl("Special:Allpages", { namespace: Number(ns) }))}">${label}</a>`;
+            };
+            const renderBlockRestrictions = (restrictions) => {
+                const groups = [];
+                const restrictedPages = restrictions?.pages;
+                const restrictedNamespaces = restrictions?.namespaces;
+                const restrictedActions = restrictions?.actions;
+                if (Array.isArray(restrictedPages) && restrictedPages.length > 0) {
+                    groups.push(`页面：${restrictedPages.map((page) => buildPageLink(page)).join("、")}`);
+                }
+                if (Array.isArray(restrictedNamespaces) && restrictedNamespaces.length > 0) {
+                    groups.push(`命名空间：${restrictedNamespaces.map((ns) => buildNamespaceLink(ns)).join("、")}`);
+                }
+                if (Array.isArray(restrictedActions) && restrictedActions.length > 0) {
+                    groups.push(`操作：${restrictedActions.map((action) => mw.html.escape(partialBlockActionLabels[action] ?? String(action))).join("、")}`);
+                }
+                const knownKeys = ["pages", "namespaces", "actions"];
+                for (const [key, value] of Object.entries(restrictions ?? {})) {
+                    if (knownKeys.includes(key) || value === null || value === undefined || value === "") {
+                        continue;
+                    }
+                    const values = Array.isArray(value) ? value : [value];
+                    if (values.length === 0) {
+                        continue;
+                    }
+                    const items = values.map((item) => mw.html.escape(typeof item === "object" && item !== null ? String(item.page_title ?? item.title ?? JSON.stringify(item)) : String(item)));
+                    groups.push(`${mw.html.escape(key)}：${items.join("、")}`);
+                }
+                if (groups.length === 0) {
+                    return "";
+                }
+                return `<ul class="blocklogevents-ul blocklogevents-scope-list">${groups.map((group) => `<li>${group}</li>`).join("")}</ul>`;
+            };
+            const renderBlockScope = ({ action, sitewide, restrictions, loghidden }) => {
+                if (loghidden) {
+                    return loghiddenMsg;
+                }
+                const hasRestrictions = restrictions !== null && typeof restrictions === "object" && Object.keys(restrictions).length > 0;
+                if (sitewide === true) {
+                    return "全站封禁";
+                }
+                if (sitewide === false || hasRestrictions) {
+                    return `<span class="blocklogevents-scope-partial">部分封禁</span>${renderBlockRestrictions(restrictions) || "（未限制编辑）"}`;
+                }
+                return action === "unblock" ? "-" : "全站封禁";
+            };
             const lastBlockLogIdFromLocalStorage = +(localStorage.getItem("AnnTools-Backlog-lastBlockLogId") || "-1");
             let lastBlockLogIdFromBlockLogEvents = -1;
             const blocklogeventsContainerRoot = $("<div/>").addClass("blocklogevents");
@@ -170,14 +238,25 @@ $(() => (async () => {
 
             body.append(blocklogeventsContainerRoot);
             blocklogeventsContainerRoot.append(blocklogCaption, blocklogeventsContainer);
-            blocklogeventsContainer.html("<thead><tr><th>时间</th><th>执行者</th><th>目标</th><th>类型</th><th>结束时间</th><th>额外限制</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody>");
+            blocklogeventsContainer.html("<thead><tr><th>时间</th><th>执行者</th><th>目标</th><th>类型</th><th>限制范围</th><th>结束时间</th><th>额外限制</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody>");
             blocklogCaption.find("a").on("click", (event) => {
                 event.preventDefault();
                 blocklogeventsContainerRoot.toggleClass("expand");
             });
 
+            const blocklogeventCellClasses = [
+                "style-justify",
+                "style-justify userColumn",
+                "style-justify",
+                "style-justify",
+                "blocklogevents-scope",
+                "style-justify",
+                "",
+                "word-break-all",
+                "style-justify",
+            ];
             const blocklogeventTemplate = $("<tr/>");
-            blocklogeventTemplate.html(`${"<td class=\"style-justify\"></td><td class=\"style-justify userColumn\"></td>"}${"<td class=\"style-justify\"></td>".repeat(3)}<td></td><td class="word-break-all"></td><td class="style-justify"></td>`);
+            blocklogeventTemplate.html(blocklogeventCellClasses.map((className) => `<td${className ? ` class="${className}"` : ""}></td>`).join(""));
             blocklogevents.forEach(({
                 logid,
                 action,
@@ -195,9 +274,12 @@ $(() => (async () => {
                     duration: _duration,
                     expiry,
                     flags: _flags,
+                    restrictions,
+                    sitewide,
                 } = params || {};
                 const _loghidden = actionhidden || suppressed;
                 const loghidden = !hasSuppressionlogRight && _loghidden;
+                const scopeHtml = renderBlockScope({ action, sitewide, restrictions, loghidden });
                 const _target = loghidden ? loghiddenMsg : title;
                 const flagsExist = Array.isArray(_flags);
                 const flags = loghidden ? [loghiddenMsg] : flagsExist ? [..._flags] : ["noautoblock"];
@@ -242,6 +324,7 @@ $(() => (async () => {
                     userhidden ? hasSuppressionlogRight ? `${userString}<hr>${userhiddenMsg}` : userhiddenMsg : userString,
                     isIPAddressOrRange || loghidden ? `<span title="${_target}">${target}</span>` : `<a href="/User:${encodeURIComponent(target)}" class="mw-userlink" title="${_target}"><bdi>${target}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(target)}" class="mw-usertoollinks-talk" title="User talk:${target}">讨论</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(target)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${target}">贡献</a><span class="checkuser-show"> | <a href="/Special:用户查核/${encodeURIComponent(target)}" class="mw-usertoollinks-checkuser" title="Special:用户查核/${target}">查核</a></span>）</span>`,
                     actions[action] || action,
+                    scopeHtml,
                     endTime,
                     flags.length > 0 ? `<ul class="blocklogevents-ul">${flags.map((flag) => `<li class="blocklogevents-flags-${flag}" ${blocklogFlags[flag] ? "" : "style=\"font-style: italic;\""} title="${flag}">${blocklogFlags[flag] || flag}</li>`).join("")}</ul>` : "（无）",
                     (parsedcomment || "（无）") + (tags.length ? `<br>（<a href="/Special:%E6%A0%87%E7%AD%BE" title="Special:标签">${tags.length}个标签</a>：${tags.join("、")}）` : ""),

@@ -29,6 +29,7 @@ dependencies:
   - mediawiki.api
   - moment
   - mediawiki.user
+  - ext.gadget.libStandardMessages
 
 _sites:
   - zh

@@ -89,6 +89,19 @@
     color: red;
 }
 
+.blocklogevents .blocklogevents-scope {
+    word-break: break-all;
+}
+
+.blocklogevents-scope-partial {
+    font-weight: 700;
+    text-decoration: underline dotted;
+}
+
+.blocklogevents-scope-list {
+    margin-bottom: 0;
+}
+
 .pageAwaitingDelection {
     max-height: 10em;
     padding: 0 0 1px;
