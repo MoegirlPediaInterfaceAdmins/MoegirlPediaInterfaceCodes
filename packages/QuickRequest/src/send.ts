@@ -224,7 +224,10 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
         const append = params.postMode === "append";
         const sectionTitle = append ? "" : params.getSectionTitle?.() ?? "";
         // 重复提交检测：本浏览器窗口内提交过同键内容（目标站＋标题键；append 无标题退化为正文键）时先过软确认，
-        // 不选「仍要提交」即止，表单原样保留
+        // 不选「仍要提交」即止，表单原样保留。
+        // 边界：这是单浏览器内的启发式软提示，不是并发保证——同一请求在两个标签页几乎同时提交时，
+        // 两边的检查都可能读到对方尚未写入记录的旧状态；localStorage 没有原子读改写，预占记录同样
+        // 消除不了竞争，只会引入「请求没发出去却被当成重复」的假阳性，故不在此实现跨标签页互斥。
         const target = {
             page: params.page,
             ...sectionTitle === "" ? {} : { sectionTitle },
