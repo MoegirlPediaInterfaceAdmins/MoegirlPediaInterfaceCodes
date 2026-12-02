@@ -97,6 +97,11 @@ html.dark {
     font-weight: 700;
 }
 
+.blocklogevents.expand .blocklogevents-table-caption,
+.abuselogevents.expand .abuselogevents-table-caption {
+    position: static;
+}
+
 .blocklogevents .blocklogevents-table th,
 .abuselogevents .abuselogevents-table th {
     white-space: nowrap;
