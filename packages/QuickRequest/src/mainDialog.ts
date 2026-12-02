@@ -126,6 +126,9 @@ class MainDialog extends OO.ui.ProcessDialog {
             this.setWikitextExpanded(expanded);
             if (expanded) {
                 void this.fillWikitext();
+            } else {
+                // 收起即作废在途重拼：排队的定时器不该再触发，在途的异步构建也不该再写隐藏的核对区
+                this.cancelWikitextRefresh();
             }
             // 折叠区展开会改变内容高度，需要重算框架尺寸；
             // 对话框关闭后不再重算（与 previewDialog 的守卫模式一致）
@@ -155,7 +158,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                 this.preset = preset;
                 this.api = api;
                 this.targetBase = targetBase;
-                this.getActions().setAbilities({ submit: false });
+                this.getActions().setAbilities({ submit: false, preview: false });
 
                 // 程序化表单类型（delete）不经配置页：字段（含动态下拉选项与权限显隐）现取现建
                 const programmatic = definition.programmaticForm;
@@ -230,37 +233,44 @@ class MainDialog extends OO.ui.ProcessDialog {
                     // 钩子接管（幂等）；此处认领只堵 collectSubmission 窗口内的 Ctrl+Enter 重入，
                     // 并行进入会让双发帖各自绕过对方的重复确认
                     this.sending = true;
-                    const submission = await this.collectSubmission();
-                    if (!this.isOpened() || !submission) {
+                    try {
+                        const submission = await this.collectSubmission();
+                        if (!this.isOpened() || !submission) {
+                            this.setSending(false);
+                            return;
+                        }
+                        // 发送编排（确认项逐条确认 → 重复确认 → 发帖循环 → 锚点回读）在 send.ts 的 submitRequest，
+                        // 与预览框提交共用；onSent 只做关框收尾——它运行在 submitRequest 的通用
+                        // try/catch 内，跳转必须交给关闭之后的 index 收尾，不可在此处做
+                        await submitRequest(
+                            {
+                                page: submission.targetPage,
+                                wikitext: submission.submittedText,
+                                ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
+                                ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
+                                ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
+                                ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                                api: this.api,
+                                targetBase: this.targetBase,
+                                ...this.definition.warnings === undefined
+                                    ? {}
+                                    : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
+                            },
+                            {
+                                setSending: (sending: boolean) => {
+                                    this.setSending(sending);
+                                },
+                                onSent: (anchor: string) => {
+                                    this.close({ action: "sent", page: submission.targetPage, anchor });
+                                },
+                            },
+                        );
+                    } catch (error) {
+                        // 步骤内绝不能抛：一旦 reject，OOUI 会显示内置的英文错误界面，
+                        // 且 sending 不会复位——表单锁死、Esc 也关不掉
                         this.setSending(false);
-                        return;
+                        void showError(wgULS("提交失败", "提交失敗"), toErrorMessage(error));
                     }
-                    // 发送编排（确认项逐条确认 → 重复确认 → 发帖循环 → 锚点回读）在 send.ts 的 submitRequest，
-                    // 与预览框提交共用；onSent 只做关框收尾——它运行在 submitRequest 的通用
-                    // try/catch 内，跳转必须交给关闭之后的 index 收尾，不可在此处做
-                    await submitRequest(
-                        {
-                            page: submission.targetPage,
-                            wikitext: submission.submittedText,
-                            ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
-                            ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
-                            ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
-                            ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
-                            api: this.api,
-                            targetBase: this.targetBase,
-                            ...this.definition.warnings === undefined
-                                ? {}
-                                : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
-                        },
-                        {
-                            setSending: (sending: boolean) => {
-                                this.setSending(sending);
-                            },
-                            onSent: (anchor: string) => {
-                                this.close({ action: "sent", page: submission.targetPage, anchor });
-                            },
-                        },
-                    );
                 }) as unknown as OO.ui.Process.Step<this>,
                 this,
             );
@@ -275,52 +285,59 @@ class MainDialog extends OO.ui.ProcessDialog {
                     return;
                 }
                 this.sending = true;
-                const submission = await this.collectSubmission();
-                if (!this.isOpened() || !submission) {
-                    this.setSending(false);
-                    return;
-                }
-
-                // 「预览」按钮仅自动确认用户可见（setup 时按 canPreviewParse 定 modes），
-                // 此处不再有降级形态：解析失败提示后留在主框，用户可继续直发
-                let previewHtml: string;
                 try {
-                    // title 传发帖目标页：{{ARTICLEPAGENAME}} 等页面上下文相关魔法字
-                    // 必须按目标页解析，预览才与真实保存结果一致；API 也按目标站取
-                    // （delete 在共享站发起时经 ForeignApi 到主站解析）
-                    previewHtml = await parseWikitext(submission.submittedText, submission.targetPage, this.api);
-                } catch (error) {
-                    // 失败细节只留控制台，提示不展开技术缘由
-                    console.warn("[QuickRequest] 预览渲染失败", error);
-                    void showError(wgULS("预览失败", "預覽失敗"), wgULS("暂时无法生成预览，可直接提交请求。", "暫時無法產生預覽，可直接提交請求。"));
-                    this.setSending(false);
-                    return;
-                }
-                if (!this.isOpened()) {
-                    this.setSending(false);
-                    return;
-                }
+                    const submission = await this.collectSubmission();
+                    if (!this.isOpened() || !submission) {
+                        this.setSending(false);
+                        return;
+                    }
 
-                const data: PreviewDialogData = {
-                    title: wgULS(`预览：${this.definition.label}`, `預覽：${this.definition.label}`),
-                    previewHtml,
-                    submittedText: submission.submittedText,
-                    targetPage: submission.targetPage,
-                    ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
-                    ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
-                    // allowCreate 同样由 collectSubmission 产出（banAppeal 建页），漏传会让
-                    // append 退回 nocreate、新用户讨论页建页失败
-                    ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
-                    ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
-                    api: this.api,
-                    targetBase: this.targetBase,
-                    ...this.definition.warnings === undefined
-                        ? {}
-                        : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
-                };
-                // 预览数据已产出即视为本流程完成，交还提交入口（预览框叠加其上，主框待命）
-                this.setSending(false);
-                this.onPreview?.(data);
+                    // 「预览」按钮仅自动确认用户可见（setup 时按 canPreviewParse 定 modes），
+                    // 此处不再有降级形态：解析失败提示后留在主框，用户可继续直发
+                    let previewHtml: string;
+                    try {
+                        // title 传发帖目标页：{{ARTICLEPAGENAME}} 等页面上下文相关魔法字
+                        // 必须按目标页解析，预览才与真实保存结果一致；API 也按目标站取
+                        // （delete 在共享站发起时经 ForeignApi 到主站解析）
+                        previewHtml = await parseWikitext(submission.submittedText, submission.targetPage, this.api);
+                    } catch (error) {
+                        // 失败细节只留控制台，提示不展开技术缘由
+                        console.warn("[QuickRequest] 预览渲染失败", error);
+                        void showError(wgULS("预览失败", "預覽失敗"), wgULS("暂时无法生成预览，可直接提交请求。", "暫時無法產生預覽，可直接提交請求。"));
+                        this.setSending(false);
+                        return;
+                    }
+                    if (!this.isOpened()) {
+                        this.setSending(false);
+                        return;
+                    }
+
+                    const data: PreviewDialogData = {
+                        title: wgULS(`预览：${this.definition.label}`, `預覽：${this.definition.label}`),
+                        previewHtml,
+                        submittedText: submission.submittedText,
+                        targetPage: submission.targetPage,
+                        ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
+                        ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
+                        // allowCreate 同样由 collectSubmission 产出（banAppeal 建页），漏传会让
+                        // append 退回 nocreate、新用户讨论页建页失败
+                        ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
+                        ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                        api: this.api,
+                        targetBase: this.targetBase,
+                        ...this.definition.warnings === undefined
+                            ? {}
+                            : { getWarnings: (): Promise<Warning[]> => this.loadWarnings() },
+                    };
+                    // 预览数据已产出即视为本流程完成，交还提交入口（预览框叠加其上，主框待命）
+                    this.setSending(false);
+                    this.onPreview?.(data);
+                } catch (error) {
+                    // 步骤内绝不能抛：一旦 reject，OOUI 会显示内置的英文错误界面，
+                    // 且 sending 不会复位——表单锁死、Esc 也关不掉
+                    this.setSending(false);
+                    void showError(wgULS("预览失败", "預覽失敗"), toErrorMessage(error));
+                }
             }) as unknown as OO.ui.Process.Step<this>,
             this,
         );
@@ -568,7 +585,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         void this.executeAction("submit");
     }
 
-    /** 重算「提交请求」按钮的可用性，并刷新可见性、字段级校验提示与组约束提示。 */
+    /** 重算「提交请求」与「预览」的可用性，并刷新可见性、字段级校验提示与组约束提示。 */
     private onFormChanged(): void {
         if (!this.activeSpec) {
             return;
@@ -577,7 +594,9 @@ class MainDialog extends OO.ui.ProcessDialog {
         const firstInvalid = validateFields(this.paramFields);
         const groupSatisfied = isGroupSatisfied(this.activeSpec, this.collectValues());
         this.groupHint.toggle(!groupSatisfied);
-        this.getActions().setAbilities({ submit: firstInvalid === null && groupSatisfied });
+        // 两个入口共用同一判定：预览同样要收集并校验表单，表单无效时它和直发一样点不动
+        const submittable = firstInvalid === null && groupSatisfied;
+        this.getActions().setAbilities({ submit: submittable, preview: submittable });
         // 核对区已展开就随表单重拼：它存在的意义是「所见即所发」，
         // 内容停在展开那一刻就等于让用户按旧正文做最后确认
         if (this.wikitextToggle.getValue()) {
@@ -600,6 +619,15 @@ class MainDialog extends OO.ui.ProcessDialog {
                 void this.fillWikitext();
             }
         }, WIKITEXT_REFRESH_DELAY_MS);
+    }
+
+    /** 取消排队中的核对区重拼，并作废在途的异步填写（收起核对区时调用）。 */
+    private cancelWikitextRefresh(): void {
+        if (this.wikitextRefreshTimer !== null) {
+            clearTimeout(this.wikitextRefreshTimer);
+            this.wikitextRefreshTimer = null;
+        }
+        this.wikitextGeneration++;
     }
 
     /**
@@ -652,13 +680,20 @@ class MainDialog extends OO.ui.ProcessDialog {
      * 提交中禁用提交与预览按钮并改文案，防止重复投递；同时锁定表单控件。
      * 锁定是必须的：本次发出的正文已在进入发送前快照，期间继续编辑不会进入请求，
      * 界面却会显示成「已改」，收尾时用户看到的表单与实际发出的内容便分叉了。
+     * 变体下拉单独锁：它不在 paramFields 里，切换会重建整个参数区。
      * 「取消」没有 action 名、不经 setAbilities，但提交中的动作点击已被
      * executeAction 的 pending 状态整体拦下，无需单独处理。
      * @param sending 是否正在提交
      */
     private setSending(sending: boolean): void {
         this.sending = sending;
-        this.getActions().setAbilities({ submit: !sending, preview: !sending });
+        if (sending) {
+            this.getActions().setAbilities({ submit: false, preview: false });
+        } else {
+            // 不能无条件置 true：collectSubmission 校验失败也会走到这里，
+            // 那样会让无效表单的「提交请求」变成可点的死路
+            this.restoreActionAbilities();
+        }
         this.getActions()
             .get({ actions: "submit" })
             .at(0)
@@ -666,7 +701,16 @@ class MainDialog extends OO.ui.ProcessDialog {
         for (const { widget } of this.paramFields) {
             widget.setDisabled(sending);
         }
+        this.variantInput?.setDisabled(sending);
         this.wikitextToggle.setDisabled(sending);
+    }
+
+    /** 按当前表单有效性恢复「提交请求」与「预览」的可用性（提交中解除后调用）。 */
+    private restoreActionAbilities(): void {
+        const submittable = this.activeSpec !== null
+            && validateFields(this.paramFields) === null
+            && isGroupSatisfied(this.activeSpec, this.collectValues());
+        this.getActions().setAbilities({ submit: submittable, preview: submittable });
     }
 
     /**

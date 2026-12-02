@@ -52,7 +52,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
             label: wgULS("待提交的 wikitext", "待提交的 wikitext"),
             align: "top",
         });
-        this.wikitextToggle = new OO.ui.ToggleButtonWidget({ label: wgULS("显示待提交的 wikitext", "顯示待提交的 wikitext"), value: false });
+        this.wikitextToggle = new OO.ui.ToggleButtonWidget({ label: wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"), value: false });
         this.wikitextToggle.on("change", () => {
             this.setWikitextExpanded(this.wikitextToggle.getValue());
             // 折叠区展开会改变内容高度，需要重算框架尺寸；
@@ -181,8 +181,8 @@ class PreviewDialog extends OO.ui.ProcessDialog {
      */
     private setWikitextExpanded(expanded: boolean): void {
         this.wikitextToggle.setLabel(expanded
-            ? wgULS("隐藏待提交的 wikitext", "隱藏待提交的 wikitext")
-            : wgULS("显示待提交的 wikitext", "顯示待提交的 wikitext"));
+            ? wgULS("收起待提交的 wikitext", "收起待提交的 wikitext")
+            : wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"));
         this.wikitextLayout.toggle(expanded);
     }
 

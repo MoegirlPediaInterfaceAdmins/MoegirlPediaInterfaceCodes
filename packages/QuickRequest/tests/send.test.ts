@@ -394,6 +394,34 @@ describe("submitRequest 发送编排", () => {
         expect(addSubmissionRecord).toHaveBeenCalledWith(expect.objectContaining({ ambiguous: true }));
     });
 
+    it("先「结果未知」后重试遇明确失败并放弃：仍按可能已发出写入 ambiguous 记录", async () => {
+        const postWithToken = vi.fn()
+            .mockRejectedValueOnce("http")
+            .mockRejectedValueOnce("ratelimited");
+        const api = { postWithToken } as unknown as mw.Api;
+        vi.mocked(confirmAmbiguousRetry).mockResolvedValueOnce("retry");
+        const setSending = vi.fn();
+        const onSent = vi.fn();
+
+        await submitRequest(
+            {
+                page: "Example_talk",
+                wikitext: "body",
+                getSectionTitle: () => "编辑请求 - Someone - 2026.12.02",
+                api,
+            },
+            { setSending, onSent },
+        );
+
+        // 第二轮是明确失败（非 ambiguous），但第一轮可能已发出：放弃时仍要记录
+        expect(confirmAmbiguousRetry).toHaveBeenCalledTimes(1);
+        expect(confirmRetry).toHaveBeenCalledTimes(1);
+        expect(postWithToken).toHaveBeenCalledTimes(2);
+        expect(addSubmissionRecord).toHaveBeenCalledWith(expect.objectContaining({ ambiguous: true }));
+        expect(onSent).not.toHaveBeenCalled();
+        expect(setSending).toHaveBeenLastCalledWith(false);
+    });
+
     it("提交记录带上目标站基址：跨站同名页不会被当作重复", async () => {
         const postWithToken = vi.fn().mockResolvedValue({ discussiontoolsedit: { newrevid: 101 } });
         const api = { postWithToken } as unknown as mw.Api;

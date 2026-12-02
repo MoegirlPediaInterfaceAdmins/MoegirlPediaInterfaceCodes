@@ -243,6 +243,8 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                 return;
             }
         }
+        // 任一轮出现「结果未知」都算可能已发出：即使之后重试遇到明确失败再放弃，也要留下记录
+        let hadAmbiguous = false;
         for (;;) {
             const result = append
                 ? await appendTopic({
@@ -269,13 +271,14 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                 return;
             }
             // 传输层失败结果未知（请求可能已提交），换警示文案、不默认引导重试
+            hadAmbiguous ||= result.ambiguous;
             const choice = result.ambiguous
                 ? await confirmAmbiguousRetry(wgULS("发送结果未知", "發送結果未知"), result.detail)
                 : await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail);
             if (choice !== "retry") {
-                // 结果未知就此收手时记一条带标记的记录：服务器可能已经接受，
+                // 本次流程里出现过结果未知就此收手时记一条带标记的记录：服务器可能已经接受，
                 // 不记的话下次同键提交会绕过重复确认直接再发一次
-                if (result.ambiguous) {
+                if (hadAmbiguous) {
                     addSubmissionRecord({ ...target, time: Date.now(), ambiguous: true });
                 }
                 hooks.setSending(false);
