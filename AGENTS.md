@@ -1,0 +1,65 @@
+# AGENTS.md
+
+## 项目概览
+
+* **定位**：萌娘百科（MediaWiki 1.43.3，忽略旧注释中“未升级”的历史说法）的界面代码库，管理站内小工具、用户组脚本与全站脚本（支持 `zh`、`commons`）。
+
+* **构建与部署**：合并至 `master` 后由部署机器人执行 `npm ci && npm run build` 同步 `dist/` 至对应 `MediaWiki:*` 页面；生产 JS 编译目标为 `ES2020`。
+
+* **依赖管理**：`.npmrc` 已固定官方 npm 源，安装依赖统一使用 `npm ci`。
+
+## 目录结构与修改边界
+
+| 路径 | 职责与修改规则 | 
+| ----- | ----- | 
+| `src/gadgets/<name>/` | 手写小工具源码与配置。文件名须与 MediaWiki 页面名一致（如 `Gadget-Example.js`）；必须包含 `definition.yaml`（站点差异用 `definition.<site>.yaml` 覆盖）；新增小工具须在 `src/gadgets/Gadgets-definition-list.yaml` 登记章节位置（若未登记，`postCommit` 会按 `_section` 追加到章节末尾）；自动导入第三方代码请登记至 `scripts/browserify/targets.yaml` 或 `scripts/vendor/targets.yaml`，勿手动粘贴压缩包 | 
+| `src/global/<site>/`、`src/groups/<site>/<group>/` | 全站与用户组级脚本/样式，按站点（`zh`/`commons`）与用户组分目录，文件名与 MediaWiki 页面名一致 | 
+| `src/@types/` | 站内公共库与站点 API 的全局类型声明 | 
+| `packages/<name>/` | 以 monorepo 管理的源码包（TS / TSX / Vue SFC）。修改前先读包内 `README.md` 与 `artifacts.yaml`，只改包内源码、测试及包内配置/构建脚本；禁止在子包内新建 `package.json` 或单独装依赖（依赖与 lint 统一由根目录管理）；构建产物不入库 | 
+| `scripts/` | 构建、校验与 CI 自动化脚本 | 
+| `dist/` | 构建输出目录（含中间目录 `dist/_generated`、`dist/_compiled`），**严禁手工修改或提交到 Git** | 
+
+## 命令、验证与环境
+
+> `npm ci`（60s+）、`npm test`（30–60s）、`npm run build`（20–40s）耗时较长，执行时预留 ≥ 120s 超时。
+
+```bash
+npm ci                  # 安装依赖
+npm test                # 并行快速检查（eslint + stylelint + v8r + tsc/vue-tsc + mailmap + unit）
+npm run format          # 自动修复 ESLint / Stylelint 问题
+npm run lint:scripts    # 校验 scripts/、根目录配置、.husky/*.mjs 及 packages/ 构建测试配置
+npm run package:build   # 构建 packages/ 源码包（产物写至 dist/_generated/gadgets）
+npm run package:test    # packages/ 构建幂等检查 + 部署链门禁 + 单元测试（需先存在 dist/_generated/gadgets）
+npm run test:unit       # 单独运行 Vitest 单元测试
+npm run build           # 完整生产构建（clean -> build:artifacts -> build:css & build:js + 压缩注入与清理中间目录）
+```
+
+* **本地与 CI 差异**：`npm test` 不等价于完整 CI——改动 `scripts/`、根目录配置、`.husky/` 或 `packages/*/scripts/`、`rollup.config.js`、`vitest.config.ts` 须补跑 `npm run lint:scripts`；改动 `packages/` 须先运行 `npm run package:build`（或 `npm run build:artifacts`）再运行 `npm run package:test`（不能在清除了 `dist/_generated` 的 `npm run build` 后直接跑 `package:test`）；改动 CSS 或构建链须补跑 `npm run build`（CI 还会额外运行 `node scripts/postcss/index.js` 检查 PostCSS 告警，且本地 `test:mailmap` 仅查 Git 配置邮箱而 CI 查每个提交的作者与提交者邮箱）；改动 `.github/workflows/` 须注意 `verifyLockfile.yaml` 对 `actions.lock` 的校验。`npm run lint:commit-message` 与 `npm run lint:pr-title` 依赖 GitHub Actions 事件载荷，本地不可直接运行。
+
+* **真实验证站点**：需要在真实页面验证脚本或界面效果时，优先使用 `mzh.moegirl.org.cn`。
+
+* **Windows 兼容性**：`clean`、`clean:intermediate`、`build`（调用 `rm -rdf`）以及 `test:stylelint`、`npm test`、`format`、`build:css`、`build:js`（隐式触发 `postbuild:js` 使用单引号 glob 与 `clean:intermediate`）无法在原生 Windows（`cmd.exe` / PowerShell）直接运行；此外原生 Windows 下 `test:v8r` 与 `package:test` 会因直接 `spawn` `.cmd` 报 `EINVAL`，`test:unit` 也会因部分用例假定 POSIX `/` 路径而失败。Windows 优先使用 **WSL / Git Bash / Dev Container**；若受限于原生终端，勿将上述环境报错误判为代码问题，改为单跑跨平台命令（`test:eslint`、`lint:scripts`、`test:tsc`、`test:mailmap`、`package:build`、`npx v8r`），或用双引号直接调用 `npx stylelint "src/**/*.css" "packages/*/src/**/*.css" "packages/*/src/**/*.scss" --max-warnings 0`（注意避开 `packages/*/coverage/`）。
+
+## 代码与平台约定
+
+* **ESLint**：使用 ESLint v10 Flat Config（`eslint.config.js`），**不要**新建 `.eslintrc.*`；`mw`、`OO`、`$` 等全局变量已在配置与 `src/@types/` 中声明，勿重复声明或滥用 `any`。
+
+* **JS / TS 风格**：`src/` 与 `scripts/` 常见简写类型转换（`+val`、`!!val`、`` `${val}` ``）；但在 `packages/` 的严格 TS ESLint（`strict-type-checked` / `restrict-template-expressions`）下禁止在模板字符串中插值 `unknown`、`boolean`、可空值或对象，应使用 `String(val)`、`Boolean(val)` 等显式转换。修改已有代码时保留原有中文注释，新增注释推荐使用中文。
+
+* **CSS / SCSS**：不要手写浏览器厂商前缀（PostCSS 按 `.browserslistrc` 自动处理）；默认情况下，样式需同时兼容 **MoeSkin** 与 **Vector-2022**，同时兼容**浅色 / 深色模式**。
+
+* **面向用户的界面文案与简繁适配**：撰写面向用户的界面文字时，统一使用 `wgULS()`（切勿直接读取 `mw.config.get("wgUserLanguage")` 做简繁判断——运维已将其归一化为 `"zh"`，目前 `wgULS()` 已临时指向 `wgUVS()` 按 `wgUserVariant` 生效）。
+
+* **组件依赖注册**：使用站内公共库、MediaWiki 核心模块（如 `mediawiki.api`、`oojs-ui`、`vue`、`@wikimedia/codex` 等）或其他小工具（如使用 `wgULS()` 须依赖 `ext.gadget.site-lib`，因其默认不加载）时，务必在对应小工具的 `definition.yaml`（`dependencies`；纯样式小工具的 CSS 同伴用 `peers`）中注册依赖，或通过 `mw.loader.using()` 按需加载，切勿假定模块已全局就绪。
+
+## Git 与 CI 约束
+
+* **Conventional Commits**：`<type>(<scope>): <subject>`（header ≤ 140 字符，`subject-case` 不限；**`<subject>` 推荐使用中文描述**，可混排英文专有名词）。
+
+  * 允许的 `type`：`feat`、`fix`、`refactor`、`perf`、`style`、`docs`、`test`、`build`、`ci`、`chore`、`revert`（`npm`、`gha`、`auto` 仅供机器人使用）。
+
+  * `scope` 优先选用 `.vscode/settings.json` 的 `conventionalCommits.scopes`；新建小工具或源码包等尚未被 `postCommit` 自动收录时，直接沿用 `Gadget/<name>`、`Package/<name>`、`Global/<name>`（仅剥离 `.js` 后缀、保留 `.css`/`.json`，如 `Global/Common`、`Global/Common.css`）、`Group/<name>`、`@type/<file>` 命名规则即可（`commitlint` 不强制校验 `scope-enum`）。
+
+* **Husky 钩子**：`commit-msg`（commitlint）、`pre-commit`（`.mailmap` 邮箱校验）、`post-merge`/`post-rewrite`（`package-lock.json` 变动时自动 `npm ci`）。不要默认使用 `--no-verify`，也不要擅自修改 `.mailmap`。
+
+* **postCommit CI 托管文件**：`.github/workflows/postCommit.yaml` 会自动更新 `.vscode/settings.json`（`conventionalCommits.scopes`）、`.vscode/json-schemas/user-rights-definition.json`、`src/global/zh/GHIAHistory.json`、`src/gadgets/Gadgets-definition-list.yaml` 与各小工具 `definition.yaml` 的 `_files` 字段、`.gitattributes`（围栏托管段）、`.stylelintrc.yaml`（`ignoreFiles`）、`.github/codeql-config.yaml`（`paths-ignore`）并回推提交，勿手改自动生成字段。
