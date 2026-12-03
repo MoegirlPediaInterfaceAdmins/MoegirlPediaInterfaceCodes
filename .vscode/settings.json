@@ -198,7 +198,6 @@
         "Group/suppress",
         "Group/sysop",
         "Group/user",
-        "Widget/.gitkeep",
         "Widget/BatchEdit",
         "Widget/NintendoFont",
         "Widget/Toc2Table",

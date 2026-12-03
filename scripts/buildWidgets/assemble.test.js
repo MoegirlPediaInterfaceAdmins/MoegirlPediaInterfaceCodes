@@ -26,9 +26,8 @@ const assemble = (sources, overrides = {}) => assembleWidget({
 test("generates the inclusion tags, Smarty guard, and asset tags around separate docs and body", async () => {
     const body = '<iframe src="about:blank"></iframe>\n';
     const result = await assemble([["script.js", "globalThis.result = '$&';"], ["style.css", css]], { body });
-    assert.match(result, /^<noinclude>本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。<\/noinclude><includeonly>/);
-    assert.match(result, /<!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}-->/);
-    assert.match(result, /<\/iframe><style>\.example \{ color: red; \}<\/style><script>/);
+    assert.match(result, /^<noinclude>本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。<\/noinclude><includeonly><iframe src="about:blank"><\/iframe>/);
+    assert.match(result, /<\/iframe><!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}--><style>\.example \{ color: red; \}<\/style><script>/);
     assert.match(result, /<\/script><!--\{\/if\}--><\/includeonly>\n$/);
     const context = {};
     runInNewContext(getScript(result), context);
@@ -76,6 +75,7 @@ test("discovers only one page style and one alternative script entry", async () 
 test("rejects invalid CSS and nested inclusion tags", async () => {
     await assert.rejects(assemble([["style.css", ".bad {"]]), /Unclosed block/);
     await assert.rejects(assemble([["style.css", '.bad { content: "<includeonly>"; }']]), /Unexpected markup boundary/);
+    await assert.rejects(assemble([["script.js", "/*! <!--{ */"]]), /Unexpected markup boundary/);
 });
 
 test("builds the same page through a directory link and Git for Windows' text checkout", async (context) => {
@@ -107,9 +107,9 @@ test("builds the same page through a directory link and Git for Windows' text ch
     await buildWidgets(fixture.path, output);
     const zhOutput = await readFile(join(output, "zh", "Shared.wikitext"), "utf8");
     assert.equal(await readFile(join(output, "commons", "Shared.wikitext"), "utf8"), zhOutput);
-    assert.equal(await readFile(join(output, "commons", "GitCheckout.wikitext"), "utf8"), zhOutput);
-    assert.match(await readFile(join(output, "commons", "Custom.wikitext"), "utf8"), /<p>Custom<\/p><style>\.example/);
-    assert.match(await readFile(join(output, "commons", "Local.wikitext"), "utf8"), /^<noinclude>Commons documentation<\/noinclude><includeonly>.*<p>Commons<\/p>/);
+    assert.equal(await readFile(join(output, "commons", "GitCheckout.wikitext"), "utf8"), zhOutput.replaceAll("wgShared", "wgGitCheckout"));
+    assert.match(await readFile(join(output, "commons", "Custom.wikitext"), "utf8"), /<p>Custom<\/p><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
+    assert.equal(await readFile(join(output, "commons", "Local.wikitext"), "utf8"), "<noinclude>Commons documentation</noinclude><includeonly><p>Commons</p></includeonly>\n");
 
     await unlink(join(commons, "GitCheckout"));
     await buildWidgets(fixture.path, output);

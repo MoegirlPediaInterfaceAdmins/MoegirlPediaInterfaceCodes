@@ -16,7 +16,7 @@ const readAssets = async (directory) => {
         .map(async ({ name }) => [name, await readFile(join(directory, name), "utf8")]));
 };
 
-const compileWidget = async (directory, fallback) => {
+const compileWidget = async (name, directory, fallback) => {
     const [readme, body, assets] = await Promise.all([
         readFile(join(directory, "readme.wikitext"), "utf8"),
         readFile(join(directory, "body.html"), "utf8").catch((error) => {
@@ -29,7 +29,7 @@ const compileWidget = async (directory, fallback) => {
     ]);
     const assetDirectory = assets.length === 0 && fallback ? fallback : directory;
     const sources = assetDirectory === directory ? assets : await readAssets(assetDirectory);
-    return assembleWidget({ name: basename(directory), readme, body, sources, directory: assetDirectory });
+    return assembleWidget({ name, readme, body, sources, directory: assetDirectory });
 };
 
 const getCommonsSource = async (entry, commonsRoot, zhRoot, zhWidgets) => {
@@ -79,10 +79,11 @@ export const buildWidgets = async (sourceRoot, outputRoot) => {
     }
     const builds = new Map();
     const outputs = await Promise.all(widgets.map(async ({ site, name, directory, fallback }) => {
-        if (!builds.has(directory)) {
-            builds.set(directory, compileWidget(directory, fallback));
+        const cacheKey = `${name}\0${directory}`;
+        if (!builds.has(cacheKey)) {
+            builds.set(cacheKey, compileWidget(name, directory, fallback));
         }
-        return { site, name, text: await builds.get(directory) };
+        return { site, name, text: await builds.get(cacheKey) };
     }));
     // 单独重跑构建时，已删除的 Widget 或 Commons 链接不能留在部署目录中。
     for (const [site, filenames] of pages) {

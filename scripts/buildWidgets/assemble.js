@@ -32,7 +32,12 @@ const compileScript = async (source, path, module) => {
         minifySyntax: true,
         write: false,
     });
-    const { code } = await minify(outputFiles[0].text, { ...terserOptions, module });
+    const { code } = await minify(outputFiles[0].text, {
+        ...terserOptions,
+        compress: { ...terserOptions.compress, module },
+        mangle: { ...terserOptions.mangle, module },
+        module,
+    });
     parse(code, { ecmaVersion: 2020, sourceType: module ? "module" : "script" });
     return code;
 };
@@ -75,12 +80,15 @@ export const assembleWidget = async ({ name, readme, body, sources, directory })
         const tag = isCss ? "style" : "script";
         const from = join(directory, filename);
         const asset = isCss ? await compileCss(files.get(filename), from) : await compileScript(script, from, module);
-        if (asset.toLowerCase().includes(`</${tag}`) || includeTagPattern.test(asset)) {
+        if (asset.toLowerCase().includes(`</${tag}`) || includeTagPattern.test(asset) || asset.includes("<!--{")) {
             throw new Error(`Unexpected markup boundary in ${filename}`);
         }
         return `<${tag}${module ? ' type="module"' : ""}>${asset}</${tag}>`;
     }));
     const guard = `wg${name.replace(/[-_]/g, (character) => character === "-" ? "_h" : "_u")}`;
-    const start = `<!--{if !isset($${guard}) || !$${guard}}--><!--{assign var="${guard}" value=true scope="global"}-->`;
-    return `<noinclude>${readme.trimEnd()}</noinclude><includeonly>${start}${body.replace(/\r?\n$/, "")}${assets.join("")}<!--{/if}--></includeonly>\n`;
+    const content = body.replace(/\r?\n$/, "");
+    const guardedAssets = assets.length
+        ? `<!--{if !isset($${guard}) || !$${guard}}--><!--{assign var="${guard}" value=true scope="global"}-->${assets.join("")}<!--{/if}-->`
+        : "";
+    return `<noinclude>${readme.trimEnd()}</noinclude><includeonly>${content}${guardedAssets}</includeonly>\n`;
 };
