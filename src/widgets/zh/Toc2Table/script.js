@@ -1,6 +1,5 @@
-
 "use strict";
-window.RLQ = window.RLQ || [];
+window.RLQ ||= [];
 window.RLQ.push([["jquery", "mediawiki.base"], () => {
     const $setting = $("#toc2TableSetting");
     if (!$setting[0]) {
@@ -32,7 +31,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
     const styleFun = (sS) => {
         if (!sS) {
             return {
-                none: "nothing", //anti jQuery.css check and make the chain call available
+                none: "nothing", // anti jQuery.css check and make the chain call available
             };
         }
         const o = {};
@@ -50,7 +49,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
     const isV22 = mw.config.get("skin") === "vector-2022";
 
     const $tocLine = isV22
-        ? $(".vector-toc-level-" + level)
+        ? $(`.vector-toc-level-${level}`)
         : $(".moe-toc-item").filter(function () {
             return (parseFloat(this.style.paddingLeft) || 1) === +level;
         });
@@ -84,9 +83,9 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         }
         $tocTable.find("tr:last-child").append("<td></td>").find("td:last-child").append($link);
         if (!$link.find(".tocnumber").length) {
-            $link.prepend('<span class="tocnumber">' + (idx + 1) + "</span>");
+            $link.prepend(`<span class="tocnumber">${idx + 1}</span>`);
         }
-        tocnumberLength = ("" + (idx + 1)).length;
+        tocnumberLength = `${idx + 1}`.length;
     });
 
     $setting.after($tocTable);

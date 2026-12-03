@@ -1,4 +1,3 @@
-
 "use strict";
 
 (window.RLQ ||= []).push([
@@ -65,14 +64,14 @@
 
         const canUseBatchEdit = isAutoconfirmedGroup || userRights.includes("autoconfirmed");
         const isSysopOrStaff = userGroups.includes("sysop") || userGroups.includes("staff");
-        const initialBotRight =
-            userRights.includes("bot") ||
-            userGroups.includes("bot") ||
-            userGroups.includes("flood");
-        const initialCanExtractPrefixOrCat =
-            ["patroller", "sysop", "staff", "bot", "flood"].some((g) => userGroups.includes(g)) ||
-            userRights.includes("bot") ||
-            userRights.includes("patrol");
+        const initialBotRight
+            = userRights.includes("bot")
+                || userGroups.includes("bot")
+                || userGroups.includes("flood");
+        const initialCanExtractPrefixOrCat
+            = ["patroller", "sysop", "staff", "bot", "flood"].some((g) => userGroups.includes(g))
+                || userRights.includes("bot")
+                || userRights.includes("patrol");
 
         // 加载差异样式与可选站点语言库
         mw.loader.load(`${mw.config.get("wgScriptPath")}/load.php?modules=mediawiki.diff.styles&only=styles`, "text/css");
@@ -115,9 +114,15 @@
                 return window.wgULS(hans, hant, cn, tw, hk);
             }
             const lang = (mw.config.get("wgUserVariant") || mw.config.get("wgUserLanguage") || "zh-hans").toLowerCase();
-            if (lang.includes("tw")) return tw || hant || hans;
-            if (lang.includes("hk") || lang.includes("mo")) return hk || tw || hant || hans;
-            if (lang.includes("hant")) return hant || tw || hk || hans;
+            if (lang.includes("tw")) {
+                return tw || hant || hans;
+            }
+            if (lang.includes("hk") || lang.includes("mo")) {
+                return hk || tw || hant || hans;
+            }
+            if (lang.includes("hant")) {
+                return hant || tw || hk || hans;
+            }
             return cn || hans;
         };
 
@@ -125,12 +130,18 @@
         const toolName = uls("批量编辑工具", "批量編輯工具");
 
         const normalizeTitleText = (rawText) => {
-            if (!rawText) return "";
+            if (!rawText) {
+                return "";
+            }
             const clean = String(rawText).replace(/^\[\[:?|\]\]$/g, "").trim();
-            if (!clean) return "";
+            if (!clean) {
+                return "";
+            }
             try {
                 const t = mw.Title.newFromText(clean);
-                if (t) return t.getPrefixedText();
+                if (t) {
+                    return t.getPrefixedText();
+                }
             } catch {}
             return clean;
         };
@@ -163,15 +174,15 @@
 
         const regexHelpItems = [
             {
-                code: `/\\[\\[(?:Category|Cat|分[类類]):分类名(\\|[^\\[]*)?\\]\\]/gi`,
+                code: "/\\[\\[(?:Category|Cat|分[类類]):分类名(\\|[^\\[]*)?\\]\\]/gi",
                 desc: uls("匹配分类", "匹配分類"),
             },
             {
-                code: `/\\{\\{(?:Template:|T:|[模样樣]板:)?模板名/gi`,
+                code: "/\\{\\{(?:Template:|T:|[模样樣]板:)?模板名/gi",
                 desc: uls("匹配模板（不含内容）", "匹配模板（不含內容）"),
             },
             {
-                code: `/^.*$/gs`,
+                code: "/^.*$/gs",
                 desc: uls("匹配全文", "匹配全文"),
             },
         ];
@@ -188,7 +199,7 @@
         ];
 
         // 注入基于 Codex Design Tokens 的响应式对齐样式（完整适配日间 / 夜间模式）
-        const codexStyles = `/* WIDGET:JS-CSS */`;
+        const codexStyles = "/* WIDGET:JS-CSS */";
         mw.util.addCSS(codexStyles);
 
         // 1. 无权限拦截
@@ -207,10 +218,10 @@
             $("#siteSub, #contentSub").remove();
 
             $container.html(
-                `<div class="be-app"><div class="be-msg-error">` +
-                `<p style="margin:0 0 6px;font-weight:700;">${escapeHTML(uls("您尚未成为自动确认用户，无权使用批量编辑工具！", "您尚未成為自動確認用戶，無權使用批量編輯工具！"))}</p>` +
-                `<p style="margin:0;">${escapeHTML(uls("本工具仅限自动确认用户（autoconfirmed）及以上群组使用。", "本工具僅限自動確認用戶（autoconfirmed）及以上群組使用。"))}</p>` +
-                `</div></div>`,
+                "<div class=\"be-app\"><div class=\"be-msg-error\">"
+                + `<p style="margin:0 0 6px;font-weight:700;">${escapeHTML(uls("您尚未成为自动确认用户，无权使用批量编辑工具！", "您尚未成為自動確認用戶，無權使用批量編輯工具！"))}</p>`
+                + `<p style="margin:0;">${escapeHTML(uls("本工具仅限自动确认用户（autoconfirmed）及以上群组使用。", "本工具僅限自動確認用戶（autoconfirmed）及以上群組使用。"))}</p>`
+                + "</div></div>",
             );
             return;
         }
@@ -221,20 +232,20 @@
                 title: "Special:最近更改",
                 text: uls("Special:最近更改", "Special:最近更改"),
             },
-            ...(isSysopOrStaff
+            ...isSysopOrStaff
                 ? [
-                      {
-                          href: mw.util.getUrl("Special:替换文本"),
-                          title: "Special:替换文本",
-                          text: uls("Special:替换文本", "Special:替換文本"),
-                      },
-                      {
-                          href: mw.util.getUrl("Special:批量正则编辑"),
-                          title: "Special:批量正则编辑",
-                          text: uls("Special:批量正则编辑", "Special:批量正則編輯"),
-                      },
-                  ]
-                : []),
+                    {
+                        href: mw.util.getUrl("Special:替换文本"),
+                        title: "Special:替换文本",
+                        text: uls("Special:替换文本", "Special:替換文本"),
+                    },
+                    {
+                        href: mw.util.getUrl("Special:批量正则编辑"),
+                        title: "Special:批量正则编辑",
+                        text: uls("Special:批量正则编辑", "Special:批量正則編輯"),
+                    },
+                ]
+                : [],
         ];
 
         $("#firstHeading").text(uls("批量编辑页面", "批量編輯頁面"));
@@ -261,7 +272,9 @@
 
         // 根据重定向设置筛选页面列表（用于分类提取与高级搜索）
         const filterTitlesByRedirect = async (titles, redirectMode) => {
-            if (redirectMode === "all" || titles.length === 0) return titles;
+            if (redirectMode === "all" || titles.length === 0) {
+                return titles;
+            }
             const filtered = [];
             const chunkSize = 50;
             for (let i = 0; i < titles.length; i += chunkSize) {
@@ -292,7 +305,9 @@
         };
 
         const resolveCustomLimit = (limitMode, customLimitVal) => {
-            if (limitMode !== "custom") return null;
+            if (limitMode !== "custom") {
+                return null;
+            }
             const n = parseInt(customLimitVal, 10);
             return Number.isFinite(n) && n > 0 ? n : 100;
         };
@@ -300,7 +315,9 @@
         // 提取前缀页面
         const fetchPrefixPages = async (rawPrefix, redirectMode = "all", limitMode = "max", customLimitVal = "", nsFilter = "*") => {
             const clean = String(rawPrefix || "").replace(/^\[\[:?|\]\]$/g, "").trim();
-            if (!clean) return { displayPrefix: "", members: [] };
+            if (!clean) {
+                return { displayPrefix: "", members: [] };
+            }
 
             let ns = nsFilter !== "*" ? Number(nsFilter) : 0;
             let prefixKey = clean;
@@ -327,7 +344,9 @@
 
             do {
                 const remaining = customLimit !== null ? customLimit - members.length : null;
-                if (remaining !== null && remaining <= 0) break;
+                if (remaining !== null && remaining <= 0) {
+                    break;
+                }
 
                 const params = {
                     action: "query",
@@ -338,14 +357,22 @@
                     aplimit: remaining !== null && remaining <= 500 ? String(remaining) : "max",
                     formatversion: "2",
                 };
-                if (apcontinue) params.apcontinue = apcontinue;
+                if (apcontinue) {
+                    params.apcontinue = apcontinue;
+                }
                 const res = await api.post(params);
                 const list = res?.query?.allpages || [];
                 for (const item of list) {
-                    if (item.title) members.push(item.title);
-                    if (customLimit !== null && members.length >= customLimit) break;
+                    if (item.title) {
+                        members.push(item.title);
+                    }
+                    if (customLimit !== null && members.length >= customLimit) {
+                        break;
+                    }
                 }
-                if (customLimit !== null && members.length >= customLimit) break;
+                if (customLimit !== null && members.length >= customLimit) {
+                    break;
+                }
                 apcontinue = loopAll ? res?.continue?.apcontinue : undefined;
             } while (apcontinue);
 
@@ -368,7 +395,9 @@
 
             do {
                 const remaining = customLimit !== null ? customLimit - rawMembers.length : null;
-                if (remaining !== null && remaining <= 0) break;
+                if (remaining !== null && remaining <= 0) {
+                    break;
+                }
 
                 const params = {
                     action: "query",
@@ -377,15 +406,25 @@
                     cmlimit: remaining !== null && remaining <= 500 ? String(remaining) : "max",
                     formatversion: "2",
                 };
-                if (nsFilter !== "*") params.cmnamespace = nsFilter;
-                if (cmcontinue) params.cmcontinue = cmcontinue;
+                if (nsFilter !== "*") {
+                    params.cmnamespace = nsFilter;
+                }
+                if (cmcontinue) {
+                    params.cmcontinue = cmcontinue;
+                }
                 const res = await api.post(params);
                 const list = res?.query?.categorymembers || [];
                 for (const item of list) {
-                    if (item.title) rawMembers.push(item.title);
-                    if (customLimit !== null && rawMembers.length >= customLimit) break;
+                    if (item.title) {
+                        rawMembers.push(item.title);
+                    }
+                    if (customLimit !== null && rawMembers.length >= customLimit) {
+                        break;
+                    }
                 }
-                if (customLimit !== null && rawMembers.length >= customLimit) break;
+                if (customLimit !== null && rawMembers.length >= customLimit) {
+                    break;
+                }
                 cmcontinue = loopAll ? res?.continue?.cmcontinue : undefined;
             } while (cmcontinue);
 
@@ -396,7 +435,9 @@
         // 高级搜索页面列表
         const fetchSearchPages = async (rawQuery, redirectMode = "all", limitMode = "max", customLimitVal = "", nsFilter = "*") => {
             const cleanQuery = String(rawQuery || "").trim();
-            if (!cleanQuery) return { query: "", members: [] };
+            if (!cleanQuery) {
+                return { query: "", members: [] };
+            }
 
             const rawMembers = [];
             let sroffset = undefined;
@@ -405,7 +446,9 @@
 
             do {
                 const remaining = customLimit !== null ? customLimit - rawMembers.length : null;
-                if (remaining !== null && remaining <= 0) break;
+                if (remaining !== null && remaining <= 0) {
+                    break;
+                }
 
                 const params = {
                     action: "query",
@@ -416,14 +459,22 @@
                     srlimit: remaining !== null && remaining <= 500 ? String(remaining) : "max",
                     formatversion: "2",
                 };
-                if (sroffset !== undefined) params.sroffset = sroffset;
+                if (sroffset !== undefined) {
+                    params.sroffset = sroffset;
+                }
                 const res = await api.post(params);
                 const list = res?.query?.search || [];
                 for (const item of list) {
-                    if (item.title) rawMembers.push(item.title);
-                    if (customLimit !== null && rawMembers.length >= customLimit) break;
+                    if (item.title) {
+                        rawMembers.push(item.title);
+                    }
+                    if (customLimit !== null && rawMembers.length >= customLimit) {
+                        break;
+                    }
                 }
-                if (customLimit !== null && rawMembers.length >= customLimit) break;
+                if (customLimit !== null && rawMembers.length >= customLimit) {
+                    break;
+                }
                 sroffset = loopAll ? res?.continue?.sroffset : undefined;
             } while (sroffset !== undefined);
 
@@ -445,9 +496,15 @@
             } = {},
         ) => {
             const normTitle = normalizeTitleText(rawTarget);
-            if (!normTitle) return { target: "", members: [] };
-            if (hideLinks && hideTransclusions) return { target: normTitle, members: [] };
-            if (hideRedirects && redirectMode === "redirects") return { target: normTitle, members: [] };
+            if (!normTitle) {
+                return { target: "", members: [] };
+            }
+            if (hideLinks && hideTransclusions) {
+                return { target: normTitle, members: [] };
+            }
+            if (hideRedirects && redirectMode === "redirects") {
+                return { target: normTitle, members: [] };
+            }
 
             const effectiveRedir = hideRedirects ? "nonredirects" : redirectMode;
             const customLimit = resolveCustomLimit(limitMode, customLimitVal);
@@ -458,7 +515,9 @@
                 let cont = undefined;
                 do {
                     const remaining = customLimit !== null ? customLimit - resultSet.size : null;
-                    if (remaining !== null && remaining <= 0) break;
+                    if (remaining !== null && remaining <= 0) {
+                        break;
+                    }
                     const params = {
                         action: "query",
                         list: listName,
@@ -467,15 +526,25 @@
                         [limitParam]: remaining !== null && remaining <= 500 ? String(remaining) : "max",
                         formatversion: "2",
                     };
-                    if (nsFilter !== "*") params[nsParam] = nsFilter;
-                    if (cont) params[continueParam] = cont;
+                    if (nsFilter !== "*") {
+                        params[nsParam] = nsFilter;
+                    }
+                    if (cont) {
+                        params[continueParam] = cont;
+                    }
                     const res = await api.post(params);
                     const list = res?.query?.[listName] || [];
                     for (const item of list) {
-                        if (item.title) resultSet.add(item.title);
-                        if (customLimit !== null && resultSet.size >= customLimit) break;
+                        if (item.title) {
+                            resultSet.add(item.title);
+                        }
+                        if (customLimit !== null && resultSet.size >= customLimit) {
+                            break;
+                        }
                     }
-                    if (customLimit !== null && resultSet.size >= customLimit) break;
+                    if (customLimit !== null && resultSet.size >= customLimit) {
+                        break;
+                    }
                     cont = loopAll ? res?.continue?.[continueParam] : undefined;
                 } while (cont);
             };
@@ -500,9 +569,13 @@
                 formatversion: "2",
             });
             const page = res?.query?.pages?.[0];
-            if (!page || page.missing || page.invalid) throw "missingtitle";
+            if (!page || page.missing || page.invalid) {
+                throw "missingtitle";
+            }
             const content = page?.revisions?.[0]?.slots?.main?.content;
-            if (typeof content !== "string") throw "missingtitle";
+            if (typeof content !== "string") {
+                throw "missingtitle";
+            }
             return content;
         };
 
@@ -520,21 +593,20 @@
                 return `<div style="padding:12px;color:var(--be-text-subtle);">${escapeHTML(uls("前后的内容完全一致，无差异。", "前後的內容完全一致，無差異。"))}</div>`;
             }
             return (
-                `<div class="be-diff-container">` +
-                `<table class="diff diff-contentalign-left" style="width:100%;">` +
-                `<colgroup><col class="diff-marker"><col class="diff-content"><col class="diff-marker"><col class="diff-content"></colgroup>` +
-                `<tbody>${body}</tbody>` +
-                `</table>` +
-                `</div>`
+                "<div class=\"be-diff-container\">"
+                + "<table class=\"diff diff-contentalign-left\" style=\"width:100%;\">"
+                + "<colgroup><col class=\"diff-marker\"><col class=\"diff-content\"><col class=\"diff-marker\"><col class=\"diff-content\"></colgroup>"
+                + `<tbody>${body}</tbody>`
+                + "</table>"
+                + "</div>"
             );
         };
 
         const postWithCsrf = (payload) =>
             new Promise((resolve) => {
-                api.postWithToken("csrf", payload).then(
-                    (data) => resolve({ ok: true, data }),
-                    (code, obj) => resolve({ ok: false, code, obj }),
-                );
+                api.postWithToken("csrf", payload)
+                    .done((data) => resolve({ ok: true, data }))
+                    .fail((code, obj) => resolve({ ok: false, code, obj }));
             });
 
         // 优先挂载原生 Codex Vue 应用
@@ -545,102 +617,100 @@
                 $container.prepend(mountEl);
 
                 const FallbackInfoChip = {
-                    props: { status: { type: String, default: "notice" } },
-                    template: `<span class="be-chip" :class="'be-chip--' + status"><slot /></span>`,
+                    props: { status: { type: String, "default": "notice" } },
+                    template: "<span class=\"be-chip\" :class=\"'be-chip--' + status\"><slot /></span>",
                 };
-                const FallbackProgressBar = { template: `<div></div>` };
+                const FallbackProgressBar = { template: "<div></div>" };
 
                 const app = Vue.createMwApp({
-                    data() {
-                        return {
-                            userGroups,
-                            userName,
-                            isSysopOrStaff,
-                            hasBotRight: initialBotRight,
-                            selfFloodActive: false,
+                    data: () => ({
+                        userGroups,
+                        userName,
+                        isSysopOrStaff,
+                        hasBotRight: initialBotRight,
+                        selfFloodActive: false,
 
-                            editFrom: "",
-                            changeTo: "",
-                            useRegex: false,
-                            pageList: "",
-                            extractInput: "",
-                            namespaceFilter: "*",
-                            redirectFilter: "all",
-                            searchLimitMode: "max",
-                            customSearchLimit: "100",
-                            hideLinks: false,
-                            hideTransclusions: false,
-                            hideRedirects: false,
-                            whatlinksMenuOpen: false,
-                            namespaceMenuItems,
-                            extraSummary: "",
-                            intervalInput: initialBotRight ? "0" : "20",
-                            watchlist: "nochange",
-                            useRetry: false,
-                            retryTimes: "2",
+                        editFrom: "",
+                        changeTo: "",
+                        useRegex: false,
+                        pageList: "",
+                        extractInput: "",
+                        namespaceFilter: "*",
+                        redirectFilter: "all",
+                        searchLimitMode: "max",
+                        customSearchLimit: "100",
+                        hideLinks: false,
+                        hideTransclusions: false,
+                        hideRedirects: false,
+                        whatlinksMenuOpen: false,
+                        namespaceMenuItems,
+                        extraSummary: "",
+                        intervalInput: initialBotRight ? "0" : "20",
+                        watchlist: "nochange",
+                        useRetry: false,
+                        retryTimes: "2",
 
-                            redirectMenuItems: [
-                                { label: uls("所有页面", "所有頁面"), value: "all" },
-                                { label: uls("不包含重定向", "不包含重定向"), value: "nonredirects" },
-                                { label: uls("仅重定向", "僅重定向"), value: "redirects" },
-                            ],
-                            limitMenuItems: [
-                                { label: uls("单次上限 (max)", "單次上限 (max)"), value: "max" },
-                                { label: uls("无上限（循环搜索到底）", "無上限（循環搜索到底）"), value: "unlimited" },
-                                { label: uls("自定义数量", "自定義數量"), value: "custom" },
-                            ],
-                            watchMenuItems: [
-                                { label: uls("不更改 (nochange)", "不更改 (nochange)"), value: "nochange" },
-                                { label: uls("与参数设置同步 (preferences)", "與參數設置同步 (preferences)"), value: "preferences" },
-                                { label: uls("加入监视列表 (watch)", "加入監視列表 (watch)"), value: "watch" },
-                                { label: uls("取消监视 (unwatch)", "取消監視 (unwatch)"), value: "unwatch" },
-                            ],
+                        redirectMenuItems: [
+                            { label: uls("所有页面", "所有頁面"), value: "all" },
+                            { label: uls("不包含重定向", "不包含重定向"), value: "nonredirects" },
+                            { label: uls("仅重定向", "僅重定向"), value: "redirects" },
+                        ],
+                        limitMenuItems: [
+                            { label: uls("单次上限 (max)", "單次上限 (max)"), value: "max" },
+                            { label: uls("无上限（循环搜索到底）", "無上限（循環搜索到底）"), value: "unlimited" },
+                            { label: uls("自定义数量", "自定義數量"), value: "custom" },
+                        ],
+                        watchMenuItems: [
+                            { label: uls("不更改 (nochange)", "不更改 (nochange)"), value: "nochange" },
+                            { label: uls("与参数设置同步 (preferences)", "與參數設置同步 (preferences)"), value: "preferences" },
+                            { label: uls("加入监视列表 (watch)", "加入監視列表 (watch)"), value: "watch" },
+                            { label: uls("取消监视 (unwatch)", "取消監視 (unwatch)"), value: "unwatch" },
+                        ],
 
-                            isExecuting: false,
-                            isResolvingPages: false,
-                            extractingType: "",
-                            previewingTitle: "",
-                            currentAction: "waiting",
-                            isStopped: false,
-                            stopDisabled: false,
-                            waitTimer: null,
-                            waitResolver: null,
+                        isExecuting: false,
+                        isResolvingPages: false,
+                        extractingType: "",
+                        previewingTitle: "",
+                        currentAction: "waiting",
+                        isStopped: false,
+                        stopDisabled: false,
+                        waitTimer: null,
+                        waitResolver: null,
 
-                            editRows: [],
-                            stepCount: 0,
-                            totalCount: 0,
-                            successCount: 0,
-                            nochangeCount: 0,
-                            failedCount: 0,
-                            hasRunOnce: false,
-                            lastReportText: "",
+                        editRows: [],
+                        stepCount: 0,
+                        totalCount: 0,
+                        successCount: 0,
+                        nochangeCount: 0,
+                        failedCount: 0,
+                        hasRunOnce: false,
+                        lastReportText: "",
 
-                            regexHelpItems,
-                            searchHelpItems,
-                            copiedRegexIndex: -1,
-                            copiedSearchIndex: -1,
+                        regexHelpItems,
+                        searchHelpItems,
+                        copiedRegexIndex: -1,
+                        copiedSearchIndex: -1,
 
-                            dialog: {
-                                open: false,
-                                title: "",
-                                text: "",
-                                html: "",
-                                isRegexHelp: false,
-                                isSearchHelp: false,
-                                wide: false,
-                                primaryAction: null,
-                                defaultAction: null,
-                                resolver: null,
-                            },
+                        dialog: {
+                            open: false,
+                            title: "",
+                            text: "",
+                            html: "",
+                            isRegexHelp: false,
+                            isSearchHelp: false,
+                            wide: false,
+                            primaryAction: null,
+                            defaultAction: null,
+                            resolver: null,
+                        },
 
-                            navigationLinks,
-                            links: {
-                                botPolicy: mw.util.getUrl("萌娘百科:机器用户"),
-                                ratelimitApi: `${mw.config.get("wgScriptPath")}/api.php?action=query&meta=userinfo&uiprop=ratelimits`,
-                                searchHelp: mw.util.getUrl("Help:搜索/搜索代码"),
-                            },
-                        };
-                    },
+                        navigationLinks,
+                        links: {
+                            botPolicy: mw.util.getUrl("萌娘百科:机器用户"),
+                            ratelimitApi: `${mw.config.get("wgScriptPath")}/api.php?action=query&meta=userinfo&uiprop=ratelimits`,
+                            searchHelp: mw.util.getUrl("Help:搜索/搜索代码"),
+                        },
+                    }),
                     computed: {
                         canExtractPrefixOrCategory() {
                             return initialCanExtractPrefixOrCat || this.hasBotRight || this.selfFloodActive;
@@ -653,9 +723,15 @@
                         },
                         whatlinksDisplayText() {
                             const selected = [];
-                            if (this.hideLinks) selected.push(uls("隐藏链入", "隱藏鏈入"));
-                            if (this.hideTransclusions) selected.push(uls("隐藏嵌入", "隱藏嵌入"));
-                            if (this.hideRedirects) selected.push(uls("隐藏重定向", "隱藏重定向"));
+                            if (this.hideLinks) {
+                                selected.push(uls("隐藏链入", "隱藏鏈入"));
+                            }
+                            if (this.hideTransclusions) {
+                                selected.push(uls("隐藏嵌入", "隱藏嵌入"));
+                            }
+                            if (this.hideRedirects) {
+                                selected.push(uls("隐藏重定向", "隱藏重定向"));
+                            }
                             return selected.length > 0 ? selected.join("、") : uls("默认（全部包含）", "默認（全部包含）");
                         },
                         extractLabel() {
@@ -674,25 +750,37 @@
                                 : uls("每行输入一个高级搜索语法或要查找链入的页面标题…\n（仅在左侧“待编辑页面列表”为空时可输入并查询）", "每行輸入一個高級搜索語法或要查找鏈入的頁面標題…\n（僅在左側「待編輯頁面列表」為空時可輸入並查詢）");
                         },
                         progressPercent() {
-                            if (!this.totalCount) return 0;
-                            return Math.round((this.stepCount / this.totalCount) * 100);
+                            if (!this.totalCount) {
+                                return 0;
+                            }
+                            return Math.round(this.stepCount / this.totalCount * 100);
                         },
                         progressTitle() {
                             return uls(
-                                "共 " + this.totalCount + " 个页面，正在执行批量编辑，请勿关闭页面…",
-                                "共 " + this.totalCount + " 個頁面，正在執行批量編輯，請勿關閉頁面…",
+                                `共 ${this.totalCount} 个页面，正在执行批量编辑，请勿关闭页面…`,
+                                `共 ${this.totalCount} 個頁面，正在執行批量編輯，請勿關閉頁面…`,
                             );
                         },
                         policyHintText() {
-                            if (this.hasBotRight) return uls("当前持有 bot 权限：无速率与页面数量限制", "當前持有 bot 權限：無速率與頁面數量限制");
-                            if (this.isSysopOrStaff) return uls("管理员/STAFF 提示：编辑超过 10 页时支持一键自授权 2 小时临时机器用户（flood）", "管理員/STAFF 提示：編輯超過 10 頁時支持一鍵自授權 2 小時臨時機器用戶（flood）");
+                            if (this.hasBotRight) {
+                                return uls("当前持有 bot 权限：无速率与页面数量限制", "當前持有 bot 權限：無速率與頁面數量限制");
+                            }
+                            if (this.isSysopOrStaff) {
+                                return uls("管理员/STAFF 提示：编辑超过 10 页时支持一键自授权 2 小时临时机器用户（flood）", "管理員/STAFF 提示：編輯超過 10 頁時支持一鍵自授權 2 小時臨時機器用戶（flood）");
+                            }
                             return uls("速率提示：非机器用户单次请勿超过 50 页，且速率勿超过每分钟 3 页（间隔 ≥ 20 秒）", "速率提示：非機器用戶單次請勿超過 50 頁，且速率勿超過每分鐘 3 頁（間隔 ≥ 20 秒）");
                         },
                         roleBadges() {
                             const list = [];
-                            if (this.userGroups.includes("staff")) list.push({ text: "Staff 站务", status: "error" });
-                            if (this.userGroups.includes("sysop")) list.push({ text: "Sysop 管理员", status: "error" });
-                            if (this.userGroups.includes("patroller")) list.push({ text: "Patroller 维护姬", status: "notice" });
+                            if (this.userGroups.includes("staff")) {
+                                list.push({ text: "Staff 站务", status: "error" });
+                            }
+                            if (this.userGroups.includes("sysop")) {
+                                list.push({ text: "Sysop 管理员", status: "error" });
+                            }
+                            if (this.userGroups.includes("patroller")) {
+                                list.push({ text: "Patroller 维护姬", status: "notice" });
+                            }
                             if (this.userGroups.includes("autoconfirmed") || this.userGroups.includes("confirmed")) {
                                 list.push({ text: "Autoconfirmed 自确用户", status: "success" });
                             }
@@ -770,13 +858,17 @@
                             const r = this.dialog.resolver;
                             this.dialog.resolver = null;
                             this.dialog.open = false;
-                            if (r) r(true);
+                            if (r) {
+                                r(true);
+                            }
                         },
                         onDialogDefault() {
                             const r = this.dialog.resolver;
                             this.dialog.resolver = null;
                             this.dialog.open = false;
-                            if (r) r(false);
+                            if (r) {
+                                r(false);
+                            }
                         },
                         onDialogOpenChange(val) {
                             this.dialog.open = val;
@@ -796,7 +888,9 @@
                             this.copiedRegexIndex = idx;
                             mw.notify(uls(`已复制正则：${code}`, `已複製正則：${code}`), { type: "info" });
                             setTimeout(() => {
-                                if (this.copiedRegexIndex === idx) this.copiedRegexIndex = -1;
+                                if (this.copiedRegexIndex === idx) {
+                                    this.copiedRegexIndex = -1;
+                                }
                             }, 1500);
                         },
                         showSearchHelp() {
@@ -809,32 +903,36 @@
                             this.copiedSearchIndex = idx;
                             mw.notify(uls(`已复制搜索语法：${code}`, `已複製搜索語法：${code}`), { type: "info" });
                             setTimeout(() => {
-                                if (this.copiedSearchIndex === idx) this.copiedSearchIndex = -1;
+                                if (this.copiedSearchIndex === idx) {
+                                    this.copiedSearchIndex = -1;
+                                }
                             }, 1500);
                         },
                         async clearPageList() {
-                            if (this.isExecuting || this.isPageListEmpty) return;
+                            if (this.isExecuting || this.isPageListEmpty) {
+                                return;
+                            }
                             const allPending = this.editRows.length > 0 && this.editRows.every((r) => r.status === "pending");
                             if (allPending) {
                                 const confirmed = await this.showConfirm(
                                     uls("当前明细表中的所有页面均为待处理状态，确定要清空待编辑页面列表吗？", "當前明細表中的所有頁面均為待處理狀態，確定要清空待編輯頁面列表嗎？"),
                                 );
-                                if (!confirmed) return;
+                                if (!confirmed) {
+                                    return;
+                                }
                             }
                             this.pageList = "";
                         },
                         removeRow(title) {
-                            if (this.isExecuting) return;
+                            if (this.isExecuting) {
+                                return;
+                            }
                             this.editRows = this.editRows.filter((r) => r.title !== title);
                             const remaining = this.splitCleanList(this.pageList).filter((t) => t !== title);
                             this.pageList = remaining.join("\n");
                         },
-                        splitCleanList(rawText) {
-                            return String(rawText || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map(normalizeTitleText).filter(Boolean);
-                        },
-                        splitRawLines(rawText) {
-                            return String(rawText || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-                        },
+                        splitCleanList: (rawText) => String(rawText || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map(normalizeTitleText).filter(Boolean),
+                        splitRawLines: (rawText) => String(rawText || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
                         syncPageListToTable() {
                             const finalTitles = [...new Set(this.splitCleanList(this.pageList))];
                             const existingMap = new Map(this.editRows.map((r) => [r.title, r]));
@@ -845,9 +943,13 @@
                         },
                         async previewRowDiff(rawTitle) {
                             const title = normalizeTitleText(rawTitle);
-                            if (!title || this.isExecuting || this.previewingTitle) return;
+                            if (!title || this.isExecuting || this.previewingTitle) {
+                                return;
+                            }
                             const searchPattern = await this.solveSearchPattern(this.editFrom, this.useRegex);
-                            if (!searchPattern) return;
+                            if (!searchPattern) {
+                                return;
+                            }
 
                             const replaceStr = String(this.changeTo ?? "");
                             this.previewingTitle = rawTitle;
@@ -864,8 +966,12 @@
                             }
                         },
                         async runExtractPages(mode) {
-                            if (!this.canUseExtractor) return;
-                            if ((mode === "prefix" || mode === "category") && !this.canExtractPrefixOrCategory) return;
+                            if (!this.canUseExtractor) {
+                                return;
+                            }
+                            if ((mode === "prefix" || mode === "category") && !this.canExtractPrefixOrCategory) {
+                                return;
+                            }
 
                             if (mode === "whatlinks" && this.hideLinks && this.hideTransclusions) {
                                 await this.showAlert(uls("不能同时勾选“隐藏链入”和“隐藏嵌入”！", "不能同時勾選「隱藏鏈入」和「隱藏嵌入」！"));
@@ -878,10 +984,10 @@
                                     mode === "prefix"
                                         ? uls("请输入要提取的页面前缀！", "請輸入要提取的頁面前綴！")
                                         : mode === "category"
-                                          ? uls("请输入要提取的分类！", "請輸入要提取的分類！")
-                                          : mode === "whatlinks"
-                                            ? uls("请输入要查找链入的目标页面标题！", "請輸入要查找鏈入的目標頁面標題！")
-                                            : uls("请输入要搜索的关键词或语法！", "請輸入要搜索的關鍵詞或語法！"),
+                                            ? uls("请输入要提取的分类！", "請輸入要提取的分類！")
+                                            : mode === "whatlinks"
+                                                ? uls("请输入要查找链入的目标页面标题！", "請輸入要查找鏈入的目標頁面標題！")
+                                                : uls("请输入要搜索的关键词或语法！", "請輸入要搜索的關鍵詞或語法！"),
                                 );
                                 return;
                             }
@@ -903,7 +1009,9 @@
                                     try {
                                         if (mode === "prefix") {
                                             const { displayPrefix, members } = await fetchPrefixPages(line, this.redirectFilter, this.searchLimitMode, this.customSearchLimit, this.namespaceFilter);
-                                            for (const m of members) pageSet.add(m);
+                                            for (const m of members) {
+                                                pageSet.add(m);
+                                            }
                                             mw.notify(
                                                 members.length > 0
                                                     ? uls(`获取到前缀【${displayPrefix}】的页面 ${members.length} 个。`, `獲取到前綴【${displayPrefix}】的頁面 ${members.length} 個。`)
@@ -912,7 +1020,9 @@
                                             );
                                         } else if (mode === "category") {
                                             const { normCat, members } = await fetchCategoryMembers(line, this.redirectFilter, this.searchLimitMode, this.customSearchLimit, this.namespaceFilter);
-                                            for (const m of members) pageSet.add(m);
+                                            for (const m of members) {
+                                                pageSet.add(m);
+                                            }
                                             mw.notify(
                                                 members.length > 0
                                                     ? uls(`获取到【${normCat}】内的页面 ${members.length} 个。`, `獲取到【${normCat}】內的頁面 ${members.length} 個。`)
@@ -921,7 +1031,9 @@
                                             );
                                         } else if (mode === "search") {
                                             const { query, members } = await fetchSearchPages(line, this.redirectFilter, this.searchLimitMode, this.customSearchLimit, this.namespaceFilter);
-                                            for (const m of members) pageSet.add(m);
+                                            for (const m of members) {
+                                                pageSet.add(m);
+                                            }
                                             mw.notify(
                                                 members.length > 0
                                                     ? uls(`搜索【${query}】获取到页面 ${members.length} 个。`, `搜索【${query}】獲取到頁面 ${members.length} 個。`)
@@ -938,7 +1050,9 @@
                                                 hideTransclusions: this.hideTransclusions,
                                                 hideRedirects: this.hideRedirects,
                                             });
-                                            for (const m of members) pageSet.add(m);
+                                            for (const m of members) {
+                                                pageSet.add(m);
+                                            }
                                             mw.notify(
                                                 members.length > 0
                                                     ? uls(`查找到链入【${target}】的页面 ${members.length} 个。`, `查找到鏈入【${target}】的頁面 ${members.length} 個。`)
@@ -967,7 +1081,9 @@
                                 await this.showAlert(uls("请输入要替换的原文字！", "請輸入要替換的原文字！"));
                                 return null;
                             }
-                            if (!isRegex) return rawFrom;
+                            if (!isRegex) {
+                                return rawFrom;
+                            }
                             const parts = String(rawFrom).match(/^\/(.*)\/([gimsuy]*)$/s);
                             if (!parts) {
                                 await this.showAlert(uls("正则表达式格式有误！\n请使用斜线包裹（例如 /pattern/g），且必须包含 g 修饰符。", "正則表達式格式有誤！\n請使用斜線包裹（例如 /pattern/g），且必須包含 g 修飾符。"));
@@ -1018,7 +1134,9 @@
                                     formatversion: "2",
                                 });
                                 this.selfFloodActive = false;
-                                if (!this.userGroups.includes("bot")) this.hasBotRight = false;
+                                if (!this.userGroups.includes("bot")) {
+                                    this.hasBotRight = false;
+                                }
                                 mw.notify(uls("已取消临时机器用户（flood）。", "已取消臨時機器用戶（flood）。"), { type: "info" });
                                 return true;
                             } catch (err) {
@@ -1044,8 +1162,15 @@
                                 window.onbeforeunload = () => true;
                             } else {
                                 this.currentAction = "waiting";
-                                if (this.waitTimer) { clearTimeout(this.waitTimer); this.waitTimer = null; }
-                                if (this.waitResolver) { const r = this.waitResolver; this.waitResolver = null; r(); }
+                                if (this.waitTimer) {
+                                    clearTimeout(this.waitTimer);
+                                    this.waitTimer = null;
+                                }
+                                if (this.waitResolver) {
+                                    const r = this.waitResolver;
+                                    this.waitResolver = null;
+                                    r();
+                                }
                                 window.onbeforeunload = () => null;
                             }
                         },
@@ -1060,7 +1185,9 @@
 
                             do {
                                 try {
-                                    if (this.isStopped) return { status: "failed", message: uls("已手动终止", "已手動終止") };
+                                    if (this.isStopped) {
+                                        return { status: "failed", message: uls("已手动终止", "已手動終止") };
+                                    }
                                     this.currentAction = "getting";
                                     const source = await fetchPageSource(row.title);
                                     const replacedSource = source.replaceAll(searchPattern, replaceStr);
@@ -1087,7 +1214,9 @@
                                         nocreate: true,
                                         tags: this.hasBotRight ? "BatchTool|Bot" : "BatchTool",
                                     };
-                                    if (this.hasBotRight) payload.bot = true;
+                                    if (this.hasBotRight) {
+                                        payload.bot = true;
+                                    }
 
                                     const attempt = await postWithCsrf(payload);
                                     this.currentAction = "waiting";
@@ -1122,17 +1251,27 @@
 
                                     if (code === "http" && enableRetry && retryTimes < maxRetryCount) {
                                         retryTimes += 1;
-                                        row.status = "running";
-                                        row.message = uls(`网络连接出错，正在重试（${retryTimes}/${maxRetryCount}）…`, `網路連接出錯，正在重試（${retryTimes}/${maxRetryCount}）…`);
+                                        Object.assign(row, {
+                                            status: "running",
+                                            message: uls(`网络连接出错，正在重试（${retryTimes}/${maxRetryCount}）…`, `網路連接出錯，正在重試（${retryTimes}/${maxRetryCount}）…`),
+                                        });
                                         continue;
                                     }
 
-                                    let errorMessage = "";
+                                    let errorMessage;
                                     switch (code) {
-                                        case "missingtitle": errorMessage = uls("页面不存在", "頁面不存在"); break;
-                                        case "http": errorMessage = uls("网络连接出错", "網路連接出錯"); break;
-                                        case "protectedpage": errorMessage = uls("页面被保护", "頁面被保護"); break;
-                                        case "ratelimited": errorMessage = uls("触发速率限制 (ratelimited)", "觸發速率限制 (ratelimited)"); break;
+                                        case "missingtitle":
+                                            errorMessage = uls("页面不存在", "頁面不存在");
+                                            break;
+                                        case "http":
+                                            errorMessage = uls("网络连接出错", "網路連接出錯");
+                                            break;
+                                        case "protectedpage":
+                                            errorMessage = uls("页面被保护", "頁面被保護");
+                                            break;
+                                        case "ratelimited":
+                                            errorMessage = uls("触发速率限制 (ratelimited)", "觸發速率限制 (ratelimited)");
+                                            break;
                                         default: errorMessage = info ? `[${code}] ${info}` : String(code);
                                     }
                                     return { status: "failed", message: errorMessage };
@@ -1142,10 +1281,14 @@
                             return { status: "failed", message: uls("超过最大重试次数", "超過最大重試次數") };
                         },
                         async runBatchEditTask(isRetryMode = false) {
-                            if (this.currentAction !== "waiting" || this.isExecuting) return;
+                            if (this.currentAction !== "waiting" || this.isExecuting) {
+                                return;
+                            }
 
                             const searchPattern = await this.solveSearchPattern(this.editFrom, this.useRegex);
-                            if (!searchPattern) return;
+                            if (!searchPattern) {
+                                return;
+                            }
 
                             const replaceStr = String(this.changeTo ?? "");
                             if (!isRetryMode && !String(this.pageList || "").trim()) {
@@ -1164,7 +1307,9 @@
 
                             const rawIntervalVal = String(this.intervalInput ?? "").trim();
                             let intervalSec = rawIntervalVal === "" ? 20 : Math.max(0, Number(rawIntervalVal));
-                            if (Number.isNaN(intervalSec)) intervalSec = 20;
+                            if (Number.isNaN(intervalSec)) {
+                                intervalSec = 20;
+                            }
 
                             const pageCount = targetTitles.length;
                             const editsPerMinute = intervalSec <= 0 ? Infinity : 60 / intervalSec;
@@ -1181,21 +1326,25 @@
                                         );
                                         if (wantFlood) {
                                             selfGrantedFlood = await this.grantSelfFlood();
-                                            if (selfGrantedFlood) intervalSec = Math.max(0, Number(this.intervalInput) || 0);
+                                            if (selfGrantedFlood) {
+                                                intervalSec = Math.max(0, Number(this.intervalInput) || 0);
+                                            }
                                         }
                                     }
                                 } else if (pageCount > 50 || editsPerMinute > 3) {
-                                    const rateDesc =
-                                        intervalSec <= 0
+                                    const rateDesc
+                                        = intervalSec <= 0
                                             ? uls("无间隔（远超每分钟 3 页）", "無間隔（遠超每分鐘 3 頁）")
                                             : uls(`约 ${editsPerMinute.toFixed(1)} 页/分钟（间隔 ${intervalSec} 秒）`, `約 ${editsPerMinute.toFixed(1)} 頁/分鐘（間隔 ${intervalSec} 秒）`);
-                                    const warnHtml =
-                                        `<p style="margin:0 0 8px;color:var(--be-danger);font-weight:700;">${escapeHTML(uls("⚠️ 批量编辑规模或速率超限警告", "⚠️ 批量編輯規模或速率超限警告"))}</p>` +
-                                        `<p style="margin:0 0 8px;">${escapeHTML(uls(`您当前未持有机器用户，本次待编辑页面数为 ${pageCount} 页，设置速率为 ${rateDesc}。`, `您當前未持有機器用戶，本次待編輯頁面數為 ${pageCount} 頁，設置速率為 ${rateDesc}。`))}</p>` +
-                                        `<p style="margin:0 0 8px;">${uls("根据萌娘百科机器用户方针，非机器用户批量编辑<b>超过 50 个页面</b>或速率<b>超过每分钟 3 个页面（间隔小于 20 秒）</b>时，请先前往", "根據萌娘百科機器用戶方針，非機器用戶批量編輯<b>超過 50 個頁面</b>或速率<b>超過每分鐘 3 個頁面（間隔小於 20 秒）</b>時，請先前往")} <a target="_blank" href="${mw.util.getUrl("萌娘百科_talk:讨论版/权限变更")}"><b>${uls("权限变更版", "權限變更版")}</b></a> ${uls("申请机器用户！", "申請機器用戶！")}</p>` +
-                                        `<p style="margin:0;">${escapeHTML(uls("是否仍要继续提交？", "是否仍要繼續提交？"))}</p>`;
+                                    const warnHtml
+                                        = `<p style="margin:0 0 8px;color:var(--be-danger);font-weight:700;">${escapeHTML(uls("⚠️ 批量编辑规模或速率超限警告", "⚠️ 批量編輯規模或速率超限警告"))}</p>`
+                                            + `<p style="margin:0 0 8px;">${escapeHTML(uls(`您当前未持有机器用户，本次待编辑页面数为 ${pageCount} 页，设置速率为 ${rateDesc}。`, `您當前未持有機器用戶，本次待編輯頁面數為 ${pageCount} 頁，設置速率為 ${rateDesc}。`))}</p>`
+                                            + `<p style="margin:0 0 8px;">${uls("根据萌娘百科机器用户方针，非机器用户批量编辑<b>超过 50 个页面</b>或速率<b>超过每分钟 3 个页面（间隔小于 20 秒）</b>时，请先前往", "根據萌娘百科機器用戶方針，非機器用戶批量編輯<b>超過 50 個頁面</b>或速率<b>超過每分鐘 3 個頁面（間隔小於 20 秒）</b>時，請先前往")} <a target="_blank" href="${mw.util.getUrl("萌娘百科_talk:讨论版/权限变更")}"><b>${uls("权限变更版", "權限變更版")}</b></a> ${uls("申请机器用户！", "申請機器用戶！")}</p>`
+                                            + `<p style="margin:0;">${escapeHTML(uls("是否仍要继续提交？", "是否仍要繼續提交？"))}</p>`;
                                     const proceedWarn = await this.showHtmlConfirm(warnHtml, uls("警告", "警告"));
-                                    if (!proceedWarn) return;
+                                    if (!proceedWarn) {
+                                        return;
+                                    }
                                 }
                             }
 
@@ -1206,7 +1355,9 @@
                                     const wantRevokeNow = await this.showConfirm(
                                         uls("您已取消本次批量编辑，是否立即取消刚才自授权的机器用户（flood）？", "您已取消本次批量編輯，是否立即取消剛才自授權的機器用戶（flood）？"),
                                     );
-                                    if (wantRevokeNow) await this.revokeSelfFlood();
+                                    if (wantRevokeNow) {
+                                        await this.revokeSelfFlood();
+                                    }
                                 }
                                 return;
                             }
@@ -1236,7 +1387,9 @@
 
                             try {
                                 for (let i = 0; i < targetTitles.length; i++) {
-                                    if (this.isStopped) break;
+                                    if (this.isStopped) {
+                                        break;
+                                    }
                                     const title = targetTitles[i];
                                     let row = rowByTitle.get(title);
                                     if (!row) {
@@ -1254,14 +1407,20 @@
                                     row.message = outcome.message;
                                     row.newrevid = outcome.newrevid || null;
 
-                                    if (outcome.status === "success") this.successCount += 1;
-                                    else if (outcome.status === "nochange") this.nochangeCount += 1;
-                                    else this.failedCount += 1;
+                                    if (outcome.status === "success") {
+                                        this.successCount += 1;
+                                    } else if (outcome.status === "nochange") {
+                                        this.nochangeCount += 1;
+                                    } else {
+                                        this.failedCount += 1;
+                                    }
 
                                     reportLines.push(`* [[${title}]]：${outcome.status} — ${outcome.message}`);
                                     $legacyCurrent.text(this.stepCount);
 
-                                    if (this.isStopped) break;
+                                    if (this.isStopped) {
+                                        break;
+                                    }
                                     if (outcome.status === "success" && intervalMs > 0 && this.stepCount < pageCount) {
                                         await this.waitInterval(intervalMs);
                                     }
@@ -1286,7 +1445,9 @@
                                             wasStopped ? "批量編輯任務已終止。\n是否立即取消剛才自授權的機器用戶（flood）？" : "批量編輯任務已結束。\n是否立即取消剛才自授權的機器用戶（flood）？",
                                         ),
                                     );
-                                    if (wantRevoke) await this.revokeSelfFlood();
+                                    if (wantRevoke) {
+                                        await this.revokeSelfFlood();
+                                    }
                                 }
                             }
                         },
@@ -1294,29 +1455,52 @@
                             this.stopDisabled = true;
                             this.isStopped = true;
                             if (this.currentAction === "waiting") {
-                                if (this.waitTimer) { clearTimeout(this.waitTimer); this.waitTimer = null; }
-                                if (this.waitResolver) { const r = this.waitResolver; this.waitResolver = null; r(); }
+                                if (this.waitTimer) {
+                                    clearTimeout(this.waitTimer);
+                                    this.waitTimer = null;
+                                }
+                                if (this.waitResolver) {
+                                    const r = this.waitResolver;
+                                    this.waitResolver = null;
+                                    r();
+                                }
                             }
                         },
                         async copyReport() {
-                            if (!this.lastReportText) return;
+                            if (!this.lastReportText) {
+                                return;
+                            }
                             await copyToClipboard(this.lastReportText);
                             mw.notify(uls("执行结果报告已复制到剪贴板。", "執行結果報告已複製到剪貼簿。"), { type: "info" });
                         },
-                        getPageUrl(title) { return mw.util.getUrl(title); },
-                        getHistoryUrl(title) { return `${mw.config.get("wgScript")}?title=${encodeURIComponent(title)}&action=history`; },
-                        getDiffUrl(revid) { return `${mw.config.get("wgScript")}?diff=${revid}`; },
-                        getStatusChipType(status) {
-                            if (status === "running") return "notice";
-                            if (status === "success") return "success";
-                            if (status === "failed") return "error";
+                        getPageUrl: (title) => mw.util.getUrl(title),
+                        getHistoryUrl: (title) => `${mw.config.get("wgScript")}?title=${encodeURIComponent(title)}&action=history`,
+                        getDiffUrl: (revid) => `${mw.config.get("wgScript")}?diff=${revid}`,
+                        getStatusChipType: (status) => {
+                            if (status === "running") {
+                                return "notice";
+                            }
+                            if (status === "success") {
+                                return "success";
+                            }
+                            if (status === "failed") {
+                                return "error";
+                            }
                             return "notice";
                         },
-                        getStatusText(row) {
-                            if (row.status === "pending") return uls("待处理", "待處理");
-                            if (row.status === "running") return row.message || uls("处理中…", "處理中…");
-                            if (row.status === "success") return `✓ ${uls("已完成", "已完成")}`;
-                            if (row.status === "nochange") return `○ ${uls("无变化", "無變化")}`;
+                        getStatusText: (row) => {
+                            if (row.status === "pending") {
+                                return uls("待处理", "待處理");
+                            }
+                            if (row.status === "running") {
+                                return row.message || uls("处理中…", "處理中…");
+                            }
+                            if (row.status === "success") {
+                                return `✓ ${uls("已完成", "已完成")}`;
+                            }
+                            if (row.status === "nochange") {
+                                return `○ ${uls("无变化", "無變化")}`;
+                            }
                             return `✕ ${uls("出错", "出錯")}`;
                         },
                     },
@@ -1633,31 +1817,34 @@
         // 兜底模式（仅当站点不支持 Vue/Codex 时启用）
         if (!mountedCodexVue) {
             let hasBotRight = initialBotRight;
+            const setBotRight = (value) => {
+                hasBotRight = value;
+            };
             let canExtractPrefixOrCat = initialCanExtractPrefixOrCat;
 
             const showFallbackDialog = ({ title, text = "", content, isRegexHelp = false, isSearchHelp = false, wide = false, showCancel = false, closeOnly = false, noFooter = false }) =>
                 new Promise((resolve) => {
-                    const $backdrop = $(`<div class="be-dialog-backdrop"></div>`);
+                    const $backdrop = $("<div class=\"be-dialog-backdrop\"></div>");
                     const $box = $(`<div class="be-dialog-box${wide ? " be-dialog-box--wide" : ""}"></div>`);
-                    const $header = $(`<div class="be-dialog-header"></div>`).append(
-                        $(`<span></span>`).text(title || toolName),
-                        $(`<button type="button" class="be-native-btn be-native-btn--sm">✕</button>`).on("click", () => {
+                    const $header = $("<div class=\"be-dialog-header\"></div>").append(
+                        $("<span></span>").text(title || toolName),
+                        $("<button type=\"button\" class=\"be-native-btn be-native-btn--sm\">✕</button>").on("click", () => {
                             $backdrop.remove();
                             resolve(false);
                         }),
                     );
-                    const $body = $(`<div class="be-dialog-body"></div>`);
+                    const $body = $("<div class=\"be-dialog-body\"></div>");
                     if (isRegexHelp) {
-                        const $ul = $(`<ul class="be-regex-list"></ul>`);
+                        const $ul = $("<ul class=\"be-regex-list\"></ul>");
                         for (const item of regexHelpItems) {
-                            const $li = $(`<li class="be-regex-item"></li>`);
+                            const $li = $("<li class=\"be-regex-item\"></li>");
                             $li.append(
-                                $(`<div class="be-regex-item-main"></div>`).append(
-                                    $(`<code></code>`).text(item.code),
+                                $("<div class=\"be-regex-item-main\"></div>").append(
+                                    $("<code></code>").text(item.code),
                                     document.createTextNode("："),
-                                    $(`<span></span>`).text(item.desc),
+                                    $("<span></span>").text(item.desc),
                                 ),
-                                $(`<button type="button" class="be-native-btn be-native-btn--sm be-copy-regex-btn"></button>`)
+                                $("<button type=\"button\" class=\"be-native-btn be-native-btn--sm be-copy-regex-btn\"></button>")
                                     .text(uls("复制", "複製"))
                                     .on("click", async function () {
                                         const $btn = $(this);
@@ -1671,15 +1858,15 @@
                         }
                         $body.append($ul);
                     } else if (isSearchHelp) {
-                        const $ul = $(`<ul class="be-regex-list"></ul>`);
+                        const $ul = $("<ul class=\"be-regex-list\"></ul>");
                         for (const item of searchHelpItems) {
-                            const $li = $(`<li class="be-regex-item"></li>`);
+                            const $li = $("<li class=\"be-regex-item\"></li>");
                             $li.append(
-                                $(`<div class="be-regex-item-main"></div>`).append(
-                                    $(`<span></span>`).text(`${item.desc}：`),
-                                    $(`<code></code>`).text(item.code),
+                                $("<div class=\"be-regex-item-main\"></div>").append(
+                                    $("<span></span>").text(`${item.desc}：`),
+                                    $("<code></code>").text(item.code),
                                 ),
-                                $(`<button type="button" class="be-native-btn be-native-btn--sm be-copy-regex-btn"></button>`)
+                                $("<button type=\"button\" class=\"be-native-btn be-native-btn--sm be-copy-regex-btn\"></button>")
                                     .text(uls("复制", "複製"))
                                     .on("click", async function () {
                                         const $btn = $(this);
@@ -1693,29 +1880,35 @@
                         }
                         $body.append(
                             $ul,
-                            $(`<p class="be-help-more"></p>`).append(
+                            $("<p class=\"be-help-more\"></p>").append(
                                 document.createTextNode(uls("更多请参考 ", "更多請參考 ")),
-                                $(`<a target="_blank" rel="noopener noreferrer"></a>`).attr("href", mw.util.getUrl("Help:搜索/搜索代码")).text("Help:搜索/搜索代码"),
+                                $("<a target=\"_blank\" rel=\"noopener noreferrer\"></a>").attr("href", mw.util.getUrl("Help:搜索/搜索代码")).text("Help:搜索/搜索代码"),
                             ),
                         );
                     } else if (content) {
                         $body.append(content);
                     } else {
-                        $body.append($(`<p class="be-dialog-text"></p>`).text(text));
+                        $body.append($("<p class=\"be-dialog-text\"></p>").text(text));
                     }
 
-                    const $footer = $(`<div class="be-dialog-footer"></div>`);
+                    const $footer = $("<div class=\"be-dialog-footer\"></div>");
                     if (showCancel) {
                         $footer.append(
-                            $(`<button type="button" class="be-native-btn"></button>`)
+                            $("<button type=\"button\" class=\"be-native-btn\"></button>")
                                 .text(uls("取消", "取消"))
-                                .on("click", () => { $backdrop.remove(); resolve(false); }),
+                                .on("click", () => {
+                                    $backdrop.remove();
+                                    resolve(false);
+                                }),
                         );
                     }
                     $footer.append(
                         $(`<button type="button" class="be-native-btn${closeOnly ? "" : " be-native-btn--progressive"}"></button>`)
                             .text(closeOnly ? uls("关闭", "關閉") : uls("确定", "確定"))
-                            .on("click", () => { $backdrop.remove(); resolve(!closeOnly); }),
+                            .on("click", () => {
+                                $backdrop.remove();
+                                resolve(!closeOnly);
+                            }),
                     );
                     if (noFooter) {
                         $box.append($header, $body);
@@ -1727,7 +1920,7 @@
 
             const showAlert = (text, title = toolName, { isRegexHelp, isSearchHelp, noFooter } = {}) =>
                 showFallbackDialog({ title, text, isRegexHelp, isSearchHelp, noFooter });
-            const renderDialogHtml = (html) => html ? $(`<div class="be-dialog-html"></div>`).html(html) : null;
+            const renderDialogHtml = (html) => html ? $("<div class=\"be-dialog-html\"></div>").html(html) : null;
             const showHtmlAlert = (html, title, { wide, closeOnly } = {}) =>
                 showFallbackDialog({ title, content: renderDialogHtml(html), wide, closeOnly });
             const showConfirm = (text, title = toolName) => showFallbackDialog({ title, text, showCancel: true });
@@ -1735,14 +1928,23 @@
 
             const renderRoleBadges = () => {
                 const badges = [];
-                if (userGroups.includes("staff")) badges.push(`<span class="be-chip be-chip--error">Staff 站务</span>`);
-                if (userGroups.includes("sysop")) badges.push(`<span class="be-chip be-chip--error">Sysop 管理员</span>`);
-                if (userGroups.includes("patroller")) badges.push(`<span class="be-chip be-chip--notice">Patroller 维护姬</span>`);
-                if (userGroups.includes("autoconfirmed") || userGroups.includes("confirmed")) {
-                    badges.push(`<span class="be-chip be-chip--success">Autoconfirmed 自确用户</span>`);
+                if (userGroups.includes("staff")) {
+                    badges.push("<span class=\"be-chip be-chip--error\">Staff 站务</span>");
                 }
-                if (hasBotRight) badges.push(`<span class="be-chip be-chip--warning" id="beBotStatusBadge">Bot / Flood（无速率限制）</span>`);
-                else badges.push(`<span class="be-chip" id="beBotStatusBadge" style="display:none;"></span>`);
+                if (userGroups.includes("sysop")) {
+                    badges.push("<span class=\"be-chip be-chip--error\">Sysop 管理员</span>");
+                }
+                if (userGroups.includes("patroller")) {
+                    badges.push("<span class=\"be-chip be-chip--notice\">Patroller 维护姬</span>");
+                }
+                if (userGroups.includes("autoconfirmed") || userGroups.includes("confirmed")) {
+                    badges.push("<span class=\"be-chip be-chip--success\">Autoconfirmed 自确用户</span>");
+                }
+                if (hasBotRight) {
+                    badges.push("<span class=\"be-chip be-chip--warning\" id=\"beBotStatusBadge\">Bot / Flood（无速率限制）</span>");
+                } else {
+                    badges.push("<span class=\"be-chip\" id=\"beBotStatusBadge\" style=\"display:none;\"></span>");
+                }
                 return badges.join("");
             };
 
@@ -1766,48 +1968,48 @@
                     : uls("每行输入一个高级搜索语法或要查找链入的页面标题…\n（仅在左侧“待编辑页面列表”为空时可输入并查询）", "每行輸入一個高級搜索語法或要查找鏈入的頁面標題…\n（僅在左側「待編輯頁面列表」為空時可輸入並查詢）");
 
             const $app = $(
-                `<div class="be-app" id="beAppRoot">` +
-                `<nav class="be-nav"><div class="be-nav-links"><span class="be-nav-label">${uls("快捷导航：", "快捷導航：")}</span>${navLinksHTML}</div><div class="be-role-badges">${renderRoleBadges()}</div></nav>` +
-                `<div class="be-card"><div class="be-form-grid">` +
-                `<div class="be-two-cols">` +
-                `<div class="be-field"><div class="be-field-top"><label class="be-label" for="beEditFrom">${uls("原文字（查找内容）", "原文字（查找內容）")}</label><div class="be-field-controls"><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="checkbox" id="beUseRegex"><span>${uls("使用正则表达式", "使用正則表達式")}</span></label><button type="button" class="be-native-btn be-native-btn--sm" id="beRegexHelpBtn">${uls("常用正则", "常用正則")}</button></div></div><span class="be-hint">${uls("普通文本直接输入；正则需勾选上方复选框", "普通文本直接輸入；正則需勾選上方複選框")}</span><textarea class="be-native-textarea be-code-textarea" id="beEditFrom" rows="4" placeholder="${uls("请输入要查找的原文字，若勾选正则请使用 /pattern/g 格式…", "請輸入要查找的原文字，若勾選正則請使用 /pattern/g 格式…")}"></textarea></div>` +
-                `<div class="be-field"><div class="be-field-top"><label class="be-label" for="beChangeTo">${uls("替换为（新内容）", "替換為（新內容）")}</label></div><span class="be-hint">${uls("换行请直接按回车，勿填 \\n（正则支持 $1 捕获组）", "換行請直接按回車，勿填 \\n（正則支持 $1 捕獲組）")}</span><textarea class="be-native-textarea be-code-textarea" id="beChangeTo" rows="4" placeholder="${uls("请输入替换后的文本（留空代表删除匹配文字）…", "請輸入替換後的文本（留空代表刪除匹配文字）…")}"></textarea></div>` +
-                `</div>` +
-                `<div class="be-two-cols">` +
-                `<div class="be-field"><div class="be-field-top"><label class="be-label" for="bePageList">${uls("待编辑页面列表", "待編輯頁面列表")}</label><div class="be-field-controls"><button type="button" class="be-native-btn be-native-btn--sm be-native-btn--progressive" id="beSyncListBtn">${uls("同步待编辑列表至明细表", "同步待編輯列表至明細表")}</button><button type="button" class="be-native-btn be-native-btn--sm be-native-btn--destructive" id="beClearPageListBtn" disabled>${uls("清空", "清空")}</button></div></div><span class="be-hint">${uls("每行一个页面标题（清空此列表后可使用右侧提取/搜索框）", "每行一個頁面標題（清空此列表後可使用右側提取/搜索框）")}</span><textarea class="be-native-textarea" id="bePageList" rows="10" placeholder="${uls("请输入页面标题，每行一个…", "請輸入頁面標題，每行一個…")}"></textarea></div>` +
-                `<div class="be-extract-panel">` +
-                `<div class="be-field"><div class="be-field-top"><label class="be-label" id="beExtractLabel" for="beExtractInput">${escapeHTML(getExtractLabelText())}</label><div class="be-field-controls"><button type="button" class="be-native-btn be-native-btn--sm" id="beSearchHelpBtn">${uls("常用高级搜索", "常用高級搜索")}</button></div></div><span class="be-hint" id="beExtractHint">${escapeHTML(getExtractHintText())}</span><textarea class="be-native-textarea" id="beExtractInput" rows="5" placeholder="${escapeHTML(getExtractPlaceholderText())}"></textarea></div>` +
-                `<div class="be-extract-toolbar">` +
-                `<div class="be-extract-selects">` +
-                `<div class="be-field"><label class="be-label" for="beNamespaceFilter">${uls("命名空间", "命名空間")}</label><select class="be-native-select" id="beNamespaceFilter">${namespaceMenuItems.map((it) => `<option value="${escapeHTML(it.value)}">${escapeHTML(it.label)}</option>`).join("")}</select></div>` +
-                `<div class="be-field"><label class="be-label" for="beRedirectFilter">${uls("重定向筛选", "重定向篩選")}</label><select class="be-native-select" id="beRedirectFilter"><option value="all" selected>${uls("所有页面", "所有頁面")}</option><option value="nonredirects">${uls("不包含重定向", "不包含重定向")}</option><option value="redirects">${uls("仅重定向", "僅重定向")}</option></select></div>` +
-                `<div class="be-field"><label class="be-label" for="beSearchLimitMode">${uls("搜索上限数量", "搜索上限數量")}</label><div class="be-limit-combo"><select class="be-native-select" id="beSearchLimitMode"><option value="max" selected>${uls("单次上限 (max)", "單次上限 (max)")}</option><option value="unlimited">${uls("无上限（循环搜索到底）", "無上限（循環搜索到底）")}</option><option value="custom">${uls("自定义数量", "自定義數量")}</option></select><input type="number" class="be-native-input be-limit-custom-input" id="beCustomSearchLimit" min="1" step="1" value="100" placeholder="${uls("数量", "數量")}" style="display:none;"></div></div>` +
-                `<div class="be-field"><span class="be-label">${uls("链入选项", "鏈入選項")}</span><div class="be-multiselect" id="beWhatlinksMulti"><button type="button" class="be-multiselect-trigger" id="beWhatlinksTrigger"><span class="be-multiselect-text" id="beWhatlinksText">${uls("默认（全部包含）", "默認（全部包含）")}</span><span class="be-multiselect-arrow">▾</span></button><div class="be-multiselect-menu" id="beWhatlinksMenu" style="display:none;"><label class="be-multiselect-item"><input type="checkbox" id="beHideLinks"><span>${uls("隐藏链入", "隱藏鏈入")}</span></label><label class="be-multiselect-item"><input type="checkbox" id="beHideTransclusions"><span>${uls("隐藏嵌入", "隱藏嵌入")}</span></label><label class="be-multiselect-item"><input type="checkbox" id="beHideRedirects"><span>${uls("隐藏重定向", "隱藏重定向")}</span></label></div></div></div>` +
-                `</div>` +
-                `<div class="be-extract-btns">` +
-                `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractPrefixBtn" style="${canExtractPrefixOrCat ? "" : "display:none;"}">${uls("提取前缀页面", "提取前綴頁面")}</button>` +
-                `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractCatBtn" style="${canExtractPrefixOrCat ? "" : "display:none;"}">${uls("提取分类下页面", "提取分類下頁面")}</button>` +
-                `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractSearchBtn">${uls("高级搜索页面列表", "高級搜索頁面列表")}</button>` +
-                `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractWhatLinksBtn">${uls("查找链入页面", "查找鏈入頁面")}</button>` +
-                `</div>` +
-                `</div>` +
-                `</div>` +
-                `</div>` +
-                `<div class="be-options-row">` +
-                `<div class="be-field"><label class="be-label" for="beSummary">${uls("附加编辑摘要（选填）", "附加編輯摘要（選填）")}</label><input class="be-native-input" type="text" id="beSummary" maxlength="200" placeholder="${uls("自动附加在批量编辑摘要末尾…", "自動附加在批量編輯摘要末尾…")}"></div>` +
-                `<div class="be-field"><label class="be-label" for="beInterval">${uls("编辑间隔（秒）", "編輯間隔（秒）")}</label><input class="be-native-input" type="number" id="beInterval" min="0" step="1" value="${hasBotRight ? "0" : "20"}" placeholder="20"></div>` +
-                `<div class="be-field"><label class="be-label" for="beWatch">${uls("监视列表设置", "監視列表設置")}</label><select class="be-native-select" id="beWatch"><option value="nochange" selected>${uls("不更改 (nochange)", "不更改 (nochange)")}</option><option value="preferences">${uls("与参数设置同步 (preferences)", "與參數設置同步 (preferences)")}</option><option value="watch">${uls("加入监视列表 (watch)", "加入監視列表 (watch)")}</option><option value="unwatch">${uls("取消监视 (unwatch)", "取消監視 (unwatch)")}</option></select></div>` +
-                `<div class="be-field"><label class="be-label">${uls("网络错误重试", "網路錯誤重試")}</label><div class="be-retry-box"><label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;"><input type="checkbox" id="beUseRetry"><span>${uls("重试至多", "重試至多")}</span></label><input class="be-native-input be-retry-input" type="number" id="beRetryTimes" min="0" max="10" value="2" disabled><span>${uls("次", "次")}</span></div></div>` +
-                `</div>` +
-                `<ul class="be-notes"><li>${uls("正则表达式须使用斜线包裹（如 <code>/regex/g</code>），且必须包含 <code>g</code> 修饰符。", "正則表達式須使用斜線包裹（如 <code>/regex/g</code>），且必須包含 <code>g</code> 修飾符。")}</li><li>${uls("编辑间隔单位为秒（s），不填默认为 20s（不含服务器响应耗时）。请注意", "編輯間隔單位為秒（s），不填默認為 20s（不含伺服器響應耗時）。請注意")} <a target="_blank" href="${mw.util.getUrl("萌娘百科:机器用户")}">${uls("机器用户方针", "機器用戶方針")}</a> ${uls("所规定的速率和", "所規定的速率和")} <a target="_blank" href="${mw.config.get("wgScriptPath")}/api.php?action=query&meta=userinfo&uiprop=ratelimits">ratelimit 限制</a>。</li><li>${uls("报错“http”不一定是编辑失败，可能实际已提交但等待响应超时。", "報錯「http」不一定是編輯失敗，可能實際已提交但等待響應超時。")}</li></ul>` +
-                `</div>` +
-                `<div class="be-actions-bar"><div class="be-btn-group"><button type="button" class="be-native-btn be-native-btn--progressive" id="beSubmitBtn">${uls("提交批量编辑", "提交批量編輯")}</button><button type="button" class="be-native-btn be-native-btn--destructive" id="beStopBtn" style="display:none;">${uls("终止任务", "終止任務")}</button><button type="button" class="be-native-btn" id="beRetryFailedBtn" style="display:none;">${uls("重试失败页面", "重試失敗頁面")}</button></div><div class="be-policy-hint" id="bePolicyHint">${hasBotRight ? uls("当前持有 bot 权限：无速率与页面数量限制", "當前持有 bot 權限：無速率與頁面數量限制") : isSysopOrStaff ? uls("管理员/STAFF 提示：编辑超过 10 页时支持一键自授权 2 小时临时机器用户（flood）", "管理員/STAFF 提示：編輯超過 10 頁時支持一鍵自授權 2 小時臨時機器用戶（flood）") : uls("速率提示：非机器用户单次请勿超过 50 页，且速率勿超过每分钟 3 页（间隔 ≥ 20 秒）", "速率提示：非機器用戶單次請勿超過 50 頁，且速率勿超過每分鐘 3 頁（間隔 ≥ 20 秒）")}</div></div>` +
-                `</div>` +
-                `<div class="be-progress-card" id="beProgressBox" style="display:none;"><div class="be-progress-top"><span id="beProgressLabel">${uls("正在执行批量编辑，请勿关闭页面…", "正在執行批量編輯，請勿關閉頁面…")}</span><span><span id="beStepCount">0</span> / <span id="beTotalCount">0</span></span></div><div class="be-progress-track"><div class="be-progress-fill" id="beProgressBar" style="width:0%;"></div></div></div>` +
-                `<div class="be-card"><div class="be-card-header"><h3 class="be-card-title"><span>${uls("编辑页面明细与执行日志", "編輯頁面明細與執行日誌")}</span><span class="be-chip be-chip--notice" id="beTableTotalBadge">0</span></h3><div class="be-btn-group"><button type="button" class="be-native-btn be-native-btn--sm" id="beCopyReportBtn" style="display:none;">${uls("复制执行报告", "複製執行報告")}</button></div></div>` +
-                `<div class="be-kpi-grid" id="beKpiGrid" style="display:none;"><div class="be-kpi"><div class="be-kpi-label">${uls("总页面数", "總頁面數")}</div><div class="be-kpi-val" id="beKpiTotal">0</div></div><div class="be-kpi"><div class="be-kpi-label">${uls("已完成 (Success)", "已完成 (Success)") }</div><div class="be-kpi-val be-kpi-val--success" id="beKpiSuccess">0</div></div><div class="be-kpi"><div class="be-kpi-label">${uls("无变化 (Nochange)", "無變化 (Nochange)")}</div><div class="be-kpi-val be-kpi-val--subtle" id="beKpiNochange">0</div></div><div class="be-kpi"><div class="be-kpi-label">${uls("出错 (Failed)", "出錯 (Failed)")}</div><div class="be-kpi-val be-kpi-val--error" id="beKpiFailed">0</div></div></div>` +
-                `<div id="beTableContainer"><div class="be-empty-state">${uls("请在上方输入或提取待编辑的页面，点击“同步待编辑列表至明细表”或“提交批量编辑”后在此处查看进度明细。", "請在上方輸入或提取待編輯的頁面，點擊「同步待編輯列表至明細表」或「提交批量編輯」後在此處查看進度明細。")}</div></div></div>` +
-                `</div>`,
+                "<div class=\"be-app\" id=\"beAppRoot\">"
+                + `<nav class="be-nav"><div class="be-nav-links"><span class="be-nav-label">${uls("快捷导航：", "快捷導航：")}</span>${navLinksHTML}</div><div class="be-role-badges">${renderRoleBadges()}</div></nav>`
+                + "<div class=\"be-card\"><div class=\"be-form-grid\">"
+                + "<div class=\"be-two-cols\">"
+                + `<div class="be-field"><div class="be-field-top"><label class="be-label" for="beEditFrom">${uls("原文字（查找内容）", "原文字（查找內容）")}</label><div class="be-field-controls"><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="checkbox" id="beUseRegex"><span>${uls("使用正则表达式", "使用正則表達式")}</span></label><button type="button" class="be-native-btn be-native-btn--sm" id="beRegexHelpBtn">${uls("常用正则", "常用正則")}</button></div></div><span class="be-hint">${uls("普通文本直接输入；正则需勾选上方复选框", "普通文本直接輸入；正則需勾選上方複選框")}</span><textarea class="be-native-textarea be-code-textarea" id="beEditFrom" rows="4" placeholder="${uls("请输入要查找的原文字，若勾选正则请使用 /pattern/g 格式…", "請輸入要查找的原文字，若勾選正則請使用 /pattern/g 格式…")}"></textarea></div>`
+                + `<div class="be-field"><div class="be-field-top"><label class="be-label" for="beChangeTo">${uls("替换为（新内容）", "替換為（新內容）")}</label></div><span class="be-hint">${uls("换行请直接按回车，勿填 \\n（正则支持 $1 捕获组）", "換行請直接按回車，勿填 \\n（正則支持 $1 捕獲組）")}</span><textarea class="be-native-textarea be-code-textarea" id="beChangeTo" rows="4" placeholder="${uls("请输入替换后的文本（留空代表删除匹配文字）…", "請輸入替換後的文本（留空代表刪除匹配文字）…")}"></textarea></div>`
+                + "</div>"
+                + "<div class=\"be-two-cols\">"
+                + `<div class="be-field"><div class="be-field-top"><label class="be-label" for="bePageList">${uls("待编辑页面列表", "待編輯頁面列表")}</label><div class="be-field-controls"><button type="button" class="be-native-btn be-native-btn--sm be-native-btn--progressive" id="beSyncListBtn">${uls("同步待编辑列表至明细表", "同步待編輯列表至明細表")}</button><button type="button" class="be-native-btn be-native-btn--sm be-native-btn--destructive" id="beClearPageListBtn" disabled>${uls("清空", "清空")}</button></div></div><span class="be-hint">${uls("每行一个页面标题（清空此列表后可使用右侧提取/搜索框）", "每行一個頁面標題（清空此列表後可使用右側提取/搜索框）")}</span><textarea class="be-native-textarea" id="bePageList" rows="10" placeholder="${uls("请输入页面标题，每行一个…", "請輸入頁面標題，每行一個…")}"></textarea></div>`
+                + "<div class=\"be-extract-panel\">"
+                + `<div class="be-field"><div class="be-field-top"><label class="be-label" id="beExtractLabel" for="beExtractInput">${escapeHTML(getExtractLabelText())}</label><div class="be-field-controls"><button type="button" class="be-native-btn be-native-btn--sm" id="beSearchHelpBtn">${uls("常用高级搜索", "常用高級搜索")}</button></div></div><span class="be-hint" id="beExtractHint">${escapeHTML(getExtractHintText())}</span><textarea class="be-native-textarea" id="beExtractInput" rows="5" placeholder="${escapeHTML(getExtractPlaceholderText())}"></textarea></div>`
+                + "<div class=\"be-extract-toolbar\">"
+                + "<div class=\"be-extract-selects\">"
+                + `<div class="be-field"><label class="be-label" for="beNamespaceFilter">${uls("命名空间", "命名空間")}</label><select class="be-native-select" id="beNamespaceFilter">${namespaceMenuItems.map((it) => `<option value="${escapeHTML(it.value)}">${escapeHTML(it.label)}</option>`).join("")}</select></div>`
+                + `<div class="be-field"><label class="be-label" for="beRedirectFilter">${uls("重定向筛选", "重定向篩選")}</label><select class="be-native-select" id="beRedirectFilter"><option value="all" selected>${uls("所有页面", "所有頁面")}</option><option value="nonredirects">${uls("不包含重定向", "不包含重定向")}</option><option value="redirects">${uls("仅重定向", "僅重定向")}</option></select></div>`
+                + `<div class="be-field"><label class="be-label" for="beSearchLimitMode">${uls("搜索上限数量", "搜索上限數量")}</label><div class="be-limit-combo"><select class="be-native-select" id="beSearchLimitMode"><option value="max" selected>${uls("单次上限 (max)", "單次上限 (max)")}</option><option value="unlimited">${uls("无上限（循环搜索到底）", "無上限（循環搜索到底）")}</option><option value="custom">${uls("自定义数量", "自定義數量")}</option></select><input type="number" class="be-native-input be-limit-custom-input" id="beCustomSearchLimit" min="1" step="1" value="100" placeholder="${uls("数量", "數量")}" style="display:none;"></div></div>`
+                + `<div class="be-field"><span class="be-label">${uls("链入选项", "鏈入選項")}</span><div class="be-multiselect" id="beWhatlinksMulti"><button type="button" class="be-multiselect-trigger" id="beWhatlinksTrigger"><span class="be-multiselect-text" id="beWhatlinksText">${uls("默认（全部包含）", "默認（全部包含）")}</span><span class="be-multiselect-arrow">▾</span></button><div class="be-multiselect-menu" id="beWhatlinksMenu" style="display:none;"><label class="be-multiselect-item"><input type="checkbox" id="beHideLinks"><span>${uls("隐藏链入", "隱藏鏈入")}</span></label><label class="be-multiselect-item"><input type="checkbox" id="beHideTransclusions"><span>${uls("隐藏嵌入", "隱藏嵌入")}</span></label><label class="be-multiselect-item"><input type="checkbox" id="beHideRedirects"><span>${uls("隐藏重定向", "隱藏重定向")}</span></label></div></div></div>`
+                + "</div>"
+                + "<div class=\"be-extract-btns\">"
+                + `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractPrefixBtn" style="${canExtractPrefixOrCat ? "" : "display:none;"}">${uls("提取前缀页面", "提取前綴頁面")}</button>`
+                + `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractCatBtn" style="${canExtractPrefixOrCat ? "" : "display:none;"}">${uls("提取分类下页面", "提取分類下頁面")}</button>`
+                + `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractSearchBtn">${uls("高级搜索页面列表", "高級搜索頁面列表")}</button>`
+                + `<button type="button" class="be-native-btn be-native-btn--sm" id="beExtractWhatLinksBtn">${uls("查找链入页面", "查找鏈入頁面")}</button>`
+                + "</div>"
+                + "</div>"
+                + "</div>"
+                + "</div>"
+                + "<div class=\"be-options-row\">"
+                + `<div class="be-field"><label class="be-label" for="beSummary">${uls("附加编辑摘要（选填）", "附加編輯摘要（選填）")}</label><input class="be-native-input" type="text" id="beSummary" maxlength="200" placeholder="${uls("自动附加在批量编辑摘要末尾…", "自動附加在批量編輯摘要末尾…")}"></div>`
+                + `<div class="be-field"><label class="be-label" for="beInterval">${uls("编辑间隔（秒）", "編輯間隔（秒）")}</label><input class="be-native-input" type="number" id="beInterval" min="0" step="1" value="${hasBotRight ? "0" : "20"}" placeholder="20"></div>`
+                + `<div class="be-field"><label class="be-label" for="beWatch">${uls("监视列表设置", "監視列表設置")}</label><select class="be-native-select" id="beWatch"><option value="nochange" selected>${uls("不更改 (nochange)", "不更改 (nochange)")}</option><option value="preferences">${uls("与参数设置同步 (preferences)", "與參數設置同步 (preferences)")}</option><option value="watch">${uls("加入监视列表 (watch)", "加入監視列表 (watch)")}</option><option value="unwatch">${uls("取消监视 (unwatch)", "取消監視 (unwatch)")}</option></select></div>`
+                + `<div class="be-field"><label class="be-label">${uls("网络错误重试", "網路錯誤重試")}</label><div class="be-retry-box"><label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;"><input type="checkbox" id="beUseRetry"><span>${uls("重试至多", "重試至多")}</span></label><input class="be-native-input be-retry-input" type="number" id="beRetryTimes" min="0" max="10" value="2" disabled><span>${uls("次", "次")}</span></div></div>`
+                + "</div>"
+                + `<ul class="be-notes"><li>${uls("正则表达式须使用斜线包裹（如 <code>/regex/g</code>），且必须包含 <code>g</code> 修饰符。", "正則表達式須使用斜線包裹（如 <code>/regex/g</code>），且必須包含 <code>g</code> 修飾符。")}</li><li>${uls("编辑间隔单位为秒（s），不填默认为 20s（不含服务器响应耗时）。请注意", "編輯間隔單位為秒（s），不填默認為 20s（不含伺服器響應耗時）。請注意")} <a target="_blank" href="${mw.util.getUrl("萌娘百科:机器用户")}">${uls("机器用户方针", "機器用戶方針")}</a> ${uls("所规定的速率和", "所規定的速率和")} <a target="_blank" href="${mw.config.get("wgScriptPath")}/api.php?action=query&meta=userinfo&uiprop=ratelimits">ratelimit 限制</a>。</li><li>${uls("报错“http”不一定是编辑失败，可能实际已提交但等待响应超时。", "報錯「http」不一定是編輯失敗，可能實際已提交但等待響應超時。")}</li></ul>`
+                + "</div>"
+                + `<div class="be-actions-bar"><div class="be-btn-group"><button type="button" class="be-native-btn be-native-btn--progressive" id="beSubmitBtn">${uls("提交批量编辑", "提交批量編輯")}</button><button type="button" class="be-native-btn be-native-btn--destructive" id="beStopBtn" style="display:none;">${uls("终止任务", "終止任務")}</button><button type="button" class="be-native-btn" id="beRetryFailedBtn" style="display:none;">${uls("重试失败页面", "重試失敗頁面")}</button></div><div class="be-policy-hint" id="bePolicyHint">${hasBotRight ? uls("当前持有 bot 权限：无速率与页面数量限制", "當前持有 bot 權限：無速率與頁面數量限制") : isSysopOrStaff ? uls("管理员/STAFF 提示：编辑超过 10 页时支持一键自授权 2 小时临时机器用户（flood）", "管理員/STAFF 提示：編輯超過 10 頁時支持一鍵自授權 2 小時臨時機器用戶（flood）") : uls("速率提示：非机器用户单次请勿超过 50 页，且速率勿超过每分钟 3 页（间隔 ≥ 20 秒）", "速率提示：非機器用戶單次請勿超過 50 頁，且速率勿超過每分鐘 3 頁（間隔 ≥ 20 秒）")}</div></div>`
+                + "</div>"
+                + `<div class="be-progress-card" id="beProgressBox" style="display:none;"><div class="be-progress-top"><span id="beProgressLabel">${uls("正在执行批量编辑，请勿关闭页面…", "正在執行批量編輯，請勿關閉頁面…")}</span><span><span id="beStepCount">0</span> / <span id="beTotalCount">0</span></span></div><div class="be-progress-track"><div class="be-progress-fill" id="beProgressBar" style="width:0%;"></div></div></div>`
+                + `<div class="be-card"><div class="be-card-header"><h3 class="be-card-title"><span>${uls("编辑页面明细与执行日志", "編輯頁面明細與執行日誌")}</span><span class="be-chip be-chip--notice" id="beTableTotalBadge">0</span></h3><div class="be-btn-group"><button type="button" class="be-native-btn be-native-btn--sm" id="beCopyReportBtn" style="display:none;">${uls("复制执行报告", "複製執行報告")}</button></div></div>`
+                + `<div class="be-kpi-grid" id="beKpiGrid" style="display:none;"><div class="be-kpi"><div class="be-kpi-label">${uls("总页面数", "總頁面數")}</div><div class="be-kpi-val" id="beKpiTotal">0</div></div><div class="be-kpi"><div class="be-kpi-label">${uls("已完成 (Success)", "已完成 (Success)")}</div><div class="be-kpi-val be-kpi-val--success" id="beKpiSuccess">0</div></div><div class="be-kpi"><div class="be-kpi-label">${uls("无变化 (Nochange)", "無變化 (Nochange)")}</div><div class="be-kpi-val be-kpi-val--subtle" id="beKpiNochange">0</div></div><div class="be-kpi"><div class="be-kpi-label">${uls("出错 (Failed)", "出錯 (Failed)")}</div><div class="be-kpi-val be-kpi-val--error" id="beKpiFailed">0</div></div></div>`
+                + `<div id="beTableContainer"><div class="be-empty-state">${uls("请在上方输入或提取待编辑的页面，点击“同步待编辑列表至明细表”或“提交批量编辑”后在此处查看进度明细。", "請在上方輸入或提取待編輯的頁面，點擊「同步待編輯列表至明細表」或「提交批量編輯」後在此處查看進度明細。")}</div></div></div>`
+                + "</div>",
             );
             $container.prepend($app);
 
@@ -1861,6 +2063,9 @@
             let currentAction = "waiting";
             let isResolvingPages = false;
             let isPreviewingRow = false;
+            const setPreviewingRow = (value) => {
+                isPreviewingRow = value;
+            };
             let isStopped = false;
             let waitTimer = null;
             let waitResolver = null;
@@ -1878,7 +2083,9 @@
                 $searchLimitMode.prop("disabled", !enabled);
                 $customSearchLimit.prop("disabled", !enabled);
                 $whatlinksTrigger.prop("disabled", !enabled);
-                if (!enabled) $whatlinksMenu.hide();
+                if (!enabled) {
+                    $whatlinksMenu.hide();
+                }
                 $hideLinks.prop("disabled", !enabled);
                 $hideTransclusions.prop("disabled", !enabled);
                 $hideRedirects.prop("disabled", !enabled);
@@ -1907,32 +2114,46 @@
 
             const updateWhatlinksText = () => {
                 const selected = [];
-                if ($hideLinks.prop("checked")) selected.push(uls("隐藏链入", "隱藏鏈入"));
-                if ($hideTransclusions.prop("checked")) selected.push(uls("隐藏嵌入", "隱藏嵌入"));
-                if ($hideRedirects.prop("checked")) selected.push(uls("隐藏重定向", "隱藏重定向"));
+                if ($hideLinks.prop("checked")) {
+                    selected.push(uls("隐藏链入", "隱藏鏈入"));
+                }
+                if ($hideTransclusions.prop("checked")) {
+                    selected.push(uls("隐藏嵌入", "隱藏嵌入"));
+                }
+                if ($hideRedirects.prop("checked")) {
+                    selected.push(uls("隐藏重定向", "隱藏重定向"));
+                }
                 $whatlinksText.text(selected.length > 0 ? selected.join("、") : uls("默认（全部包含）", "默認（全部包含）"));
             };
             $whatlinksTrigger.on("click", (e) => {
                 e.stopPropagation();
-                if ($whatlinksTrigger.prop("disabled")) return;
+                if ($whatlinksTrigger.prop("disabled")) {
+                    return;
+                }
                 $whatlinksMenu.toggle();
             });
             $whatlinksMenu.on("click", (e) => e.stopPropagation());
             $hideLinks.add($hideTransclusions).add($hideRedirects).on("change", updateWhatlinksText);
             $(document).on("click.beWhatlinks", (e) => {
-                if (!$whatlinksMulti[0]?.contains(e.target)) $whatlinksMenu.hide();
+                if (!$whatlinksMulti[0]?.contains(e.target)) {
+                    $whatlinksMenu.hide();
+                }
             });
 
             $pageList.on("input", updateExtractorUIState);
             $searchLimitMode.on("change", updateExtractorUIState);
             $clearPageListBtn.on("click", async () => {
-                if (currentAction !== "waiting" || String($pageList.val() || "").trim().length === 0) return;
+                if (currentAction !== "waiting" || String($pageList.val() || "").trim().length === 0) {
+                    return;
+                }
                 const allPending = editRows.length > 0 && editRows.every((r) => r.status === "pending");
                 if (allPending) {
                     const confirmed = await showConfirm(
                         uls("当前明细表中的所有页面均为待处理状态，确定要清空待编辑页面列表吗？", "當前明細表中的所有頁面均為待處理狀態，確定要清空待編輯頁面列表嗎？"),
                     );
-                    if (!confirmed) return;
+                    if (!confirmed) {
+                        return;
+                    }
                 }
                 $pageList.val("");
                 updateExtractorUIState();
@@ -1957,7 +2178,9 @@
                     showAlert(uls("请输入要替换的原文字！", "請輸入要替換的原文字！"));
                     return null;
                 }
-                if (!isRegex) return rawFrom;
+                if (!isRegex) {
+                    return rawFrom;
+                }
                 const parts = String(rawFrom).match(/^\/(.*)\/([gimsuy]*)$/s);
                 if (!parts || !parts[2].includes("g")) {
                     showAlert(uls("正则表达式格式有误！请使用斜线包裹（如 /pattern/g），且必须包含 g 修饰符。", "正則表達式格式有誤！請使用斜線包裹（如 /pattern/g），且必須包含 g 修飾符。"));
@@ -1990,25 +2213,31 @@
                         statusHTML = `<span class="be-chip be-chip--error">✕ ${uls("出错", "出錯")}</span><span class="be-return-msg be-return-msg--error">${escapeHTML(row.message)}</span>`;
                     }
                     return (
-                        `<tr data-title="${escapeHTML(row.title)}">` +
-                        `<td style="width:48px;text-align:center;color:var(--be-text-subtle);">${idx + 1}</td>` +
-                        `<td style="min-width:220px;font-weight:600;word-break:break-all;"><a target="_blank" href="${mw.util.getUrl(row.title)}">${escapeHTML(row.title)}</a> <span style="font-weight:400;font-size:12px;">(<a target="_blank" href="${mw.config.get("wgScript")}?title=${encodeURIComponent(row.title)}&action=history">${uls("历史", "歷史")}</a>)</span></td>` +
-                        `<td style="width:104px;text-align:center;"><button type="button" class="be-native-btn be-native-btn--sm be-row-preview-btn" data-preview-title="${escapeHTML(row.title)}"${currentAction !== "waiting" ? " disabled" : ""}>${escapeHTML(uls("预览差异", "預覽差異"))}</button></td>` +
-                        `<td class="be-status-cell"><div class="be-status-wrap">${statusHTML}</div></td>` +
-                        `<td style="width:56px;text-align:center;"><button type="button" class="be-row-remove-btn" data-remove-title="${escapeHTML(row.title)}" title="${escapeHTML(uls("从队列移除", "從隊列移除"))}"${currentAction !== "waiting" ? " disabled" : ""}>×</button></td>` +
-                        `</tr>`
+                        `<tr data-title="${escapeHTML(row.title)}">`
+                        + `<td style="width:48px;text-align:center;color:var(--be-text-subtle);">${idx + 1}</td>`
+                        + `<td style="min-width:220px;font-weight:600;word-break:break-all;"><a target="_blank" href="${mw.util.getUrl(row.title)}">${escapeHTML(row.title)}</a> <span style="font-weight:400;font-size:12px;">(<a target="_blank" href="${mw.config.get("wgScript")}?title=${encodeURIComponent(row.title)}&action=history">${uls("历史", "歷史")}</a>)</span></td>`
+                        + `<td style="width:104px;text-align:center;"><button type="button" class="be-native-btn be-native-btn--sm be-row-preview-btn" data-preview-title="${escapeHTML(row.title)}"${currentAction !== "waiting" ? " disabled" : ""}>${escapeHTML(uls("预览差异", "預覽差異"))}</button></td>`
+                        + `<td class="be-status-cell"><div class="be-status-wrap">${statusHTML}</div></td>`
+                        + `<td style="width:56px;text-align:center;"><button type="button" class="be-row-remove-btn" data-remove-title="${escapeHTML(row.title)}" title="${escapeHTML(uls("从队列移除", "從隊列移除"))}"${currentAction !== "waiting" ? " disabled" : ""}>×</button></td>`
+                        + "</tr>"
                     );
                 }).join("");
                 $tableContainer.html(`<div class="be-table-wrap"><table class="be-table"><thead><tr><th style="width:48px;text-align:center;">#</th><th>${uls("页面标题", "頁面標題")}</th><th style="width:104px;text-align:center;">${uls("差异预览", "差異預覽")}</th><th>${uls("状态 / 执行结果", "狀態 / 執行結果")}</th><th style="width:56px;text-align:center;">${uls("删除", "刪除")}</th></tr></thead><tbody>${rowsHTML}</tbody></table></div>`);
             };
 
             $tableContainer.on("click", ".be-row-preview-btn", async function () {
-                if (currentAction !== "waiting" || isPreviewingRow) return;
+                if (currentAction !== "waiting" || isPreviewingRow) {
+                    return;
+                }
                 const rawTitle = $(this).attr("data-preview-title");
                 const title = normalizeTitleText(rawTitle);
-                if (!title) return;
+                if (!title) {
+                    return;
+                }
                 const searchPattern = solveSearchPattern($editFrom.val(), $useRegex.prop("checked"));
-                if (!searchPattern) return;
+                if (!searchPattern) {
+                    return;
+                }
 
                 isPreviewingRow = true;
                 const $btn = $(this);
@@ -2021,16 +2250,20 @@
                 } catch (err) {
                     await showAlert(uls(`预览出错：${err === "missingtitle" ? uls("页面不存在", "頁面不存在") : String(err?.message || err)}`, `預覽出錯：${err}`));
                 } finally {
-                    isPreviewingRow = false;
+                    setPreviewingRow(false);
                     $btn.text(uls("预览差异", "預覽差異"));
                     $tableContainer.find(".be-row-preview-btn").prop("disabled", currentAction !== "waiting");
                 }
             });
 
             $tableContainer.on("click", ".be-row-remove-btn", function () {
-                if (currentAction !== "waiting") return;
+                if (currentAction !== "waiting") {
+                    return;
+                }
                 const title = $(this).attr("data-remove-title");
-                if (!title) return;
+                if (!title) {
+                    return;
+                }
                 editRows = editRows.filter((r) => r.title !== title);
                 rowMap.delete(title);
                 const remaining = splitCleanList($pageList.val()).filter((t) => t !== title);
@@ -2042,7 +2275,9 @@
             const syncPageListToTable = () => {
                 const finalTitles = [...new Set(splitCleanList($pageList.val()))];
                 editRows = finalTitles.map((title) => {
-                    if (rowMap.has(title)) return rowMap.get(title);
+                    if (rowMap.has(title)) {
+                        return rowMap.get(title);
+                    }
                     const item = { title, status: "pending", message: "", newrevid: null };
                     rowMap.set(title, item);
                     return item;
@@ -2053,8 +2288,12 @@
             };
 
             const runExtractPages = async (mode) => {
-                if (String($pageList.val() || "").trim().length > 0 || currentAction !== "waiting" || isResolvingPages) return;
-                if ((mode === "prefix" || mode === "category") && !canExtractPrefixOrCat) return;
+                if (String($pageList.val() || "").trim().length > 0 || currentAction !== "waiting" || isResolvingPages) {
+                    return;
+                }
+                if ((mode === "prefix" || mode === "category") && !canExtractPrefixOrCat) {
+                    return;
+                }
 
                 const hideLinks = $hideLinks.prop("checked");
                 const hideTransclusions = $hideTransclusions.prop("checked");
@@ -2070,10 +2309,10 @@
                         mode === "prefix"
                             ? uls("请输入要提取的页面前缀！", "請輸入要提取的頁面前綴！")
                             : mode === "category"
-                              ? uls("请输入要提取的分类！", "請輸入要提取的分類！")
-                              : mode === "whatlinks"
-                                ? uls("请输入要查找链入的目标页面标题！", "請輸入要查找鏈入的目標頁面標題！")
-                                : uls("请输入要搜索的关键词或语法！", "請輸入要搜索的關鍵詞或語法！"),
+                                ? uls("请输入要提取的分类！", "請輸入要提取的分類！")
+                                : mode === "whatlinks"
+                                    ? uls("请输入要查找链入的目标页面标题！", "請輸入要查找鏈入的目標頁面標題！")
+                                    : uls("请输入要搜索的关键词或语法！", "請輸入要搜索的關鍵詞或語法！"),
                     );
                     return;
                 }
@@ -2099,7 +2338,9 @@
                         try {
                             if (mode === "prefix") {
                                 const { displayPrefix, members } = await fetchPrefixPages(line, redirectMode, limitMode, customLimitVal, nsFilter);
-                                for (const m of members) pageSet.add(m);
+                                for (const m of members) {
+                                    pageSet.add(m);
+                                }
                                 mw.notify(
                                     members.length > 0
                                         ? uls(`获取到前缀【${displayPrefix}】的页面 ${members.length} 个。`, `獲取到前綴【${displayPrefix}】的頁面 ${members.length} 個。`)
@@ -2108,7 +2349,9 @@
                                 );
                             } else if (mode === "category") {
                                 const { normCat, members } = await fetchCategoryMembers(line, redirectMode, limitMode, customLimitVal, nsFilter);
-                                for (const m of members) pageSet.add(m);
+                                for (const m of members) {
+                                    pageSet.add(m);
+                                }
                                 mw.notify(
                                     members.length > 0
                                         ? uls(`获取到【${normCat}】内的页面 ${members.length} 个。`, `獲取到【${normCat}】內的頁面 ${members.length} 個。`)
@@ -2117,7 +2360,9 @@
                                 );
                             } else if (mode === "search") {
                                 const { query, members } = await fetchSearchPages(line, redirectMode, limitMode, customLimitVal, nsFilter);
-                                for (const m of members) pageSet.add(m);
+                                for (const m of members) {
+                                    pageSet.add(m);
+                                }
                                 mw.notify(
                                     members.length > 0
                                         ? uls(`搜索【${query}】获取到页面 ${members.length} 个。`, `搜索【${query}】獲取到頁面 ${members.length} 個。`)
@@ -2134,7 +2379,9 @@
                                     hideTransclusions,
                                     hideRedirects,
                                 });
-                                for (const m of members) pageSet.add(m);
+                                for (const m of members) {
+                                    pageSet.add(m);
+                                }
                                 mw.notify(
                                     members.length > 0
                                         ? uls(`查找到链入【${target}】的页面 ${members.length} 个。`, `查找到鏈入【${target}】的頁面 ${members.length} 個。`)
@@ -2167,7 +2414,7 @@
             const grantSelfFlood = async () => {
                 try {
                     await api.postWithToken("userrights", { action: "userrights", user: userName, add: "flood", expiry: "2 hours", reason: "[[MediaWiki:BatchEdit|批量编辑]]：临时启用机器用户", tags: hasBotRight ? "BatchTool|Bot" : "BatchTool", formatversion: "2" });
-                    hasBotRight = true;
+                    setBotRight(true);
                     canExtractPrefixOrCat = true;
                     $botStatusBadge.text(uls("已临时授权 Flood（2小时）", "已臨時授權 Flood（2小時）")).attr("class", "be-chip be-chip--warning").show();
                     $intervalInput.val("0");
@@ -2184,7 +2431,7 @@
                 try {
                     await api.postWithToken("userrights", { action: "userrights", user: userName, remove: "flood", reason: "[[MediaWiki:BatchEdit|批量编辑]]：批量编辑完成，移除临时机器用户", tags: hasBotRight ? "BatchTool|Bot" : "BatchTool", formatversion: "2" });
                     if (!userGroups.includes("bot")) {
-                        hasBotRight = false;
+                        setBotRight(false);
                         canExtractPrefixOrCat = initialCanExtractPrefixOrCat;
                         $botStatusBadge.hide();
                     }
@@ -2197,7 +2444,11 @@
 
             const waitInterval = (ms) => new Promise((resolve) => {
                 waitResolver = resolve;
-                waitTimer = setTimeout(() => { waitTimer = null; waitResolver = null; resolve(); }, ms);
+                waitTimer = setTimeout(() => {
+                    waitTimer = null;
+                    waitResolver = null;
+                    resolve();
+                }, ms);
             });
 
             const setUIExecuting = (running) => {
@@ -2216,8 +2467,15 @@
                     window.onbeforeunload = () => true;
                 } else {
                     currentAction = "waiting";
-                    if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
-                    if (waitResolver) { const r = waitResolver; waitResolver = null; r(); }
+                    if (waitTimer) {
+                        clearTimeout(waitTimer);
+                        waitTimer = null;
+                    }
+                    if (waitResolver) {
+                        const r = waitResolver;
+                        waitResolver = null;
+                        r();
+                    }
                     $stopBtn.prop("disabled", true).hide();
                     $submitBtn.prop("disabled", false).show();
                     $app.find("input, textarea, select").prop("disabled", false);
@@ -2237,16 +2495,26 @@
 
                 do {
                     try {
-                        if (isStopped) return { status: "failed", message: uls("已手动终止", "已手動終止") };
+                        if (isStopped) {
+                            return { status: "failed", message: uls("已手动终止", "已手動終止") };
+                        }
                         currentAction = "getting";
                         const source = await fetchPageSource(title);
                         const replacedSource = source.replaceAll(searchPattern, replaceStr);
-                        if (source === replacedSource) { currentAction = "waiting"; return { status: "nochange", message: uls("编辑前后无变化", "編輯前後無變化") }; }
-                        if (isStopped) { currentAction = "waiting"; return { status: "failed", message: uls("已手动终止", "已手動終止") }; }
+                        if (source === replacedSource) {
+                            currentAction = "waiting";
+                            return { status: "nochange", message: uls("编辑前后无变化", "編輯前後無變化") };
+                        }
+                        if (isStopped) {
+                            currentAction = "waiting";
+                            return { status: "failed", message: uls("已手动终止", "已手動終止") };
+                        }
 
                         currentAction = "editing";
                         const payload = { format: "json", formatversion: "2", action: "edit", title, text: replacedSource, summary: fullSummary, watchlist, minor: true, nocreate: true, tags: hasBotRight ? "BatchTool|Bot" : "BatchTool" };
-                        if (hasBotRight) payload.bot = true;
+                        if (hasBotRight) {
+                            payload.bot = true;
+                        }
                         const attempt = await postWithCsrf(payload);
                         currentAction = "waiting";
                         if (attempt.ok) {
@@ -2256,7 +2524,9 @@
                                     ? { status: "nochange", message: uls("内容无变化 (nochange)", "內容無變化 (nochange)") }
                                     : { status: "success", message: uls("编辑完成", "編輯完成"), newrevid: editInfo.newrevid };
                             }
-                            if (editInfo.abusefilter) return { status: "failed", message: uls(`被滥用过滤器 #${editInfo.abusefilter.id} 阻止`, `被濫用過濾器 #${editInfo.abusefilter.id} 阻止`) };
+                            if (editInfo.abusefilter) {
+                                return { status: "failed", message: uls(`被滥用过滤器 #${editInfo.abusefilter.id} 阻止`, `被濫用過濾器 #${editInfo.abusefilter.id} 阻止`) };
+                            }
                             return { status: "failed", message: uls(`编辑失败：${JSON.stringify(editInfo)}`, `編輯失敗：${JSON.stringify(editInfo)}`) };
                         }
                         throw { code: String(attempt.obj?.error?.code || attempt.code || "error"), info: attempt.obj?.error?.info || "" };
@@ -2274,9 +2544,13 @@
             };
 
             const runBatchEditTask = async (isRetryMode = false) => {
-                if (currentAction !== "waiting") return;
+                if (currentAction !== "waiting") {
+                    return;
+                }
                 const searchPattern = solveSearchPattern($editFrom.val(), $useRegex.prop("checked"));
-                if (!searchPattern) return;
+                if (!searchPattern) {
+                    return;
+                }
                 const replaceStr = String($changeTo.val() ?? "");
                 if (!isRetryMode && !String($pageList.val() || "").trim()) {
                     await showAlert(uls("请输入待编辑页面列表（或使用右侧工具提取页面）！", "請輸入待編輯頁面列表（或使用右側工具提取頁面）！"));
@@ -2289,7 +2563,9 @@
                 }
 
                 let intervalSec = String($intervalInput.val() ?? "").trim() === "" ? 20 : Math.max(0, Number($intervalInput.val()));
-                if (Number.isNaN(intervalSec)) intervalSec = 20;
+                if (Number.isNaN(intervalSec)) {
+                    intervalSec = 20;
+                }
                 const pageCount = targetTitles.length;
                 const editsPerMinute = intervalSec <= 0 ? Infinity : 60 / intervalSec;
 
@@ -2298,24 +2574,28 @@
                     if (isSysopOrStaff && pageCount > 10) {
                         if (await showConfirm(uls(`您本次计划批量编辑 ${pageCount} 个页面（已超过 10 页）。\n是否立即为您自授权 2 小时的机器用户（flood）？`, `您本次計劃批量編輯 ${pageCount} 個頁面（已超過 10 頁）。\n是否立即為您自授權 2 小時的機器用戶（flood）？`))) {
                             selfGrantedFlood = await grantSelfFlood();
-                            if (selfGrantedFlood) intervalSec = Math.max(0, Number($intervalInput.val()) || 0);
+                            if (selfGrantedFlood) {
+                                intervalSec = Math.max(0, Number($intervalInput.val()) || 0);
+                            }
                         }
                     } else if (!isSysopOrStaff && (pageCount > 50 || editsPerMinute > 3)) {
-                        const rateDesc =
-                            intervalSec <= 0
+                        const rateDesc
+                            = intervalSec <= 0
                                 ? uls("无间隔（远超每分钟 3 页）", "無間隔（遠超每分鐘 3 頁）")
                                 : uls(`约 ${editsPerMinute.toFixed(1)} 页/分钟（间隔 ${intervalSec} 秒）`, `約 ${editsPerMinute.toFixed(1)} 頁/分鐘（間隔 ${intervalSec} 秒）`);
-                        const warnHtml =
-                            `<p style="margin:0 0 8px;color:var(--be-danger);font-weight:700;">${escapeHTML(uls("⚠️ 批量编辑规模或速率超限警告", "⚠️ 批量編輯規模或速率超限警告"))}</p>` +
-                            `<p style="margin:0 0 8px;">${escapeHTML(uls(`您当前未持有机器用户，本次待编辑页面数为 ${pageCount} 页，设置速率为 ${rateDesc}。`, `您當前未持有機器用戶，本次待編輯頁面數為 ${pageCount} 頁，設置速率為 ${rateDesc}。`))}</p>` +
-                            `<p style="margin:0 0 8px;">${uls("根据萌娘百科机器用户方针，非机器用户批量编辑<b>超过 50 个页面</b>或速率<b>超过每分钟 3 个页面（间隔小于 20 秒）</b>时，请先前往", "根據萌娘百科機器用戶方針，非機器用戶批量編輯<b>超過 50 個頁面</b>或速率<b>超過每分鐘 3 個頁面（間隔小於 20 秒）</b>時，請先前往")} <a target="_blank" href="${mw.util.getUrl("萌娘百科_talk:讨论版/权限变更")}"><b>${uls("权限变更版", "權限變更版")}</b></a> ${uls("申请机器用户！", "申請機器用戶！")}</p>` +
-                            `<p style="margin:0;">${escapeHTML(uls("是否仍要继续提交？", "是否仍要繼續提交？"))}</p>`;
-                        if (!(await showHtmlConfirm(warnHtml, uls("警告", "警告")))) return;
+                        const warnHtml
+                            = `<p style="margin:0 0 8px;color:var(--be-danger);font-weight:700;">${escapeHTML(uls("⚠️ 批量编辑规模或速率超限警告", "⚠️ 批量編輯規模或速率超限警告"))}</p>`
+                                + `<p style="margin:0 0 8px;">${escapeHTML(uls(`您当前未持有机器用户，本次待编辑页面数为 ${pageCount} 页，设置速率为 ${rateDesc}。`, `您當前未持有機器用戶，本次待編輯頁面數為 ${pageCount} 頁，設置速率為 ${rateDesc}。`))}</p>`
+                                + `<p style="margin:0 0 8px;">${uls("根据萌娘百科机器用户方针，非机器用户批量编辑<b>超过 50 个页面</b>或速率<b>超过每分钟 3 个页面（间隔小于 20 秒）</b>时，请先前往", "根據萌娘百科機器用戶方針，非機器用戶批量編輯<b>超過 50 個頁面</b>或速率<b>超過每分鐘 3 個頁面（間隔小於 20 秒）</b>時，請先前往")} <a target="_blank" href="${mw.util.getUrl("萌娘百科_talk:讨论版/权限变更")}"><b>${uls("权限变更版", "權限變更版")}</b></a> ${uls("申请机器用户！", "申請機器用戶！")}</p>`
+                                + `<p style="margin:0;">${escapeHTML(uls("是否仍要继续提交？", "是否仍要繼續提交？"))}</p>`;
+                        if (!await showHtmlConfirm(warnHtml, uls("警告", "警告"))) {
+                            return;
+                        }
                     }
                 }
 
-                if (!(await showHtmlConfirm(`<p style="margin:0;">${uls("请确认您的编辑内容。若因输入不当而产生错误，请自行<ruby>承担后果<rp>(</rp><rt>料理后事</rt><rp>)</rp></ruby>。", "請確認您的編輯內容。若因輸入不當而產生錯誤，請自行承擔後果。")}</p>`, uls("提醒", "提醒")))) {
-                    if (selfGrantedFlood && (await showConfirm(uls("您已取消本次批量编辑，是否立即取消刚才自授权的机器用户（flood）？", "您已取消本次批量編輯，是否立即取消剛才自授權的機器用戶（flood）？")))) {
+                if (!await showHtmlConfirm(`<p style="margin:0;">${uls("请确认您的编辑内容。若因输入不当而产生错误，请自行<ruby>承担后果<rp>(</rp><rt>料理后事</rt><rp>)</rp></ruby>。", "請確認您的編輯內容。若因輸入不當而產生錯誤，請自行承擔後果。")}</p>`, uls("提醒", "提醒"))) {
+                    if (selfGrantedFlood && await showConfirm(uls("您已取消本次批量编辑，是否立即取消刚才自授权的机器用户（flood）？", "您已取消本次批量編輯，是否立即取消剛才自授權的機器用戶（flood）？"))) {
                         await revokeSelfFlood();
                     }
                     return;
@@ -2328,15 +2608,25 @@
                 setUIExecuting(true);
 
                 let completed = 0, successCount = 0, nochangeCount = 0, failedCount = 0;
-                $totalCount.text(pageCount); $stepCount.text(0); $progressBar.css("width", "0%");
+                $totalCount.text(pageCount);
+                $stepCount.text(0);
+                $progressBar.css("width", "0%");
                 $progressLabel.text(uls(`共 ${pageCount} 个页面，正在执行批量编辑…`, `共 ${pageCount} 個頁面，正在執行批量編輯…`));
-                $progressBox.show(); $kpiTotal.text(pageCount); $kpiSuccess.text(0); $kpiNochange.text(0); $kpiFailed.text(0); $kpiGrid.show();
-                $legacyTotal.text(pageCount); $legacyCurrent.text(0);
+                $progressBox.show();
+                $kpiTotal.text(pageCount);
+                $kpiSuccess.text(0);
+                $kpiNochange.text(0);
+                $kpiFailed.text(0);
+                $kpiGrid.show();
+                $legacyTotal.text(pageCount);
+                $legacyCurrent.text(0);
 
                 const reportLines = [`=== 批量编辑报告（共 ${pageCount} 个页面） ===`, `查找：${String(searchPattern)}`, `替换为：${replaceStr}`];
                 try {
                     for (let i = 0; i < targetTitles.length; i++) {
-                        if (isStopped) break;
+                        if (isStopped) {
+                            break;
+                        }
                         const title = targetTitles[i];
                         const row = rowMap.get(title) || { title, status: "pending", message: "", newrevid: null };
                         rowMap.set(title, row);
@@ -2347,7 +2637,9 @@
 
                         const outcome = await executeSingleEdit(title, searchPattern, replaceStr, extraSummary, watchlist);
                         completed += 1;
-                        row.status = outcome.status; row.message = outcome.message; row.newrevid = outcome.newrevid || null;
+                        row.status = outcome.status;
+                        row.message = outcome.message;
+                        row.newrevid = outcome.newrevid || null;
                         if (outcome.status === "success") {
                             successCount += 1;
                             const diffLink = outcome.newrevid ? ` <a target="_blank" href="${mw.config.get("wgScript")}?diff=${outcome.newrevid}">(diff: #${outcome.newrevid})</a>` : "";
@@ -2360,21 +2652,30 @@
                             $tr.find(".be-status-cell").html(`<div class="be-status-wrap"><span class="be-chip be-chip--error">✕ ${uls("出错", "出錯")}</span><span class="be-return-msg be-return-msg--error">${escapeHTML(outcome.message)}</span></div>`);
                         }
                         reportLines.push(`* [[${title}]]：${outcome.status} — ${outcome.message}`);
-                        $stepCount.text(completed); $legacyCurrent.text(completed);
-                        $kpiSuccess.text(successCount); $kpiNochange.text(nochangeCount); $kpiFailed.text(failedCount);
-                        $progressBar.css("width", `${Math.round((completed / pageCount) * 100)}%`);
-                        if (isStopped) break;
-                        if (outcome.status === "success" && intervalMs > 0 && completed < pageCount) await waitInterval(intervalMs);
+                        $stepCount.text(completed);
+                        $legacyCurrent.text(completed);
+                        $kpiSuccess.text(successCount);
+                        $kpiNochange.text(nochangeCount);
+                        $kpiFailed.text(failedCount);
+                        $progressBar.css("width", `${Math.round(completed / pageCount * 100)}%`);
+                        if (isStopped) {
+                            break;
+                        }
+                        if (outcome.status === "success" && intervalMs > 0 && completed < pageCount) {
+                            await waitInterval(intervalMs);
+                        }
                     }
                     lastReportText = reportLines.join("\n");
                     $copyReportBtn.show();
-                    if (failedCount > 0) $retryFailedBtn.show();
+                    if (failedCount > 0) {
+                        $retryFailedBtn.show();
+                    }
                     mw.notify(uls(`批量编辑${isStopped ? "已终止" : "完毕"}：已完成 ${successCount} 个，无变化 ${nochangeCount} 个，出错 ${failedCount} 个。`, `批量編輯${isStopped ? "已終止" : "完畢"}：已完成 ${successCount} 個，無變化 ${nochangeCount} 個，出錯 ${failedCount} 個。`), { title: toolName, type: isStopped || failedCount > 0 ? "warn" : "info" });
                 } finally {
                     isStopped = false;
                     $progressBox.hide();
                     setUIExecuting(false);
-                    if (selfGrantedFlood && (await showConfirm(uls("批量编辑任务已结束。\n是否立即取消刚才自授权的机器用户（flood）？", "批量編輯任務已結束。\n是否立即取消剛才自授權的機器用戶（flood）？")))) {
+                    if (selfGrantedFlood && await showConfirm(uls("批量编辑任务已结束。\n是否立即取消刚才自授权的机器用户（flood）？", "批量編輯任務已結束。\n是否立即取消剛才自授權的機器用戶（flood）？"))) {
                         await revokeSelfFlood();
                     }
                 }
@@ -2384,14 +2685,23 @@
                 $stopBtn.prop("disabled", true);
                 isStopped = true;
                 if (currentAction === "waiting") {
-                    if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
-                    if (waitResolver) { const r = waitResolver; waitResolver = null; r(); }
+                    if (waitTimer) {
+                        clearTimeout(waitTimer);
+                        waitTimer = null;
+                    }
+                    if (waitResolver) {
+                        const r = waitResolver;
+                        waitResolver = null;
+                        r();
+                    }
                 }
             });
             $submitBtn.on("click", () => runBatchEditTask(false));
             $retryFailedBtn.on("click", () => runBatchEditTask(true));
             $copyReportBtn.on("click", async () => {
-                if (!lastReportText) return;
+                if (!lastReportText) {
+                    return;
+                }
                 await copyToClipboard(lastReportText);
                 mw.notify(uls("执行结果报告已复制到剪贴板。", "執行結果報告已複製到剪貼簿。"), { type: "info" });
             });

@@ -49,7 +49,7 @@ test("bundles ES modules and lowers JavaScript to ES2020", async (context) => {
 
 test("injects the default and named CSS through their own JS calls", async () => {
     const defaultCall = "mw.util.addCSS(\u0060/* WIDGET:JS-CSS */\u0060);";
-    const namedCall = "mw.util.addCSS(\u0060/* WIDGET:JS-CSS:dialog */\u0060);";
+    const namedCall = 'mw.util.addCSS("/* WIDGET:JS-CSS:dialog */");';
     const script = `${namedCall}${defaultCall}`;
     const dollar = "$";
     const injected = `.example::before { content: '\` ${dollar}{text} \\2192'; }`;
@@ -62,7 +62,7 @@ test("injects the default and named CSS through their own JS calls", async () =>
     assert.equal(JSDOM.fragment(result).querySelector("style"), null);
     await assert.rejects(assemble([["script.js", namedCall]]), /script\.dialog\.css requires/);
     await assert.rejects(assemble([["script.js", defaultCall + defaultCall], ["script.css", css]]), /exactly one matching/);
-    await assert.rejects(assemble([["script.dialog.css", css]]), /Missing CSS template literal for script\.dialog\.css/);
+    await assert.rejects(assemble([["script.dialog.css", css]]), /Missing CSS string or template literal for script\.dialog\.css/);
 });
 
 test("discovers only one page style and one alternative script entry", async () => {
