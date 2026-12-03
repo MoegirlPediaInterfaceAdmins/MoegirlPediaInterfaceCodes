@@ -1,17 +1,35 @@
 // <pre>
 "use strict";
-$(() => {
+$(async () => {
     if (mw.config.get("wgCanonicalSpecialPageName") !== "Contributions") {
         return;
     }
 
-    const $targetInputWidget = $("#mw-target-user-or-ip");
-    if (!$targetInputWidget.length) {
+    /**
+     * 等待贡献搜索表单的目标输入框进入 DOM。
+     * MoeSkin 等客户端渲染皮肤会在文档就绪后才重建内容区，输入框可能晚于本脚本执行
+     * 才出现，一次性检查在这种情况下会直接失效，因此改为有上限的轮询。
+     * @param {number} timeoutMs 等待上限（毫秒）
+     * @returns {Promise<JQuery<HTMLElement>|null>} 输入框就位时返回其 jQuery 对象，超时返回 null
+     */
+    const waitForTargetInput = async (timeoutMs) => {
+        const deadline = Date.now() + timeoutMs;
+        let $input = $("#mw-target-user-or-ip");
+        while (!$input.length && Date.now() < deadline) {
+            await new Promise((resolve) => {
+                setTimeout(resolve, 200);
+            });
+            $input = $("#mw-target-user-or-ip");
+        }
+        return $input.length ? $input : null;
+    };
+
+    const $targetInputWidget = await waitForTargetInput(15000);
+    if (!$targetInputWidget) {
         return;
     }
 
     const api = new mw.Api();
-    const targetWidget = OO.ui.infuse($targetInputWidget[0]);
     const userCache = new Map();
     const REQUEST_TIMEOUT_MS = 15000;
 
@@ -63,7 +81,11 @@ $(() => {
         statusLabel.$element,
     );
 
-    $targetInputWidget.after(panelLayout.$element);
+    // mediawiki.htmlform 的表单增强会整体替换字段布局节点（内含目标输入框），
+    // 面板不能插在布局内部，否则会随布局替换被一并丢弃；插在布局节点之后可避免，
+    // 找不到布局节点时回退为插在输入框之后。
+    const $anchorLayout = $targetInputWidget.closest(".oo-ui-fieldLayout");
+    ($anchorLayout.length ? $anchorLayout : $targetInputWidget).after(panelLayout.$element);
 
     /**
      * 更新状态提示文本及样式
@@ -253,8 +275,10 @@ $(() => {
                 return;
             }
             const username = userCache.get(record.userid);
-            if (username) {
-                targetWidget.setValue(username);
+            const $liveInput = $("#mw-target-user-or-ip");
+            if (username && $liveInput.length) {
+                // 表单增强可能在初始化之后替换输入框节点，写入时需重新查询当前节点后再注入
+                OO.ui.infuse($liveInput[0]).setValue(username);
                 setStatus(
                     `${wgULS("已填入：", "已填入：")}${username}${wgULS("（昵称：", "（暱稱：")}${record.displayname}#${record.displaytag}）`,
                 );
