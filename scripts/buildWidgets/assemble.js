@@ -1,6 +1,8 @@
 import { Script } from "node:vm";
 import postcss from "postcss";
 
+export const jsCssMarker = "/* WIDGET:JS-CSS */";
+
 /**
  * Replace explicit asset slots without changing any other template bytes.
  * Assets include all the whitespace that belongs inside their HTML tags.
@@ -10,9 +12,24 @@ import postcss from "postcss";
  * @returns {string}
  */
 export const assembleWidget = (template, js, css) => {
+    let script = js;
+    const cssMarker = jsCssMarker;
+    const cssLiteral = `\`${cssMarker}\``;
+    const injectCssInScript = js.includes(cssMarker);
+    if (injectCssInScript) {
+        if (css === null) {
+            throw new Error("Missing CSS asset for the JS template literal");
+        }
+        if (js.split(cssMarker).length !== 2 || !js.includes(cssLiteral) || template.includes("<!-- WIDGET:CSS -->")) {
+            throw new Error("Expected exactly one CSS slot: either the JS template literal or the <style> block");
+        }
+        // Preserve the CSS as text, including backslashes and literal interpolation syntax.
+        const escapedCss = css.replace(/\\|`|\$\{/g, (token) => `\\${token}`);
+        script = js.replace(cssLiteral, () => `\`${escapedCss}\``);
+    }
     const assets = [
-        ["JS", "script", js],
-        ["CSS", "style", css],
+        ["JS", "script", script],
+        ["CSS", "style", injectCssInScript ? null : css],
     ];
     for (const [name, tag, asset] of assets) {
         const marker = `<!-- WIDGET:${name} -->`;
@@ -32,9 +49,9 @@ export const assembleWidget = (template, js, css) => {
     }
 
     // Parse only: never run the site's script or any of its MediaWiki API calls.
-    new Script(js, { filename: "main.js" });
+    new Script(script, { filename: "script.js" });
     if (css !== null) {
-        postcss.parse(css, { from: "style.css" });
+        postcss.parse(css, { from: injectCssInScript ? "script.css" : "style.css" });
     }
     const replacements = new Map(assets.map(([name, , body]) => [name, body]));
     return template.replace(/<!-- WIDGET:(JS|CSS) -->/g, (marker, name) => replacements.get(name) ?? marker);
