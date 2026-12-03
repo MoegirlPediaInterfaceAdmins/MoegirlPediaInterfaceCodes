@@ -1,1 +1,0 @@
-<noinclude>本页面是为模板{{tl|NintendoIcon}}编写的CSS。</noinclude><includeonly><!--{if !isset($wgNintendoFont) || !$wgNintendoFont}--><!--{assign var="wgNintendoFont" value=true scope="global"}--><style><!-- WIDGET:CSS --></style><!--{/if}--><includeonly>

@@ -1,119 +1,72 @@
 import { parse } from "acorn";
-import { parseFragment } from "parse5";
+import { build } from "esbuild";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import postcss from "postcss";
+import loadPostcssConfig from "postcss-load-config";
+import { minify } from "terser";
+import terserOptions from "../minification/options.js";
 
-export const jsCssMarker = "/* WIDGET:JS-CSS */";
-const slotPattern = /<!-- WIDGET:((?:JS|CSS)(?::[A-Za-z][A-Za-z0-9_-]*)?|IFRAME) -->/g;
-const namedFilePattern = /^(script\.[A-Za-z][A-Za-z0-9_-]*\.js|style\.[A-Za-z][A-Za-z0-9_-]*\.css)$/;
-export const isNamedWidgetAsset = (name) => namedFilePattern.test(name);
+const jsCssMarker = "/* WIDGET:JS-CSS */";
+const includeTagPattern = /<\/?(?:noinclude|includeonly|onlyinclude)\b/i;
+export const isWidgetAsset = (name) => /^(script(?:\.[A-Za-z][A-Za-z0-9_-]*)?\.m?js|style(?:\.[A-Za-z][A-Za-z0-9_-]*)?\.css|script\.css)$/.test(name);
 
-/**
- * Locate asset bodies without serializing the HTML tree, which could change the Wiki/Smarty markup.
- * @param {string} template
- */
-const findTagSlots = (template) => {
-    const slots = new Map();
-    const visit = (node) => {
-        const location = node.sourceCodeLocation;
-        if (node.nodeName === "#comment" && location
-            && template.slice(location.startOffset, location.endOffset) === "<!-- WIDGET:IFRAME -->") {
-            slots.set("<!-- WIDGET:IFRAME -->", { tag: "iframe-marker" });
-        }
-        if (["script", "style"].includes(node.tagName) && location?.startTag && location?.endTag) {
-            const body = template.slice(location.startTag.endOffset, location.endTag.startOffset).trim();
-            const attrs = new Map(node.attrs.map(({ name, value }) => [name, value]));
-            slots.set(body, { tag: node.tagName, attrs });
-        }
-        node.childNodes?.forEach(visit);
-        node.content?.childNodes.forEach(visit);
-    };
-    visit(parseFragment(template, { sourceCodeLocationInfo: true }));
-    return slots;
+const { plugins, options } = await loadPostcssConfig({}, fileURLToPath(new URL("../../", import.meta.url)));
+const cssProcessor = postcss(plugins);
+const compileCss = async (source, path) => {
+    const result = await cssProcessor.process(source, { ...options, from: path });
+    for (const warning of result.warnings()) {
+        console.warn(warning.toString());
+    }
+    return result.css;
 };
 
-/**
- * Replace explicit asset slots without changing any other template bytes.
- * @param {string} template
- * @param {string|null} js
- * @param {string|null} css
- * @param {string|null} [iframe]
- * @param {Map<string,string>} [namedAssets]
- * @returns {string}
- */
-export const assembleWidget = (template, js, css, iframe = null, namedAssets = new Map()) => {
-    let script = js;
-    const cssLiteral = `\`${jsCssMarker}\``;
-    const injectCssInScript = js !== null && js.includes(jsCssMarker);
-    if (injectCssInScript) {
-        if (css === null) {
-            throw new Error("Missing CSS asset for the JS template literal");
-        }
-        if (js.split(jsCssMarker).length !== 2 || !js.includes(cssLiteral) || template.includes("<!-- WIDGET:CSS -->")) {
-            throw new Error("Expected exactly one CSS slot: either the JS template literal or the <style> block");
-        }
-        const escapedCss = css.replace(/\\|`|\$\{/g, (token) => `\\${token}`);
-        script = js.replace(cssLiteral, () => `\`${escapedCss}\``);
-        postcss.parse(css, { from: "script.css" });
-    }
-
-    const files = new Map(namedAssets);
-    if (script !== null) {
-        files.set("script.js", script);
-    }
-    if (css !== null && !injectCssInScript) {
-        files.set("style.css", css);
-    }
-    if (iframe !== null) {
-        files.set("iframe.html", iframe);
-    }
-    const tagSlots = findTagSlots(template);
-    const used = new Set();
-    const output = template.replace(slotPattern, (marker, slot) => {
-        const [kind, name] = slot.split(":");
-        const isScript = kind === "JS";
-        const tag = isScript ? "script" : "style";
-        const filename = kind === "IFRAME" ? "iframe.html" : `${tag}${name ? `.${name}` : ""}.${isScript ? "js" : "css"}`;
-        const asset = files.get(filename);
-        if (used.has(filename) || kind === "IFRAME" && asset === undefined) {
-            throw new Error(`Expected exactly one ${slot} marker for ${filename}`);
-        }
-        if (asset === undefined) {
-            throw new Error(`Missing ${slot} asset (${filename})`);
-        }
-        used.add(filename);
-        if (kind === "IFRAME") {
-            if (tagSlots.get(marker)?.tag !== "iframe-marker") {
-                throw new Error("Expected IFRAME marker as a standalone HTML comment");
-            }
-            if (!/^\s*<iframe(?:\s|>)[\s\S]*<\/iframe\s*>\s*$/i.test(asset) || asset.includes("<!-- WIDGET:")) {
-                throw new Error("iframe.html must contain complete iframe markup without widget markers");
-            }
-            return asset;
-        }
-
-        const context = tagSlots.get(marker);
-        if (context?.tag !== tag) {
-            throw new Error(`Expected ${slot} marker inside a <${tag}> block`);
-        }
-        if (asset.toLowerCase().includes(`</${tag}`) || asset.includes("<!-- WIDGET:")) {
-            throw new Error(`Unexpected markup boundary in ${slot} asset`);
-        }
-        if (isScript) {
-            const type = (context.attrs.get("type") ?? "").trim().toLowerCase();
-            if (context.attrs.has("src") || !["", "module", "text/javascript", "application/javascript"].includes(type)) {
-                throw new Error(`Cannot extract external scripts or non-JavaScript data blocks: ${slot}`);
-            }
-            // Parse only; never run either script type.
-            parse(asset, { ecmaVersion: "latest", sourceType: type === "module" ? "module" : "script" });
-        } else {
-            postcss.parse(asset, { from: filename });
-        }
-        return asset;
+const compileScript = async (source, path, module) => {
+    const { outputFiles } = await build({
+        stdin: { contents: source, sourcefile: basename(path), resolveDir: dirname(path) },
+        bundle: true,
+        format: module ? "esm" : "iife",
+        target: "es2020",
+        charset: "utf8",
+        minifySyntax: true,
+        write: false,
     });
-    for (const filename of files.keys()) {
-        if (!used.has(filename)) {
-            throw new Error(`Missing marker for ${filename}`);
-        }
+    const { code } = await minify(outputFiles[0].text, { ...terserOptions, module });
+    parse(code, { ecmaVersion: 2020, sourceType: module ? "module" : "script" });
+    return code;
+};
+
+export const assembleWidget = async ({ name, readme, body, sources, directory }) => {
+    if (includeTagPattern.test(readme) || includeTagPattern.test(body)) {
+        throw new Error("Widget inclusion tags are generated by the build");
     }
-    return output;
+    const files = new Map(sources);
+    const script = files.get("script.js");
+    const scriptCss = files.get("script.css");
+    if (script?.includes(jsCssMarker) || scriptCss !== undefined) {
+        const literal = `\`${jsCssMarker}\``;
+        if (scriptCss === undefined || !script?.includes(literal) || script.split(jsCssMarker).length !== 2) {
+            throw new Error("script.css requires exactly one matching JS CSS template literal in script.js");
+        }
+        const css = await compileCss(scriptCss, join(directory, "script.css"));
+        const escaped = css.replace(/\\|`|\$\{/g, (token) => `\\${token}`);
+        files.set("script.js", script.replace(literal, () => `\`${escaped}\``));
+        files.delete("script.css");
+    }
+    const orderedNames = Array.from(files.keys()).sort((a, b) => Number(b.endsWith(".css")) - Number(a.endsWith(".css")) || a.localeCompare(b, "en"));
+    const assets = await Promise.all(orderedNames.map(async (filename) => {
+        const isCss = filename.endsWith(".css");
+        const module = filename.endsWith(".mjs");
+        const tag = isCss ? "style" : "script";
+        const from = join(directory, filename);
+        const source = files.get(filename);
+        const asset = isCss ? await compileCss(source, from) : await compileScript(source, from, module);
+        if (asset.toLowerCase().includes(`</${tag}`) || includeTagPattern.test(asset)) {
+            throw new Error(`Unexpected markup boundary in ${filename}`);
+        }
+        return `<${tag}${module ? ' type="module"' : ""}>${asset}</${tag}>`;
+    }));
+    const guard = `wg${name.replace(/[-_]/g, (character) => character === "-" ? "_h" : "_u")}`;
+    const start = `<!--{if !isset($${guard}) || !$${guard}}--><!--{assign var="${guard}" value=true scope="global"}-->`;
+    return `<noinclude>${readme.trimEnd()}</noinclude><includeonly>${start}${body.replace(/\r?\n$/, "")}${assets.join("")}<!--{/if}--></includeonly>\n`;
 };
