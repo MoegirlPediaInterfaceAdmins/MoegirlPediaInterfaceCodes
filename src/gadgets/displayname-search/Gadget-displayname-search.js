@@ -8,25 +8,47 @@ $(async () => {
     /**
      * 等待贡献搜索表单的目标输入框进入 DOM。
      * MoeSkin 等客户端渲染皮肤会在文档就绪后才重建内容区，输入框可能晚于本脚本执行
-     * 才出现，一次性检查在这种情况下会直接失效。等待不设时间上限：用 MutationObserver
-     * 监听 DOM 变化，输入框无论多晚出现都会触发后续初始化，页面卸载时观察器随之释放。
+     * 才出现，一次性检查在这种情况下会直接失效。等待不设时间上限，命中后立即解除监听：
+     * 正常时序由 mediawiki.htmlform 同样依赖的 wikipage.content 钩子触发，该钩子只触发
+     * 一次，故保留 MutationObserver 兜底覆盖表单晚于钩子挂载的情况。
      * @returns {Promise<JQuery<HTMLElement>>} 输入框就位时返回其 jQuery 对象
      */
     const waitForTargetInput = () => new Promise((resolve) => {
-        const findInput = () => $("#mw-target-user-or-ip");
-        const $input = findInput();
-        if ($input.length) {
-            resolve($input);
+        // 观察器回调可能随 DOM 变动频繁触发，存在性检查用原生接口直接查找
+        const findInput = () => document.getElementById("mw-target-user-or-ip");
+        let observer = null;
+        let wikiContentHook = null;
+        let settled = false;
+        const settle = (node) => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            if (observer) {
+                observer.disconnect();
+            }
+            if (wikiContentHook) {
+                wikiContentHook.remove();
+            }
+            resolve($(node));
+        };
+        const trySettle = () => {
+            const node = findInput();
+            if (node) {
+                settle(node);
+            }
+        };
+
+        const initialInput = findInput();
+        if (initialInput) {
+            settle(initialInput);
             return;
         }
-        const observer = new MutationObserver(() => {
-            const $el = findInput();
-            if ($el.length) {
-                observer.disconnect();
-                resolve($el);
-            }
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
+        // 观察范围优先收敛到内容容器，避免整棵文档树的高频扫描
+        const observeRoot = document.querySelector("#mw-content-text, #content, #bodyContent") ?? document.body;
+        observer = new MutationObserver(trySettle);
+        observer.observe(observeRoot, { childList: true, subtree: true });
+        wikiContentHook = mw.hook("wikipage.content").add(trySettle);
     });
 
     const $targetInputWidget = await waitForTargetInput();
@@ -277,14 +299,7 @@ $(async () => {
                 return;
             }
             const username = userCache.get(record.userid);
-            const $liveInput = $("#mw-target-user-or-ip");
-            if (username && $liveInput.length) {
-                // 表单增强可能在初始化之后替换输入框节点，写入时需重新查询当前节点后再注入
-                OO.ui.infuse($liveInput[0]).setValue(username);
-                setStatus(
-                    `${wgULS("已填入：", "已填入：")}${username}${wgULS("（昵称：", "（暱稱：")}${record.displayname}#${record.displaytag}）`,
-                );
-            } else {
+            if (!username) {
                 setStatus(
                     wgULS(
                         "未找到该用户 ID 对应的用户名",
@@ -293,7 +308,50 @@ $(async () => {
                     ),
                     true,
                 );
+                return;
             }
+            // 表单增强可能在初始化之后替换输入框节点，写入时需重新查询当前节点
+            const $liveInput = $("#mw-target-user-or-ip");
+            const inputNode = $liveInput.length ? $liveInput[0] : null;
+            if (!inputNode) {
+                setStatus(
+                    wgULS(
+                        "页面上找不到目标输入框，请刷新后重试",
+                        "頁面上找不到目標輸入框，請重新整理後重試",
+                        "頁面上找不到目標輸入框，請刷新後重試",
+                    ),
+                    true,
+                );
+                return;
+            }
+            let filled = false;
+            try {
+                OO.ui.infuse(inputNode).setValue(username);
+                filled = true;
+            } catch {
+                // 控件模块异常时回退为直接设置原生输入框的值并派发事件，保证表单仍可提交
+                const textInput = inputNode.tagName === "INPUT" ? inputNode : inputNode.querySelector("input");
+                if (textInput) {
+                    textInput.value = username;
+                    textInput.dispatchEvent(new Event("input", { bubbles: true }));
+                    textInput.dispatchEvent(new Event("change", { bubbles: true }));
+                    filled = true;
+                }
+            }
+            if (!filled) {
+                setStatus(
+                    wgULS(
+                        "无法写入目标输入框，请手动填写用户名",
+                        "無法寫入目標輸入框，請手動填寫使用者名稱",
+                        "無法寫入目標輸入框，請手動填寫用戶名",
+                    ),
+                    true,
+                );
+                return;
+            }
+            setStatus(
+                `${wgULS("已填入：", "已填入：")}${username}${wgULS("（昵称：", "（暱稱：")}${record.displayname}#${record.displaytag}）`,
+            );
         } catch (error) {
             if (currentOpToken !== operationToken) {
                 return;
