@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
-import { assembleWidget } from "./assemble.js";
+import { assembleWidget, isWidgetAsset } from "./assemble.js";
 import { buildWidgets } from "./index.js";
 
 const css = ".example { color: red; }";
@@ -40,7 +40,7 @@ test("bundles ES modules and lowers JavaScript to ES2020", async (context) => {
     const fixture = await mkdtempDisposable(join(tmpdir(), "widget-bundle-"));
     context.after(fixture.remove);
     await writeFile(join(fixture.path, "helper.js"), "export const read = () => { let value; return value ||= 3; };");
-    const result = await assemble([["script.main.mjs", 'import { read } from "./helper.js"; globalThis.result = read();']], { directory: fixture.path });
+    const result = await assemble([["script.mjs", 'import { read } from "./helper.js"; globalThis.result = read();']], { directory: fixture.path });
     assert.match(result, /<script type="module">/);
     assert.doesNotMatch(result, /import|\|\|=/);
     const browser = {};
@@ -48,18 +48,29 @@ test("bundles ES modules and lowers JavaScript to ES2020", async (context) => {
     assert.equal(browser.result, 3);
 });
 
-test("processes script.css before injecting it through the existing JS call", async () => {
-    const script = "mw.util.addCSS(\u0060/* WIDGET:JS-CSS */\u0060);";
+test("injects the default and named CSS through their own JS calls", async () => {
+    const defaultCall = "mw.util.addCSS(\u0060/* WIDGET:JS-CSS */\u0060);";
+    const namedCall = "mw.util.addCSS(\u0060/* WIDGET:JS-CSS:dialog */\u0060);";
+    const script = `${namedCall}${defaultCall}`;
     const dollar = "$";
     const injected = `.example::before { content: '\` ${dollar}{text} \\2192'; }`;
-    const result = await assemble([["script.js", script], ["script.css", injected]]);
+    const result = await assemble([["script.js", script], ["script.css", injected], ["script.dialog.css", css]]);
     const received = [];
     runInNewContext(getScript(result), {
         mw: { util: { addCSS: (value) => received.push(value) } },
     });
-    assert.deepEqual(received, [injected]);
-    await assert.rejects(assemble([["script.js", script]]), /script.css requires/);
-    await assert.rejects(assemble([["script.js", script + script], ["script.css", css]]), /exactly one matching/);
+    assert.deepEqual(received, [css, injected]);
+    assert.equal(JSDOM.fragment(result).querySelector("style"), null);
+    await assert.rejects(assemble([["script.js", namedCall]]), /script\.dialog\.css requires/);
+    await assert.rejects(assemble([["script.js", defaultCall + defaultCall], ["script.css", css]]), /exactly one matching/);
+    await assert.rejects(assemble([["script.dialog.css", css]]), /Missing CSS template literal for script\.dialog\.css/);
+});
+
+test("discovers only one page style and one alternative script entry", async () => {
+    assert.equal(isWidgetAsset("style.print.css"), false);
+    assert.equal(isWidgetAsset("script.init.js"), false);
+    assert.equal(isWidgetAsset("script.dialog.css"), true);
+    await assert.rejects(assemble([["script.js", ""], ["script.mjs", ""]]), /either script\.js or script\.mjs/);
 });
 
 test("rejects invalid CSS and nested inclusion tags", async () => {
