@@ -38,7 +38,7 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **真实验证站点**：需要在真实页面验证脚本或界面效果时，优先使用 `mzh.moegirl.org.cn`。
 
-* **Windows 兼容性**：`npm test`、`npm run format`、`npm run lint:scripts`、`npm run package:build`、`npm run package:test`、`npm run test:unit`、`npm run build`、`npm run clean` 及 `node scripts/postcss/index.js` 均已兼容原生 Windows（`cmd.exe` / PowerShell）与 POSIX 终端；仅个别 CI 专用脚本（如依赖 `gpg` 的 `generateCommitsHistory`）需要对应系统工具。编写新脚本或测试时，避免使用 Unix 专用 shell 语法（`rm -rdf`、内联环境变量 `VAR=val`）、`package.json` 单引号 glob、直接 `spawn`/`execFile` `.cmd`（优先用 `process.execPath` 执行对应包的 JS 入口，或使用 `spawnAsync`），以及在测试中硬编码 POSIX `/` 路径分隔符。
+* **Windows 兼容性**：原生 Windows 环境下仍需注意——勿手动将 npm `script-shell` 设为不支持 `&&` 的 Windows PowerShell 5.1，依赖 `gpg` 等系统工具的 CI 脚本（如 `generateCommitsHistory`）仍需 WSL / Linux；编写新脚本或测试时，禁止使用 Unix 专用 shell 语法（`rm -rdf`、内联环境变量 `VAR=val`）、`package.json` 单引号 glob、直接 `spawn`/`execFile` `.cmd`（改用 `process.execPath` 执行 JS 入口或 `spawnAsync`），以及在测试中硬编码 POSIX `/` 路径分隔符。
 
 ## 代码与平台约定
 
