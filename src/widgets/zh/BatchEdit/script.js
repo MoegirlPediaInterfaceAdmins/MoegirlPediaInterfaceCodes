@@ -733,11 +733,16 @@
                                 this.dialog.open = true;
                             });
                         },
-                        showAlert(message, title = toolName, { isHtml = false, isRegexHelp = false, isSearchHelp = false, wide = false, closeOnly = false, noFooter = false } = {}) {
+                        showAlert(message, title = toolName, options) {
+                            return this.openAlert({ text: String(message ?? "") }, title, options);
+                        },
+                        showHtmlAlert(html, title, options) {
+                            return this.openAlert({ html }, title, options);
+                        },
+                        openAlert(content, title, { isRegexHelp = false, isSearchHelp = false, wide = false, closeOnly = false, noFooter = false } = {}) {
                             return this.openDialog({
+                                ...content,
                                 title,
-                                text: isHtml || isRegexHelp || isSearchHelp ? "" : String(message ?? ""),
-                                html: isHtml ? String(message ?? "") : "",
                                 isRegexHelp,
                                 isSearchHelp,
                                 wide,
@@ -746,11 +751,16 @@
                                 defaultLabel: !noFooter && closeOnly ? uls("关闭", "關閉") : null,
                             });
                         },
-                        showConfirm(message, title = toolName, { isHtml = false } = {}) {
+                        showConfirm(message, title = toolName) {
+                            return this.openConfirm({ text: String(message ?? "") }, title);
+                        },
+                        showHtmlConfirm(html, title) {
+                            return this.openConfirm({ html }, title);
+                        },
+                        openConfirm(content, title) {
                             return this.openDialog({
+                                ...content,
                                 title,
-                                text: isHtml ? "" : String(message ?? ""),
-                                html: isHtml ? String(message ?? "") : "",
                                 primaryLabel: uls("确定", "確定"),
                                 primaryActionType: "progressive",
                                 defaultLabel: uls("取消", "取消"),
@@ -845,7 +855,7 @@
                                 const source = await fetchPageSource(title);
                                 const newText = source.replaceAll(searchPattern, replaceStr);
                                 const diffTableHTML = await fetchDiffHTML(source, newText);
-                                await this.showAlert(diffTableHTML, uls(`预览【${title}】的更改`, `預覽【${title}】的更改`), { isHtml: true, wide: true, closeOnly: true });
+                                await this.showHtmlAlert(diffTableHTML, uls(`预览【${title}】的更改`, `預覽【${title}】的更改`), { wide: true, closeOnly: true });
                             } catch (err) {
                                 const errMsg = err === "missingtitle" ? uls("页面不存在", "頁面不存在") : String(err?.message || err);
                                 await this.showAlert(uls(`预览出错：${errMsg}`, `預覽出錯：${errMsg}`));
@@ -1184,13 +1194,13 @@
                                         `<p style="margin:0 0 8px;">${escapeHTML(uls(`您当前未持有机器用户，本次待编辑页面数为 ${pageCount} 页，设置速率为 ${rateDesc}。`, `您當前未持有機器用戶，本次待編輯頁面數為 ${pageCount} 頁，設置速率為 ${rateDesc}。`))}</p>` +
                                         `<p style="margin:0 0 8px;">${uls("根据萌娘百科机器用户方针，非机器用户批量编辑<b>超过 50 个页面</b>或速率<b>超过每分钟 3 个页面（间隔小于 20 秒）</b>时，请先前往", "根據萌娘百科機器用戶方針，非機器用戶批量編輯<b>超過 50 個頁面</b>或速率<b>超過每分鐘 3 個頁面（間隔小於 20 秒）</b>時，請先前往")} <a target="_blank" href="${mw.util.getUrl("萌娘百科_talk:讨论版/权限变更")}"><b>${uls("权限变更版", "權限變更版")}</b></a> ${uls("申请机器用户！", "申請機器用戶！")}</p>` +
                                         `<p style="margin:0;">${escapeHTML(uls("是否仍要继续提交？", "是否仍要繼續提交？"))}</p>`;
-                                    const proceedWarn = await this.showConfirm(warnHtml, uls("警告", "警告"), { isHtml: true });
+                                    const proceedWarn = await this.showHtmlConfirm(warnHtml, uls("警告", "警告"));
                                     if (!proceedWarn) return;
                                 }
                             }
 
                             const responsibilityHtml = `<p style="margin:0;">${uls("请确认您的编辑内容。若因输入不当而产生错误，请自行<ruby>承担后果<rp>(</rp><rt>料理后事</rt><rp>)</rp></ruby>。", "請確認您的編輯內容。若因輸入不當而產生錯誤，請自行承擔後果。")}</p>`;
-                            const confirmed = await this.showConfirm(responsibilityHtml, uls("提醒", "提醒"), { isHtml: true });
+                            const confirmed = await this.showHtmlConfirm(responsibilityHtml, uls("提醒", "提醒"));
                             if (!confirmed) {
                                 if (selfGrantedFlood) {
                                     const wantRevokeNow = await this.showConfirm(
@@ -1625,7 +1635,7 @@
             let hasBotRight = initialBotRight;
             let canExtractPrefixOrCat = initialCanExtractPrefixOrCat;
 
-            const showFallbackDialog = ({ title, text = "", html = "", isRegexHelp = false, isSearchHelp = false, wide = false, showCancel = false, closeOnly = false, noFooter = false }) =>
+            const showFallbackDialog = ({ title, text = "", content, isRegexHelp = false, isSearchHelp = false, wide = false, showCancel = false, closeOnly = false, noFooter = false }) =>
                 new Promise((resolve) => {
                     const $backdrop = $(`<div class="be-dialog-backdrop"></div>`);
                     const $box = $(`<div class="be-dialog-box${wide ? " be-dialog-box--wide" : ""}"></div>`);
@@ -1688,8 +1698,8 @@
                                 $(`<a target="_blank" rel="noopener noreferrer"></a>`).attr("href", mw.util.getUrl("Help:搜索/搜索代码")).text("Help:搜索/搜索代码"),
                             ),
                         );
-                    } else if (html) {
-                        $body.append($(`<div class="be-dialog-html"></div>`).html(html));
+                    } else if (content) {
+                        $body.append(content);
                     } else {
                         $body.append($(`<p class="be-dialog-text"></p>`).text(text));
                     }
@@ -1715,10 +1725,13 @@
                     $backdrop.append($box).appendTo(document.body);
                 });
 
-            const showAlert = (message, title = toolName, opts = {}) =>
-                showFallbackDialog({ title, text: opts.isHtml || opts.isRegexHelp || opts.isSearchHelp ? "" : message, html: opts.isHtml ? message : "", isRegexHelp: !!opts.isRegexHelp, isSearchHelp: !!opts.isSearchHelp, wide: !!opts.wide, showCancel: false, closeOnly: !!opts.closeOnly, noFooter: !!opts.noFooter });
-            const showConfirm = (message, title = toolName, opts = {}) =>
-                showFallbackDialog({ title, text: opts.isHtml ? "" : message, html: opts.isHtml ? message : "", showCancel: true });
+            const showAlert = (text, title = toolName, { isRegexHelp, isSearchHelp, noFooter } = {}) =>
+                showFallbackDialog({ title, text, isRegexHelp, isSearchHelp, noFooter });
+            const renderDialogHtml = (html) => html ? $(`<div class="be-dialog-html"></div>`).html(html) : null;
+            const showHtmlAlert = (html, title, { wide, closeOnly } = {}) =>
+                showFallbackDialog({ title, content: renderDialogHtml(html), wide, closeOnly });
+            const showConfirm = (text, title = toolName) => showFallbackDialog({ title, text, showCancel: true });
+            const showHtmlConfirm = (html, title) => showFallbackDialog({ title, content: renderDialogHtml(html), showCancel: true });
 
             const renderRoleBadges = () => {
                 const badges = [];
@@ -2004,7 +2017,7 @@
                 try {
                     const source = await fetchPageSource(title);
                     const diffHTML = await fetchDiffHTML(source, source.replaceAll(searchPattern, String($changeTo.val() ?? "")));
-                    await showAlert(diffHTML, uls(`预览【${title}】的更改`, `預覽【${title}】的更改`), { isHtml: true, wide: true, closeOnly: true });
+                    await showHtmlAlert(diffHTML, uls(`预览【${title}】的更改`, `預覽【${title}】的更改`), { wide: true, closeOnly: true });
                 } catch (err) {
                     await showAlert(uls(`预览出错：${err === "missingtitle" ? uls("页面不存在", "頁面不存在") : String(err?.message || err)}`, `預覽出錯：${err}`));
                 } finally {
@@ -2297,11 +2310,11 @@
                             `<p style="margin:0 0 8px;">${escapeHTML(uls(`您当前未持有机器用户，本次待编辑页面数为 ${pageCount} 页，设置速率为 ${rateDesc}。`, `您當前未持有機器用戶，本次待編輯頁面數為 ${pageCount} 頁，設置速率為 ${rateDesc}。`))}</p>` +
                             `<p style="margin:0 0 8px;">${uls("根据萌娘百科机器用户方针，非机器用户批量编辑<b>超过 50 个页面</b>或速率<b>超过每分钟 3 个页面（间隔小于 20 秒）</b>时，请先前往", "根據萌娘百科機器用戶方針，非機器用戶批量編輯<b>超過 50 個頁面</b>或速率<b>超過每分鐘 3 個頁面（間隔小於 20 秒）</b>時，請先前往")} <a target="_blank" href="${mw.util.getUrl("萌娘百科_talk:讨论版/权限变更")}"><b>${uls("权限变更版", "權限變更版")}</b></a> ${uls("申请机器用户！", "申請機器用戶！")}</p>` +
                             `<p style="margin:0;">${escapeHTML(uls("是否仍要继续提交？", "是否仍要繼續提交？"))}</p>`;
-                        if (!(await showConfirm(warnHtml, uls("警告", "警告"), { isHtml: true }))) return;
+                        if (!(await showHtmlConfirm(warnHtml, uls("警告", "警告")))) return;
                     }
                 }
 
-                if (!(await showConfirm(`<p style="margin:0;">${uls("请确认您的编辑内容。若因输入不当而产生错误，请自行<ruby>承担后果<rp>(</rp><rt>料理后事</rt><rp>)</rp></ruby>。", "請確認您的編輯內容。若因輸入不當而產生錯誤，請自行承擔後果。")}</p>`, uls("提醒", "提醒"), { isHtml: true }))) {
+                if (!(await showHtmlConfirm(`<p style="margin:0;">${uls("请确认您的编辑内容。若因输入不当而产生错误，请自行<ruby>承担后果<rp>(</rp><rt>料理后事</rt><rp>)</rp></ruby>。", "請確認您的編輯內容。若因輸入不當而產生錯誤，請自行承擔後果。")}</p>`, uls("提醒", "提醒")))) {
                     if (selfGrantedFlood && (await showConfirm(uls("您已取消本次批量编辑，是否立即取消刚才自授权的机器用户（flood）？", "您已取消本次批量編輯，是否立即取消剛才自授權的機器用戶（flood）？")))) {
                         await revokeSelfFlood();
                     }
