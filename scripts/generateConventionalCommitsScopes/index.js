@@ -26,6 +26,9 @@ for (const type of typeNames) {
     const listSet = new Set();
     if (["gadgets", "@types"].includes(type)) {
         for (const item of await fs.promises.readdir(path.join("src", type))) {
+            if (item.startsWith(".")) {
+                continue;
+            }
             listSet.add(item);
         }
     } else {
@@ -36,6 +39,9 @@ for (const type of typeNames) {
         });
         for (const { name: site } of siteDirents.filter((dirent) => dirent.isDirectory())) {
             for (const item of await fs.promises.readdir(path.join("src", type, site))) {
+                if (item.startsWith(".")) {
+                    continue;
+                }
                 listSet.add(item);
             }
         }
