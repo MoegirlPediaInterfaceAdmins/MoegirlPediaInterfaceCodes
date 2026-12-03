@@ -72,6 +72,14 @@ test("discovers only one page style and one alternative script entry", async () 
     await assert.rejects(assemble([["script.js", ""], ["script.mjs", ""]]), /either script\.js or script\.mjs/);
 });
 
+test("preserves the tag on a CSS template literal", async () => {
+    const script = "globalThis.result = String.raw\u0060/* WIDGET:JS-CSS */\u0060;";
+    const result = await assemble([["script.js", script], ["script.css", css]]);
+    const context = {};
+    runInNewContext(getScript(result), context);
+    assert.equal(context.result, css);
+});
+
 test("rejects invalid CSS and nested inclusion tags", async () => {
     await assert.rejects(assemble([["style.css", ".bad {"]]), /Unclosed block/);
     await assert.rejects(assemble([["style.css", '.bad { content: "<includeonly>"; }']]), /Unexpected markup boundary/);

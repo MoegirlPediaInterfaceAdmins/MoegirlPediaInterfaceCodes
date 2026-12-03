@@ -60,6 +60,11 @@ const injectScriptCss = async (script, files, directory) => {
     }
     const replacements = new Map(await Promise.all(injections.map(async ({ literal, filename, source }) => {
         const css = await compileCss(source, join(directory, filename));
+        if (literal.startsWith("`")) {
+            // 保留模板字面量，让前面的标签函数继续接收模板参数。
+            const escaped = css.replace(/\\|`|\$\{/g, (token) => `\\${token}`);
+            return [literal, `\`${escaped}\``];
+        }
         return [literal, JSON.stringify(css)];
     })));
     return script.replace(/(["'`])\/\* WIDGET:JS-CSS(?::[A-Za-z][A-Za-z0-9_-]*)? \*\/\1/g, (literal) => replacements.get(literal));
