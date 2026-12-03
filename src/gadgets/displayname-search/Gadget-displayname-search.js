@@ -1,17 +1,47 @@
 // <pre>
 "use strict";
-$(() => {
+$(async () => {
     if (mw.config.get("wgCanonicalSpecialPageName") !== "Contributions") {
         return;
     }
 
-    const $targetInputWidget = $("#mw-target-user-or-ip");
-    if (!$targetInputWidget.length) {
-        return;
+    const findTargetInput = () => document.getElementById("mw-target-user-or-ip");
+
+    /**
+     * 等待贡献搜索表单的目标输入框进入 DOM。
+     * 内容钩子可能早于表单挂载，且皮肤可能整体替换内容容器，因此保留对 body 的观察作为兜底。
+     * @returns {Promise<void>} 发现输入框时完成
+     */
+    const waitForTargetInput = () => new Promise((resolve) => {
+        const wikiContentHook = mw.hook("wikipage.content");
+        let observer = null;
+        let settled = false;
+        const trySettle = () => {
+            if (settled || !findTargetInput()) {
+                return;
+            }
+            settled = true;
+            observer?.disconnect();
+            // 不在钩子遍历其回调列表时移除当前回调，以免跳过下一项。
+            queueMicrotask(() => {
+                wikiContentHook.remove(trySettle);
+            });
+            resolve();
+        };
+        observer = new MutationObserver(trySettle);
+        observer.observe(document.body, { childList: true, subtree: true });
+        wikiContentHook.add(trySettle);
+    });
+
+    let targetInput = findTargetInput();
+    while (!targetInput) {
+        await waitForTargetInput();
+        // 同一轮钩子的其他回调可能替换输入框；挂载前重新获取当前节点。
+        targetInput = findTargetInput();
     }
+    const $targetInputWidget = $(targetInput);
 
     const api = new mw.Api();
-    const targetWidget = OO.ui.infuse($targetInputWidget[0]);
     const userCache = new Map();
     const REQUEST_TIMEOUT_MS = 15000;
 
@@ -23,7 +53,6 @@ $(() => {
         placeholder: wgULS(
             "请输入用户昵称（可附带 #1234 精确匹配，省略后缀则按昵称广泛搜索）",
             "請輸入使用者暱稱（可附帶 #1234 精確匹配，省略後綴則按暱稱廣泛搜尋）",
-            "請輸入用戶暱稱（可附帶 #1234 精確匹配，省略後綴則按暱稱廣泛搜索）",
         ),
         minLength: 1,
         maxLength: 37,
@@ -46,7 +75,6 @@ $(() => {
             label: wgULS(
                 "按昵称查询用户名：",
                 "按暱稱查詢使用者名稱：",
-                "按暱稱查詢用戶名：",
             ),
             align: "top",
             classes: ["gadget-displayname-query-action"],
@@ -63,7 +91,11 @@ $(() => {
         statusLabel.$element,
     );
 
-    $targetInputWidget.after(panelLayout.$element);
+    // mediawiki.htmlform 的表单增强会整体替换字段布局节点（内含目标输入框），
+    // 面板不能插在布局内部，否则会随布局替换被一并丢弃；插在布局节点之后可避免，
+    // 找不到布局节点时回退为插在输入框之后。
+    const $anchorLayout = $targetInputWidget.closest(".oo-ui-fieldLayout");
+    ($anchorLayout.length ? $anchorLayout : $targetInputWidget).after(panelLayout.$element);
 
     /**
      * 更新状态提示文本及样式
@@ -107,7 +139,6 @@ $(() => {
                         wgULS(
                             "请求超时，请检查网络后重试",
                             "請求逾時，請檢查網路後重試",
-                            "請求超時，請檢查網絡後重試",
                         ),
                     ),
                 );
@@ -149,7 +180,6 @@ $(() => {
                 errorMessage: wgULS(
                     "请输入 # 前面的用户昵称",
                     "請輸入 # 前面的使用者暱稱",
-                    "請輸入 # 前面的用戶暱稱",
                 ),
             };
         }
@@ -160,7 +190,6 @@ $(() => {
                 errorMessage: wgULS(
                     "# 后面必须为 4 位数字编号（例如：昵称#1234），或省略 # 按昵称广泛搜索",
                     "# 後面必須為 4 位數字編號（例如：暱稱#1234），或省略 # 按暱稱廣泛搜尋",
-                    "# 後面必須為 4 位數字編號（例如：暱稱#1234），或省略 # 按暱稱廣泛搜索",
                 ),
             };
         }
@@ -244,7 +273,6 @@ $(() => {
             wgULS(
                 "正在获取用户名…",
                 "正在取得使用者名稱…",
-                "正在取得用戶名…",
             ),
         );
         try {
@@ -253,21 +281,56 @@ $(() => {
                 return;
             }
             const username = userCache.get(record.userid);
-            if (username) {
-                targetWidget.setValue(username);
-                setStatus(
-                    `${wgULS("已填入：", "已填入：")}${username}${wgULS("（昵称：", "（暱稱：")}${record.displayname}#${record.displaytag}）`,
-                );
-            } else {
+            if (!username) {
                 setStatus(
                     wgULS(
                         "未找到该用户 ID 对应的用户名",
                         "未找到該使用者 ID 對應的使用者名稱",
-                        "未找到該用戶 ID 對應的用戶名",
                     ),
                     true,
                 );
+                return;
             }
+            // 表单增强可能在初始化之后替换输入框节点，写入时需重新查询当前节点
+            const $liveInput = $("#mw-target-user-or-ip");
+            const inputNode = $liveInput.length ? $liveInput[0] : null;
+            if (!inputNode) {
+                setStatus(
+                    wgULS(
+                        "页面上找不到目标输入框，请刷新后重试",
+                        "頁面上找不到目標輸入框，請重新整理後重試",
+                    ),
+                    true,
+                );
+                return;
+            }
+            let filled = false;
+            try {
+                OO.ui.infuse(inputNode).setValue(username);
+                filled = true;
+            } catch {
+                // 控件模块异常时回退为直接设置原生输入框的值并派发事件，保证表单仍可提交
+                const textInput = inputNode.tagName === "INPUT" ? inputNode : inputNode.querySelector("input");
+                if (textInput) {
+                    textInput.value = username;
+                    textInput.dispatchEvent(new Event("input", { bubbles: true }));
+                    textInput.dispatchEvent(new Event("change", { bubbles: true }));
+                    filled = true;
+                }
+            }
+            if (!filled) {
+                setStatus(
+                    wgULS(
+                        "无法写入目标输入框，请手动填写用户名",
+                        "無法寫入目標輸入框，請手動填寫使用者名稱",
+                    ),
+                    true,
+                );
+                return;
+            }
+            setStatus(
+                `${wgULS("已填入：", "已填入：")}${username}${wgULS("（昵称：", "（暱稱：")}${record.displayname}#${record.displaytag}）`,
+            );
         } catch (error) {
             if (currentOpToken !== operationToken) {
                 return;
@@ -276,7 +339,6 @@ $(() => {
                 wgULS(
                     "获取用户名失败：",
                     "取得使用者名稱失敗：",
-                    "取得用戶名失敗：",
                 ) + formatError(error),
                 true,
             );
@@ -330,7 +392,6 @@ $(() => {
             label: wgULS(
                 "请在下方选择一个用户（支持双击或按回车直接确认）：",
                 "請在下方選擇一個使用者（支援雙擊或按 Enter 直接確認）：",
-                "請在下方選擇一個用戶（支援雙擊或按 Enter 直接確認）：",
             ),
         });
 
@@ -370,7 +431,6 @@ $(() => {
                 wgULS(
                     "正在加载当前页用户信息…",
                     "正在載入當前頁使用者資訊…",
-                    "正在載入當前頁用戶資訊…",
                 ),
             );
 
@@ -386,11 +446,11 @@ $(() => {
                 const optionWidgets = pageItems.map((item) => {
                     const username
                         = userCache.get(item.userid)
-                            || `${wgULS("未知用户（ID：", "未知使用者（ID：", "未知用戶（ID：")}${item.userid}）`;
+                            || `${wgULS("未知用户（ID：", "未知使用者（ID：")}${item.userid}）`;
                     const option = new OO.ui.MenuOptionWidget({
                         data: item,
                         label: `${username}${wgULS("（昵称：", "（暱稱：")}${item.displayname}#${item.displaytag}）`,
-                        description: `${wgULS("用户 ID：", "使用者 ID：", "用戶 ID：")}${item.userid}`,
+                        description: `${wgULS("用户 ID：", "使用者 ID：")}${item.userid}`,
                     });
 
                     option.$element.on("dblclick", () => {
@@ -411,7 +471,6 @@ $(() => {
                     wgULS(
                         "加载用户信息失败：",
                         "載入使用者資訊失敗：",
-                        "載入用戶資訊失敗：",
                     ) + formatError(error),
                 );
             } finally {
@@ -482,9 +541,9 @@ $(() => {
                     currentPage = 0;
                     totalPages = Math.max(1, Math.ceil(allItems.length / PAGE_SIZE));
                     this.title.setLabel(
-                        wgULS("选择用户（共找到 ", "選擇使用者（共找到 ", "選擇用戶（共找到 ")
+                        wgULS("选择用户（共找到 ", "選擇使用者（共找到 ")
                         + allItems.length
-                        + wgULS(" 个匹配结果）", " 個匹配結果）", " 個匹配結果）"),
+                        + wgULS(" 个匹配结果）", " 個匹配結果）"),
                     );
                     void renderPage();
                 });
@@ -553,7 +612,6 @@ $(() => {
                 wgULS(
                     "禁止查询“已注销#0000”",
                     "禁止查詢「已注销#0000」",
-                    "禁止查詢「已注销#0000」",
                 ),
                 true,
             );
@@ -581,7 +639,6 @@ $(() => {
                         ? wgULS(
                             `未找到昵称为“${displayname}#${displaytag}”的用户，请检查昵称或编号`,
                             `未找到暱稱為「${displayname}#${displaytag}」的使用者，請檢查暱稱或編號`,
-                            `未找到暱稱為「${displayname}#${displaytag}」的用戶，請檢查暱稱或編號`,
                         )
                         : wgULS(
                             "未找到匹配的昵称，请检查输入",
@@ -599,7 +656,6 @@ $(() => {
                     wgULS(
                         `找到 ${records.length} 个匹配用户，请在弹出的对话框中选择`,
                         `找到 ${records.length} 個匹配使用者，請在彈出的對話框中選擇`,
-                        `找到 ${records.length} 個匹配用戶，請在彈出的對話框中選擇`,
                     ),
                 );
                 windowManager.openWindow(getSelectionDialog(), { items: records });

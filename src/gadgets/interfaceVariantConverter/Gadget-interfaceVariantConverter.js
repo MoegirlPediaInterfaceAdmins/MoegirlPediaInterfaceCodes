@@ -188,7 +188,7 @@ $(() => (async () => {
                 value: this.config.main.join(";"),
             });
             const mainField = new OO.ui.FieldLayout(this.mainVariants, {
-                label: wgULS("主要变体", "主要變体"),
+                label: wgULS("主要变体", "主要變體"),
                 align: "top",
             });
 
@@ -196,7 +196,7 @@ $(() => (async () => {
                 value: Object.entries(this.config.dependent).map(([k, v]) => `${k}:${v}`).join(";"),
             });
             const depField = new OO.ui.FieldLayout(this.depVariants, {
-                label: wgULS("依赖变体", "依賴變体"),
+                label: wgULS("依赖变体", "依賴變體"),
                 align: "top",
             });
 
@@ -262,14 +262,14 @@ $(() => (async () => {
                         dependentInv: {},
                     });
                     if (this.config.main.includes("(main)")) {
-                        throw new OO.ui.Error(wgULS("主页面不得作为主要变体", "主頁面不得作為主要變体"));
+                        throw new OO.ui.Error(wgULS("主页面不得作为主要变体", "主頁面不得作為主要變體"));
                     }
                     this.config.main.forEach((v) => this.config.dependentInv[v] = [v]);
                     try {
                         Object.entries(this.config.dependent).forEach(([k, v]) => this.config.dependentInv[v/* as string */].push(k));
                     } catch {
                         console.error("[VariantConverter] Error: Key not found in dependentInv. Config dump:", this.config);
-                        throw new OO.ui.Error(wgULS("依赖变体格式错误，请检查控制台", "依賴變体格式錯誤，請檢查控制臺"));
+                        throw new OO.ui.Error(wgULS("依赖变体格式错误，请检查控制台", "依賴變體格式錯誤，請檢查控制臺"));
                     }
                     this.textInputs = {};
                     this.confirmPanel.$element.empty();

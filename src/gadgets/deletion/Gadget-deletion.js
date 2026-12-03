@@ -326,7 +326,7 @@ $(() => (async () => {
                     }
                 });
                 try {
-                    $status.text(wgULS("正在删除，已完成删除的页面将会被删除线划去……", "正在刪除，已完成刪除的頁面將會被刪除線划去……"));
+                    $status.text(wgULS("正在删除，已完成删除的页面将会被删除线划去……", "正在刪除，已完成刪除的頁面將會被刪除線劃去……"));
                     // Cache deletion results by target title, so that duplicated links pointing to the same page
                     // (e.g. the thumbnail link and the caption link of one gallery item) won't be deleted twice
                     const deletionResults = new Map();

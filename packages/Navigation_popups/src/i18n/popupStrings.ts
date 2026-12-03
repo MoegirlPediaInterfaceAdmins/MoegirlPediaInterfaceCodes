@@ -57,10 +57,10 @@ export const popupStrings: Record<string, string> = {
     "Revision %s of %s": wgULS("页面 $2 的修订版本 $1", "頁面 $2 的修訂版本 $1"),
     "the revision prior to revision %s of %s": wgULS("页面 $2 的修订版本 $1 之前的修订版本", "頁面 $2 的修訂版本 $1 之前的修訂版本"),
     "Toggle image size": wgULS("点击切换图片大小", "點擊切換圖片大小"),
-    del: wgULS("删除", "删除"),
+    del: wgULS("删除", "刪除"),
     // delete, protect, move
-    "delete": wgULS("删除", "删除"),
-    deleteHint: wgULS("删除 %s", "删除 %s"),
+    "delete": wgULS("删除", "刪除"),
+    deleteHint: wgULS("删除 %s", "刪除 %s"),
     undeleteShort: wgULS("恢复", "恢復"),
     UndeleteHint: wgULS("恢复 %s", "恢復 %s"),
     protect: wgULS("保护", "保護"),
