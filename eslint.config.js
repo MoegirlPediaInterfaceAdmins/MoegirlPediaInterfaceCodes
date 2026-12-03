@@ -13,6 +13,8 @@ const packageJson = await jsonModule.readFile("./package.json");
 const ignores = [
     "**/dist/**",
     "**/coverage/**",
+    // Widget assets are assembled and syntax-checked by the separate widget builder.
+    "src/widgets/**",
     "**/.*/**",
     "node_modules",
     // .husky/ 是点目录、会被上一条 `**/.*/**` 整体忽略，而其中的 .mjs 是需要检查的源码，

@@ -9,5 +9,6 @@
     "exclude": [
         "scripts",
         "tests",
+        "src/widgets",
     ],
 }
