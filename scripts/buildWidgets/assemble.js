@@ -7,7 +7,7 @@ export const jsCssMarker = "/* WIDGET:JS-CSS */";
  * Replace explicit asset slots without changing any other template bytes.
  * Assets include all the whitespace that belongs inside their HTML tags.
  * @param {string} template
- * @param {string} js
+ * @param {string|null} js
  * @param {string|null} css
  * @returns {string}
  */
@@ -15,7 +15,7 @@ export const assembleWidget = (template, js, css) => {
     let script = js;
     const cssMarker = jsCssMarker;
     const cssLiteral = `\`${cssMarker}\``;
-    const injectCssInScript = js.includes(cssMarker);
+    const injectCssInScript = js !== null && js.includes(cssMarker);
     if (injectCssInScript) {
         if (css === null) {
             throw new Error("Missing CSS asset for the JS template literal");
@@ -49,7 +49,9 @@ export const assembleWidget = (template, js, css) => {
     }
 
     // Parse only: never run the site's script or any of its MediaWiki API calls.
-    new Script(script, { filename: "script.js" });
+    if (script !== null) {
+        new Script(script, { filename: "script.js" });
+    }
     if (css !== null) {
         postcss.parse(css, { from: injectCssInScript ? "script.css" : "style.css" });
     }

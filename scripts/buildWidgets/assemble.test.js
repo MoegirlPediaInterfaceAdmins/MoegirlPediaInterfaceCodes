@@ -52,3 +52,8 @@ test("rejects incomplete or conflicting CSS injection slots", () => {
     assert.throws(() => assembleWidget(jsSlot, "/* WIDGET:JS-CSS */", css), /exactly one CSS slot/);
     assert.throws(() => assembleWidget(jsSlot, scriptedCss, "/* </script> */"), /markup boundary/);
 });
+
+test("assembles a style-only widget without requiring JavaScript", () => {
+    assert.equal(assembleWidget(cssSlot, null, css), `<style>${css}</style>`);
+    assert.throws(() => assembleWidget(cssSlot + jsSlot, null, css), /Missing JS/);
+});

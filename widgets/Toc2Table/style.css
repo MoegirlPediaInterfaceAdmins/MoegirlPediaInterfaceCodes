@@ -1,0 +1,20 @@
+
+.NOTOC {
+    display: none!important;
+}
+
+.NOTOC.show {
+    width: 100%;
+}
+
+#tocul {
+    -webkit-column-width: 250px;
+    -moz-column-width: 250px;
+    column-width: 250px;
+}
+
+#toc2Table td {
+    word-wrap: break-word;
+    word-break: break-all;
+    white-space: initial;
+}
