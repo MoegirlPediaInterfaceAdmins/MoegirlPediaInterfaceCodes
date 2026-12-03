@@ -20,36 +20,6 @@
     background-color: var(--wikiblame-bg);
 }
 
-body.skin-moeskin.dark .wikiblame-dialog-body,
-html.dark .wikiblame-dialog-body,
-html.skin-theme-clientpref-night .wikiblame-dialog-body {
-    --wikiblame-bg: #101418;
-    --wikiblame-bg-subtle: #1b2128;
-    --wikiblame-bg-hover: #252c35;
-    --wikiblame-bg-selected: #1b3454;
-    --wikiblame-text: #eaecf0;
-    --wikiblame-text-subtle: #a2a9b1;
-    --wikiblame-text-warn: #fc3;
-    --wikiblame-text-error: #ff6b6b;
-    --wikiblame-border: #3b424c;
-    --wikiblame-border-muted: #272d35;
-}
-
-@media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .wikiblame-dialog-body {
-        --wikiblame-bg: #101418;
-        --wikiblame-bg-subtle: #1b2128;
-        --wikiblame-bg-hover: #252c35;
-        --wikiblame-bg-selected: #1b3454;
-        --wikiblame-text: #eaecf0;
-        --wikiblame-text-subtle: #a2a9b1;
-        --wikiblame-text-warn: #fc3;
-        --wikiblame-text-error: #ff6b6b;
-        --wikiblame-border: #3b424c;
-        --wikiblame-border-muted: #272d35;
-    }
-}
-
 .wikiblame-header {
     display: flex;
     align-items: center;
