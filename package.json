@@ -28,6 +28,8 @@
         "clean": "rm -rdf dist",
         "clean:intermediate": "rm -rdf dist/_generated dist/_compiled",
         "build:artifacts": "node scripts/buildArtifacts/index.js",
+        "build:widgets": "node scripts/buildWidgets/index.js",
+        "test:widgets": "node --test scripts/buildWidgets/assemble.test.js",
         "build:css": "postcss 'src/**/*.css' --base src/ -d dist/ --verbose",
         "package:build": "node scripts/buildPackages/index.js",
         "package:test": "node scripts/buildPackages/index.js --check",
