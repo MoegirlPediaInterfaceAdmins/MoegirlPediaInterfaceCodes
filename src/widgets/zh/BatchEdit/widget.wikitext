@@ -1,1 +1,0 @@
-<noinclude>Only for [[MediaWiki:BatchEdit]]</noinclude><includeonly><!--{if !isset($wgBatchEdit) || !$wgBatchEdit}--><!--{assign var="wgBatchEdit" value=true scope="global"}--><script><!-- WIDGET:JS --></script><!--{/if}--></includeonly>

@@ -1,108 +1,103 @@
 import assert from "node:assert/strict";
+import { mkdir, mkdtempDisposable, readFile, symlink, unlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { assembleWidget } from "./assemble.js";
+import { buildWidgets } from "./index.js";
 
-const jsSlot = "<script><!-- WIDGET:JS --></script>";
-const cssSlot = "<style><!-- WIDGET:CSS --></style>";
-const js = "\nconst text = '$&';\n";
-const css = "\n.example { color: red; }\n";
-const scriptedCss = "mw.util.addCSS(`/* WIDGET:JS-CSS */`);";
-
-test("assembles optional CSS and JS without changing wrapper, Smarty or whitespace", () => {
-    const prefix = "<noinclude>说明</noinclude><includeonly><!--{if true}-->";
-    const suffix = "<!--{/if}--></includeonly>\n";
-    assert.equal(
-        assembleWidget(prefix + cssSlot + jsSlot + suffix, js, css),
-        `${prefix}<style>${css}</style><script>${js}</script>${suffix}`,
-    );
-    assert.equal(assembleWidget(jsSlot, js, null), `<script>${js}</script>`);
+const css = ".example { color: red; }";
+const assemble = (sources, overrides = {}) => assembleWidget({
+    name: "NintendoFont",
+    readme: "本页面是为模板{{tl|NintendoIcon}}编写的CSS。\n",
+    body: "",
+    sources,
+    directory: process.cwd(),
+    ...overrides,
 });
 
-test("rejects missing, duplicate and misplaced assets", () => {
-    assert.throws(() => assembleWidget("", js, null), /Missing marker for script.js/);
-    assert.throws(() => assembleWidget(jsSlot + jsSlot, js, null), /exactly one JS/);
-    assert.throws(() => assembleWidget("<!-- WIDGET:JS -->", js, null), /inside a <script>/);
-    assert.throws(() => assembleWidget(cssSlot + jsSlot, js, null), /Missing CSS/);
-    assert.throws(() => assembleWidget(jsSlot, js, css), /Missing marker for style.css/);
+test("generates the inclusion tags, Smarty guard, and asset tags around separate docs and body", async () => {
+    const body = '<iframe src="about:blank"></iframe>\n';
+    const result = await assemble([["script.js", "globalThis.result = '$&';"], ["style.css", css]], { body });
+    assert.match(result, /^<noinclude>本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。<\/noinclude><includeonly>/);
+    assert.match(result, /<!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}-->/);
+    assert.match(result, /<\/iframe><style>\.example \{ color: red; \}<\/style><script>/);
+    assert.match(result, /<\/script><!--\{\/if\}--><\/includeonly>\n$/);
+    const context = {};
+    runInNewContext(/<script>(.*?)<\/script>/s.exec(result)[1], context);
+    assert.equal(context.result, "$&");
+    await assert.rejects(assemble([], { readme: "<includeonly>body</includeonly>" }), /inclusion tags are generated/);
 });
 
-test("rejects invalid syntax or markup that closes an asset block", () => {
-    assert.throws(() => assembleWidget(jsSlot, "const =", null), SyntaxError);
-    assert.throws(() => assembleWidget(cssSlot + jsSlot, js, ".bad {"), /Unclosed block/);
-    assert.throws(() => assembleWidget(jsSlot, "const text = '</SCRIPT>';", null), /markup boundary/);
-    assert.throws(() => assembleWidget(cssSlot + jsSlot, js, "/* </style> */"), /markup boundary/);
+test("bundles ES modules and lowers JavaScript to ES2020", async (context) => {
+    const fixture = await mkdtempDisposable(join(tmpdir(), "widget-bundle-"));
+    context.after(fixture.remove);
+    await writeFile(join(fixture.path, "helper.js"), "export const read = () => { let value; return value ||= 3; };");
+    const result = await assemble([["script.main.mjs", 'import { read } from "./helper.js"; globalThis.result = read();']], { directory: fixture.path });
+    assert.match(result, /<script type="module">/);
+    assert.doesNotMatch(result, /import|\|\|=/);
+    const browser = {};
+    runInNewContext(/<script type="module">(.*?)<\/script>/s.exec(result)[1], browser);
+    assert.equal(browser.result, 3);
 });
 
-test("preserves the existing CSS injection call and the exact CSS string", () => {
-    const specialCss = `${css}.example::before { content: '\` \${text} \\2192'; }\n`;
-    const result = assembleWidget(jsSlot, scriptedCss, specialCss);
+test("processes script.css before injecting it through the existing JS call", async () => {
+    const script = "mw.util.addCSS(\u0060/* WIDGET:JS-CSS */\u0060);";
+    const dollar = "$";
+    const injected = `.example::before { content: '\` ${dollar}{text} \\2192'; }`;
+    const result = await assemble([["script.js", script], ["script.css", injected]]);
     const received = [];
-    runInNewContext(result.slice("<script>".length, -"</script>".length), {
+    runInNewContext(/<script>(.*?)<\/script>/s.exec(result)[1], {
         mw: { util: { addCSS: (value) => received.push(value) } },
     });
-    assert.deepEqual(received, [specialCss]);
-    assert.ok(!result.includes("<style>"));
+    assert.deepEqual(received, [injected]);
+    await assert.rejects(assemble([["script.js", script]]), /script.css requires/);
+    await assert.rejects(assemble([["script.js", script + script], ["script.css", css]]), /exactly one matching/);
 });
 
-test("rejects incomplete or conflicting CSS injection slots", () => {
-    assert.throws(() => assembleWidget(jsSlot, scriptedCss, null), /Missing CSS asset/);
-    assert.throws(() => assembleWidget(jsSlot, scriptedCss + scriptedCss, css), /exactly one CSS slot/);
-    assert.throws(() => assembleWidget(cssSlot + jsSlot, scriptedCss, css), /exactly one CSS slot/);
-    assert.throws(() => assembleWidget(jsSlot, "/* WIDGET:JS-CSS */", css), /exactly one CSS slot/);
-    assert.throws(() => assembleWidget(jsSlot, scriptedCss, "/* </script> */"), /markup boundary/);
+test("rejects invalid CSS and nested inclusion tags", async () => {
+    await assert.rejects(assemble([["style.css", ".bad {"]]), /Unclosed block/);
+    await assert.rejects(assemble([["style.css", '.bad { content: "<includeonly>"; }']]), /Unexpected markup boundary/);
 });
 
-test("assembles a style-only widget without requiring JavaScript", () => {
-    assert.equal(assembleWidget(cssSlot, null, css), `<style>${css}</style>`);
-    assert.throws(() => assembleWidget(cssSlot + jsSlot, null, css), /Missing JS/);
-});
+test("builds the same page through a directory link and Git for Windows' text checkout", async (context) => {
+    const fixture = await mkdtempDisposable(join(tmpdir(), "widget-links-"));
+    context.after(fixture.remove);
+    const zh = join(fixture.path, "zh", "Shared");
+    const commons = join(fixture.path, "commons");
+    const output = join(fixture.path, "dist");
+    await mkdir(zh, { recursive: true });
+    await mkdir(join(commons, "Local"), { recursive: true });
+    await writeFile(join(commons, "Local", "readme.wikitext"), "Commons documentation\n");
+    await writeFile(join(commons, "Local", "body.html"), "<p>Commons</p>\n");
+    await writeFile(join(zh, "readme.wikitext"), "Shared documentation\n");
+    await writeFile(join(zh, "style.css"), css);
+    await mkdir(join(fixture.path, "zh", "Custom"));
+    await mkdir(join(commons, "Custom"));
+    await writeFile(join(fixture.path, "zh", "Custom", "readme.wikitext"), "zh documentation\n");
+    await writeFile(join(fixture.path, "zh", "Custom", "style.css"), css);
+    await writeFile(join(commons, "Custom", "readme.wikitext"), "Custom documentation\n");
+    await writeFile(join(commons, "Custom", "body.html"), "<p>Custom</p>\n");
+    await writeFile(join(commons, "GitCheckout"), "../zh/Shared");
+    await symlink("../zh/Shared", join(commons, "Shared"), "dir").catch(async (error) => {
+        if (process.platform !== "win32" || error.code !== "EPERM") {
+            throw error;
+        }
+        await symlink(zh, join(commons, "Shared"), "junction");
+    });
 
-test("reinserts iframe markup verbatim alongside JS and CSS", () => {
-    const iframe = '<iframe src="https://example.invalid/embed" title="Example" sandbox loading="lazy">fallback</iframe>';
-    const marker = "<!-- WIDGET:IFRAME -->";
-    const template = `<includeonly>${cssSlot}${marker}${jsSlot}</includeonly>`;
-    const baseline = assembleWidget(template.replace(marker, () => iframe), js, css);
-    assert.equal(assembleWidget(template, js, css, iframe), baseline);
-    assert.equal(assembleWidget(marker, null, null, iframe), iframe);
-});
+    await buildWidgets(fixture.path, output);
+    const zhOutput = await readFile(join(output, "zh", "Shared.wikitext"), "utf8");
+    assert.equal(await readFile(join(output, "commons", "Shared.wikitext"), "utf8"), zhOutput);
+    assert.equal(await readFile(join(output, "commons", "GitCheckout.wikitext"), "utf8"), zhOutput);
+    assert.match(await readFile(join(output, "commons", "Custom.wikitext"), "utf8"), /<p>Custom<\/p><style>\.example/);
+    assert.match(await readFile(join(output, "commons", "Local.wikitext"), "utf8"), /^<noinclude>Commons documentation<\/noinclude><includeonly>.*<p>Commons<\/p>/);
 
-test("rejects missing, duplicate or malformed iframe slots", () => {
-    const marker = "<!-- WIDGET:IFRAME -->";
-    const iframe = "<iframe sandbox></iframe>";
-    assert.throws(() => assembleWidget(marker, null, null), /exactly one IFRAME marker/);
-    assert.throws(() => assembleWidget("", null, null, iframe), /Missing marker for iframe.html/);
-    assert.throws(() => assembleWidget(marker + marker, null, null, iframe), /exactly one IFRAME marker/);
-    assert.throws(() => assembleWidget(marker, null, null, "<iframe>"), /complete iframe markup/);
-});
+    await unlink(join(commons, "GitCheckout"));
+    await buildWidgets(fixture.path, output);
+    await assert.rejects(readFile(join(output, "commons", "GitCheckout.wikitext")), { code: "ENOENT" });
 
-test("preserves named script positions, module mode, and style attributes", () => {
-    const init = "<script><!-- WIDGET:JS:init --></script>";
-    const module = '<script type="module"><!-- WIDGET:JS:module --></script>';
-    const print = '<style media="print" title="x > y"><!-- WIDGET:CSS:print --></style>';
-    const base = '<style media="screen"><!-- WIDGET:CSS --></style>';
-    const template = `<includeonly>${init}<p>正文</p>${base}${module}${print}</includeonly>`;
-    const files = new Map([
-        ["script.init.js", "const init = true;"],
-        ["script.module.js", "export const value = 1;"],
-        ["style.print.css", "p { color: black; }"],
-    ]);
-    assert.equal(
-        assembleWidget(template, null, css, null, files),
-        `<includeonly><script>const init = true;</script><p>正文</p><style media="screen">${
-            css}</style><script type="module">export const value = 1;</script>`
-            + "<style media=\"print\" title=\"x > y\">p { color: black; }</style></includeonly>",
-    );
-});
-
-test("rejects unbound slots and accidental asset relocation into attributes", () => {
-    const slot = "<!-- WIDGET:JS:init -->";
-    const files = new Map([["script.init.js", "const init = true;"]]);
-    const body = `<script>${slot}</script>`;
-    assert.throws(() => assembleWidget(body + body, null, null, null, files), /exactly one JS:init/);
-    assert.throws(() => assembleWidget(body, null, null), /Missing JS:init asset/);
-    assert.throws(() => assembleWidget(`<script src="app.js">${slot}</script>`, null, null, null, files), /external scripts/);
-    assert.throws(() => assembleWidget(`<script type="application/json">${slot}</script>`, null, null, null, files), /data blocks/);
-    assert.throws(() => assembleWidget('<style media="<!-- WIDGET:CSS -->"></style>', null, css), /inside a <style>/);
-    assert.throws(() => assembleWidget('<div title="<!-- WIDGET:IFRAME -->"></div>', null, null, "<iframe></iframe>"), /standalone HTML comment/);
+    await writeFile(join(commons, "Broken"), "../zh/DoesNotExist");
+    await assert.rejects(buildWidgets(fixture.path, output), /Broken: expected a directory link/);
 });
