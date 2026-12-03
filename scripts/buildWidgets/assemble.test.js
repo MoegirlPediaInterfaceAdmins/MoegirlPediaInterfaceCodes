@@ -72,12 +72,27 @@ test("discovers only one page style and one alternative script entry", async () 
     await assert.rejects(assemble([["script.js", ""], ["script.mjs", ""]]), /either script\.js or script\.mjs/);
 });
 
-test("preserves the tag on a CSS template literal", async () => {
-    const script = "globalThis.result = String.raw\u0060/* WIDGET:JS-CSS */\u0060;";
-    const result = await assemble([["script.js", script], ["script.css", css]]);
+test("preserves raw CSS escapes in String.raw templates and rejects unsupported tags", async () => {
+    const dollar = "$";
+    const injected = `.example::before { content: '\` ${dollar}{text} \\2192'; }`;
+    const result = await assemble([
+        ["script.js", "globalThis.result = String.raw\u0060/* WIDGET:JS-CSS */\u0060;"],
+        ["script.css", injected],
+    ]);
     const context = {};
     runInNewContext(getScript(result), context);
-    assert.equal(context.result, css);
+    assert.equal(context.result, injected);
+    const esmResult = await assemble([
+        ["script.mjs", "globalThis.result = globalThis.String.raw\u0060/* WIDGET:JS-CSS */\u0060;"],
+        ["script.css", injected],
+    ]);
+    const esmContext = {};
+    runInNewContext(getScript(esmResult, 'script[type="module"]'), esmContext);
+    assert.equal(esmContext.result, injected);
+    await assert.rejects(
+        assemble([["script.js", "const tag = (s) => s[0]; globalThis.result = tag\u0060/* WIDGET:JS-CSS */\u0060;"], ["script.css", css]]),
+        /Unsupported template tag/,
+    );
 });
 
 test("rejects invalid CSS and nested inclusion tags", async () => {
