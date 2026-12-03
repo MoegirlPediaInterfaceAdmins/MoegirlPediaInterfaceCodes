@@ -8,26 +8,28 @@ $(async () => {
     /**
      * 等待贡献搜索表单的目标输入框进入 DOM。
      * MoeSkin 等客户端渲染皮肤会在文档就绪后才重建内容区，输入框可能晚于本脚本执行
-     * 才出现，一次性检查在这种情况下会直接失效，因此改为有上限的轮询。
-     * @param {number} timeoutMs 等待上限（毫秒）
-     * @returns {Promise<JQuery<HTMLElement>|null>} 输入框就位时返回其 jQuery 对象，超时返回 null
+     * 才出现，一次性检查在这种情况下会直接失效。等待不设时间上限：用 MutationObserver
+     * 监听 DOM 变化，输入框无论多晚出现都会触发后续初始化，页面卸载时观察器随之释放。
+     * @returns {Promise<JQuery<HTMLElement>>} 输入框就位时返回其 jQuery 对象
      */
-    const waitForTargetInput = async (timeoutMs) => {
-        const deadline = Date.now() + timeoutMs;
-        let $input = $("#mw-target-user-or-ip");
-        while (!$input.length && Date.now() < deadline) {
-            await new Promise((resolve) => {
-                setTimeout(resolve, 200);
-            });
-            $input = $("#mw-target-user-or-ip");
+    const waitForTargetInput = () => new Promise((resolve) => {
+        const findInput = () => $("#mw-target-user-or-ip");
+        const $input = findInput();
+        if ($input.length) {
+            resolve($input);
+            return;
         }
-        return $input.length ? $input : null;
-    };
+        const observer = new MutationObserver(() => {
+            const $el = findInput();
+            if ($el.length) {
+                observer.disconnect();
+                resolve($el);
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    });
 
-    const $targetInputWidget = await waitForTargetInput(15000);
-    if (!$targetInputWidget) {
-        return;
-    }
+    const $targetInputWidget = await waitForTargetInput();
 
     const api = new mw.Api();
     const userCache = new Map();
