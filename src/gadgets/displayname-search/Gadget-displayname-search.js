@@ -1,17 +1,47 @@
 // <pre>
 "use strict";
-$(() => {
+$(async () => {
     if (mw.config.get("wgCanonicalSpecialPageName") !== "Contributions") {
         return;
     }
 
-    const $targetInputWidget = $("#mw-target-user-or-ip");
-    if (!$targetInputWidget.length) {
-        return;
+    const findTargetInput = () => document.getElementById("mw-target-user-or-ip");
+
+    /**
+     * 等待贡献搜索表单的目标输入框进入 DOM。
+     * 内容钩子可能早于表单挂载，且皮肤可能整体替换内容容器，因此保留对 body 的观察作为兜底。
+     * @returns {Promise<void>} 发现输入框时完成
+     */
+    const waitForTargetInput = () => new Promise((resolve) => {
+        const wikiContentHook = mw.hook("wikipage.content");
+        let observer = null;
+        let settled = false;
+        const trySettle = () => {
+            if (settled || !findTargetInput()) {
+                return;
+            }
+            settled = true;
+            observer?.disconnect();
+            // 不在钩子遍历其回调列表时移除当前回调，以免跳过下一项。
+            queueMicrotask(() => {
+                wikiContentHook.remove(trySettle);
+            });
+            resolve();
+        };
+        observer = new MutationObserver(trySettle);
+        observer.observe(document.body, { childList: true, subtree: true });
+        wikiContentHook.add(trySettle);
+    });
+
+    let targetInput = findTargetInput();
+    while (!targetInput) {
+        await waitForTargetInput();
+        // 同一轮钩子的其他回调可能替换输入框；挂载前重新获取当前节点。
+        targetInput = findTargetInput();
     }
+    const $targetInputWidget = $(targetInput);
 
     const api = new mw.Api();
-    const targetWidget = OO.ui.infuse($targetInputWidget[0]);
     const userCache = new Map();
     const REQUEST_TIMEOUT_MS = 15000;
 
@@ -63,7 +93,11 @@ $(() => {
         statusLabel.$element,
     );
 
-    $targetInputWidget.after(panelLayout.$element);
+    // mediawiki.htmlform 的表单增强会整体替换字段布局节点（内含目标输入框），
+    // 面板不能插在布局内部，否则会随布局替换被一并丢弃；插在布局节点之后可避免，
+    // 找不到布局节点时回退为插在输入框之后。
+    const $anchorLayout = $targetInputWidget.closest(".oo-ui-fieldLayout");
+    ($anchorLayout.length ? $anchorLayout : $targetInputWidget).after(panelLayout.$element);
 
     /**
      * 更新状态提示文本及样式
@@ -253,12 +287,7 @@ $(() => {
                 return;
             }
             const username = userCache.get(record.userid);
-            if (username) {
-                targetWidget.setValue(username);
-                setStatus(
-                    `${wgULS("已填入：", "已填入：")}${username}${wgULS("（昵称：", "（暱稱：")}${record.displayname}#${record.displaytag}）`,
-                );
-            } else {
+            if (!username) {
                 setStatus(
                     wgULS(
                         "未找到该用户 ID 对应的用户名",
@@ -267,7 +296,48 @@ $(() => {
                     ),
                     true,
                 );
+                return;
             }
+            // 表单增强可能在初始化之后替换输入框节点，写入时需重新查询当前节点
+            const $liveInput = $("#mw-target-user-or-ip");
+            const inputNode = $liveInput.length ? $liveInput[0] : null;
+            if (!inputNode) {
+                setStatus(
+                    wgULS(
+                        "页面上找不到目标输入框，请刷新后重试",
+                        "頁面上找不到目標輸入框，請重新整理後重試",
+                    ),
+                    true,
+                );
+                return;
+            }
+            let filled = false;
+            try {
+                OO.ui.infuse(inputNode).setValue(username);
+                filled = true;
+            } catch {
+                // 控件模块异常时回退为直接设置原生输入框的值并派发事件，保证表单仍可提交
+                const textInput = inputNode.tagName === "INPUT" ? inputNode : inputNode.querySelector("input");
+                if (textInput) {
+                    textInput.value = username;
+                    textInput.dispatchEvent(new Event("input", { bubbles: true }));
+                    textInput.dispatchEvent(new Event("change", { bubbles: true }));
+                    filled = true;
+                }
+            }
+            if (!filled) {
+                setStatus(
+                    wgULS(
+                        "无法写入目标输入框，请手动填写用户名",
+                        "無法寫入目標輸入框，請手動填寫使用者名稱",
+                    ),
+                    true,
+                );
+                return;
+            }
+            setStatus(
+                `${wgULS("已填入：", "已填入：")}${username}${wgULS("（昵称：", "（暱稱：")}${record.displayname}#${record.displaytag}）`,
+            );
         } catch (error) {
             if (currentOpToken !== operationToken) {
                 return;
