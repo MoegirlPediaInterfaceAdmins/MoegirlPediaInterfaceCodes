@@ -19,7 +19,7 @@ $(() => {
                 ...super.static,
                 tagName: "div",
                 name: "lr-ffd",
-                title: wgULS("挂删", "掛删"),
+                title: wgULS("挂删", "掛刪"),
                 actions: [
                     {
                         action: "cancel",
@@ -67,7 +67,7 @@ $(() => {
                 this.reasonsDropdownMenu = this.reasonsDropdown.dropdownWidget.getMenu();
 
                 const reasonsField = new OO.ui.FieldLayout(this.reasonsDropdown, {
-                    label: wgULS("挂删理由", "掛删理由"),
+                    label: wgULS("挂删理由", "掛刪理由"),
                     align: "top",
                 });
                 const detailsField = new OO.ui.FieldLayout(this.detailsText, {
@@ -158,7 +158,7 @@ $(() => {
                             await this.flagTemplate();
                             this.close({ action });
                             mw.notify(wgULS("即将刷新……", "即將重新整理……"), {
-                                title: wgULS("挂删成功", "掛删成功"),
+                                title: wgULS("挂删成功", "掛刪成功"),
                                 type: "success",
                                 tag: "lr-ffd",
                             });
@@ -203,7 +203,7 @@ $(() => {
         });
         windowManager.addWindows([ffdDialog]);
 
-        $(mw.util.addPortletLink("p-cactions", "#", wgULS("挂删", "掛删"), "ca-lr-ffd", `${wgULS("挂删本页", "掛删本頁")}[alt-shift-d]`), "d").on("click", async (e) => {
+        $(mw.util.addPortletLink("p-cactions", "#", wgULS("挂删", "掛刪"), "ca-lr-ffd", `${wgULS("挂删本页", "掛刪本頁")}[alt-shift-d]`), "d").on("click", async (e) => {
             e.preventDefault();
             windowManager.openWindow(ffdDialog);
             $body.css("overflow", "auto");
