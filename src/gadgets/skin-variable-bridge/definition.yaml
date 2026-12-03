@@ -1,0 +1,36 @@
+ResourceLoader: true
+
+hidden: true
+
+default: true
+
+supportsUrlLoad: false
+
+skins: []
+
+actions: []
+
+categories: []
+
+namespaces: []
+
+contentModels: []
+
+type: styles
+
+package: false
+
+rights: []
+
+peers: []
+
+dependencies: []
+
+_sites:
+  - zh
+  - commons
+
+_section: system
+
+_files:
+  - Gadget-skin-variable-bridge.css
