@@ -9,9 +9,10 @@ export const jsCssMarker = "/* WIDGET:JS-CSS */";
  * @param {string} template
  * @param {string|null} js
  * @param {string|null} css
+ * @param {string|null} [iframe]
  * @returns {string}
  */
-export const assembleWidget = (template, js, css) => {
+export const assembleWidget = (template, js, css, iframe = null) => {
     let script = js;
     const cssMarker = jsCssMarker;
     const cssLiteral = `\`${cssMarker}\``;
@@ -47,6 +48,13 @@ export const assembleWidget = (template, js, css) => {
             throw new Error(`Unexpected markup boundary in ${name} asset`);
         }
     }
+    const iframeSlots = template.split("<!-- WIDGET:IFRAME -->").length - 1;
+    if (iframe === null ? iframeSlots !== 0 : iframeSlots !== 1) {
+        throw new Error("Expected exactly one IFRAME marker when iframe.html is present");
+    }
+    if (iframe !== null && (!/^\s*<iframe(?:\s|>)[\s\S]*<\/iframe\s*>\s*$/i.test(iframe) || iframe.includes("<!-- WIDGET:"))) {
+        throw new Error("iframe.html must contain complete iframe markup without widget markers");
+    }
 
     // Parse only: never run the site's script or any of its MediaWiki API calls.
     if (script !== null) {
@@ -56,5 +64,6 @@ export const assembleWidget = (template, js, css) => {
         postcss.parse(css, { from: injectCssInScript ? "script.css" : "style.css" });
     }
     const replacements = new Map(assets.map(([name, , body]) => [name, body]));
-    return template.replace(/<!-- WIDGET:(JS|CSS) -->/g, (marker, name) => replacements.get(name) ?? marker);
+    replacements.set("IFRAME", iframe);
+    return template.replace(/<!-- WIDGET:(JS|CSS|IFRAME) -->/g, (marker, name) => replacements.get(name) ?? marker);
 };

@@ -57,3 +57,21 @@ test("assembles a style-only widget without requiring JavaScript", () => {
     assert.equal(assembleWidget(cssSlot, null, css), `<style>${css}</style>`);
     assert.throws(() => assembleWidget(cssSlot + jsSlot, null, css), /Missing JS/);
 });
+
+test("reinserts iframe markup verbatim alongside JS and CSS", () => {
+    const iframe = '<iframe src="https://example.invalid/embed" title="Example" sandbox loading="lazy">fallback</iframe>';
+    const marker = "<!-- WIDGET:IFRAME -->";
+    const template = `<includeonly>${cssSlot}${marker}${jsSlot}</includeonly>`;
+    const baseline = assembleWidget(template.replace(marker, () => iframe), js, css);
+    assert.equal(assembleWidget(template, js, css, iframe), baseline);
+    assert.equal(assembleWidget(marker, null, null, iframe), iframe);
+});
+
+test("rejects missing, duplicate or malformed iframe slots", () => {
+    const marker = "<!-- WIDGET:IFRAME -->";
+    const iframe = "<iframe sandbox></iframe>";
+    assert.throws(() => assembleWidget(marker, null, null), /exactly one IFRAME marker/);
+    assert.throws(() => assembleWidget("", null, null, iframe), /exactly one IFRAME marker/);
+    assert.throws(() => assembleWidget(marker + marker, null, null, iframe), /exactly one IFRAME marker/);
+    assert.throws(() => assembleWidget(marker, null, null, "<iframe>"), /complete iframe markup/);
+});

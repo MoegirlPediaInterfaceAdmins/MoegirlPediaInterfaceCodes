@@ -73,6 +73,8 @@
   - 保留 HTML、Smarty、`noinclude` 和 `includeonly` 在 `widget.wikitext`；目录按 `src/widgets/<站点>/<名称>/` 放置，构建时由路径得出站点和 `Widget:<名称>` 页名。
   - 保留原标签，把 `<script>` 和 `<style>` 内文分别移到 `script.js` 和 `style.css`，原位置分别放 `<!-- WIDGET:JS -->` 和 `<!-- WIDGET:CSS -->`。原稿没有对应标签就不建空文件。
   - 若 CSS 原本在 JS 的模板字面量里，将样式移到 `script.css`，字面量内只留 `/* WIDGET:JS-CSS */`，保留反引号和原来的注入调用。
+  - 可选的 `iframe.html` 保存整段 `<iframe>…</iframe>`，含原标签属性；在 `widget.wikitext` 的原位置留 `<!-- WIDGET:IFRAME -->`。构建只组装，不访问嵌入地址。
+  - `npm run test:tsc:widgets` 使用独立的 TypeScript 项目，只检查、不生成文件。原样迁入的旧 JS 仍做语法检查；新 JS 可用 `// @ts-check` 启用类型检查。
   - 试点源码引自萌娘百科：[BatchEdit（SaoMikoto、星海子）](https://zh.moegirl.org.cn/index.php?title=Widget%3ABatchEdit&oldid=8770980)、[Toc2Table](https://zh.moegirl.org.cn/index.php?title=Widget%3AToc2Table&oldid=8620881)、[NintendoFont](https://zh.moegirl.org.cn/index.php?title=Widget%3ANintendoFont&oldid=8434997)。完整贡献者见各页历史；适用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。仅拆分文件，不改变运行行为。
 - `npm run build` 手动编译全部（CSS、JS 和 Widget）源码
   - `npm run build:css` 手动编译所有 CSS 代码

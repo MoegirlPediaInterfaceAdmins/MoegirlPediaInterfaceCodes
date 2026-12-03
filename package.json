@@ -30,7 +30,8 @@
         "build:artifacts": "node scripts/buildArtifacts/index.js",
         "build:widgets": "node scripts/buildWidgets/index.js",
         "test:widgets": "node --test scripts/buildWidgets/assemble.test.js",
-        "build:css": "postcss \"src/{gadgets,global,groups}/**/*.css\" --base src/ -d dist/ --verbose",
+        "test:tsc:widgets": "tsc -p tsconfig.widgets.json",
+
         "package:build": "node scripts/buildPackages/index.js",
         "package:test": "node scripts/buildPackages/index.js --check",
         "build:js": "npx tsc --project tsconfig.production.json && npx tsc --project tsconfig.artifacts.json",
