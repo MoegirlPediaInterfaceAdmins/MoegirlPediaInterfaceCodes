@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // vi.resetModules() + 重新动态 import 来驱动；这类 import 即执行 I/O 的模块，
 // 其 mock 处理惯例见 createCommit.test.js
 const fsState = vi.hoisted(() => ({ dirs: {} }));
+const normalizePath = (p) => p.replaceAll("\\", "/");
 vi.mock("node:fs", () => ({
     "default": {
         promises: {
-            readdir: vi.fn((dirPath) => Promise.resolve(fsState.dirs[dirPath] ?? [])),
+            readdir: vi.fn((dirPath) => Promise.resolve(fsState.dirs[normalizePath(dirPath)] ?? [])),
         },
     },
 }));
@@ -19,7 +20,7 @@ vi.mock("../../modules/yamlModule.js", async (importOriginal) => {
     // default 与 named 两种导入形态都会被用到（artifactManifest 走 default，index 走 named），
     // 因此两处都挂同一组实现
     const readFile = vi.fn((filePath) => {
-        const entry = yamlState.files[filePath];
+        const entry = yamlState.files[normalizePath(filePath)];
         if (entry === undefined) {
             return Promise.reject(new Error(`ENOENT: no such file '${filePath}'`));
         }
@@ -27,14 +28,14 @@ vi.mock("../../modules/yamlModule.js", async (importOriginal) => {
     });
     // definition/list 走源字符串 → parseDocument（天然每次新 doc，用例间无共享状态）
     const readDocumentFile = vi.fn((filePath) => {
-        const entry = yamlState.files[filePath];
+        const entry = yamlState.files[normalizePath(filePath)];
         if (typeof entry !== "string") {
             return Promise.reject(new Error(`ENOENT: no such file '${filePath}'`));
         }
         return Promise.resolve(parseDocument(entry));
     });
     yamlState.writeDocumentFile = vi.fn((filePath, doc) => {
-        yamlState.files[filePath] = doc.toString();
+        yamlState.files[normalizePath(filePath)] = doc.toString();
         return Promise.resolve();
     });
     return {
@@ -97,7 +98,7 @@ describe("generateGadgetsDefinition", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const listPath = Object.keys(yamlState.files).find((key) => key.endsWith("Gadgets-definition-list.yaml"));
-        const listWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => filePath === listPath);
+        const listWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => normalizePath(filePath) === listPath);
         expect(listWrite).toHaveLength(1);
         expect(listWrite[0][1].toJS()).toEqual([{ name: "S", gadgets: ["A-gadget", "B-gadget"] }]);
         expect(createCommitMock.fn).toHaveBeenCalledOnce();
@@ -117,7 +118,7 @@ describe("generateGadgetsDefinition", () => {
         };
         const rejection = await importScript();
         expect(rejection).toBeNull();
-        const defWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => filePath === "src/gadgets/A-gadget/definition.yaml");
+        const defWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => normalizePath(filePath) === "src/gadgets/A-gadget/definition.yaml");
         expect(defWrite).toHaveLength(1);
         expect(defWrite[0][1].toJS()).toEqual({ _section: "S", _files: ["Gadget-A-gadget.js", "main.js", "zeta.css"] });
     });
@@ -158,7 +159,7 @@ describe("generateGadgetsDefinition", () => {
         };
         const rejection = await importScript();
         expect(rejection).toBeNull();
-        const defWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => filePath === "src/gadgets/libHashwasm/definition.yaml");
+        const defWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => normalizePath(filePath) === "src/gadgets/libHashwasm/definition.yaml");
         expect(defWrite).toHaveLength(1);
         expect(defWrite[0][1].toJS()).toEqual({ _section: "S", _files: ["Gadget-libHashwasm.js"] });
     });
@@ -183,7 +184,7 @@ describe("generateGadgetsDefinition", () => {
         };
         const rejection = await importScript();
         expect(rejection).toBeNull();
-        const defWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => filePath === "src/gadgets/A-gadget/definition.yaml");
+        const defWrite = yamlState.writeDocumentFile.mock.calls.filter(([filePath]) => normalizePath(filePath) === "src/gadgets/A-gadget/definition.yaml");
         expect(defWrite).toHaveLength(1);
         const written = yamlState.files["src/gadgets/A-gadget/definition.yaml"];
         // 断言注释位置：仍在所述键上方，而不是仅存在于文件某处

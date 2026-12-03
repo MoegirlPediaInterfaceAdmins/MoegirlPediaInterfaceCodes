@@ -38,7 +38,7 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **真实验证站点**：需要在真实页面验证脚本或界面效果时，优先使用 `mzh.moegirl.org.cn`。
 
-* **Windows 兼容性**：`clean`、`clean:intermediate`、`build`（调用 `rm -rdf`）以及 `test:stylelint`、`npm test`、`format`、`build:css`、`build:js`（隐式触发 `postbuild:js` 使用单引号 glob 与 `clean:intermediate`）无法在原生 Windows（`cmd.exe` / PowerShell）直接运行；此外原生 Windows 下 `test:v8r` 与 `package:test` 会因直接 `spawn` `.cmd` 报 `EINVAL`，`test:unit` 也会因部分用例假定 POSIX `/` 路径而失败。Windows 优先使用 **WSL / Git Bash / Dev Container**；若受限于原生终端，勿将上述环境报错误判为代码问题，改为单跑跨平台命令（`test:eslint`、`lint:scripts`、`test:tsc`、`test:mailmap`、`package:build`、`npx v8r`），或用双引号直接调用 `npx stylelint "src/**/*.css" "packages/*/src/**/*.css" "packages/*/src/**/*.scss" --max-warnings 0`（注意避开 `packages/*/coverage/`）。
+* **Windows 兼容性**：`npm test`、`npm run format`、`npm run lint:scripts`、`npm run package:build`、`npm run package:test`、`npm run test:unit`、`npm run build`、`npm run clean` 及 `node scripts/postcss/index.js` 均已兼容原生 Windows（`cmd.exe` / PowerShell）与 POSIX 终端；仅个别 CI 专用脚本（如依赖 `gpg` 的 `generateCommitsHistory`）需要对应系统工具。编写新脚本或测试时，避免使用 Unix 专用 shell 语法（`rm -rdf`、内联环境变量 `VAR=val`）、`package.json` 单引号 glob、直接 `spawn`/`execFile` `.cmd`（优先用 `process.execPath` 执行对应包的 JS 入口，或使用 `spawnAsync`），以及在测试中硬编码 POSIX `/` 路径分隔符。
 
 ## 代码与平台约定
 

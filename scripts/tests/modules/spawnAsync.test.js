@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import spawnAsync, { commandForPlatform } from "../../modules/spawnAsync.js";
 
@@ -84,5 +87,27 @@ describe("spawnAsync capture", () => {
 
     it("不传 capture 时成功仍 resolve undefined", async () => {
         await expect(spawnAsync(process.execPath, ["-e", ""])).resolves.toBeUndefined();
+    });
+
+    it("支持通过 env 选项向子进程传入环境变量", async () => {
+        await expect(spawnAsync(process.execPath, ["-e", "process.stdout.write(process.env.SPAWN_ASYNC_TEST_VAR ?? '')"], {
+            capture: true,
+            env: { ...process.env, SPAWN_ASYNC_TEST_VAR: "ok" },
+        })).resolves.toEqual({
+            stdout: "ok",
+            stderr: "",
+        });
+    });
+
+    it.runIf(process.platform === "win32")("win32 下直接执行 .cmd 脚本不报 EINVAL 且正确传递含空格参数", async () => {
+        const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "spawn-cmd-"));
+        const cmdFile = path.join(tmpDir, "echo args.cmd");
+        await fs.promises.writeFile(cmdFile, "@echo off\r\necho [%~1] [%~2]\r\n");
+        try {
+            const result = await spawnAsync(cmdFile, ["plain", "with space"], { capture: true });
+            expect(result.stdout.trim()).toBe("[plain] [with space]");
+        } finally {
+            await fs.promises.rm(tmpDir, { recursive: true, force: true });
+        }
     });
 });
