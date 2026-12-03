@@ -8,7 +8,8 @@ import { minify } from "terser";
 import terserOptions from "../minification/options.js";
 
 const scriptCssPattern = /^script(?:\.[A-Za-z][A-Za-z0-9_-]*)?\.css$/;
-const jsCssMarkerPattern = /\/\* WIDGET:JS-CSS(?::([A-Za-z][A-Za-z0-9_-]*))? \*\//g;
+const jsCssMarkerPattern = /\/\* WIDGET:JS-CSS(?::([A-Za-z][A-Za-z0-9_-]*))? \*\//;
+const singleJsCssMarkerPattern = /^\/\* WIDGET:JS-CSS(?::([A-Za-z][A-Za-z0-9_-]*))? \*\/$/;
 const includeTagPattern = /<\/?(?:noinclude|includeonly|onlyinclude)\b/i;
 export const isWidgetAsset = (name) => ["style.css", "script.js", "script.mjs"].includes(name) || scriptCssPattern.test(name);
 
@@ -42,32 +43,86 @@ const compileScript = async (source, path, module) => {
     return code;
 };
 
-const injectScriptCss = async (script, files, directory) => {
+const isStringRawTag = (tag) => tag?.type === "MemberExpression"
+    && !tag.computed
+    && tag.property.type === "Identifier"
+    && tag.property.name === "raw"
+    && (
+        tag.object.type === "Identifier" && tag.object.name === "String"
+        || tag.object.type === "MemberExpression"
+        && !tag.object.computed
+        && tag.object.object.type === "Identifier"
+        && ["globalThis", "window", "self"].includes(tag.object.object.name)
+        && tag.object.property.type === "Identifier"
+        && tag.object.property.name === "String"
+    );
+
+const collectInjections = (node, parent, injections) => {
+    if (!node || typeof node !== "object") {
+        return;
+    }
+    if (Array.isArray(node)) {
+        for (const item of node) {
+            collectInjections(item, parent, injections);
+        }
+        return;
+    }
+    if (node.type === "Literal" && typeof node.value === "string") {
+        const match = singleJsCssMarkerPattern.exec(node.value);
+        if (match) {
+            injections.push({ start: node.start, end: node.end, name: match[1], tag: null });
+            return;
+        }
+    } else if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
+        const match = singleJsCssMarkerPattern.exec(node.quasis[0].value.raw);
+        if (match) {
+            const tag = parent?.type === "TaggedTemplateExpression" && parent.quasi === node ? parent.tag : null;
+            injections.push({ start: node.start, end: node.end, name: match[1], tag });
+            return;
+        }
+    }
+    for (const [key, value] of Object.entries(node)) {
+        if (key !== "type" && key !== "start" && key !== "end") {
+            collectInjections(value, node, injections);
+        }
+    }
+};
+
+const injectScriptCss = async (script, files, directory, module) => {
     const pending = new Map(Array.from(files).filter(([name]) => scriptCssPattern.test(name)));
+    if (pending.size === 0 && !jsCssMarkerPattern.test(script)) {
+        return script;
+    }
+    const ast = parse(script, { ecmaVersion: "latest", sourceType: module ? "module" : "script" });
+    const matches = [];
+    collectInjections(ast, null, matches);
     const injections = [];
-    for (const { 0: marker, 1: name, index } of script.matchAll(jsCssMarkerPattern)) {
+    for (const { start, end, name, tag } of matches) {
         const filename = name ? `script.${name}.css` : "script.css";
         const source = pending.get(filename);
-        const quote = script[index - 1];
-        if (source === undefined || !["`", "\"", "'"].includes(quote) || script[index + marker.length] !== quote) {
+        if (source === undefined) {
             throw new Error(`${filename} requires exactly one matching CSS string or template literal in the script entry`);
         }
-        injections.push({ literal: `${quote}${marker}${quote}`, filename, source });
+        if (tag && !isStringRawTag(tag)) {
+            throw new Error(`Unsupported template tag for ${filename} in the script entry`);
+        }
+        injections.push({ start, end, filename, source, rawTag: Boolean(tag) });
         pending.delete(filename);
     }
     if (pending.size) {
         throw new Error(`Missing CSS string or template literal for ${Array.from(pending.keys()).join(", ")}`);
     }
-    const replacements = new Map(await Promise.all(injections.map(async ({ literal, filename, source }) => {
+    const replacements = await Promise.all(injections.map(async ({ start, end, filename, source, rawTag }) => {
         const css = await compileCss(source, join(directory, filename));
-        if (literal.startsWith("`")) {
-            // 保留模板字面量，让前面的标签函数继续接收模板参数。
-            const escaped = css.replace(/\\|`|\$\{/g, (token) => `\\${token}`);
-            return [literal, `\`${escaped}\``];
-        }
-        return [literal, JSON.stringify(css)];
-    })));
-    return script.replace(/(["'`])\/\* WIDGET:JS-CSS(?::[A-Za-z][A-Za-z0-9_-]*)? \*\/\1/g, (literal) => replacements.get(literal));
+        const literal = JSON.stringify(css);
+        // 通过模板插值传入编译后的 CSS 字符串，避免 String.raw 对 \ 等转义序列二次按 raw 解释。
+        return { start, end, replacement: rawTag ? `\`\${${literal}}\`` : literal };
+    }));
+    let result = script;
+    for (const { start, end, replacement } of replacements.sort((a, b) => b.start - a.start)) {
+        result = `${result.slice(0, start)}${replacement}${result.slice(end)}`;
+    }
+    return result;
 };
 
 export const assembleWidget = async ({ name, readme, body, sources, directory }) => {
@@ -79,7 +134,7 @@ export const assembleWidget = async ({ name, readme, body, sources, directory })
         throw new Error("Use either script.js or script.mjs as the Widget script entry");
     }
     const scriptEntry = files.has("script.mjs") ? "script.mjs" : "script.js";
-    const script = await injectScriptCss(files.get(scriptEntry) ?? "", files, directory);
+    const script = await injectScriptCss(files.get(scriptEntry) ?? "", files, directory, scriptEntry === "script.mjs");
     const assets = await Promise.all(["style.css", scriptEntry].filter((filename) => files.has(filename)).map(async (filename) => {
         const isCss = filename === "style.css";
         const module = filename === "script.mjs";
