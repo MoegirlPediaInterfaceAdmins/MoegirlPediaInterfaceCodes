@@ -5,53 +5,41 @@ $(async () => {
         return;
     }
 
+    const findTargetInput = () => document.getElementById("mw-target-user-or-ip");
+
     /**
      * 等待贡献搜索表单的目标输入框进入 DOM。
-     * MoeSkin 等客户端渲染皮肤会在文档就绪后才重建内容区，输入框可能晚于本脚本执行
-     * 才出现，一次性检查在这种情况下会直接失效。等待不设时间上限，命中后立即解除监听：
-     * 正常时序由 mediawiki.htmlform 同样依赖的 wikipage.content 钩子触发，该钩子只触发
-     * 一次，故保留 MutationObserver 兜底覆盖表单晚于钩子挂载的情况。
-     * @returns {Promise<JQuery<HTMLElement>>} 输入框就位时返回其 jQuery 对象
+     * 内容钩子可能早于表单挂载，且皮肤可能整体替换内容容器，因此保留对 body 的观察作为兜底。
+     * @returns {Promise<void>} 发现输入框时完成
      */
     const waitForTargetInput = () => new Promise((resolve) => {
-        // 观察器回调可能随 DOM 变动频繁触发，存在性检查用原生接口直接查找
-        const findInput = () => document.getElementById("mw-target-user-or-ip");
+        const wikiContentHook = mw.hook("wikipage.content");
         let observer = null;
-        let wikiContentHook = null;
         let settled = false;
-        const settle = (node) => {
-            if (settled) {
+        const trySettle = () => {
+            if (settled || !findTargetInput()) {
                 return;
             }
             settled = true;
-            if (observer) {
-                observer.disconnect();
-            }
-            if (wikiContentHook) {
-                wikiContentHook.remove();
-            }
-            resolve($(node));
+            observer?.disconnect();
+            // 不在钩子遍历其回调列表时移除当前回调，以免跳过下一项。
+            queueMicrotask(() => {
+                wikiContentHook.remove(trySettle);
+            });
+            resolve();
         };
-        const trySettle = () => {
-            const node = findInput();
-            if (node) {
-                settle(node);
-            }
-        };
-
-        const initialInput = findInput();
-        if (initialInput) {
-            settle(initialInput);
-            return;
-        }
-        // 观察范围优先收敛到内容容器，避免整棵文档树的高频扫描
-        const observeRoot = document.querySelector("#mw-content-text, #content, #bodyContent") ?? document.body;
         observer = new MutationObserver(trySettle);
-        observer.observe(observeRoot, { childList: true, subtree: true });
-        wikiContentHook = mw.hook("wikipage.content").add(trySettle);
+        observer.observe(document.body, { childList: true, subtree: true });
+        wikiContentHook.add(trySettle);
     });
 
-    const $targetInputWidget = await waitForTargetInput();
+    let targetInput = findTargetInput();
+    while (!targetInput) {
+        await waitForTargetInput();
+        // 同一轮钩子的其他回调可能替换输入框；挂载前重新获取当前节点。
+        targetInput = findTargetInput();
+    }
+    const $targetInputWidget = $(targetInput);
 
     const api = new mw.Api();
     const userCache = new Map();
