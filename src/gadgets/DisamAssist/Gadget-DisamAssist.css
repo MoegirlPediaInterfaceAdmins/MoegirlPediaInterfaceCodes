@@ -13,41 +13,6 @@ html {
     --dasm-error-bg: var(--background-color-error-subtle, #fee7e6);
 }
 
-/* 深色：皮肤由用户手动选择深色主题 */
-html.skin-theme-clientpref-night,
-html.dark {
-    --dasm-surface: var(--background-color-base, #202122);
-    --dasm-surface-subtle: var(--background-color-neutral-subtle, #2a2d30);
-    --dasm-hover: var(--background-color-interactive-subtle, #2a2d30);
-    --dasm-line: var(--border-color-subtle, #54595d);
-    --dasm-control-line: var(--border-color-subtle, #72777d);
-    --dasm-control-line-hover: var(--border-color-interactive, #a2a9b1);
-    --dasm-ink: var(--color-base, #f8f9fa);
-    --dasm-ink-muted: var(--color-subtle, #c8ccd1);
-    --dasm-ink-disabled: var(--color-disabled, #a2a9b1);
-    --dasm-accent: var(--color-progressive, #5b9aff);
-    --dasm-mark: var(--color-destructive, #ff6b6b);
-    --dasm-error-bg: var(--background-color-error-subtle, #3b2525);
-}
-
-/* 深色：皮肤设置为跟随系统 */
-@media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os {
-        --dasm-surface: var(--background-color-base, #202122);
-        --dasm-surface-subtle: var(--background-color-neutral-subtle, #2a2d30);
-        --dasm-hover: var(--background-color-interactive-subtle, #2a2d30);
-        --dasm-line: var(--border-color-subtle, #54595d);
-        --dasm-control-line: var(--border-color-subtle, #72777d);
-        --dasm-control-line-hover: var(--border-color-interactive, #a2a9b1);
-        --dasm-ink: var(--color-base, #f8f9fa);
-        --dasm-ink-muted: var(--color-subtle, #c8ccd1);
-        --dasm-ink-disabled: var(--color-disabled, #a2a9b1);
-        --dasm-accent: var(--color-progressive, #5b9aff);
-        --dasm-mark: var(--color-destructive, #ff6b6b);
-        --dasm-error-bg: var(--background-color-error-subtle, #3b2525);
-    }
-}
-
 .disamassist-box {
     box-sizing: border-box;
     display: flex;

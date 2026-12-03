@@ -20,197 +20,33 @@
     --cal-danger: var(--color-destructive, #d73333);
     --cal-border: var(--border-color-subtle, #c8ccd1);
     --cal-border-strong: var(--border-color-base, #a2a9b1);
-    --cal-border-progressive: var(--border-color-progressive, #36c);
+    --cal-border-progressive: var(--border-color-progressive--focus, var(--color-progressive, #36c));
     --cal-radius: var(--border-radius-base, 2px);
     --cal-shadow: 0 4px 18px rgb(0 0 0 / 14%);
 }
 
+/* MoeSkin 的 body 未设 color，teleport 弹窗需显式继承 Codex 基础文字色 */
+#mw-teleport-target .cdx-dialog {
+    color: var(--color-base, #202122);
+}
+
+/* MoeSkin（html.dark）与 Vector 2022 已内置 Codex 深色变量，此处仅补充 color-scheme 与阴影 */
 html.dark .cal-app,
-html.dark .cal-dialog-backdrop,
 html.dark #mw-teleport-target,
 html.skin-theme-clientpref-night .cal-app,
-html.skin-theme-clientpref-night .cal-dialog-backdrop,
-html.skin-theme-clientpref-night #mw-teleport-target,
-body.theme-dark .cal-app,
-body.theme-dark .cal-dialog-backdrop,
-body.theme-dark #mw-teleport-target,
-html.theme-dark .cal-app,
-html.theme-dark .cal-dialog-backdrop,
-html.theme-dark #mw-teleport-target {
+html.skin-theme-clientpref-night #mw-teleport-target {
     color-scheme: dark;
 
-    --background-color-base: #101418;
-    --background-color-neutral: #27292d;
-    --background-color-neutral-subtle: #202122;
-    --background-color-interactive: #27292d;
-    --background-color-interactive-subtle: #202122;
-    --background-color-interactive-subtle--hover: #2d3036;
-    --background-color-interactive-subtle--active: #363a42;
-    --background-color-disabled: #27292d;
-    --background-color-disabled-subtle: #202122;
-    --background-color-input-binary--checked: #6ea8fe;
-    --background-color-progressive: #6ea8fe;
-    --background-color-progressive--hover: #8bb9fe;
-    --background-color-progressive--active: #5694f1;
-    --background-color-progressive-subtle: rgb(110 168 254 / 16%);
-    --background-color-destructive: #ff6b6b;
-    --background-color-destructive--hover: #ff8787;
-    --background-color-destructive--active: #fa5252;
-    --background-color-destructive-subtle: rgb(255 107 107 / 16%);
-    --background-color-error-subtle: rgb(255 87 87 / 16%);
-    --background-color-warning-subtle: rgb(240 173 78 / 16%);
-    --background-color-success-subtle: rgb(44 169 130 / 16%);
-    --color-base: #eaecf0;
-    --color-emphasized: #f8f9fa;
-    --color-subtle: #a2a9b1;
-    --color-placeholder: #72777d;
-    --color-disabled: #72777d;
-    --color-disabled-emphasized: #72777d;
-    --color-inverted: #101418;
-    --color-progressive: #6ea8fe;
-    --color-progressive--hover: #8bb9fe;
-    --color-destructive: #ff6b6b;
-    --color-error: #ff6b6b;
-    --color-warning: #f5b942;
-    --color-success: #4fd1a5;
-    --border-color-base: #54595d;
-    --border-color-subtle: #3a3f45;
-    --border-color-interactive: #54595d;
-    --border-color-disabled: #3a3f45;
-    --border-color-input-binary: #54595d;
-    --border-color-input-binary--hover: #8bb9fe;
-    --border-color-input-binary--checked: #6ea8fe;
-    --border-color-input-binary--disabled: #3a3f45;
-    --border-color-progressive: #6ea8fe;
-    --box-shadow-color-progressive--focus: #6ea8fe;
-    --cal-bg: #101418;
-    --cal-bg-subtle: #202122;
-    --cal-bg-hover: #27292d;
-    --cal-bg-progressive-soft: rgb(110 168 254 / 16%);
-    --cal-bg-success-soft: rgb(44 169 130 / 16%);
-    --cal-bg-warn-soft: rgb(240 173 78 / 16%);
-    --cal-bg-error-soft: rgb(255 87 87 / 16%);
-    --cal-text: #eaecf0;
-    --cal-text-emphasized: #f8f9fa;
-    --cal-text-subtle: #a2a9b1;
-    --cal-progressive: #6ea8fe;
-    --cal-progressive-hover: #8bb9fe;
-    --cal-success: #4fd1a5;
-    --cal-warn: #f5b942;
-    --cal-danger: #ff6b6b;
-    --cal-border: #3a3f45;
-    --cal-border-strong: #54595d;
-    --cal-border-progressive: #6ea8fe;
     --cal-shadow: 0 6px 24px rgb(0 0 0 / 55%);
 }
 
 @media (prefers-color-scheme: dark) {
     html.skin-theme-clientpref-os .cal-app,
-    html.skin-theme-clientpref-os .cal-dialog-backdrop,
     html.skin-theme-clientpref-os #mw-teleport-target {
         color-scheme: dark;
 
-        --background-color-base: #101418;
-        --background-color-neutral: #27292d;
-        --background-color-neutral-subtle: #202122;
-        --background-color-interactive: #27292d;
-        --background-color-interactive-subtle: #202122;
-        --background-color-interactive-subtle--hover: #2d3036;
-        --background-color-interactive-subtle--active: #363a42;
-        --background-color-disabled: #27292d;
-        --background-color-disabled-subtle: #202122;
-        --background-color-input-binary--checked: #6ea8fe;
-        --background-color-progressive: #6ea8fe;
-        --background-color-progressive--hover: #8bb9fe;
-        --background-color-progressive--active: #5694f1;
-        --background-color-progressive-subtle: rgb(110 168 254 / 16%);
-        --background-color-destructive: #ff6b6b;
-        --background-color-destructive--hover: #ff8787;
-        --background-color-destructive--active: #fa5252;
-        --background-color-destructive-subtle: rgb(255 107 107 / 16%);
-        --background-color-error-subtle: rgb(255 87 87 / 16%);
-        --background-color-warning-subtle: rgb(240 173 78 / 16%);
-        --background-color-success-subtle: rgb(44 169 130 / 16%);
-        --color-base: #eaecf0;
-        --color-emphasized: #f8f9fa;
-        --color-subtle: #a2a9b1;
-        --color-placeholder: #72777d;
-        --color-disabled: #72777d;
-        --color-disabled-emphasized: #72777d;
-        --color-inverted: #101418;
-        --color-progressive: #6ea8fe;
-        --color-progressive--hover: #8bb9fe;
-        --color-destructive: #ff6b6b;
-        --color-error: #ff6b6b;
-        --color-warning: #f5b942;
-        --color-success: #4fd1a5;
-        --border-color-base: #54595d;
-        --border-color-subtle: #3a3f45;
-        --border-color-interactive: #54595d;
-        --border-color-disabled: #3a3f45;
-        --border-color-input-binary: #54595d;
-        --border-color-input-binary--hover: #8bb9fe;
-        --border-color-input-binary--checked: #6ea8fe;
-        --border-color-input-binary--disabled: #3a3f45;
-        --border-color-progressive: #6ea8fe;
-        --box-shadow-color-progressive--focus: #6ea8fe;
-        --cal-bg: #101418;
-        --cal-bg-subtle: #202122;
-        --cal-bg-hover: #27292d;
-        --cal-bg-progressive-soft: rgb(110 168 254 / 16%);
-        --cal-bg-success-soft: rgb(44 169 130 / 16%);
-        --cal-bg-warn-soft: rgb(240 173 78 / 16%);
-        --cal-bg-error-soft: rgb(255 87 87 / 16%);
-        --cal-text: #eaecf0;
-        --cal-text-emphasized: #f8f9fa;
-        --cal-text-subtle: #a2a9b1;
-        --cal-progressive: #6ea8fe;
-        --cal-progressive-hover: #8bb9fe;
-        --cal-success: #4fd1a5;
-        --cal-warn: #f5b942;
-        --cal-danger: #ff6b6b;
-        --cal-border: #3a3f45;
-        --cal-border-strong: #54595d;
-        --cal-border-progressive: #6ea8fe;
         --cal-shadow: 0 6px 24px rgb(0 0 0 / 55%);
     }
-}
-
-html.dark .cal-app .cdx-select-vue__handle[disabled],
-html.dark .cal-app .cdx-select-vue--disabled .cdx-select-vue__handle,
-html.dark .cal-app .cdx-text-input__input:disabled,
-html.dark .cal-app .cdx-text-area__textarea:disabled,
-html.dark .cal-app select:disabled,
-html.dark .cal-app input:disabled,
-html.dark .cal-app textarea:disabled,
-html.skin-theme-clientpref-night .cal-app .cdx-select-vue__handle[disabled],
-html.skin-theme-clientpref-night .cal-app .cdx-select-vue--disabled .cdx-select-vue__handle,
-html.skin-theme-clientpref-night .cal-app .cdx-text-input__input:disabled {
-    background-color: #202122 !important;
-    color: #72777d !important;
-    border-color: #3a3f45 !important;
-}
-
-html.dark .cal-app .cdx-checkbox__input:not(:checked) + .cdx-checkbox__icon,
-html.dark .cal-app .cdx-radio__input:not(:checked) + .cdx-radio__icon,
-html.skin-theme-clientpref-night .cal-app .cdx-checkbox__input:not(:checked) + .cdx-checkbox__icon {
-    background-color: #101418 !important;
-    border-color: #54595d !important;
-}
-
-html.dark .cal-app .cdx-checkbox__input:disabled + .cdx-checkbox__icon,
-html.skin-theme-clientpref-night .cal-app .cdx-checkbox__input:disabled + .cdx-checkbox__icon {
-    background-color: #202122 !important;
-    border-color: #3a3f45 !important;
-}
-
-html.dark #mw-teleport-target .cdx-menu,
-html.dark .cal-app .cdx-menu,
-html.skin-theme-clientpref-night #mw-teleport-target .cdx-menu,
-html.skin-theme-clientpref-night .cal-app .cdx-menu {
-    background-color: #101418;
-    border-color: #54595d;
-    color: #eaecf0;
 }
 
 .cal-dock {
@@ -553,7 +389,7 @@ html.skin-theme-clientpref-night .cal-app .cdx-menu {
 
 .gadget-cat_a_lot-label--last-selected {
     font-weight: 700;
-    outline: 2px dotted #36c;
+    outline: 2px dotted var(--color-progressive, #36c);
     outline-offset: 1px;
 }
 
@@ -565,32 +401,17 @@ html.skin-theme-clientpref-night .cal-app .cdx-menu {
     background-color: rgb(51 102 204 / 18%) !important;
 }
 
-html.dark .gadget-cat_a_lot-label--last-selected,
-html.skin-theme-clientpref-night .gadget-cat_a_lot-label--last-selected,
-body.theme-dark .gadget-cat_a_lot-label--last-selected,
-html.theme-dark .gadget-cat_a_lot-label--last-selected {
-    outline-color: #6ea8fe;
-}
-
 html.dark .gadget-cat_a_lot-label--done,
-html.skin-theme-clientpref-night .gadget-cat_a_lot-label--done,
-body.theme-dark .gadget-cat_a_lot-label--done,
-html.theme-dark .gadget-cat_a_lot-label--done {
+html.skin-theme-clientpref-night .gadget-cat_a_lot-label--done {
     background-color: rgb(79 209 165 / 24%) !important;
 }
 
 html.dark .gadget-cat_a_lot-label--selected,
-html.skin-theme-clientpref-night .gadget-cat_a_lot-label--selected,
-body.theme-dark .gadget-cat_a_lot-label--selected,
-html.theme-dark .gadget-cat_a_lot-label--selected {
+html.skin-theme-clientpref-night .gadget-cat_a_lot-label--selected {
     background-color: rgb(110 168 254 / 25%) !important;
 }
 
 @media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .gadget-cat_a_lot-label--last-selected {
-        outline-color: #6ea8fe;
-    }
-
     html.skin-theme-clientpref-os .gadget-cat_a_lot-label--done {
         background-color: rgb(79 209 165 / 24%) !important;
     }
