@@ -1,0 +1,1 @@
+<noinclude>Only for {{tl|Toc2Table}}</noinclude><includeonly><!--{if !isset($wgToc2Table) || !$wgToc2Table}--><!--{assign var="wgToc2Table" value=true scope="global"}--><span id="notoc"></span><style><!-- WIDGET:CSS --></style><script><!-- WIDGET:JS --></script><!--{/if}--></includeonly>
