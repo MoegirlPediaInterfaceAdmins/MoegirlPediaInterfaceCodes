@@ -12,7 +12,7 @@
     "scripts": {
         "test": "run-p --aggregate-output -clx test:*",
         "test:eslint": "eslint src packages --cache --cache-strategy content --cache-location .cache/ --color --exit-on-fatal-error --max-warnings 0",
-        "test:stylelint": "stylelint \"src/{gadgets,global,groups}/**/*.css\" \"packages/**/*.css\" \"packages/**/*.scss\" --cache --cache-strategy content --cache-location .cache/ --color --max-warnings 0",
+        "test:stylelint": "stylelint \"src/{gadgets,global,groups}/**/*.css\" \"src/widgets/**/*.css\" \"packages/**/*.css\" \"packages/**/*.scss\" --cache --cache-strategy content --cache-location .cache/ --color --max-warnings 0",
         "test:v8r": "node scripts/v8r/index.js",
         "test:mailmap": "node scripts/emailmapChecker/index.js",
         "test:tsc": "tsc -p tsconfig.json --noEmit && vue-tsc -p packages/tsconfig.json --noEmit",

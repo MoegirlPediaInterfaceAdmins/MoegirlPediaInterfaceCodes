@@ -48,20 +48,21 @@ const injectScriptCss = async (script, files, directory) => {
     for (const { 0: marker, 1: name, index } of script.matchAll(jsCssMarkerPattern)) {
         const filename = name ? `script.${name}.css` : "script.css";
         const source = pending.get(filename);
-        if (source === undefined || script[index - 1] !== "`" || script[index + marker.length] !== "`") {
-            throw new Error(`${filename} requires exactly one matching CSS template literal in the script entry`);
+        const quote = script[index - 1];
+        if (source === undefined || !["`", "\"", "'"].includes(quote) || script[index + marker.length] !== quote) {
+            throw new Error(`${filename} requires exactly one matching CSS string or template literal in the script entry`);
         }
-        injections.push({ marker, filename, source });
+        injections.push({ literal: `${quote}${marker}${quote}`, filename, source });
         pending.delete(filename);
     }
     if (pending.size) {
-        throw new Error(`Missing CSS template literal for ${Array.from(pending.keys()).join(", ")}`);
+        throw new Error(`Missing CSS string or template literal for ${Array.from(pending.keys()).join(", ")}`);
     }
-    const replacements = new Map(await Promise.all(injections.map(async ({ marker, filename, source }) => {
+    const replacements = new Map(await Promise.all(injections.map(async ({ literal, filename, source }) => {
         const css = await compileCss(source, join(directory, filename));
-        return [marker, css.replace(/\\|`|\$\{/g, (token) => `\\${token}`)];
+        return [literal, JSON.stringify(css)];
     })));
-    return script.replace(jsCssMarkerPattern, (marker) => replacements.get(marker));
+    return script.replace(/(["'`])\/\* WIDGET:JS-CSS(?::[A-Za-z][A-Za-z0-9_-]*)? \*\/\1/g, (literal) => replacements.get(literal));
 };
 
 export const assembleWidget = async ({ name, readme, body, sources, directory }) => {

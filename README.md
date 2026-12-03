@@ -72,7 +72,7 @@
 - `npm run build:widgets` 打包 [`src/widgets/`](src/widgets) 下的 Widget，产物写入 Git 忽略的 `dist/widgets/`。整库 `npm run build` 也会执行这一步。
   - `src/widgets/<站点>/<名称>/readme.wikitext` 只写 Widget 页面上的说明。需要在调用处渲染的 HTML 和 Smarty 写进可选的 `body.html`。构建器将说明包在 `<noinclude>` 中，在 `<includeonly>` 中先放入可选正文 `body.html`，再为资源标签生成 Smarty 去重条件。目录名决定 `Widget:<名称>` 的页名。
   - 页面样式入口为 `style.css`。脚本入口使用 `script.js` 或 `script.mjs`，二选一。入口均可省略，`.mjs` 会生成模块脚本标签。
-  - 由脚本注入的 CSS 可以拆成多份。`script.css` 对应模板字面量中的 `/* WIDGET:JS-CSS */`，`script.dialog.css` 等具名文件对应 `/* WIDGET:JS-CSS:dialog */`。每份文件对应一个占位符，样式仍由原来的调用注入。
+  - 由脚本注入的 CSS 可以拆成多份。`script.css` 对应字符串或模板字面量中的 `/* WIDGET:JS-CSS */`，`script.dialog.css` 等具名文件对应 `/* WIDGET:JS-CSS:dialog */`。每份文件对应一个占位符，样式仍由原来的调用注入。
   - JavaScript 经过 esbuild 打包为 ES2020，再用仓库的 Terser 配置压缩。普通 `<script>` 的打包入口有独立作用域。CSS 使用仓库的 PostCSS 配置。
   - Commons 原样复用 zh 时，用 Git 跟踪相对目录符号链接，例如 `src/widgets/commons/BatchEdit` 指向 `../zh/BatchEdit`。Git for Windows 以 `core.symlinks=false` 检出时，构建器也识别 Git 写出的链接目标文本。Commons 有自己的 `readme.wikitext` 时，若目录没有 JS/CSS 且 zh 有同名 Widget，构建器会取得 zh 的 JS/CSS 并和 Commons 的说明、正文组装。
   - `npm run test:tsc:widgets` 使用独立的 TypeScript 项目，只检查类型。新 JS 可用 `// @ts-check` 启用类型检查。
