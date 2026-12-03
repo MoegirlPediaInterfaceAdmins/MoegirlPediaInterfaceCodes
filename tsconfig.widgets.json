@@ -6,7 +6,7 @@
         "checkJs": false
     },
     "include": [
-        "src/widgets/**/*",
+        "widgets/**/*",
         "src/@types/**/*.d.ts",
         "node_modules/types-mediawiki",
         "node_modules/moment/moment.d.ts"

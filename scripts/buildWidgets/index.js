@@ -105,7 +105,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (process.argv.length !== 2) {
         throw new Error("Usage: npm run build:widgets");
     }
-    for (const result of await buildWidgets(join("src", "widgets"), join("dist", "widgets"))) {
+    for (const result of await buildWidgets("widgets", join("dist", "widgets"))) {
         console.info(result);
     }
 }

@@ -8,6 +8,5 @@
     },
     "exclude": [
         "scripts",
-        "src/widgets",
     ],
 }
