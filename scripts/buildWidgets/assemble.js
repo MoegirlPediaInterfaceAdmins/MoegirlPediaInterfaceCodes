@@ -1,69 +1,119 @@
-import { Script } from "node:vm";
+import { parse } from "acorn";
+import { parseFragment } from "parse5";
 import postcss from "postcss";
 
 export const jsCssMarker = "/* WIDGET:JS-CSS */";
+const slotPattern = /<!-- WIDGET:((?:JS|CSS)(?::[A-Za-z][A-Za-z0-9_-]*)?|IFRAME) -->/g;
+const namedFilePattern = /^(script\.[A-Za-z][A-Za-z0-9_-]*\.js|style\.[A-Za-z][A-Za-z0-9_-]*\.css)$/;
+export const isNamedWidgetAsset = (name) => namedFilePattern.test(name);
+
+/**
+ * Locate asset bodies without serializing the HTML tree, which could change the Wiki/Smarty markup.
+ * @param {string} template
+ */
+const findTagSlots = (template) => {
+    const slots = new Map();
+    const visit = (node) => {
+        const location = node.sourceCodeLocation;
+        if (node.nodeName === "#comment" && location
+            && template.slice(location.startOffset, location.endOffset) === "<!-- WIDGET:IFRAME -->") {
+            slots.set("<!-- WIDGET:IFRAME -->", { tag: "iframe-marker" });
+        }
+        if (["script", "style"].includes(node.tagName) && location?.startTag && location?.endTag) {
+            const body = template.slice(location.startTag.endOffset, location.endTag.startOffset).trim();
+            const attrs = new Map(node.attrs.map(({ name, value }) => [name, value]));
+            slots.set(body, { tag: node.tagName, attrs });
+        }
+        node.childNodes?.forEach(visit);
+        node.content?.childNodes.forEach(visit);
+    };
+    visit(parseFragment(template, { sourceCodeLocationInfo: true }));
+    return slots;
+};
 
 /**
  * Replace explicit asset slots without changing any other template bytes.
- * Assets include all the whitespace that belongs inside their HTML tags.
  * @param {string} template
  * @param {string|null} js
  * @param {string|null} css
  * @param {string|null} [iframe]
+ * @param {Map<string,string>} [namedAssets]
  * @returns {string}
  */
-export const assembleWidget = (template, js, css, iframe = null) => {
+export const assembleWidget = (template, js, css, iframe = null, namedAssets = new Map()) => {
     let script = js;
-    const cssMarker = jsCssMarker;
-    const cssLiteral = `\`${cssMarker}\``;
-    const injectCssInScript = js !== null && js.includes(cssMarker);
+    const cssLiteral = `\`${jsCssMarker}\``;
+    const injectCssInScript = js !== null && js.includes(jsCssMarker);
     if (injectCssInScript) {
         if (css === null) {
             throw new Error("Missing CSS asset for the JS template literal");
         }
-        if (js.split(cssMarker).length !== 2 || !js.includes(cssLiteral) || template.includes("<!-- WIDGET:CSS -->")) {
+        if (js.split(jsCssMarker).length !== 2 || !js.includes(cssLiteral) || template.includes("<!-- WIDGET:CSS -->")) {
             throw new Error("Expected exactly one CSS slot: either the JS template literal or the <style> block");
         }
-        // Preserve the CSS as text, including backslashes and literal interpolation syntax.
         const escapedCss = css.replace(/\\|`|\$\{/g, (token) => `\\${token}`);
         script = js.replace(cssLiteral, () => `\`${escapedCss}\``);
-    }
-    const assets = [
-        ["JS", "script", script],
-        ["CSS", "style", injectCssInScript ? null : css],
-    ];
-    for (const [name, tag, asset] of assets) {
-        const marker = `<!-- WIDGET:${name} -->`;
-        const count = template.split(marker).length - 1;
-        if (asset === null) {
-            if (count !== 0) {
-                throw new Error(`Missing ${name} asset`);
-            }
-            continue;
-        }
-        if (count !== 1 || !template.includes(`<${tag}>${marker}</${tag}>`)) {
-            throw new Error(`Expected exactly one ${name} marker inside a plain <${tag}> block`);
-        }
-        if (asset.toLowerCase().includes(`</${tag}`) || asset.includes("<!-- WIDGET:")) {
-            throw new Error(`Unexpected markup boundary in ${name} asset`);
-        }
-    }
-    const iframeSlots = template.split("<!-- WIDGET:IFRAME -->").length - 1;
-    if (iframe === null ? iframeSlots !== 0 : iframeSlots !== 1) {
-        throw new Error("Expected exactly one IFRAME marker when iframe.html is present");
-    }
-    if (iframe !== null && (!/^\s*<iframe(?:\s|>)[\s\S]*<\/iframe\s*>\s*$/i.test(iframe) || iframe.includes("<!-- WIDGET:"))) {
-        throw new Error("iframe.html must contain complete iframe markup without widget markers");
+        postcss.parse(css, { from: "script.css" });
     }
 
-    // Parse only: never run the site's script or any of its MediaWiki API calls.
+    const files = new Map(namedAssets);
     if (script !== null) {
-        new Script(script, { filename: "script.js" });
+        files.set("script.js", script);
     }
-    if (css !== null) {
-        postcss.parse(css, { from: injectCssInScript ? "script.css" : "style.css" });
+    if (css !== null && !injectCssInScript) {
+        files.set("style.css", css);
     }
-    const replacements = new Map(assets.map(([name, , body]) => [name, body]));
-    replacements.set("IFRAME", iframe);
-    return template.replace(/<!-- WIDGET:(JS|CSS|IFRAME) -->/g, (marker, name) => replacements.get(name) ?? marker);
+    if (iframe !== null) {
+        files.set("iframe.html", iframe);
+    }
+    const tagSlots = findTagSlots(template);
+    const used = new Set();
+    const output = template.replace(slotPattern, (marker, slot) => {
+        const [kind, name] = slot.split(":");
+        const isScript = kind === "JS";
+        const tag = isScript ? "script" : "style";
+        const filename = kind === "IFRAME" ? "iframe.html" : `${tag}${name ? `.${name}` : ""}.${isScript ? "js" : "css"}`;
+        const asset = files.get(filename);
+        if (used.has(filename) || kind === "IFRAME" && asset === undefined) {
+            throw new Error(`Expected exactly one ${slot} marker for ${filename}`);
+        }
+        if (asset === undefined) {
+            throw new Error(`Missing ${slot} asset (${filename})`);
+        }
+        used.add(filename);
+        if (kind === "IFRAME") {
+            if (tagSlots.get(marker)?.tag !== "iframe-marker") {
+                throw new Error("Expected IFRAME marker as a standalone HTML comment");
+            }
+            if (!/^\s*<iframe(?:\s|>)[\s\S]*<\/iframe\s*>\s*$/i.test(asset) || asset.includes("<!-- WIDGET:")) {
+                throw new Error("iframe.html must contain complete iframe markup without widget markers");
+            }
+            return asset;
+        }
+
+        const context = tagSlots.get(marker);
+        if (context?.tag !== tag) {
+            throw new Error(`Expected ${slot} marker inside a <${tag}> block`);
+        }
+        if (asset.toLowerCase().includes(`</${tag}`) || asset.includes("<!-- WIDGET:")) {
+            throw new Error(`Unexpected markup boundary in ${slot} asset`);
+        }
+        if (isScript) {
+            const type = (context.attrs.get("type") ?? "").trim().toLowerCase();
+            if (context.attrs.has("src") || !["", "module", "text/javascript", "application/javascript"].includes(type)) {
+                throw new Error(`Cannot extract external scripts or non-JavaScript data blocks: ${slot}`);
+            }
+            // Parse only; never run either script type.
+            parse(asset, { ecmaVersion: "latest", sourceType: type === "module" ? "module" : "script" });
+        } else {
+            postcss.parse(asset, { from: filename });
+        }
+        return asset;
+    });
+    for (const filename of files.keys()) {
+        if (!used.has(filename)) {
+            throw new Error(`Missing marker for ${filename}`);
+        }
+    }
+    return output;
 };

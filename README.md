@@ -72,6 +72,7 @@
 - `npm run build:widgets` 组装 [`src/widgets/`](src/widgets) 下的所有 Widget，产物写入 Git 忽略的 `dist/widgets/`。整库 `npm run build` 也会执行这一步。
   - 保留 HTML、Smarty、`noinclude` 和 `includeonly` 在 `widget.wikitext`；目录按 `src/widgets/<站点>/<名称>/` 放置，构建时由路径得出站点和 `Widget:<名称>` 页名。
   - 保留原标签，把 `<script>` 和 `<style>` 内文分别移到 `script.js` 和 `style.css`，原位置分别放 `<!-- WIDGET:JS -->` 和 `<!-- WIDGET:CSS -->`。原稿没有对应标签就不建空文件。
+  - 多段脚本或样式用具名占位符，例如 `<!-- WIDGET:JS:init -->` 对应 `script.init.js`，`<!-- WIDGET:CSS:print -->` 对应 `style.print.css`。原标签属性（如 `type="module"`、`media="print"`）与各标签的顺序不变；外链脚本和 JSON 数据块保留在 wikitext。
   - 若 CSS 原本在 JS 的模板字面量里，将样式移到 `script.css`，字面量内只留 `/* WIDGET:JS-CSS */`，保留反引号和原来的注入调用。
   - 可选的 `iframe.html` 保存整段 `<iframe>…</iframe>`，含原标签属性；在 `widget.wikitext` 的原位置留 `<!-- WIDGET:IFRAME -->`。构建只组装，不访问嵌入地址。
   - `npm run test:tsc:widgets` 使用独立的 TypeScript 项目，只检查、不生成文件。原样迁入的旧 JS 仍做语法检查；新 JS 可用 `// @ts-check` 启用类型检查。

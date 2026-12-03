@@ -70,6 +70,7 @@
         "localforage": "^1.10.0",
         "moment": "^2.31.0",
         "npm-run-all2": "^9.1.0",
+        "parse5": "^8.1.1",
         "postcss": "^8.5.34",
         "postcss-cli": "^12.0.0",
         "postcss-discard-comments": "^9.0.8",
