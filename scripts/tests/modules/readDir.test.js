@@ -51,9 +51,9 @@ describe("readDir", () => {
 
         expect([...entries].sort()).toEqual([
             "a",
-            "a/b",
-            "a/b/deep.txt",
-            "a/mid.txt",
+            path.join("a", "b"),
+            path.join("a", "b", "deep.txt"),
+            path.join("a", "mid.txt"),
             "top.txt",
         ].sort());
     });

@@ -7,6 +7,15 @@ import { spawn } from "node:child_process";
 export const commandForPlatform = (name) => process.platform === "win32" ? `${name}.cmd` : name;
 
 /**
+ * 为 Windows cmd.exe 命令行转义单个参数（CommandLineToArgvW 规则）。
+ * @param {string} arg
+ * @returns {string}
+ */
+const quoteCmdArg = (arg) => arg === "" || /[\s"&|<>()^%!]/u.test(arg)
+    ? `"${arg.replace(/(\\*)"/gu, '$1$1\\"').replace(/(\\+)$/u, "$1$1")}"`
+    : arg;
+
+/**
  * 运行子进程。
  * 默认把标准输出与错误输出直接接到当前进程，保证输出实时可见；
  * capture 为 true 时改用管道收集输出，由调用方决定何时整块打印——包间并行时
@@ -15,11 +24,20 @@ export const commandForPlatform = (name) => process.platform === "win32" ? `${na
  * capture 模式下 error 另带 stdout / stderr，便于失败时打印完整现场。
  * @param {string} command
  * @param {string[]} args
- * @param {{ capture?: boolean }} [options]
+ * @param {{ capture?: boolean, env?: NodeJS.ProcessEnv }} [options]
  * @returns {Promise<void | { stdout: string, stderr: string }>}
  */
-export default (command, args, { capture = false } = {}) => new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit" });
+export default (command, args, { capture = false, env } = {}) => new Promise((resolve, reject) => {
+    const isWindowsBatch = process.platform === "win32" && /\.(?:cmd|bat)$/i.test(command);
+    const spawnOptions = {
+        stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
+        ...env === undefined ? {} : { env },
+    };
+    // Windows Node.js（CVE-2024-27980）禁止直接 spawn .cmd/.bat（会报 EINVAL）；
+    // 拼成单行命令并配合 shell: true（不传 args 数组），避免 EINVAL 与 Node 24+ DEP0190 警告
+    const child = isWindowsBatch
+        ? spawn([command, ...args].map(quoteCmdArg).join(" "), { ...spawnOptions, shell: true })
+        : spawn(command, args, spawnOptions);
     let stdout = "";
     let stderr = "";
     if (capture) {

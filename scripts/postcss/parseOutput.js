@@ -23,7 +23,7 @@ export default (output, repository, sha) => {
         if (line.trim().startsWith("Finished")) {
             const match = line.match(/Finished (.*?) in/)?.[1];
             if (match) {
-                lastFileName = match;
+                lastFileName = match.replaceAll("\\", "/");
                 debug(line, { match });
             }
         }

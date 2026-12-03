@@ -125,10 +125,11 @@ try {
 // equivalent CLI flags on the artifact only — compiling the whole repo here
 // would just duplicate `npm run build:js`. The temp directory is removed
 // afterwards: it is a gate-only intermediate, never committed or shipped.
-const tscBin = path.join(repoRoot, "node_modules", ".bin", process.platform === "win32" ? "tsc.cmd" : "tsc");
+// 直接跑 tsc 的 JS 入口：Windows 下 execFile 调用 .cmd 会 EINVAL
+const tscBin = path.join(repoRoot, "node_modules", "typescript", "bin", "tsc");
 const gateDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "popups-terser-gate-"));
 // --ignoreConfig：TS 6.0 起 CLI 指定文件时若存在 tsconfig 会报 TS5112，而这个门禁不需要加载任何工程配置
-await execFileAsync(tscBin, ["--ignoreConfig", "--allowJs", "--target", "es2020", "--module", "preserve", "--outDir", gateDir, rawArtifact]);
+await execFileAsync(process.execPath, [tscBin, "--ignoreConfig", "--allowJs", "--target", "es2020", "--module", "preserve", "--outDir", gateDir, rawArtifact]);
 const artifact = path.join(gateDir, "Gadget-popups.js");
 let code;
 try {
