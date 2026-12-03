@@ -19,6 +19,5 @@
     ],
     "exclude": [
         "dist",
-        "src/widgets",
     ],
 }

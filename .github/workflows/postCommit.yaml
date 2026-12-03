@@ -16,7 +16,7 @@ on:
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
-      - src/widgets/**
+      - widgets/**
       - tsconfig.widgets.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
@@ -46,7 +46,7 @@ on:
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
-      - src/widgets/**
+      - widgets/**
       - tsconfig.widgets.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
