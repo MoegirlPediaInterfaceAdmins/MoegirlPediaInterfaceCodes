@@ -2,57 +2,57 @@
 body.skin-moeskin,
 body.skin-vector-2022 {
     /* 次要与强调文字 */
-    --mgp-text-color-subtle: var(--color-subtle);
-    --mgp-text-color-emphasized: var(--color-emphasized);
+    --moe-text-color-subtle: var(--color-subtle);
+    --moe-text-color-emphasized: var(--color-emphasized);
 
     /* 状态与已访问危险链接色 */
-    --mgp-color-danger--visited: var(--color-destructive--visited);
-    --mgp-color-warning: var(--color-warning);
-    --mgp-color-success: var(--color-success);
+    --moe-color-danger--visited: var(--color-destructive--visited);
+    --moe-color-warning: var(--color-warning);
+    --moe-color-success: var(--color-success);
 
     /* 中性与语义辅助底色 */
-    --mgp-background-color-subtle: var(--background-color-neutral-subtle);
-    --mgp-background-color-interactive-subtle: var(--background-color-interactive-subtle);
-    --mgp-background-color-progressive-subtle: var(--background-color-progressive-subtle);
-    --mgp-background-color-error-subtle: var(--background-color-error-subtle);
+    --moe-background-color-subtle: var(--background-color-neutral-subtle);
+    --moe-background-color-interactive-subtle: var(--background-color-interactive-subtle);
+    --moe-background-color-progressive-subtle: var(--background-color-progressive-subtle);
+    --moe-background-color-error-subtle: var(--background-color-error-subtle);
 
     /* 边框色 */
-    --mgp-border-color: var(--border-color-base);
-    --mgp-border-color-subtle: var(--border-color-subtle);
-    --mgp-border-color-interactive: var(--border-color-interactive);
-    --mgp-border-color-error: var(--border-color-error);
+    --moe-border-color: var(--border-color-base);
+    --moe-border-color-subtle: var(--border-color-subtle);
+    --moe-border-color-interactive: var(--border-color-interactive);
+    --moe-border-color-error: var(--border-color-error);
 }
 
 body.skin-moeskin {
     /* 文字前景色 */
-    --mgp-text-color: var(--theme-text-color);
-    --mgp-text-color-disabled: var(--theme-empty-color, var(--color-disabled));
+    --moe-text-color: var(--theme-text-color);
+    --moe-text-color-disabled: var(--theme-empty-color, var(--color-disabled));
 
     /* 链接与强调色 */
-    --mgp-link-color: var(--theme-link-color, var(--color-progressive));
-    --mgp-link-color--visited: var(--theme-link-color--visited, var(--color-visited));
-    --mgp-link-color-accent: var(--theme-accent-link-color, var(--color-progressive));
-    --mgp-color-danger: var(--theme-danger-color, var(--color-destructive));
+    --moe-link-color: var(--theme-link-color, var(--color-progressive));
+    --moe-link-color--visited: var(--theme-link-color--visited, var(--color-visited));
+    --moe-link-color-accent: var(--theme-accent-link-color, var(--color-progressive));
+    --moe-color-danger: var(--theme-danger-color, var(--color-destructive));
 
     /* 背景与阴影 */
-    --mgp-background-color: var(--theme-background-color, var(--background-color-base));
-    --mgp-background-color-card: var(--theme-card-background-color, var(--background-color-base));
-    --mgp-box-shadow-card: var(--theme-card-box-shadow);
+    --moe-background-color: var(--theme-background-color, var(--background-color-base));
+    --moe-background-color-card: var(--theme-card-background-color, var(--background-color-base));
+    --moe-box-shadow-card: var(--theme-card-box-shadow);
 }
 
 body.skin-vector-2022 {
     /* 文字前景色 */
-    --mgp-text-color: var(--color-base);
-    --mgp-text-color-disabled: var(--color-disabled);
+    --moe-text-color: var(--color-base);
+    --moe-text-color-disabled: var(--color-disabled);
 
     /* 链接与强调色 */
-    --mgp-link-color: var(--color-progressive);
-    --mgp-link-color--visited: var(--color-visited);
-    --mgp-link-color-accent: var(--color-progressive);
-    --mgp-color-danger: var(--color-destructive);
+    --moe-link-color: var(--color-progressive);
+    --moe-link-color--visited: var(--color-visited);
+    --moe-link-color-accent: var(--color-progressive);
+    --moe-color-danger: var(--color-destructive);
 
     /* 背景与阴影 */
-    --mgp-background-color: var(--background-color-base);
-    --mgp-background-color-card: var(--background-color-base);
-    --mgp-box-shadow-card: var(--box-shadow-drop-medium, 0 2px 6px rgb(0 0 0 / 10%));
+    --moe-background-color: var(--background-color-base);
+    --moe-background-color-card: var(--background-color-base);
+    --moe-box-shadow-card: var(--box-shadow-drop-medium, 0 2px 6px rgb(0 0 0 / 10%));
 }

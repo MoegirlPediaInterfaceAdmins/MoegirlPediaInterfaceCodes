@@ -18,7 +18,7 @@
 .page-info-protection-icon {
     display: block;
     flex-shrink: 0;
-    background-color: var(--mgp-text-color, currentColor);
+    background-color: var(--moe-text-color, currentColor);
     mask-image: url("/resources/lib/ooui/themes/wikimediaui/images/icons/lock.svg");
     mask-repeat: no-repeat;
     mask-position: center;
