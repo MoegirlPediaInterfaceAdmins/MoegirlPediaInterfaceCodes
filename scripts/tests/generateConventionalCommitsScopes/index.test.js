@@ -61,6 +61,7 @@ describe("generateConventionalCommitsScopes", () => {
             src: [dirent("alpha")],
             "src/alpha": [dirent("alpha-site"), dirent("README.md", false)],
             "src/alpha/alpha-site": ["Item1.js"],
+            widgets: [],
             packages: [],
         };
         const rejection = await importScript();
@@ -76,10 +77,13 @@ describe("generateConventionalCommitsScopes", () => {
             "src/zeta/zeta-site": ["Item2.js"],
             "src/alpha": [dirent("alpha-site")],
             "src/alpha/alpha-site": ["Item1.js"],
+            widgets: [dirent("zh"), dirent("commons")],
+            "widgets/zh": ["Shared", "Alpha", ".gitkeep"],
+            "widgets/commons": ["Shared"],
             packages: [dirent("pkg-b"), dirent("pkg-a")],
         };
         const rejection = await importScript();
         expect(rejection).toBeNull();
-        expect(getScopes()).toEqual(["Alpha/Item1", "Zeta/Item2", "Package/pkg-a", "Package/pkg-b"]);
+        expect(getScopes()).toEqual(["Alpha/Item1", "Widget/Alpha", "Widget/Shared", "Zeta/Item2", "Package/pkg-a", "Package/pkg-b"]);
     });
 });
