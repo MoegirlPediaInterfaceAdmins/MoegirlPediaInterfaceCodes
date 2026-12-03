@@ -69,6 +69,10 @@
 - `npm run lint:commit-message` / `npm run lint:pr-title` 用 [commitlint](https://commitlint.js.org/) 校验当前 CI 事件中的提交信息 / PR 标题（规则见 [`commitlint.config.mjs`](commitlint.config.mjs)），供 CI 使用；两者均需在 GitHub Actions 中运行，本地直接执行会因缺少事件载荷而直接退出。本地提交信息检查由 Husky（见下方[「提交前检查」](#提交前检查)）完成。其中 `npm run lint:commit-message` 在 PR（`pull_request`）检查中允许仅含 `type` / `type(scope)` 的空 subject 提交（因 PR 最终以标题 squash 合并），而 PR 标题（`lint:pr-title`）与 push 提交仍严格要求包含 subject
 - `npm run format` 可修正可被自动修正的错误
 - `npm ci` 按 [`package-lock.json`](package-lock.json) 安装依赖，registry 由 [`.npmrc`](.npmrc) 固定为官方源
+- `npm run build:widgets` 组装 [`widgets/`](widgets) 下的所有 Widget；追加 `-- <目录名>` 只构建一个。产物写入 `.cache/widget-preview/`，不部署。
+  - 保留 HTML、Smarty、`noinclude` 和 `includeonly` 在 `widget.wikitext`；`definition.yaml` 指定目标站及页名。
+  - 保留原标签，把 `<script>` 和 `<style>` 内文分别移到 `script.js` 和 `style.css`，原位置分别放 `<!-- WIDGET:JS -->` 和 `<!-- WIDGET:CSS -->`。原稿没有对应标签就不建空文件。
+  - 若 CSS 原本在 JS 的模板字面量里，将样式移到 `script.css`，字面量内只留 `/* WIDGET:JS-CSS */`，保留反引号和原来的注入调用。
 - `npm run build` 手动编译全部（CSS+JS）代码
   - `npm run build:css` 手动编译所有 CSS 代码
   - `npm run build:js` 手动编译所有 JS 代码
