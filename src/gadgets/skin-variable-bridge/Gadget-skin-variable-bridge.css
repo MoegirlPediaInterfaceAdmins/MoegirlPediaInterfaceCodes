@@ -1,8 +1,58 @@
-/* 正文前景色随皮肤变化，供需要贴合皮肤的文字和图标使用。 */
+/* 统一 MoeSkin 与 Vector-2022 的常用语义变量，供站内样式与小工具跨皮肤复用。 */
+body.skin-moeskin,
+body.skin-vector-2022 {
+    /* 次要与强调文字 */
+    --mgp-text-color-subtle: var(--color-subtle);
+    --mgp-text-color-emphasized: var(--color-emphasized);
+
+    /* 状态与已访问危险链接色 */
+    --mgp-color-danger--visited: var(--color-destructive--visited);
+    --mgp-color-warning: var(--color-warning);
+    --mgp-color-success: var(--color-success);
+
+    /* 中性与语义辅助底色 */
+    --mgp-background-color-subtle: var(--background-color-neutral-subtle);
+    --mgp-background-color-interactive-subtle: var(--background-color-interactive-subtle);
+    --mgp-background-color-progressive-subtle: var(--background-color-progressive-subtle);
+    --mgp-background-color-error-subtle: var(--background-color-error-subtle);
+
+    /* 边框色 */
+    --mgp-border-color: var(--border-color-base);
+    --mgp-border-color-subtle: var(--border-color-subtle);
+    --mgp-border-color-interactive: var(--border-color-interactive);
+    --mgp-border-color-error: var(--border-color-error);
+}
+
 body.skin-moeskin {
-    --mgp-content-text-color: var(--theme-text-color);
+    /* 文字前景色 */
+    --mgp-text-color: var(--theme-text-color);
+    --mgp-text-color-disabled: var(--theme-empty-color, var(--color-disabled));
+
+    /* 链接与强调色 */
+    --mgp-link-color: var(--theme-link-color, var(--color-progressive));
+    --mgp-link-color--visited: var(--theme-link-color--visited, var(--color-visited));
+    --mgp-link-color-accent: var(--theme-accent-link-color, var(--color-progressive));
+    --mgp-color-danger: var(--theme-danger-color, var(--color-destructive));
+
+    /* 背景与阴影 */
+    --mgp-background-color: var(--theme-background-color, var(--background-color-base));
+    --mgp-background-color-card: var(--theme-card-background-color, var(--background-color-base));
+    --mgp-box-shadow-card: var(--theme-card-box-shadow);
 }
 
 body.skin-vector-2022 {
-    --mgp-content-text-color: var(--color-base);
+    /* 文字前景色 */
+    --mgp-text-color: var(--color-base);
+    --mgp-text-color-disabled: var(--color-disabled);
+
+    /* 链接与强调色 */
+    --mgp-link-color: var(--color-progressive);
+    --mgp-link-color--visited: var(--color-visited);
+    --mgp-link-color-accent: var(--color-progressive);
+    --mgp-color-danger: var(--color-destructive);
+
+    /* 背景与阴影 */
+    --mgp-background-color: var(--background-color-base);
+    --mgp-background-color-card: var(--background-color-base);
+    --mgp-box-shadow-card: var(--box-shadow-drop-medium, 0 2px 6px rgb(0 0 0 / 10%));
 }
