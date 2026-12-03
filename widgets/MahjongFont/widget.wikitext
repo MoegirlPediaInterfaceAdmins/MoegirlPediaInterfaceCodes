@@ -1,1 +1,0 @@
-<noinclude>本页面是为模板{{tl|Mj}}系列模板编写的CSS。</noinclude><includeonly><!--{if !isset($wgMahjongFont) || !$wgMahjongFont}--><!--{assign var="wgMahjongFont" value=true scope="global"}--><style><!-- WIDGET:CSS --></style><!--{/if}--></includeonly>

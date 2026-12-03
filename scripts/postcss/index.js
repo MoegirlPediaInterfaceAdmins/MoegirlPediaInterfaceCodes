@@ -20,7 +20,7 @@ const runPostcss = async (globArgs) => {
     return stderr;
 };
 const output = [
-    await runPostcss("'src/**/*.css' --base src/"),
+    await runPostcss("'src/{gadgets,global,groups}/**/*.css' --base src/"),
     await runPostcss("'dist/_generated/**/*.css' --base dist/_generated/"),
 ].join("\n");
 endGroup();
