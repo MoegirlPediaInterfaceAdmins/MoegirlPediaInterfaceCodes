@@ -28,16 +28,17 @@ const readOptionalAsset = async (path) => {
 
 const buildWidget = async ({ site, name }) => {
     const directory = join(sourceRoot, site, name);
-    const [template, js, scriptCss, styleCss] = await Promise.all([
+    const [template, js, scriptCss, styleCss, iframe] = await Promise.all([
         readFile(join(directory, "widget.wikitext"), "utf8"),
         readOptionalAsset(join(directory, "script.js")),
         readOptionalAsset(join(directory, "script.css")),
         readOptionalAsset(join(directory, "style.css")),
+        readOptionalAsset(join(directory, "iframe.html")),
     ]);
     if (js?.includes(jsCssMarker) ? styleCss !== null : scriptCss !== null) {
         throw new Error("Use script.css for the JS CSS slot or style.css for a <style> block");
     }
-    const output = assembleWidget(template, js, scriptCss ?? styleCss);
+    const output = assembleWidget(template, js, scriptCss ?? styleCss, iframe);
     const outputDirectory = join("dist", "widgets", site);
     const outputPath = join(outputDirectory, `${name}.wikitext`);
     await mkdir(outputDirectory, { recursive: true });
