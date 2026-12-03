@@ -80,7 +80,7 @@
         "react": "npm:@preact/compat@^18.3.2",
         "react-dom": "npm:@preact/compat@^18.3.2",
         "react18-json-view": "^0.2.10",
-        "rollup": "^4.68.9",
+        "rollup": "^4.69.0",
         "rollup-plugin-esbuild": "^6.2.1",
         "sass": "^1.108.2",
         "semver": "^7.8.6",
@@ -90,7 +90,7 @@
         "typescript": "^6.0.3",
         "uglify-js": "^3.19.3",
         "unassertify": "^3.0.1",
-        "watermark-js-plus": "^1.6.7",
+        "watermark-js-plus": "^1.6.8",
         "yaml": "^2.9.1"
     },
     "devDependencies": {
