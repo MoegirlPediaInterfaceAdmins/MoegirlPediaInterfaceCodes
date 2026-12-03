@@ -1,0 +1,8 @@
+/* 正文前景色随皮肤变化，供需要贴合皮肤的文字和图标使用。 */
+body.skin-moeskin {
+    --mgp-content-text-color: var(--theme-text-color);
+}
+
+body.skin-vector-2022 {
+    --mgp-content-text-color: var(--color-base);
+}
