@@ -202,7 +202,7 @@ $(() => (async () => {
                     groups.push(`操作：${restrictedActions.map((action) => mw.html.escape(partialBlockActionLabels[action] ?? String(action))).join("、")}`);
                 }
                 const knownKeys = ["pages", "namespaces", "actions"];
-                for (const [key, value] of Object.entries(restrictions ?? {})) {
+                for (const [key, value] of Object.entries(restrictions)) {
                     if (knownKeys.includes(key) || value === null || value === undefined || value === "") {
                         continue;
                     }
