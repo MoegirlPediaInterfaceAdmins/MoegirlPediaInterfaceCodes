@@ -4,10 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { JSDOM } from "jsdom";
 import { assembleWidget } from "./assemble.js";
 import { buildWidgets } from "./index.js";
 
 const css = ".example { color: red; }";
+const getScript = (markup, selector = "script") => {
+    const script = JSDOM.fragment(markup).querySelector(selector);
+    assert.ok(script, `Expected ${selector} in Widget output`);
+    return script.textContent;
+};
 const assemble = (sources, overrides = {}) => assembleWidget({
     name: "NintendoFont",
     readme: "本页面是为模板{{tl|NintendoIcon}}编写的CSS。\n",
@@ -25,7 +31,7 @@ test("generates the inclusion tags, Smarty guard, and asset tags around separate
     assert.match(result, /<\/iframe><style>\.example \{ color: red; \}<\/style><script>/);
     assert.match(result, /<\/script><!--\{\/if\}--><\/includeonly>\n$/);
     const context = {};
-    runInNewContext(/<script>(.*?)<\/script>/s.exec(result)[1], context);
+    runInNewContext(getScript(result), context);
     assert.equal(context.result, "$&");
     await assert.rejects(assemble([], { readme: "<includeonly>body</includeonly>" }), /inclusion tags are generated/);
 });
@@ -38,7 +44,7 @@ test("bundles ES modules and lowers JavaScript to ES2020", async (context) => {
     assert.match(result, /<script type="module">/);
     assert.doesNotMatch(result, /import|\|\|=/);
     const browser = {};
-    runInNewContext(/<script type="module">(.*?)<\/script>/s.exec(result)[1], browser);
+    runInNewContext(getScript(result, 'script[type="module"]'), browser);
     assert.equal(browser.result, 3);
 });
 
@@ -48,7 +54,7 @@ test("processes script.css before injecting it through the existing JS call", as
     const injected = `.example::before { content: '\` ${dollar}{text} \\2192'; }`;
     const result = await assemble([["script.js", script], ["script.css", injected]]);
     const received = [];
-    runInNewContext(/<script>(.*?)<\/script>/s.exec(result)[1], {
+    runInNewContext(getScript(result), {
         mw: { util: { addCSS: (value) => received.push(value) } },
     });
     assert.deepEqual(received, [injected]);
