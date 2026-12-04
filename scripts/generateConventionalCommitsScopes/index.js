@@ -10,9 +10,10 @@ const settings = await jsonModule.readFile(".vscode/settings.json", "jsonc");
 const totalScopes = [];
 // 顶层类型显式排序：跨环境 readdir 顺序不定，排序保证生成的 scopes 顺序稳定，
 // 避免本地与 CI 交叉重新生成时出现纯排序 diff 与自动提交噪音
-const typeNames = sortWithLowerFirstCharacter((await fs.promises.readdir("src", {
+const sourceDirents = await fs.promises.readdir("src", {
     withFileTypes: true,
-})).filter((dirent) => dirent.isDirectory()).map(({ name }) => name));
+});
+const typeNames = sortWithLowerFirstCharacter([...sourceDirents.filter((dirent) => dirent.isDirectory()).map(({ name }) => name), "widgets"]);
 const blacklists = [
     "Injection",
 ];
@@ -24,18 +25,25 @@ for (const type of typeNames) {
         continue;
     }
     const listSet = new Set();
+    const directory = type === "widgets" ? type : path.join("src", type);
     if (["gadgets", "@types"].includes(type)) {
-        for (const item of await fs.promises.readdir(path.join("src", type))) {
+        for (const item of await fs.promises.readdir(directory)) {
+            if (item.startsWith(".")) {
+                continue;
+            }
             listSet.add(item);
         }
     } else {
-        // sites 需要目录守卫：本地 src/<type>/ 下可能存在 gitignored 的杂项文件，
+        // sites 需要目录守卫：源码目录下可能存在 gitignored 的杂项文件，
         // 把文件名当目录再 readdir 会 ENOTDIR 崩溃
-        const siteDirents = await fs.promises.readdir(path.join("src", type), {
+        const siteDirents = await fs.promises.readdir(directory, {
             withFileTypes: true,
         });
         for (const { name: site } of siteDirents.filter((dirent) => dirent.isDirectory())) {
-            for (const item of await fs.promises.readdir(path.join("src", type, site))) {
+            for (const item of await fs.promises.readdir(path.join(directory, site))) {
+                if (item.startsWith(".")) {
+                    continue;
+                }
                 listSet.add(item);
             }
         }

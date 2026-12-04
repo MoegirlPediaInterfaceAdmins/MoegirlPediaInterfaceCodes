@@ -31,6 +31,7 @@ const fileSpec = {
     browser: {
         files: [
             "src/**/*",
+            "widgets/**/*",
         ],
         ignores: [
             ...ignores,

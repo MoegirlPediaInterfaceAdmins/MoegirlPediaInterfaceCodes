@@ -15,6 +15,8 @@ on:
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
+      - widgets/**
+      - tsconfig.widgets.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
       - .vscode/json-schemas/gadget-definition-per-site.json
@@ -42,6 +44,8 @@ on:
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
+      - widgets/**
+      - tsconfig.widgets.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
       - .vscode/json-schemas/gadget-definition-per-site.json
@@ -186,6 +190,8 @@ jobs:
         run: npm run test:tsc
       - name: Run unit test
         run: npm run test:unit
+      - name: Build and validate widgets
+        run: npm run test:widgets && npm run test:tsc:widgets && npm run build:widgets
       # 产物不入库后由构建链生成：先在本检出内生成到 dist/_generated，
       # package:test 的幂等对比与 postcss 产物检查才有输入。
       # 本 job 无 git 身份（prepareGit 仅 postCommit job 执行）且权限只读，
