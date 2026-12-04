@@ -7,6 +7,10 @@
 .page-info-protection,
 .page-info-protection .page-info-protection-icon {
     cursor: default;
+}
+
+.page-info-protection:not(.cdx-button),
+.page-info-protection:not(.cdx-button) .page-info-protection-icon {
     height: 18px;
     width: 18px;
 }
@@ -21,14 +25,8 @@
     mask-size: contain;
 }
 
-.vector-menu-content-list .page-info-container {
-    padding-right: .5rem;
-}
-
-.vector-menu-content-list .page-info-container#mgp-pageinfo > * {
+.skin-vector-2022 .page-info-protection.cdx-button {
     cursor: default;
-    padding-left: .25rem;
-    padding-right: .25rem;
 }
 
 #pagetools-desktop-container .edit-button-group,

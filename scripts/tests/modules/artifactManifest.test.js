@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // artifactManifest 经 yamlModule 读三个声明文件、经 fs 枚举 packages/ 目录；
 // mock 两者使断言不依赖仓库真实清单内容，也不产生任何磁盘读取
 const fsState = vi.hoisted(() => ({ dirs: {} }));
+const normalizePath = (p) => p.replaceAll("\\", "/");
 vi.mock("node:fs", () => ({
     "default": {
         promises: {
-            readdir: vi.fn((dirPath) => Promise.resolve(fsState.dirs[dirPath] ?? [])),
+            readdir: vi.fn((dirPath) => Promise.resolve(fsState.dirs[normalizePath(dirPath)] ?? [])),
         },
     },
 }));
@@ -15,11 +16,12 @@ const yamlState = vi.hoisted(() => ({ files: {}, errors: {} }));
 vi.mock("../../modules/yamlModule.js", () => ({
     "default": {
         readFile: vi.fn((filePath) => {
-            const error = yamlState.errors[filePath];
+            const key = normalizePath(filePath);
+            const error = yamlState.errors[key];
             if (error) {
                 return Promise.reject(error);
             }
-            const entry = yamlState.files[filePath];
+            const entry = yamlState.files[key];
             if (entry === undefined) {
                 // 与真实 fs.readFile 的 ENOENT 同构（带 code），被测实现的
                 // 「仅 ENOENT 放行」分支依赖该字段

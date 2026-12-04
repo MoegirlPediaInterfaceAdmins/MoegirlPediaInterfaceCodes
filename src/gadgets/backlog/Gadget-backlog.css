@@ -5,32 +5,7 @@ html {
     --backlog-new-row-bg: var(--background-color-progressive-subtle, #eef);
     --backlog-danger: var(--color-destructive, #d73333);
     --backlog-error-bg: var(--background-color-error-subtle, #feede8);
-    --backlog-error-border: var(--border-color-destructive, #d73333);
-}
-
-/* 深色：皮肤由用户手动选择深色主题 */
-html.skin-theme-clientpref-night,
-html.dark {
-    --backlog-surface: var(--background-color-base, #202122);
-    --backlog-subtle-ink: var(--color-subtle, #c8ccd1);
-    --backlog-border: var(--border-color-subtle, #54595d);
-    --backlog-new-row-bg: var(--background-color-progressive-subtle, #1c2d4a);
-    --backlog-danger: var(--color-destructive, #ff6b6b);
-    --backlog-error-bg: var(--background-color-error-subtle, #3b2525);
-    --backlog-error-border: var(--border-color-destructive, #ff6b6b);
-}
-
-/* 深色：皮肤设置为跟随系统 */
-@media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os {
-        --backlog-surface: var(--background-color-base, #202122);
-        --backlog-subtle-ink: var(--color-subtle, #c8ccd1);
-        --backlog-border: var(--border-color-subtle, #54595d);
-        --backlog-new-row-bg: var(--background-color-progressive-subtle, #1c2d4a);
-        --backlog-danger: var(--color-destructive, #ff6b6b);
-        --backlog-error-bg: var(--background-color-error-subtle, #3b2525);
-        --backlog-error-border: var(--border-color-destructive, #ff6b6b);
-    }
+    --backlog-error-border: var(--border-color-error, #d73333);
 }
 
 .Anntools-backlog-section > hr {

@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
 // vi.resetModules() + 重新动态 import 来驱动；雷模块的处理惯例见 createCommit.test.js
 const fsState = vi.hoisted(() => ({ dirs: {} }));
+const normalizePath = (p) => p.replaceAll("\\", "/");
 vi.mock("node:fs", () => ({
     "default": {
         promises: {
             // readdir 按路径查表；未登记的路径按 ENOTDIR 拒绝，用于模拟「把文件当目录读」
             readdir: vi.fn((dirPath) => {
-                const entry = fsState.dirs[dirPath.replaceAll("\\", "/")];
+                const entry = fsState.dirs[normalizePath(dirPath)];
                 if (entry === undefined) {
                     const error = new Error(`ENOTDIR: not a directory, readdir '${dirPath}'`);
                     error.code = "ENOTDIR";

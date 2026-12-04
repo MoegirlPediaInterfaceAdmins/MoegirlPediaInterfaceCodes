@@ -84,6 +84,8 @@
 
 `npm run test` 是提交前的快速检查，**不等价于 CI 的完整验证**：CI 还会额外执行 `npm run lint:scripts`、`npm run package:test` 与 [`scripts/postcss/index.js`](scripts/postcss/index.js)（PostCSS 警告）；其中 `.mailmap` 检查在本地只校验当前 git 配置的邮箱，而在 CI 会校验本次推送或 PR 中每个 commit 的作者与提交者邮箱。`npm run lint:scripts` 不做 TypeScript 类型检查。完整的编译流程不在 GitHub Actions 中执行，而是在提交合并后由机器人完成（见下方[「编译流程」](#编译流程)）。
 
+上述本地构建与检查脚本（`npm run test`、`npm run format`、`npm run lint:scripts`、`npm run build`、`npm run clean`、`npm run package:build`、`npm run package:test`、`npm run test:unit` 与 `node scripts/postcss/index.js` 等）均已兼容原生 Windows（`cmd.exe` / PowerShell）以及 macOS / Linux / WSL；仅 `lint:commit-message`、`lint:pr-title` 依赖 GitHub Actions 事件载荷，以及自动生成提交历史的 CI 脚本依赖 `gpg`。
+
 ### 提交前检查
 
 本仓库使用 [Husky](https://typicode.github.io/husky/) 管理本地 Git hooks，由 `npm install` / `npm ci` 触发的 `prepare` 脚本自动安装。提交时会**自动**执行：

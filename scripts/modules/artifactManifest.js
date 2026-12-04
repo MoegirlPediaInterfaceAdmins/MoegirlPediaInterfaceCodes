@@ -40,7 +40,7 @@ export const artifactManifest = async () => {
             continue;
         }
         if (!Array.isArray(artifacts) || !artifacts.every((fileName) => typeof fileName === "string")) {
-            throw new Error(`${artifactsPath}: 产物声明必须是字符串数组（各产物文件名的列表）`);
+            throw new Error(`${artifactsPath.replaceAll("\\", "/")}: 产物声明必须是字符串数组（各产物文件名的列表）`);
         }
         for (const fileName of artifacts) {
             add(name, fileName);

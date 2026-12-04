@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import console from "../modules/console.js";
-import spawnAsync, { commandForPlatform } from "../modules/spawnAsync.js";
+import spawnAsync from "../modules/spawnAsync.js";
 import { runPool } from "../modules/runPool.js";
 import { assertGeneratedArtifactsDeclared } from "../modules/artifactManifest.js";
 console.info("Initialization done.");
@@ -93,8 +93,10 @@ const runPackage = async (name) => {
         }
         // 单元测试：以包目录为 vitest root，读取包内 vitest.config.ts；
         // --coverage 启用包内配置的 coverage 100% 阈值门禁
+        // 直接跑 vitest 的 JS 入口：Windows 下直接 spawn npx.cmd 会报 EINVAL
         if (await fileExists(path.join(packageDir, "vitest.config.ts"))) {
-            steps.push({ label: "vitest", command: commandForPlatform("npx"), args: ["vitest", "run", "--coverage", "--root", packageDir] });
+            const vitestBin = path.resolve("node_modules", "vitest", "vitest.mjs");
+            steps.push({ label: "vitest", command: process.execPath, args: [vitestBin, "run", "--coverage", "--root", packageDir] });
         }
     }
     const blocks = [];
