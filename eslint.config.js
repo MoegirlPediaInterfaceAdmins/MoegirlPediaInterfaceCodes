@@ -169,6 +169,18 @@ const config = [
             // last_attr…）与 wiki/DOM 约定标识符 1:1 保留以便上游补丁仍可对照
             "no-use-before-define": "off",
             camelcase: "off",
+            // types-mediawiki 2.2.0（对应 MW 1.47）给 mw.util.addPortlet / addPortletLink 的
+            // 位置参数签名标了 @deprecated，新形式是接收 PortletOptions / PortletLinkOptions
+            // 对象（@since 1.47）。萌百线上仍是 MW 1.43.3，只有位置参数可用：按新签名传对象会被
+            // 当作 href，入口直接失效。这里只放行这两个符号，其余弃用告警照常报告。
+            // 用 from: "file" 而非 "package"：types-mediawiki 的类型经 tsconfig 的 include
+            // 直接纳入项目，不是被 import 的模块，program 里没有它的包名映射。
+            // TODO: 站点升级到 MW ≥ 1.47 后迁移到选项对象形式，并删除本条 allow（见 #1257）。
+            "@typescript-eslint/no-deprecated": ["error", {
+                allow: [
+                    { from: "file", name: ["addPortlet", "addPortletLink"] },
+                ],
+            }],
         },
     },
     {
