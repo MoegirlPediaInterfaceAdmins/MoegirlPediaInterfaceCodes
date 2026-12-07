@@ -1,6 +1,7 @@
 /* 统一 MoeSkin 与 Vector-2022 的常用语义变量，供站内样式与小工具跨皮肤复用。 */
 body.skin-moeskin,
-body.skin-vector-2022 {
+body.skin-vector-2022,
+body.skin-vector-2022 .notheme {
     /* 次要与强调文字 */
     --moe-text-color-subtle: var(--color-subtle);
     --moe-text-color-emphasized: var(--color-emphasized);
@@ -40,7 +41,8 @@ body.skin-moeskin {
     --moe-box-shadow-card: var(--theme-card-box-shadow);
 }
 
-body.skin-vector-2022 {
+body.skin-vector-2022,
+body.skin-vector-2022 .notheme {
     /* 文字前景色 */
     --moe-text-color: var(--color-base);
     --moe-text-color-disabled: var(--color-disabled);

@@ -1248,8 +1248,8 @@ table.navbox th {
     background: none repeat scroll 0 0 var(--navbox-heading-background, #a5e4a5);
 }
 
-.navbox-abovebelow,
-.navbox-group,
+.navbox .navbox-abovebelow,
+.navbox .navbox-group,
 .navbox-subgroup .navbox-title {
     background: none repeat scroll 0 0 var(--navbox-group-background, #c0ecc0);
 }
