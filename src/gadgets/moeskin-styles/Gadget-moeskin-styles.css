@@ -95,7 +95,7 @@ aside#moe-global-siderail #moe-custom-sidenav-block h2 {
     }
 
     html > body.skin-moeskin .navbox-subgroup {
-        background: #fdfdfd;
+        background: var(--navbox-background, #fdfdfd);
     }
 
     html > body.skin-moeskin .navbox-group {
@@ -133,9 +133,7 @@ aside#moe-global-siderail #moe-custom-sidenav-block h2 {
         border-left: 0.75em solid transparent;
     }
 
-    /* 以下为上方同名浅色声明的深色对应项。它们特异性为 (0,3,2)，高于上方的 (0,2,2)，
-       也高于 site-styles 的 html.dark .navbox… (0,3,1)——不加这段的话，窄屏下 site-styles
-       的深色配色会被上方的 #fdfdfd / #e6f6e6 整条盖掉，导航框重新变亮。
+    /* 以下深色规则覆盖上方仍使用固定浅色值的声明，避免窄屏下导航框和分隔线变亮。
        色值须与 site-styles 中 .navbox 系列的深色配色保持一致。 */
     html.dark > body.skin-moeskin .navbox {
         border-color: #54595d;
