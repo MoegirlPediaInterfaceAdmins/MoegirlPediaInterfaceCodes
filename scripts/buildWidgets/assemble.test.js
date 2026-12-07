@@ -109,15 +109,15 @@ test("builds the same page through a directory link and Git for Windows' text ch
     const output = join(fixture.path, "dist");
     await mkdir(zh, { recursive: true });
     await mkdir(join(commons, "Local"), { recursive: true });
-    await writeFile(join(commons, "Local", "readme.wikitext"), "Commons documentation\n");
+    await writeFile(join(commons, "Local", "readme.wiki"), "Commons documentation\n");
     await writeFile(join(commons, "Local", "body.html"), "<p>Commons</p>\n");
-    await writeFile(join(zh, "readme.wikitext"), "Shared documentation\n");
+    await writeFile(join(zh, "readme.wiki"), "Shared documentation\n");
     await writeFile(join(zh, "style.css"), css);
     await mkdir(join(fixture.path, "zh", "Custom"));
     await mkdir(join(commons, "Custom"));
-    await writeFile(join(fixture.path, "zh", "Custom", "readme.wikitext"), "zh documentation\n");
+    await writeFile(join(fixture.path, "zh", "Custom", "readme.wiki"), "zh documentation\n");
     await writeFile(join(fixture.path, "zh", "Custom", "style.css"), css);
-    await writeFile(join(commons, "Custom", "readme.wikitext"), "Custom documentation\n");
+    await writeFile(join(commons, "Custom", "readme.wiki"), "Custom documentation\n");
     await writeFile(join(commons, "Custom", "body.html"), "<p>Custom</p>\n");
     await writeFile(join(commons, "GitCheckout"), "../zh/Shared");
     await symlink("../zh/Shared", join(commons, "Shared"), "dir").catch(async (error) => {

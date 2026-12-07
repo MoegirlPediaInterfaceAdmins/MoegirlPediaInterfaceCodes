@@ -18,7 +18,7 @@ const readAssets = async (directory) => {
 
 const compileWidget = async (name, directory, fallback) => {
     const [readme, body, assets] = await Promise.all([
-        readFile(join(directory, "readme.wikitext"), "utf8"),
+        readFile(join(directory, "readme.wiki"), "utf8"),
         readFile(join(directory, "body.html"), "utf8").catch((error) => {
             if (error.code !== "ENOENT") {
                 throw error;
