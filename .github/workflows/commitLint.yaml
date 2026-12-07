@@ -30,13 +30,13 @@ jobs:
         with:
           show-progress: false
       - name: Use Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: lts/*
           check-latest: true
           cache: npm
       - name: Installing the dependencies
-        uses: AnnAngela/cached_node-modules@v6.0.1
+        uses: AnnAngela/cached_node-modules@v6.0.2
       - name: Check commit messages
         # 只改标题/正文不会改变提交列表，无需重查。
         if: github.event_name != 'pull_request' || github.event.action != 'edited'
