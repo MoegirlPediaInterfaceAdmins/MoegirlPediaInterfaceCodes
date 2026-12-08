@@ -8,6 +8,7 @@ on:
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.js"
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
+      - tests/gadgets/**/*.js
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json
@@ -35,6 +36,7 @@ on:
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.js"
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
+      - tests/gadgets/**/*.js
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json

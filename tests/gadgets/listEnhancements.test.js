@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { expect, test, vi } from "vitest";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-const gadget = (name) => readFile(new URL(`../../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8");
+const gadget = (name) => readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8");
 
 test("queues avatar work once and prioritizes links near the viewport", async () => {
     const { window } = new JSDOM("<main></main>", { url: "https://example.test/", runScripts: "outside-only" });

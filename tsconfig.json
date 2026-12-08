@@ -13,6 +13,7 @@
     "include": [
         "src",
         "scripts",
+        "tests/gadgets",
         "node_modules/types-mediawiki",
         "node_modules/moment/moment.d.ts",
     ],

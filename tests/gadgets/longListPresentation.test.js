@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { expect, test, vi } from "vitest";
 
 const ready = (window) => new Promise((resolve) => window.setTimeout(resolve, 20));
-const gadget = (name) => readFile(new URL(`../../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8");
+const gadget = (name) => readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8");
 
 test("counts a collapsed group once and preserves the cleanup rules after refresh", async () => {
     const { window } = new JSDOM("<main></main>", { runScripts: "outside-only" });

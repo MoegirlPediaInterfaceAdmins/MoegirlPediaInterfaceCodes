@@ -54,7 +54,7 @@ test("preserves badge order, skips stale and malformed links, and coalesces refr
         main.innerHTML = link("bad-url", "http://[") + link("bad-encoding", "/User:%FF")
             + Array.from({ length: 48 }, (_, index) => link(`alice-${index}`, "/User:Alice")).join("")
             + link("removed", "/User:Removed");
-        window.eval(await readFile(new URL("../../../src/gadgets/usergroup/Gadget-usergroup.js", import.meta.url), "utf8"));
+        window.eval(await readFile(new URL("../../src/gadgets/usergroup/Gadget-usergroup.js", import.meta.url), "utf8"));
         await vi.waitFor(() => expect(yieldThread).toHaveBeenCalledOnce());
         const removed = window.document.querySelector("#removed");
         removed.closest("p").remove();
