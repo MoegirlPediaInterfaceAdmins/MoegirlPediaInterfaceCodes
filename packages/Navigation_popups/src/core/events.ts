@@ -179,14 +179,14 @@ let tooltipDelegation = false;
 let tooltipsDisabled = false;
 let hoveredAnchor: HTMLAnchorElement | null = null;
 
-const getTooltipScope = (a: HTMLAnchorElement): AnchorPopData | null | undefined => {
+const getTooltipScope = (root: Element | null): AnchorPopData | null | undefined => {
     // If the article was detached, resolve again. The fallback document must
     // also be rechecked so a transient gap can't permanently widen the scope.
     if (defaultTooltipScope?.isConnected === false || defaultTooltipScope === document && getValueOf("popupOnlyArticleLinks")) {
         defaultTooltipScope = defaultPopupsContainer();
     }
     let scope: AnchorPopData | null | false | undefined;
-    for (let parent = a.parentElement; parent; parent = parent.parentElement) {
+    for (let parent = root; parent; parent = parent.parentElement) {
         const registration = tooltipScopes.get(parent);
         // Removing a subtree takes precedence over implicit and nested scopes.
         if (registration === false) {
@@ -223,7 +223,7 @@ const crossedAnchorBoundary = (anchor: HTMLAnchorElement, related: EventTarget |
 const onTooltipOver = (event: MouseEvent): void => {
     const anchor = eventAnchor(event.target);
     if (!anchor || !crossedAnchorBoundary(anchor, event.relatedTarget)
-        || getTooltipScope(anchor) === undefined || !isPopupLink(anchor)
+        || getTooltipScope(anchor.parentElement) === undefined || !isPopupLink(anchor)
         || !getValueOf("popupTocLinks") && anchor.closest("#toc")) {
         return;
     }
@@ -246,7 +246,7 @@ const onTooltipOut = (event: MouseEvent): void => {
 
 const onTooltipDown = (event: MouseEvent): void => {
     const anchor = eventAnchor(event.target);
-    if (anchor && getTooltipScope(anchor) !== undefined && isPopupLink(anchor)
+    if (anchor && getTooltipScope(anchor.parentElement) !== undefined && isPopupLink(anchor)
         && (getValueOf("popupTocLinks") || !anchor.closest("#toc"))) {
         if (hoveredAnchor) {
             removeModifierKeyHandler(hoveredAnchor);
@@ -328,6 +328,19 @@ export const setupTooltips = (
         document.addEventListener("mouseout", onTooltipOut, true);
         document.addEventListener("mousedown", onTooltipDown);
     }
+};
+
+// 注解会被站点脚本移到 body 下。只保留它在移动前已有的预览范围。
+export const preserveAnnotationTooltipScope = ($content: JQuery<Element>): void => {
+    $content.each(function (this: Element): void {
+        if (!this.isConnected || this.closest(".nopopups") || !getValueOf("popupTocLinks") && this.closest("#toc")) {
+            return;
+        }
+        const scope = getTooltipScope(this);
+        if (scope !== undefined) {
+            setupTooltips(this, false, false, scope);
+        }
+    });
 };
 
 // 容器选择器链〔萌百〕：vector-2022（现行 Vector 皮肤正文容器）→ Moeskin
@@ -524,7 +537,7 @@ const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup | null
     // htmlout 的 setPopupHTML 缺省 id 回落值与弹窗编号同步（legacy 共用 pg.idNumber）
     setPopupIdNumber(navpopup.idNumber);
     navpopup.parentAnchor = a;
-    navpopup.parentPopup = getTooltipScope(a)?.owner;
+    navpopup.parentPopup = getTooltipScope(a.parentElement)?.owner;
     navpopup.article = article;
     registerHooks(navpopup);
     // 当前弹窗隐藏时停掉 600ms 位置轮询；其他弹窗（如仍可见的父弹窗）隐藏

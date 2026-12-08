@@ -18,7 +18,7 @@
 // 本段登记这些委托范围，并给可见弹窗续上位置守卫（否则整页
 // 换页后已经展开的弹窗再也没人盯着鼠标离没离开）。
 import { boot, setupPopups } from "./boot.ts";
-import { eventsState, posCheckerHook, setupTooltips } from "./core/events.ts";
+import { eventsState, posCheckerHook, preserveAnnotationTooltipScope, setupTooltips } from "./core/events.ts";
 import { Navpopup } from "./core/popup.ts";
 import { state } from "./state.ts";
 
@@ -53,6 +53,7 @@ if (!alreadyLoaded) {
             dynamicContentHandler($(Array.from(parserOutputs)));
         }
         mw.hook("wikipage.content").add(dynamicContentHandler);
+        mw.hook("moegirl.annotation.beforeMove").add(preserveAnnotationTooltipScope);
         mw.hook("ext.echo.overlay.beforeShowingOverlay").add(($overlay: JQuery<Element>): void => {
             dynamicContentHandler($overlay.find(".mw-echo-state"));
         });

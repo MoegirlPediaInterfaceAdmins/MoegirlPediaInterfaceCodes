@@ -189,6 +189,48 @@ describe("入口的委托范围", () => {
         expect(replacement.a.navpopup).toBeDefined();
     });
 
+    it("注解移出正文后仍可预览，不接管浮层里的其他内容", async () => {
+        const f = await fresh({ bodyHtml: '<div id="content"></div>' });
+        await waitSetup(f);
+        const article = assume(document.getElementById("content"));
+        const annotation = hostWithLink("Footnote", { classes: "annotation-content", attach: false });
+        const other = hostWithLink("Other", { attach: false });
+        article.append(annotation.container);
+        const overlay = $("<div>").addClass("annotation-popup").appendTo(document.body);
+
+        // 对应 site-js：先通知，再由 OOUI 把节点移到 body 下的浮层。
+        f.mw.hook("moegirl.annotation.beforeMove").fire($(annotation.container));
+        overlay.append(annotation.container, other.container);
+        expect(annotation.a.onmouseover).toBeNull();
+        hover(annotation.a);
+        expect(annotation.a.navpopup).toBeDefined();
+        hover(other.a);
+        expect(other.a.navpopup).toBeUndefined();
+    });
+
+    it("不启用原本不在预览范围内的注解", async () => {
+        Reflect.set(window, "popupTocLinks", false);
+        try {
+            const f = await fresh({
+                bodyHtml: '<div id="content"><div class="nopopups"></div><div id="toc"></div></div><aside></aside>',
+            });
+            await waitSetup(f);
+            const overlay = $("<div>").addClass("annotation-popup").appendTo(document.body);
+            for (const ancestor of [".nopopups", "#toc", "aside", null]) {
+                const { container, a } = hostWithLink("Excluded", { classes: "annotation-content", attach: false });
+                if (ancestor) {
+                    $(ancestor).append(container);
+                }
+                f.mw.hook("moegirl.annotation.beforeMove").fire($(container));
+                overlay.append(container);
+                hover(a);
+                expect(a.navpopup).toBeUndefined();
+            }
+        } finally {
+            Reflect.deleteProperty(window, "popupTocLinks");
+        }
+    });
+
     it("Echo 浮层只注册 .mw-echo-state 子树", async () => {
         const f = await fresh({ bodyHtml: '<div id="content"></div>' });
         await waitSetup(f);

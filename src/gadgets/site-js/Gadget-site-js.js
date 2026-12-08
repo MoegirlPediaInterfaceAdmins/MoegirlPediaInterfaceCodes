@@ -299,6 +299,8 @@
                 .addClass("annotation-marker")
                 .appendTo(document.body);
 
+            // 注解移出正文前，让使用委托事件的小工具保留原有作用范围。
+            mw.hook("moegirl.annotation.beforeMove").fire($content);
             popup = new OO.ui.PopupWidget({
                 $content: $content,
                 padded: true,
