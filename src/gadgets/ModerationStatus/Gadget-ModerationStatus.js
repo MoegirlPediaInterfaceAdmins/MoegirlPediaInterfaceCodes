@@ -31,6 +31,8 @@
         const maxRows = isUnlimited ? 500 : 150;
         const batchSize = isUnlimited ? 500 : 50;
         const requestTimeout = 15 * 1000;
+        const maxAttempts = 3;
+        const retryDelay = 1000;
         const statusCache = statusStorage.getItem(wgCanonicalSpecialPageName, []);
         const settled = new Map(statusCache.map(({ revid, status }) => [Number(revid), status]));
         const decorated = new WeakMap();
@@ -75,41 +77,69 @@
         };
 
         const fetchBatch = async (ids, rows, missing, fresh) => {
-            try {
-                const { query: { pages } } = await api.post({
-                    action: "query",
-                    format: "json",
-                    prop: "revisions",
-                    revids: ids,
-                    rvprop: "ids",
-                }, { timeout: requestTimeout });
-                for (const { revisions = [] } of Object.values(pages)) {
-                    for (const { revid, moderation } of revisions) {
-                        const status = moderation?.status_code;
-                        if (typeof modIcons[status] !== "string") {
-                            continue;
+            const pending = new Set(ids);
+            let lastError;
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                if (attempt > 0) {
+                    await new Promise((resolve) => {
+                        window.setTimeout(resolve, retryDelay * 2 ** (attempt - 1));
+                    });
+                    // 筛选条件变化后，不重试已离开列表的版本。
+                    const visibleIds = new Set(visibleRows
+                        .filter(({ row, revid }) => row.isConnected && Number(row.dataset.mwRevid) === revid)
+                        .map(({ revid }) => revid));
+                    for (const revid of pending) {
+                        if (!visibleIds.has(revid)) {
+                            pending.delete(revid);
                         }
-                        fresh.set(revid, status);
-                        if (status === 1 || status === 2) {
-                            settled.set(revid, status);
-                        }
-                        // 过期快照不改 DOM，新一轮可复用已取到的结果。
-                        if (rows === visibleRows) {
-                            for (const row of missing.get(revid) ?? []) {
-                                showStatus(row, revid, status);
+                    }
+                    if (!pending.size) {
+                        return;
+                    }
+                }
+
+                lastError = undefined;
+                try {
+                    const { query } = await api.post({
+                        action: "query",
+                        format: "json",
+                        prop: "revisions",
+                        revids: [...pending],
+                        rvprop: "ids",
+                    }, { timeout: requestTimeout });
+                    for (const { revisions = [] } of Object.values(query?.pages ?? {})) {
+                        for (const { revid: id, moderation } of revisions) {
+                            const revid = Number(id);
+                            const status = moderation?.status_code;
+                            if (typeof modIcons[status] !== "string" || !pending.delete(revid)) {
+                                continue;
+                            }
+                            fresh.set(revid, status);
+                            if (status === 1 || status === 2) {
+                                settled.set(revid, status);
+                            }
+                            // 过期快照不改 DOM，新一轮可复用已取到的结果。
+                            if (rows === visibleRows) {
+                                for (const row of missing.get(revid) ?? []) {
+                                    showStatus(row, revid, status);
+                                }
                             }
                         }
                     }
+                } catch (error) {
+                    lastError = error;
                 }
-            } catch (error) {
-                mw.log.warn("ModerationStatus: 无法读取这批审核状态", error);
+                if (!pending.size) {
+                    return;
+                }
             }
+            mw.log.warn(`ModerationStatus: ${pending.size} 个修订在 ${maxAttempts} 次查询后仍没有审核状态`, lastError);
         };
 
         const fetchStatuses = async () => {
             // 临时状态只在重叠刷新期间复用，不写入长期缓存。
             const fresh = new Map();
-            // 失败或缺失的版本只留待下次外部刷新重试，不在当前请求周期内重发。
+            // 每个版本在本轮只加入一个批次，批次自己负责有上限的重试。
             const attempted = new Set();
             let rows;
             do {

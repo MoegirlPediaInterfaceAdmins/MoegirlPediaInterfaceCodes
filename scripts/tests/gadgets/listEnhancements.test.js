@@ -52,6 +52,14 @@ const makeModerationPage = async (groups = []) => {
     const hook = $.Callbacks("memory");
     const requests = [];
     const writes = [];
+    const retries = [];
+    const realTimeout = window.setTimeout.bind(window);
+    window.setTimeout = (run, delay) => {
+        if (delay >= 1000) {
+            return retries.push({ run, delay });
+        }
+        return realTimeout(run, delay);
+    };
     Object.assign(window, {
         $,
         mw: {
@@ -73,17 +81,17 @@ const makeModerationPage = async (groups = []) => {
         $("main").html(`<ul>${ids.map((id) => `<li class="mw-changeslist-line" data-mw-revid="${id}">revision</li>`).join("")}</ul>`);
         hook.fire($("main"));
     };
-    const finish = (index, status = 1) => {
-        const { revids, resolve } = requests[index];
+    const finish = (index, status = 1, ids = requests[index].revids) => {
+        const { resolve } = requests[index];
         // eslint-disable-next-line camelcase -- 模拟 MediaWiki 审核 API 的响应字段。
-        resolve({ query: { pages: [{ revisions: revids.map((revid) => ({ revid, moderation: { status_code: status } })) }] } });
+        resolve({ query: { pages: [{ revisions: ids.map((revid) => ({ revid, moderation: { status_code: status } })) }] } });
     };
     window.eval(await gadget("ModerationStatus"));
-    return { $, window, requests, writes, render, finish, hook };
+    return { $, window, requests, retries, writes, render, finish, hook };
 };
 
-test("shows cached and successful batches without waiting on unrelated requests", async () => {
-    const { $, window, requests, writes, render, finish, hook } = await makeModerationPage();
+test("renders successful batches immediately and retries only missing results with exponential delays", async () => {
+    const { $, window, requests, retries, writes, render, finish } = await makeModerationPage();
     render([1, 2, ...Array.from({ length: 152 }, (_, i) => i + 2)]);
     expect($("[data-mw-revid='1'] .mod-icon")).toHaveLength(1);
     expect(requests.map(({ revids }) => revids.length)).toEqual([50, 50, 48]);
@@ -98,11 +106,53 @@ test("shows cached and successful batches without waiting on unrelated requests"
     await tick();
     expect(requests).toHaveLength(3);
     expect($("[data-mw-revid='2'] .mod-icon")).toHaveLength(2);
+    expect(retries[0].delay).toBe(1000);
+    retries.shift().run();
+    await tick();
+    expect(requests[3].revids).toEqual(requests[2].revids);
+    finish(3, 1, requests[3].revids.slice(0, 1));
+    await tick();
+    expect($("[data-mw-revid='102'] .mod-icon")).toHaveLength(1);
+    expect(retries[0].delay).toBe(2000);
+    retries.shift().run();
+    await tick();
+    expect(requests[4].revids).toEqual(requests[3].revids.slice(1));
+    finish(4);
+    await tick();
+    expect($("[data-mw-revid='103'] .mod-icon")).toHaveLength(1);
     expect(writes.at(-1).some(({ revid }) => revid === 2)).toBe(false);
+    window.close();
+});
+
+test("stops after three requests, but allows a later list refresh to retry", async () => {
+    const { $, window, requests, retries, render, hook } = await makeModerationPage();
+    render([2]);
+    for (let index = 0; index < 3; index++) {
+        requests[index].reject(new Error("failed batch"));
+        await tick();
+        if (index < 2) {
+            retries.shift().run();
+            await tick();
+        }
+    }
+    expect(requests).toHaveLength(3);
+    expect(retries).toHaveLength(0);
+    expect($(".mod-icon")).toHaveLength(0);
     hook.fire($("main"));
     expect(requests).toHaveLength(4);
-    expect(requests[3].revids).toEqual(requests[2].revids);
-    finish(3);
+    window.close();
+});
+
+test("does not retry revisions that have been removed from the list during backoff", async () => {
+    const { window, requests, retries, render, finish } = await makeModerationPage();
+    render([2, 3]);
+    requests[0].reject(new Error("failed batch"));
+    await tick();
+    render([2]);
+    retries.shift().run();
+    await tick();
+    expect(Array.from(requests[1].revids)).toEqual([2]);
+    finish(1);
     await tick();
     window.close();
 });
@@ -126,7 +176,7 @@ test("reuses overlapping results after a refresh without decorating old rows", a
 });
 
 test("keeps DOM-order caps on partial refresh and only removes stale icons it owns", async () => {
-    const { $, window, requests, render, finish, hook } = await makeModerationPage();
+    const { $, window, requests, retries, render, finish, hook } = await makeModerationPage();
     render(Array.from({ length: 160 }, (_, i) => i + 1));
     const $reused = $("[data-mw-revid='1']").append('<span class="mod-icon foreign"></span>');
     const $oldIcon = $reused.children("i.mod-icon");
@@ -139,14 +189,16 @@ test("keeps DOM-order caps on partial refresh and only removes stale icons it ow
     finish(1);
     requests[2].resolve({ query: { pages: [{ revisions: [] }] } });
     await tick();
-    expect(requests).toHaveLength(4);
-    expect(Array.from(requests[3].revids)).toEqual([201]);
-    finish(3, 2);
+    expect(requests).toHaveLength(3);
+    retries.shift().run();
+    await tick();
+    expect(Array.from(requests[3].revids)).toEqual(Array.from({ length: 49 }, (_, i) => i + 102));
+    finish(3);
+    await tick();
+    expect(Array.from(requests[4].revids)).toEqual([201]);
+    finish(4, 2);
     await tick();
     expect($reused.children("i.mod-icon").attr("title")).toBe("Rejected");
-    hook.fire($reused);
-    expect(Array.from(requests[4].revids)).toEqual(Array.from({ length: 49 }, (_, i) => i + 102));
-    finish(4);
     await tick();
     expect($("[data-mw-revid='151'] .mod-icon")).toHaveLength(0);
     window.close();
