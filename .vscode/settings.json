@@ -167,6 +167,7 @@
         "Gadget/site-js",
         "Gadget/site-lib",
         "Gadget/site-styles",
+        "Gadget/skin-variable-bridge",
         "Gadget/SpecialWikitext",
         "Gadget/temp-editcheck",
         "Gadget/temp-svgFix",

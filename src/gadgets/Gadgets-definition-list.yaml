@@ -120,6 +120,7 @@
   gadgets:
     - site-js
     - site-styles
+    - skin-variable-bridge
     - vector-2022-styles
     - moeskin-styles
     - site-lib
