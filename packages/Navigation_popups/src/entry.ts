@@ -35,7 +35,7 @@ if (!alreadyLoaded) {
             });
         }
         const dynamicContentHandler = ($content: JQuery<Element>): void => {
-            // Wait for site info and options before the registered scopes become active.
+            // 等站点信息和选项初始化后再登记范围。
             void setupPopups(() => {
                 $content.each(function (this: Element): void {
                     setupTooltips(this);

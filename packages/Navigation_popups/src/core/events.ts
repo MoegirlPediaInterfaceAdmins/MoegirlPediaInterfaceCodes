@@ -170,8 +170,7 @@ const evictOldestPopup = (): boolean => {
     return false;
 };
 
-// Keep registration at the container level. A WeakMap doesn't retain detached
-// AJAX content or destroyed popup slots, and new links need no setup of their own.
+// 只登记容器。WeakMap 不会持有已移除的动态内容或弹窗槽；新链接无需单独绑定。
 let tooltipScopes = new WeakMap<Element, AnchorPopData | null | false>();
 let documentTooltipScope: AnchorPopData | null | undefined;
 let defaultTooltipScope: Element | Document | null = null;
@@ -180,8 +179,7 @@ let tooltipsDisabled = false;
 let hoveredAnchor: HTMLAnchorElement | null = null;
 
 const getTooltipScope = (root: Element, oldAncestors?: readonly Element[]): AnchorPopData | null | undefined => {
-    // If the article was detached, resolve again. The fallback document must
-    // also be rechecked so a transient gap can't permanently widen the scope.
+    // 正文拆换时重新查找容器；回落到 document 后也要复查，避免临时空档永久扩大范围。
     if (defaultTooltipScope?.isConnected === false || defaultTooltipScope === document && getValueOf("popupOnlyArticleLinks")) {
         defaultTooltipScope = defaultPopupsContainer();
     }
@@ -189,7 +187,7 @@ const getTooltipScope = (root: Element, oldAncestors?: readonly Element[]): Anch
     let depth = 0;
     for (let parent: Element | null = root; parent; parent = oldAncestors ? oldAncestors[depth++] ?? null : parent.parentElement) {
         const registration = tooltipScopes.get(parent);
-        // Removing a subtree takes precedence over implicit and nested scopes.
+        // 子树被注销时，优先于默认范围与嵌套登记。
         if (registration === false) {
             return undefined;
         }
@@ -197,7 +195,7 @@ const getTooltipScope = (root: Element, oldAncestors?: readonly Element[]): Anch
             if (registration !== undefined) {
                 scope = registration;
             } else if (parent.classList.contains("navpopup")) {
-                // A popup needs a registered slot even in whole-page mode.
+                // 即使启用全页预览，弹窗内容也必须在已登记的槽内。
                 scope = false;
             } else if (parent === defaultTooltipScope) {
                 scope = null;
@@ -221,11 +219,13 @@ const eventAnchor = (target: EventTarget | null): HTMLAnchorElement | null => {
 
 const crossedAnchorBoundary = (anchor: HTMLAnchorElement, related: EventTarget | null): boolean => !(related instanceof Node) || !anchor.contains(related);
 
+const isEligiblePopupAnchor = (anchor: HTMLAnchorElement): boolean =>
+    getTooltipScope(anchor) !== undefined && isPopupLink(anchor)
+    && (Boolean(getValueOf("popupTocLinks")) || !anchor.closest("#toc"));
+
 const onTooltipOver = (event: MouseEvent): void => {
     const anchor = eventAnchor(event.target);
-    if (!anchor || !crossedAnchorBoundary(anchor, event.relatedTarget)
-        || getTooltipScope(anchor) === undefined || !isPopupLink(anchor)
-        || !getValueOf("popupTocLinks") && anchor.closest("#toc")) {
+    if (!anchor || !crossedAnchorBoundary(anchor, event.relatedTarget) || !isEligiblePopupAnchor(anchor)) {
         return;
     }
     if (hoveredAnchor && hoveredAnchor !== anchor) {
@@ -236,8 +236,7 @@ const onTooltipOver = (event: MouseEvent): void => {
 };
 
 const onTooltipOut = (event: MouseEvent): void => {
-    // The hovered link may have lost href since mouseover. A mouseout
-    // reaching the document still has a DOM node as its target.
+    // 悬停链接可能已失去 href；传到 document 的 mouseout 仍以 DOM 节点为目标。
     const anchor = hoveredAnchor;
     if (anchor && anchor.contains(event.target as Node | null) && crossedAnchorBoundary(anchor, event.relatedTarget)) {
         hoveredAnchor = null;
@@ -247,8 +246,7 @@ const onTooltipOut = (event: MouseEvent): void => {
 
 const onTooltipDown = (event: MouseEvent): void => {
     const anchor = eventAnchor(event.target);
-    if (anchor && getTooltipScope(anchor) !== undefined && isPopupLink(anchor)
-        && (getValueOf("popupTocLinks") || !anchor.closest("#toc"))) {
+    if (anchor && isEligiblePopupAnchor(anchor)) {
         if (hoveredAnchor) {
             removeModifierKeyHandler(hoveredAnchor);
             restoreTitle(hoveredAnchor);
@@ -312,7 +310,7 @@ export const setupTooltips = (
         }
         return;
     }
-    // Explicit disable lasts until reload, even if async boot hasn't finished.
+    // 用户主动禁用后直到重新加载才恢复，即使异步初始化尚未完成。
     if (tooltipsDisabled) {
         return;
     }
@@ -335,7 +333,7 @@ export const setupTooltips = (
         wireHtmloutSeams();
         tooltipDelegation = true;
         document.addEventListener("mouseover", onTooltipOver);
-        // Always clean up a tracked hover, even if a widget stops mouseout.
+        // 在捕获阶段清理悬停，避免被其他组件拦截 mouseout。
         document.addEventListener("mouseout", onTooltipOut, true);
         document.addEventListener("mousedown", onTooltipDown);
     }
@@ -674,11 +672,11 @@ export const runStopPopupTimer = (navpop: Navpopup): void => {
     }
 };
 
-// Register the htmlout callbacks alongside the delegated listeners.
+// 在安装委托监听时同时接上 htmlout 的回调。
 const wireHtmloutSeams = (): void => {
     registerPositionChecker(checkPopupPosition);
     registerTooltipScanner((root, popData): void => {
-        // PopupLike is shaped for htmlout; the owner here is a BoundNavpopup.
+        // htmlout 按 PopupLike 透传；此处的 owner 是 BoundNavpopup。
         setupTooltips(root, false, true, (popData ?? null) as unknown as AnchorPopData | null);
     });
 };

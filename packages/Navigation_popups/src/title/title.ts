@@ -577,7 +577,7 @@ export const isPopupLink = (a: HTMLAnchorElement): boolean => {
     return (assume(wiki.re.email).test(h) || assume(wiki.re.contribs).test(h) || assume(wiki.re.backlinks).test(h) || assume(wiki.re.specialdiff).test(h)) && !h.includes("&limit=");
 };
 
-// Preserve the menu heading exclusion without marking every link in advance.
+// 保留矢量菜单标题的排除规则，无需预先标记所有链接。
 const isVectorMenuHeadingLink = (a: HTMLAnchorElement): boolean => {
     if (wiki.getOption("popupOnlyArticleLinks") || !a.closest("h3")) {
         return false;
