@@ -25,7 +25,7 @@ jobs:
           check-latest: true
           cache: npm
       - name: Installing the dependencies
-        uses: AnnAngela/cached_node-modules@v6.0.2
+        uses: AnnAngela/cached_node-modules@v7.0.0
       - name: Git config
         run: node scripts/postCommit/prepareGit.js
       - run: npm run format
