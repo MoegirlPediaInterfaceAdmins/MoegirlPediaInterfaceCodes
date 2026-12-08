@@ -231,6 +231,47 @@ describe("入口的委托范围", () => {
         }
     });
 
+    it("全页模式仍保留注解移出前的排除规则", async () => {
+        Reflect.set(window, "popupTocLinks", false);
+        Reflect.set(window, "popupOnlyArticleLinks", false);
+        try {
+            const f = await fresh({ bodyHtml: '<div id="content"><div class="nopopups"></div><div id="toc"></div></div>' });
+            await waitSetup(f);
+            const overlay = $("<div>").appendTo(document.body);
+            for (const ancestor of [".nopopups", "#toc", "#content"]) {
+                const { container, a } = hostWithLink("Footnote", { classes: "annotation-content", attach: false });
+                $(ancestor).append(container);
+                f.mw.hook("moegirl.annotation.beforeMove").fire($(container));
+                overlay.append(container);
+                hover(a);
+                if (ancestor === "#content") {
+                    expect(a.navpopup).toBeDefined();
+                } else {
+                    expect(a.navpopup).toBeUndefined();
+                }
+            }
+        } finally {
+            Reflect.deleteProperty(window, "popupTocLinks");
+            Reflect.deleteProperty(window, "popupOnlyArticleLinks");
+        }
+    });
+
+    it("初始化期间移走注解仍可使用随后登记的动态内容范围", async () => {
+        const f = await fresh({ deferApiGet: true, bodyHtml: '<div id="content"></div>' });
+        const source = $("<section>").appendTo(document.body);
+        const { container, a } = hostWithLink("DeferredAnnotation", { classes: "annotation-content", attach: false });
+        source.append(container);
+        f.mw.hook("moegirl.annotation.beforeMove").fire($(container));
+        document.body.append(container);
+        f.mw.hook("wikipage.content").fire(source);
+        hover(a);
+        expect(a.navpopup).toBeUndefined();
+        f.resolveGet({ query: { specialpagealiases: SPECIAL_PAGE_ALIASES } });
+        await waitSetup(f);
+        hover(a);
+        expect(a.navpopup).toBeDefined();
+    });
+
     it("Echo 浮层只注册 .mw-echo-state 子树", async () => {
         const f = await fresh({ bodyHtml: '<div id="content"></div>' });
         await waitSetup(f);

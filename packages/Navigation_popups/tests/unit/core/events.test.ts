@@ -272,6 +272,75 @@ describe("setupTooltips 绑定与容器链", () => {
         expect(later.navpopup).toBeDefined();
     });
 
+    it("支持直接登记锚点并让点击与预览共用该范围", async () => {
+        const mod = await fresh();
+        contentHost();
+        mod.events.setupTooltips();
+        const anchor = wikiAnchor("Outside");
+        document.body.append(anchor);
+        const owner = Object.assign(new mod.popup.Navpopup(), { idNumber: 1, parentAnchor: null, delay: 0 });
+        mod.events.setupTooltips(anchor, false, true, { owner });
+        anchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(anchor.navpopup?.parentPopup).toBe(owner);
+        const abort = vi.fn();
+        mod.events.registerAbortAll(abort);
+        anchor.dispatchEvent(mouseEvent("mousedown"));
+        expect(abort).toHaveBeenCalledOnce();
+        mod.events.setupTooltips(anchor, true);
+        anchor.dispatchEvent(mouseEvent("mousedown"));
+        expect(abort).toHaveBeenCalledOnce();
+
+        const inside = wikiAnchor("Inside");
+        document.getElementById("content")?.append(inside);
+        mod.events.setupTooltips(inside, true);
+        inside.dispatchEvent(mouseEvent("mouseover"));
+        expect(inside.navpopup).toBeUndefined();
+    });
+
+    it("注销只关闭该子树的可见或待显示弹窗，包括移到 body 下的子弹窗", async () => {
+        const mod = await fresh();
+        const content = contentHost();
+        const root = document.createElement("div");
+        const inside = wikiAnchor("Inside");
+        const waiting = wikiAnchor("Waiting");
+        const outside = wikiAnchor("Outside");
+        root.append(inside, waiting);
+        content.append(root, outside);
+        mod.events.setupTooltips();
+
+        hoverToShow(mod, outside);
+        hoverToShow(mod, inside);
+        const parent = inside.navpopup;
+        if (!parent || !outside.navpopup) {
+            throw new Error("Expected both previews");
+        }
+        const childSlot = document.createElement("div");
+        const child = wikiAnchor("Child");
+        childSlot.append(child);
+        parent.mainDiv.append(childSlot);
+        mod.events.setupTooltips(childSlot, false, true, { owner: parent });
+        hoverToShow(mod, child);
+        expect(parent.isVisible()).toBe(true);
+        expect(child.navpopup?.isVisible()).toBe(true);
+        expect(outside.navpopup.isVisible()).toBe(true);
+        const abort = vi.spyOn(parent, "abortDownloads");
+        const abortOutside = vi.spyOn(outside.navpopup, "abortDownloads");
+        outside.navpopup.parentPopup = new mod.popup.Navpopup();
+        waiting.dispatchEvent(mouseEvent("mouseover"));
+        expect(waiting.navpopup?.noshow).toBe(false);
+
+        mod.events.setupTooltips(root, true);
+        expect(parent.isVisible()).toBe(false);
+        expect(child.navpopup?.isVisible()).toBe(false);
+        expect(waiting.navpopup?.noshow).toBe(true);
+        expect(abort).toHaveBeenCalled();
+        expect(abortOutside).not.toHaveBeenCalled();
+        expect(outside.navpopup.isVisible()).toBe(true);
+        expect(mod.events.eventsState.current.link).toBeNull();
+        vi.advanceTimersByTime(500);
+        expect(waiting.navpopup?.isVisible()).toBe(false);
+    });
+
     it("Document 接受旧四参数签名，包括 force 与父弹窗", async () => {
         const mod = await fresh();
         const firstOwner = Object.assign(new mod.popup.Navpopup(), { idNumber: 1, parentAnchor: null, delay: 0 });
