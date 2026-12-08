@@ -16,15 +16,27 @@ $(() => {
         notoken: wgULS('参数"token"必须被设置', '參數"token"必須被設置'),
         nouser: wgULS('参数"user"必须被设置', '參數"user"必須被設置'),
     };
-    const loop = (_, ele) => {
+    const isSpecialPage = !!document.querySelector(".ns-special");
+    const rollbackLinkSelector = ".mw-rollback-link a[href]";
+    /**
+     * @param {HTMLAnchorElement} ele
+     */
+    const prepareLink = (ele) => {
         const self = $(ele);
-        if (self.data("href")) {
+        const href = ele.getAttribute("href");
+        if (!href || self.data("href")) {
             return;
         }
-        self.data("href", self.attr("href")).removeAttr("href") // 取消拖动链接回退
-            .attr("title", `${ele.title}（启用自定义摘要）`).css("cursor", "pointer").append("<sup>+</sup>")
-            .find("sup").on("click", (e) => e.stopPropagation());
-        if ($(".ns-special")[0] && self.text().includes("10")) {
+        // 同步移除原始回退链接，避免在自定义提示出现前直接回退。
+        self.data("href", href);
+        ele.removeAttribute("href");
+        ele.title = `${ele.title}（启用自定义摘要）`;
+        ele.style.cursor = "pointer";
+        const marker = document.createElement("sup");
+        marker.textContent = "+";
+        marker.addEventListener("click", (e) => e.stopPropagation());
+        ele.append(marker);
+        if (isSpecialPage && ele.textContent.includes("10")) {
             self.parent().text(wgULS("[超过10次的编辑]", "[超過10次的編輯]")).attr("title", "超过10次的编辑请使用撤销功能，以便检查差异（自定义摘要小工具）");
         }
         ele.onmouseover = $.noop;
@@ -41,22 +53,19 @@ $(() => {
             rbcount.text(count > 0 ? count : "0");
         }, 1000);
     };
-    $(".mw-rollback-link a").each(loop);
     const api = new mw.Api();
     $(document.body).on("click", async (event) => {
         const target = event.target;
         if (!$(target).is(".mw-rollback-link a") || $(target).closest(".jquery-confirmable-button-no")[0]) {
             return true;
         }
+        event.preventDefault();
         const self = $(target);
         const parent = self.parent();
         if (!self.data("href")) {
-            loop(null, target);
+            prepareLink(target);
         }
-        if (!parent.find(self)[0]) {
-            return false;
-        }
-        if (mw.config.get("wgRollbacking")) {
+        if (!parent.find(self)[0] || !self.data("href") || mw.config.get("wgRollbacking")) {
             return false;
         }
         const rollbackSummary = await oouiDialog.prompt(`<ul><li>${wgULS("回退操作的编辑摘要", "還原操作的編輯摘要")}：<code>xxx//Rollback</code></li><li>${wgULS("空白则使用默认回退摘要", "留空則使用默認的還原摘要")}，${wgULS("取消则不进行回退", "取消則不進行還原")}</li></ul><hr>${wgULS("请输入回退摘要", "請輸入還原摘要")}：`, {
@@ -99,9 +108,8 @@ $(() => {
         }
         return false;
     });
-    new Image().src = "https://storage.moegirl.org.cn/moegirl/commons/d/d1/Windows_10_loading.gif";
     const processContent = ($content) => {
-        $content.find(".mw-rollback-link a:not([data-href])").addBack(".mw-rollback-link a:not([data-href])").each(loop);
+        $content.find(rollbackLinkSelector).addBack(rollbackLinkSelector).each((_, ele) => prepareLink(ele));
     };
     processContent($(document));
     mw.hook("wikipage.content").add(processContent);

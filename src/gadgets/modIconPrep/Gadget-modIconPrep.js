@@ -5,91 +5,82 @@
         return;
     }
 
-    const SELECTORS = {
-        CONTAINER: ".mw-rcfilters-ui-highlights-enhanced-toplevel",
-        EDIT_LINE_INNER: ".mw-rcfilters-ui-highlights-enhanced-toplevel.mw-changeslist-src-mw-edit .mw-changeslist-line-inner",
-        NEW_LINE_INNER: ".mw-rcfilters-ui-highlights-enhanced-toplevel.mw-changeslist-src-mw-new .mw-changeslist-line-inner",
-        LOG_LINE_INNER: ".mw-rcfilters-ui-highlights-enhanced-toplevel.mw-changeslist-src-mw-log .mw-changeslist-line-inner",
-        STATUS_ICON: "i.mod-status-icon",
-        LINKS_SPAN: "span.mw-changeslist-links",
+    const containerSelector = ".mw-rcfilters-ui-highlights-enhanced-toplevel";
+    const statusIconSelector = "i.mod-status-icon";
+    const linksSpanSelector = "span.mw-changeslist-links";
+    const trailingIconSelector = `.mw-changeslist-line-inner ${linksSpanSelector} ${statusIconSelector}`;
+    const countWrapperSelector = ".pc-mip-count-wrapper";
+
+    const addGroupCount = (row) => {
+        const inner = row.querySelector("td.mw-changeslist-line-inner");
+        if (!inner || row.querySelector(countWrapperSelector)) {
+            return;
+        }
+
+        // 每个折叠组只扫描一次，同时取数量和第一个审核图标。
+        let count = 0;
+        let firstIcon;
+        for (let sibling = row.nextElementSibling; sibling && !sibling.matches(containerSelector); sibling = sibling.nextElementSibling) {
+            const icons = sibling.querySelectorAll(statusIconSelector);
+            count += icons.length;
+            firstIcon ??= icons[0];
+        }
+        if (!firstIcon) {
+            return;
+        }
+
+        const icon = firstIcon.cloneNode(true);
+        const badge = document.createElement("span");
+        badge.className = "pc-mip-count";
+        badge.textContent = String(count);
+        icon.append(badge);
+
+        const wrapper = document.createElement("span");
+        wrapper.className = "pc-mip-count-wrapper";
+        wrapper.style.cssText = "position: relative; display: inline-block; contain: none;";
+        wrapper.append(icon);
+        inner.prepend(wrapper);
     };
 
-    const CLASSES = {
-        COUNT_WRAPPER: "pc-mip-count-wrapper",
-        COUNT_BADGE: "pc-mip-count",
-    };
-
-    const removeTrailingIcons = () => {
-        const $editAndNewLinksSpans = $(`${SELECTORS.EDIT_LINE_INNER}, ${SELECTORS.NEW_LINE_INNER}`)
-            .find(SELECTORS.LINKS_SPAN);
-
-        $editAndNewLinksSpans.each(function () {
-            const $thisSpan = $(this);
-            const $icons = $thisSpan.find(SELECTORS.STATUS_ICON);
-
-            $icons.each(function () {
-                const prevNode = this.previousSibling;
+    const removeTrailingIcons = (row) => {
+        if (row.matches(".mw-changeslist-src-mw-edit, .mw-changeslist-src-mw-new")) {
+            for (const icon of row.querySelectorAll(trailingIconSelector)) {
+                const prevNode = icon.previousSibling;
                 if (prevNode?.nodeType === Node.TEXT_NODE) {
                     prevNode.remove();
                 }
-                this.remove();
-            });
-        });
-
-        const $logLinksSpansWithIcons = $(SELECTORS.LOG_LINE_INNER)
-            .find(SELECTORS.LINKS_SPAN)
-            .find(SELECTORS.STATUS_ICON)
-            .closest(SELECTORS.LINKS_SPAN);
-
-        $logLinksSpansWithIcons.remove();
+                icon.remove();
+            }
+        }
+        if (row.matches(".mw-changeslist-src-mw-log")) {
+            for (const icon of row.querySelectorAll(trailingIconSelector)) {
+                icon.closest(linksSpanSelector)?.remove();
+            }
+        }
     };
 
     const processChangesList = () => {
-        if (!document.querySelector(SELECTORS.CONTAINER)) {
-            return;
+        const rows = document.querySelectorAll(containerSelector);
+        for (const row of rows) {
+            addGroupCount(row);
         }
-        const $containers = $(SELECTORS.CONTAINER).filter(function () {
-            return $(this).find(`.${CLASSES.COUNT_WRAPPER}`).length === 0;
-        });
-
-        $containers.each(function () {
-            const $currentRow = $(this);
-            const $nextRows = $currentRow.nextUntil(SELECTORS.CONTAINER);
-            const count = $nextRows.find(SELECTORS.STATUS_ICON).length;
-
-            if (count > 0) {
-                const $iconToClone = $nextRows.find(SELECTORS.STATUS_ICON).first().clone();
-                const $counterBadge = $(`<span class="${CLASSES.COUNT_BADGE}">${count}</span>`);
-                $iconToClone.append($counterBadge);
-                const $wrapper = $(`<span class="${CLASSES.COUNT_WRAPPER}">`).append($iconToClone);
-                $wrapper.css({
-                    position: "relative",
-                    display: "inline-block",
-                    contain: "none",
-                });
-                $currentRow.find("td.mw-changeslist-line-inner").first().prepend($wrapper);
-            }
-        });
-        removeTrailingIcons();
+        // 先完成计数，再清理原图标，以免改变各组计入的图标数量。
+        for (const row of rows) {
+            removeTrailingIcons(row);
+        }
     };
 
-    const throttle = (func, wait) => {
-        let timeout;
-        return (...args) => {
-            const later = () => {
-                clearTimeout(timeout);
-                Reflect.apply(func, this, args);
-            };
-            clearTimeout(timeout);
-            timeout = setTimeout(later, wait);
-        };
+    let timeout;
+    const scheduleProcess = () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(processChangesList, 300);
     };
 
-    const throttledProcess = throttle(processChangesList, 300);
-
-    $(document).ready(processChangesList);
-
-    mw.hook("wikipage.content").add(throttledProcess);
-    $(window).on("rcfilters-dynamic-updates-complete", throttledProcess);
-    $(document).on("mw.cx.event.vc.rcupdates", throttledProcess);
+    $(document).ready(() => {
+        clearTimeout(timeout);
+        processChangesList();
+    });
+    mw.hook("wikipage.content").add(scheduleProcess);
+    $(window).on("rcfilters-dynamic-updates-complete", scheduleProcess);
+    $(document).on("mw.cx.event.vc.rcupdates", scheduleProcess);
 })();
