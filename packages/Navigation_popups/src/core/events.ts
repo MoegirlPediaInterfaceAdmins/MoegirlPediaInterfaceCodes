@@ -220,7 +220,7 @@ const eventAnchor = (target: EventTarget | null): HTMLAnchorElement | null => {
 const crossedAnchorBoundary = (anchor: HTMLAnchorElement, related: EventTarget | null): boolean => !(related instanceof Node) || !anchor.contains(related);
 
 const isEligiblePopupAnchor = (anchor: HTMLAnchorElement): boolean =>
-    getTooltipScope(anchor) !== undefined && isPopupLink(anchor)
+    anchor.isConnected && getTooltipScope(anchor) !== undefined && isPopupLink(anchor)
     && (Boolean(getValueOf("popupTocLinks")) || !anchor.closest("#toc"));
 
 const onTooltipOver = (event: MouseEvent): void => {
@@ -256,6 +256,15 @@ const onTooltipDown = (event: MouseEvent): void => {
     }
 };
 
+const popupBelongsToRoot = (root: Element, popup: Navpopup | null | undefined): boolean => {
+    for (let parent = popup; parent; parent = parent.parentPopup) {
+        if (root.contains(parent.parentAnchor ?? null)) {
+            return true;
+        }
+    }
+    return false;
+};
+
 export const setupTooltips = (
     root?: Element | Document | null,
     remove = false,
@@ -265,18 +274,14 @@ export const setupTooltips = (
     if (remove) {
         if (root instanceof Element) {
             tooltipScopes.set(root, false);
-            if (hoveredAnchor && root.contains(hoveredAnchor)) {
+            if (hoveredAnchor && (root.contains(hoveredAnchor) || popupBelongsToRoot(root, getTooltipScope(hoveredAnchor)?.owner))) {
                 removeModifierKeyHandler(hoveredAnchor);
                 restoreTitle(hoveredAnchor);
                 hoveredAnchor = null;
             }
             for (const anchor of eventsState.current.links) {
-                let belongsToRoot = root.contains(anchor);
                 // 子弹窗在 body 下，按父弹窗归属一起关闭。
-                for (let parent = anchor.navpopup?.parentPopup; !belongsToRoot && parent; parent = parent.parentPopup) {
-                    belongsToRoot = root.contains(parent.parentAnchor ?? null);
-                }
-                if (belongsToRoot) {
+                if (root.contains(anchor) || popupBelongsToRoot(root, anchor.navpopup?.parentPopup)) {
                     restoreTitle(anchor);
                     anchor.navpopup?.banish(); // hide() 只中止该弹窗的下载。
                     if (eventsState.current.link === anchor) {
@@ -339,15 +344,25 @@ export const setupTooltips = (
     }
 };
 
-// 在同步搬移前记录祖先；初始化完成后仍可按原位置判断范围。
-export const captureAnnotationTooltipScopes = ($content: JQuery<Element>): () => void => {
-    const snapshots = $content.toArray().filter((root) => root.isConnected).map((root) => {
-        const ancestors: Element[] = [];
-        for (let parent = root.parentElement; parent; parent = parent.parentElement) {
-            ancestors.push(parent);
+// 由 site-js 在同步搬移前保存来源；迟于 site-js 加载时也能读取。
+interface AnnotationTooltipOrigin {
+    ancestors: Element[];
+    noPopups: boolean;
+    inToc: boolean;
+}
+
+export const captureAnnotationTooltipScopes = ($content: JQuery<Element>): (() => void) | null => {
+    const snapshots = $content.toArray().flatMap((root) => {
+        const origin = $.data(root, "annotationTooltipOrigin") as AnnotationTooltipOrigin | undefined;
+        if (!origin) {
+            return [];
         }
-        return { root, ancestors, noPopups: !!root.closest(".nopopups"), inToc: !!root.closest("#toc") };
+        $.removeData(root, "annotationTooltipOrigin");
+        return [{ root, ...origin }];
     });
+    if (snapshots.length === 0) {
+        return null;
+    }
     return () => {
         for (const { root, ancestors, noPopups, inToc } of snapshots) {
             const scope = noPopups || inToc && !getValueOf("popupTocLinks") ? undefined : getTooltipScope(root, ancestors);
@@ -407,6 +422,11 @@ const mouseOverWikiLink = (a: HTMLAnchorElement, event: MouseEvent): void => {
         const key = action === "disable" ? "keyup" : "keydown";
         removeModifierKeyHandler(a);
         a.modifierKeyHandler = (e: Event): void => {
+            if (!isEligiblePopupAnchor(a)) {
+                hoveredAnchor = null;
+                Reflect.apply(mouseOut, a, []);
+                return;
+            }
             mouseOverWikiLink2(a, e as MouseEvent);
         };
         document.addEventListener(key, a.modifierKeyHandler, false);

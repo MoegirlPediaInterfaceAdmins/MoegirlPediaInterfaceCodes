@@ -21,6 +21,7 @@ interface FreshOptions {
     readyState?: string;
     /** mw.Api.get 返回挂起 promise，由用例经 resolveGet 放行（延迟装配用例） */
     deferApiGet?: boolean;
+    beforeEntry?: (mw: MockMw) => void;
 }
 
 interface Fresh {
@@ -87,6 +88,7 @@ const fresh = async (options: FreshOptions = {}): Promise<Fresh> => {
     } else {
         api.get.mockResolvedValue({ query: { specialpagealiases: SPECIAL_PAGE_ALIASES } });
     }
+    options.beforeEntry?.(installed.mw);
     // entry 的 ready 回调（boot 调度 + hook 装配）在 import 之后的宏任务里执行
     await import("../../src/entry.ts");
     await tick();
@@ -119,6 +121,18 @@ const hostWithLink = (name: string, options: { id?: string; classes?: string; at
         document.body.append(container);
     }
     return { container, a };
+};
+
+const fireAnnotationBeforeMove = (mw: MockMw, root: HTMLElement): void => {
+    const $root = $(root);
+    if (root.isConnected) {
+        $root.data("annotationTooltipOrigin", {
+            ancestors: $root.parents().toArray(),
+            noPopups: !!root.closest(".nopopups"),
+            inToc: !!root.closest("#toc"),
+        });
+    }
+    mw.hook("moegirl.annotation.beforeMove").fire($root);
 };
 
 // 「已装配弹窗」的最小形态（BoundNavpopup 不变式由 events 域的 newNavpopup
@@ -199,7 +213,7 @@ describe("入口的委托范围", () => {
         const overlay = $("<div>").addClass("annotation-popup").appendTo(document.body);
 
         // 对应 site-js：先通知，再由 OOUI 把节点移到 body 下的浮层。
-        f.mw.hook("moegirl.annotation.beforeMove").fire($(annotation.container));
+        fireAnnotationBeforeMove(f.mw, annotation.container);
         overlay.append(annotation.container, other.container);
         expect(annotation.a.onmouseover).toBeNull();
         hover(annotation.a);
@@ -221,7 +235,7 @@ describe("入口的委托范围", () => {
                 if (ancestor) {
                     $(ancestor).append(container);
                 }
-                f.mw.hook("moegirl.annotation.beforeMove").fire($(container));
+                fireAnnotationBeforeMove(f.mw, container);
                 overlay.append(container);
                 hover(a);
                 expect(a.navpopup).toBeUndefined();
@@ -241,7 +255,7 @@ describe("入口的委托范围", () => {
             for (const ancestor of [".nopopups", "#toc", "#content"]) {
                 const { container, a } = hostWithLink("Footnote", { classes: "annotation-content", attach: false });
                 $(ancestor).append(container);
-                f.mw.hook("moegirl.annotation.beforeMove").fire($(container));
+                fireAnnotationBeforeMove(f.mw, container);
                 overlay.append(container);
                 hover(a);
                 if (ancestor === "#content") {
@@ -261,7 +275,7 @@ describe("入口的委托范围", () => {
         const source = $("<section>").appendTo(document.body);
         const { container, a } = hostWithLink("DeferredAnnotation", { classes: "annotation-content", attach: false });
         source.append(container);
-        f.mw.hook("moegirl.annotation.beforeMove").fire($(container));
+        fireAnnotationBeforeMove(f.mw, container);
         document.body.append(container);
         f.mw.hook("wikipage.content").fire(source);
         hover(a);
@@ -270,6 +284,32 @@ describe("入口的委托范围", () => {
         await waitSetup(f);
         hover(a);
         expect(a.navpopup).toBeDefined();
+    });
+
+    it("晚载入时恢复多个已移出的注解范围，并在消费后清除原始位置", async () => {
+        const first = hostWithLink("First", { classes: "annotation-content", attach: false });
+        const blocked = hostWithLink("Blocked", { classes: "annotation-content", attach: false });
+        const last = hostWithLink("Last", { classes: "annotation-content", attach: false });
+        const f = await fresh({
+            bodyHtml: '<div id="content"><div class="nopopups"></div></div><div class="annotation-popup"></div>',
+            beforeEntry: (mw) => {
+                for (const { container } of [first, blocked, last]) {
+                    $(container === blocked.container ? ".nopopups" : "#content").append(container);
+                    fireAnnotationBeforeMove(mw, container);
+                    $(".annotation-popup").append(container);
+                }
+            },
+        });
+        await waitSetup(f);
+        for (const { container, a } of [first, blocked, last]) {
+            expect($(container).data("annotationTooltipOrigin")).toBeUndefined();
+            hover(a);
+            if (container === blocked.container) {
+                expect(a.navpopup).toBeUndefined();
+            } else {
+                expect(a.navpopup).toBeDefined();
+            }
+        }
     });
 
     it("Echo 浮层只注册 .mw-echo-state 子树", async () => {

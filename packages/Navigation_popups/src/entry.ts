@@ -53,8 +53,11 @@ if (!alreadyLoaded) {
             dynamicContentHandler($(Array.from(parserOutputs)));
         }
         mw.hook("wikipage.content").add(dynamicContentHandler);
-        mw.hook("moegirl.annotation.beforeMove").add(($content: JQuery<Element>): void => {
+        const annotationHandler = ($content: JQuery<Element>): void => {
             const register = captureAnnotationTooltipScopes($content);
+            if (!register) {
+                return;
+            }
             if (setupPopups.completed) {
                 register();
             } else {
@@ -64,7 +67,10 @@ if (!alreadyLoaded) {
                     register();
                 })();
             }
-        });
+        };
+        mw.hook("moegirl.annotation.beforeMove").add(annotationHandler);
+        // MediaWiki 只重放最近一次 hook；补上更早已移入浮层的注解。
+        annotationHandler($(".annotation-popup .annotation-content"));
         mw.hook("ext.echo.overlay.beforeShowingOverlay").add(($overlay: JQuery<Element>): void => {
             dynamicContentHandler($overlay.find(".mw-echo-state"));
         });

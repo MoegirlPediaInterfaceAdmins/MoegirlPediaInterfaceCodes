@@ -437,6 +437,52 @@ describe("setupTooltips 绑定与容器链", () => {
         remove.mockRestore();
     });
 
+    it("父范围注销时立即清理待按修饰键的子链接，不让 body 下的浮层复开", async () => {
+        const mod = await fresh();
+        setWindowOption("popupModifier", "ctrl");
+        const content = contentHost();
+        const root = document.createElement("div");
+        const origin = wikiAnchor("Origin");
+        root.append(origin);
+        content.append(root);
+        mod.events.setupTooltips();
+        origin.dispatchEvent(mouseEvent("mouseover", { ctrlKey: true }));
+        const parent = origin.navpopup;
+        if (!parent) {
+            throw new Error("Parent popup was not created");
+        }
+        const slot = document.createElement("div");
+        const child = wikiAnchor("Child");
+        slot.append(child);
+        parent.mainDiv.append(slot);
+        mod.events.setupTooltips(slot, false, true, { owner: parent });
+        child.dispatchEvent(mouseEvent("mouseover"));
+        expect(child.modifierKeyHandler).toBeTypeOf("function");
+        expect(child.navpopup).toBeUndefined();
+        const remove = vi.spyOn(document, "removeEventListener");
+        mod.events.setupTooltips(root, true);
+        expect(remove).toHaveBeenCalledWith("keydown", child.modifierKeyHandler, false);
+        document.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true }));
+        expect(child.navpopup).toBeUndefined();
+        remove.mockRestore();
+    });
+
+    it("按键前动态失去预览资格时不请求预览并移除临时处理器", async () => {
+        const mod = await fresh();
+        setWindowOption("popupModifier", "ctrl");
+        const content = contentHost();
+        const link = wikiAnchor("Changing");
+        content.append(link);
+        mod.events.setupTooltips();
+        link.dispatchEvent(mouseEvent("mouseover"));
+        link.remove();
+        const remove = vi.spyOn(document, "removeEventListener");
+        document.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true }));
+        expect(remove).toHaveBeenCalledWith("keydown", link.modifierKeyHandler, false);
+        expect(link.navpopup).toBeUndefined();
+        remove.mockRestore();
+    });
+
     it("关闭委托还原暂存的 originalTitle；未悬停的锚点不受影响", async () => {
         const mod = await fresh();
         const content = contentHost();
