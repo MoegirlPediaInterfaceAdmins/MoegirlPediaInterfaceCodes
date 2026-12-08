@@ -74,7 +74,7 @@
         "postcss-logical": "^9.0.2",
         "postcss-scss": "^4.0.9",
         "postcss-selector-not": "^9.0.0",
-        "preact": "^11.2.0",
+        "preact": "^11.3.0",
         "pretty-bytes": "^7.2.0",
         "prismjs": "^1.30.0",
         "react": "npm:@preact/compat@^18.3.2",
@@ -84,7 +84,7 @@
         "rollup-plugin-esbuild": "^6.2.1",
         "sass": "^1.108.2",
         "semver": "^7.8.6",
-        "simple-git": "^4.1.0",
+        "simple-git": "^4.2.0",
         "terser": "^5.51.4",
         "types-mediawiki": "^2.2.0",
         "typescript": "^6.0.3",
@@ -119,7 +119,7 @@
         "vitest": "^5.0.1",
         "vue": "~3.5.42",
         "vue-eslint-parser": "^10.5.1",
-        "vue-tsc": "^3.3.14"
+        "vue-tsc": "^3.4.0"
     },
     "allowScripts": {
         "es5-ext@0.10.63": true,
