@@ -27,18 +27,31 @@
 
     if (wgCanonicalSpecialPageName !== "Contributions") {
         const selector = ".mw-changeslist-line[data-mw-revid]";
+        // 沿用现有行数和请求批次上限，避免过多请求触发防火墙。
         const maxRows = isUnlimited ? 500 : 150;
         const batchSize = isUnlimited ? 500 : 50;
+        const requestTimeout = 15 * 1000;
         const statusCache = statusStorage.getItem(wgCanonicalSpecialPageName, []);
-        const settled = new Map(statusCache.map(({ revid, status }) => [+revid, status]));
+        const settled = new Map(statusCache.map(({ revid, status }) => [Number(revid), status]));
         const decorated = new WeakMap();
         const icons = new Map();
         let visibleRows = [];
         let loading = false;
 
+        const removeStaleStatus = (row, revid) => {
+            const previous = decorated.get(row);
+            if (previous && previous.revid !== revid) {
+                previous.$icons.remove();
+                decorated.delete(row);
+            }
+        };
+
         const showStatus = (row, revid, status) => {
-            if (!row.isConnected || +row.dataset.mwRevid !== revid || decorated.get(row) === revid
-                || typeof modIcons[status] !== "string") {
+            if (!row.isConnected || Number(row.dataset.mwRevid) !== revid || typeof modIcons[status] !== "string") {
+                return;
+            }
+            removeStaleStatus(row, revid);
+            if (decorated.has(row)) {
                 return;
             }
             if (!icons.has(status)) {
@@ -46,19 +59,19 @@
             }
             const $icon = icons.get(status);
             const $row = $(row);
+            let $placed;
             if (row.tagName === "TABLE") {
-                $row.find(".mw-changeslist-line-inner").prepend($icon.clone());
+                $placed = $icon.clone().prependTo($row.find(".mw-changeslist-line-inner"));
             } else {
-                if (row.tagName === "TR") {
-                    $row.find(".mw-enhanced-rc-time").before($icon.clone());
-                } else {
-                    $row.prepend($icon.clone());
-                }
+                $placed = row.tagName === "TR"
+                    ? $icon.clone().insertBefore($row.find(".mw-enhanced-rc-time"))
+                    : $icon.clone().prependTo($row);
                 if (row.classList.contains("mw-collapsible")) {
-                    $row.find(".mw-changeslist-line-inner").prepend($icon.clone());
+                    $placed = $placed.add($icon.clone().prependTo($row.find(".mw-changeslist-line-inner")));
                 }
             }
-            decorated.set(row, revid);
+            // 记录本工具实际插入的节点，不动页面或其他脚本的图标。
+            decorated.set(row, { revid, $icons: $placed });
         };
 
         const fetchBatch = async (ids, rows, missing, fresh) => {
@@ -69,7 +82,7 @@
                     prop: "revisions",
                     revids: ids,
                     rvprop: "ids",
-                });
+                }, { timeout: requestTimeout });
                 for (const { revisions = [] } of Object.values(pages)) {
                     for (const { revid, moderation } of revisions) {
                         const status = moderation?.status_code;
@@ -96,25 +109,26 @@
         const fetchStatuses = async () => {
             // 临时状态只在重叠刷新期间复用，不写入长期缓存。
             const fresh = new Map();
+            // 失败或缺失的版本只留待下次外部刷新重试，不在当前请求周期内重发。
+            const attempted = new Set();
             let rows;
             do {
                 rows = visibleRows;
-                const visibleIds = new Set(rows.map((row) => +row.dataset.mwRevid));
+                const visibleIds = new Set(rows.map(({ revid }) => revid));
                 for (const revid of fresh.keys()) {
                     if (!visibleIds.has(revid)) {
                         fresh.delete(revid);
                     }
                 }
                 const missing = new Map();
-                for (const row of rows) {
-                    const revid = +row.dataset.mwRevid;
-                    if (!row.isConnected || !(revid > 0) || decorated.get(row) === revid) {
+                for (const { row, revid } of rows) {
+                    if (!row.isConnected || !(revid > 0) || decorated.get(row)?.revid === revid) {
                         continue;
                     }
                     const status = settled.get(revid) ?? fresh.get(revid);
                     if (status !== undefined) {
                         showStatus(row, revid, status);
-                    } else {
+                    } else if (!attempted.has(revid)) {
                         if (!missing.has(revid)) {
                             missing.set(revid, []);
                         }
@@ -122,6 +136,9 @@
                     }
                 }
                 const revids = [...missing.keys()];
+                for (const revid of revids) {
+                    attempted.add(revid);
+                }
                 const batches = [];
                 for (let i = 0; i < revids.length; i += batchSize) {
                     batches.push(revids.slice(i, i + batchSize));
@@ -130,7 +147,7 @@
                 await Promise.all(batches.map((ids) => fetchBatch(ids, snapshot, missing, fresh)));
             } while (rows !== visibleRows);
 
-            const visibleIds = new Set(rows.map((row) => +row.dataset.mwRevid));
+            const visibleIds = new Set(rows.map(({ revid }) => revid));
             for (const revid of settled.keys()) {
                 if (!visibleIds.has(revid)) {
                     settled.delete(revid);
@@ -154,14 +171,23 @@
         };
 
         mw.hook("wikipage.content").add(($content) => {
-            const rows = $content.find(selector).addBack(selector).slice(0, maxRows).get();
-            if (!rows.length && visibleRows.some((row) => row.isConnected)
-                || rows.length === visibleRows.length && rows.every((row, i) => row === visibleRows[i])) {
-                return;
+            // 局部刷新只告诉我们哪块内容变了，限额仍按当前整页的行序计算。
+            const rows = $(selector).slice(0, maxRows).get()
+                .map((row) => ({ row, revid: Number(row.dataset.mwRevid) }));
+            const unchanged = rows.length === visibleRows.length
+                && rows.every(({ row, revid }, i) => row === visibleRows[i].row && revid === visibleRows[i].revid);
+            if (unchanged) {
+                const unresolved = rows.some(({ row, revid }) => revid > 0 && decorated.get(row)?.revid !== revid);
+                const refreshesList = $content.find(selector).addBack(selector).length > 0;
+                if (loading || !unresolved || !refreshesList) {
+                    return;
+                }
+            }
+            for (const { row } of visibleRows) {
+                removeStaleStatus(row, Number(row.dataset.mwRevid));
             }
             visibleRows = rows;
-            for (const row of rows) {
-                const revid = +row.dataset.mwRevid;
+            for (const { row, revid } of rows) {
                 const status = settled.get(revid);
                 if (status !== undefined) {
                     showStatus(row, revid, status);

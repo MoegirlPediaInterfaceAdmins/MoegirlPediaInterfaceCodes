@@ -376,20 +376,26 @@
             localObjectStorage.setItem("blockCache", blockCache);
         }
     };
-    let currentHook = Promise.resolve();
+    let running = false;
     let hookPending = false;
-    const guardedHook = () => {
-        if (hookPending) {
-            return;
-        }
-        hookPending = true;
-        const prev = currentHook;
-        currentHook = (async () => {
-            await prev;
-            hookPending = true;
-            await hook();
+    const drainHooks = async () => {
+        do {
             hookPending = false;
-        })();
+            try {
+                await hook();
+            } catch (error) {
+                mw.log.warn("usergroup: 无法更新用户标识", error);
+            }
+            // 处理期间多次触发只合并成一次补跑。
+        } while (hookPending);
+        running = false;
+    };
+    const guardedHook = () => {
+        hookPending = true;
+        if (!running) {
+            running = true;
+            void drainHooks();
+        }
     };
     guardedHook();
     mw.hook("wikipage.content").add(guardedHook);
