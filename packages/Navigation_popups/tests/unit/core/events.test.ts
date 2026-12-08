@@ -313,6 +313,27 @@ describe("setupTooltips 绑定与容器链", () => {
         expect(link.title).toBe("native");
     });
 
+    it("悬停期间移除 href 后，只在真正离开链接时还原原生提示", async () => {
+        const mod = await fresh();
+        const content = contentHost();
+        const link = wikiAnchor("Foo");
+        const child = document.createElement("span");
+        link.append(child);
+        link.title = "原生提示";
+        content.append(link);
+        mod.events.setupTooltips();
+        child.dispatchEvent(mouseEvent("mouseover"));
+        expect(link.title).toBe("");
+
+        link.removeAttribute("href");
+        content.dispatchEvent(mouseEvent("mouseout"));
+        child.dispatchEvent(mouseEvent("mouseout", { relatedTarget: link }));
+        expect(link.title).toBe("");
+
+        child.dispatchEvent(mouseEvent("mouseout", { relatedTarget: content }));
+        expect(link.title).toBe("原生提示");
+    });
+
     it("只有合格链接的 mousedown 才关闭弹窗，包括没有先悬停的链接", async () => {
         const mod = await fresh();
         const content = contentHost();

@@ -235,8 +235,10 @@ const onTooltipOver = (event: MouseEvent): void => {
 };
 
 const onTooltipOut = (event: MouseEvent): void => {
-    const anchor = eventAnchor(event.target);
-    if (anchor && anchor === hoveredAnchor && crossedAnchorBoundary(anchor, event.relatedTarget)) {
+    // The hovered link may have lost href since mouseover. A mouseout
+    // reaching the document still has a DOM node as its target.
+    const anchor = hoveredAnchor;
+    if (anchor && anchor.contains(event.target as Node | null) && crossedAnchorBoundary(anchor, event.relatedTarget)) {
         hoveredAnchor = null;
         Reflect.apply(mouseOut, anchor, []);
     }
