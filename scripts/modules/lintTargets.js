@@ -6,6 +6,7 @@
  */
 export const nodeLintTargets = [
     "scripts/**/*",
+    "tests/gadgets/**/*",
     // packages/ 内的构建脚本与 Node 侧配置文件
     "packages/*/scripts/**/*",
     "packages/*/rollup.config.js",

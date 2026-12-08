@@ -30,7 +30,7 @@ const preparePage = async (html, name, config, options = {}) => {
         oouiDialog: { prompt },
         setInterval: vi.fn(() => 1),
     });
-    window.eval(await readFile(new URL(`../../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8"));
+    window.eval(await readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8"));
     await vi.waitFor(() => expect(hook.has()).toBe(true));
     return { $, hook, post, postWithToken, prompt };
 };
