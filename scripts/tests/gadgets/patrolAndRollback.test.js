@@ -117,3 +117,21 @@ test("patrol marks grouped, new and refreshed revisions correctly without duplic
     await tick();
     expect($("body").hasClass("patrolPlusRunning")).toBe(false);
 });
+
+test("patrol prefers the current row revision when a gadget rewrites the diff link", async () => {
+    const { $, hook, postWithToken } = await preparePage(
+        '<main><ul><li data-mw-revid="42"><abbr class="unpatrolled">!</abbr><a id="diff" href="/w/index.php?title=Page&diff=42">差异</a></li></ul></main>',
+        "patrolPlus",
+        { wgCanonicalSpecialPageName: "Watchlist", wgUserName: "Tester" },
+    );
+    hook.fire($("main"));
+    $("#diff").attr("href", "/w/index.php?title=Page&diff=99");
+    $(".patrolLink").trigger("click");
+    expect(postWithToken).toHaveBeenCalledExactlyOnceWith("patrol", {
+        action: "patrol",
+        assertuser: "Tester",
+        format: "json",
+        revid: 42,
+    });
+    await tick();
+});

@@ -15,6 +15,7 @@ $(() => {
         revid,
     });
     const sleep = (t) => new Promise((res) => setTimeout(res, t));
+    const isRevisionId = (value) => Number.isSafeInteger(value) && value > 0;
 
     const processContent = ($content) => {
         $content.find(unprocessedSelector).addBack(unprocessedSelector).each((_, ele) => {
@@ -47,12 +48,16 @@ $(() => {
         });
         container.after(textStatus).hide();
         try {
-            const diffLink = link.closest("li, tr")?.querySelector('a[href*="diff"]:not([href*="diff=0"])');
-            // 创建页面的记录没有差异链接，直接从修订所在行读取 ID。
-            const revid = diffLink
-                ? Number(new URL(diffLink.href, location.origin).searchParams.get("diff"))
-                : Number(link.querySelector("abbr")?.closest("[data-mw-revid]")?.getAttribute("data-mw-revid"));
-            if (!Number.isSafeInteger(revid) || revid <= 0) {
+            const row = link.closest("li, tr");
+            // 优先用当前修订行的 ID，避免其他小工具改写差异链接后选错版本。
+            let revid = Number(row?.getAttribute("data-mw-revid"));
+            if (!isRevisionId(revid)) {
+                const diffLink = row?.querySelector('a[href*="diff"]:not([href*="diff=0"])');
+                revid = diffLink
+                    ? Number(new URL(diffLink.href, location.origin).searchParams.get("diff"))
+                    : Number(link.querySelector("abbr")?.closest("[data-mw-revid]")?.getAttribute("data-mw-revid"));
+            }
+            if (!isRevisionId(revid)) {
                 throw new Error("Invalid revision ID");
             }
             const data = await patrolRevision(revid);
