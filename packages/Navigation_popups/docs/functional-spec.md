@@ -13,7 +13,7 @@
 legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现冲突，以语义笔记的登记为准。
 
 > [!IMPORTANT]
-> 本文按「功能域已全部落地、阶段 5 装配合入」为基准撰写；§1 的动态内容注册（`mw.hook`）
+> 本文按「功能域已全部落地、阶段 5 装配合入」为基准撰写；§1 的动态内容重扫（`mw.hook`）
 > 已随阶段 5 落地（`src/entry.ts`，语义笔记 A1）。验收以 `npm test` 全部通过 + 真站点冒烟
 > （`docs/smoke-test.md`）为准。
 
@@ -21,9 +21,9 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 
 - 入口时序：ready 后 `readyState === "complete"` 直接启动，否则等 window load；启动 = 装配层接线（`abortAll`/`setupPopups`/`modifyWatchlist`）+ 遗留 localStorage 清理 + `window.popupNoTranslation` 挂载 + autoEdit（编辑页自动操作）+ setupPopups（初始化）。
 - 双载入守卫：`window.pg` 已存在且非元素节点 ⇒ 静默退出；守卫通过后**加载期立即**装配 `window.pg`（不能推迟到 ready：ready 前的窗口期内第二份实例会通过守卫——legacy 的守卫在 ready 回调内，重写版提前到加载期，语义等价且窗口更小）。
-- 动态内容：通过 `mw.hook("wikipage.content")` 和 `mw.hook("ext.echo.overlay.beforeShowingOverlay")` 注册内容容器（Echo 只注册 `.mw-echo-state`），启动时也注册现有的 `.mw-parser-output`。容器内动态加入的链接无需重扫。
+- 动态内容重扫（兼容约定第 6 条）：注册 `mw.hook("wikipage.content")` 与 `mw.hook("ext.echo.overlay.beforeShowingOverlay")`（每段内容重置标记后重新绑定，首个 `#mw-content-text` 跳过一次；echo 面板内 `.mw-echo-state` 重扫），并在启动时对现有 `.mw-parser-output` 各跑一遍；语义见 legacy `entry.ts:47-87`（单文件版 `6496-6528`）。重写版已落地（`src/entry.ts` ready 回调，与 boot 调度并列；详见 `docs/semantic-notes.md` A1）。
 - setupPopups（一次性，可带回调；并发调用共享同一轮初始化）：查 `specialpagealiases`〔萌百：`uselang=content&maxage=3600`〕→ 设置 siteinfo/标题基址/选项/用户信息（`popupReview` 开时查 `list=users&usprop=rights` 得 canReview）/命名空间/interwiki/正则/重定向表/杂项 → setupTooltips → 启用全局鼠标追踪。重写版时序（`src/boot.ts`）：`fetchSpecialPageNames` → `setSiteInfo` → `setTitleBase` → `setOptions` → `void setUserInfo()`（不 await，后台查权限）→ `setNamespaces` → `setInterwiki` → `setRegexps` → `setRedirs` → `setMisc`（状态重置）→ `setupLivePreview(站点配置)` → `setupTooltips()` → `Navpopup.tracker.enable()` → 标记完成。
-- 事件委托：在 `document` 上共用 mouseover、mouseout、mousedown 三个监听，交互时定位链接并检查容器、目录和排除条件；鼠标在同一链接的子元素间移动不触发离开/进入。默认容器链为 `.skin-vector-2022 .vector-body` → `#mw_content` → `#content` → `#article` → Moeskin 的 `<article>`；`popupTocLinks=false` 时排除 `#toc`。
+- 绑定：分批（每批 250 个 `<A>`、间隔 100ms）绑 mouseover/mouseout/mousedown；容器选择器链〔萌百：`.skin-vector-2022 .vector-body` → `#mw_content` → `#content` → `#article` → moeskin `<article>`〕；`popupTocLinks=false`〔默认〕时移除 `#toc` 内链接。
 - 链接过滤（isPopupLink）：`.nopopups` 容器 / `nopopup` 属性 / 本页 `#` 锚 / 非本站链接 / Special 页与 `section=N` 等正则排除；但 email/contribs/whatlinkshere/Special:Diff 四类 Special 链接且无 `&limit=` 时放行；vector 菜单标题链排除。
 
 ## 2. 悬停触发与隐藏
@@ -127,7 +127,7 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 
 - 自建 Downloader：裸 XHR 拼 `apiwikibase + "?format=json&formatversion=2&action=query&…"`，header `Api-User-Agent: Navigation popups/1.0 (wgServerName)`〔萌百〕，可 abort（弹窗隐藏/清缓存时中止其全部请求），内存缓存 getPageWithCaching（URL 级，至多 100 条，超限按插入顺序淘汰）+ `fakeDownload` 缓存命中直接填充。**更正**：文档早前写的「失败重试 2 次」源自 legacy 的重试递归代码，但该递归返回值被丢弃、从不重新发送请求——legacy 实际行为即「非 200 不回调、不重发」，重写版删除该死代码（见 `docs/semantic-notes.md` A3）。
 - mw.Api 仅用于：specialpagealiases、users rights、compare、flagged、watch/review 提交、loadMessagesIfMissing。
-- mw.* 面（重写版实际引用，核对方法 `grep -rn "mw\.[a-zA-Z]*" src/`）：`mw.config.get`（键全集，共 12 个：wgArticlePath/wgContentLanguage/wgDBname/wgFormattedNamespaces/wgNamespaceIds/wgPageName/wgScript/wgScriptPath/wgServerName/wgUserGroups/wgUserLanguage/wgUserName）、`mw.util.getParamValue`/`mw.util.escapeRegExp`、`mw.user.options.get`/`mw.user.sessionId`、`mw.Api`（构造）、`mw.loader.load`、`mw.message`、`mw.notify`、`mw.Title.newFromText`（`src/navlinks/links.ts:613`）。`mw.hook`（动态内容注册，见 §1）已由 `src/entry.ts` 引用；`mw.loader.using`（legacy 中即被注释，见 `diffpreview.ts`）当前未被引用。
+- mw.* 面（重写版实际引用，核对方法 `grep -rn "mw\.[a-zA-Z]*" src/`）：`mw.config.get`（键全集，共 12 个：wgArticlePath/wgContentLanguage/wgDBname/wgFormattedNamespaces/wgNamespaceIds/wgPageName/wgScript/wgScriptPath/wgServerName/wgUserGroups/wgUserLanguage/wgUserName）、`mw.util.getParamValue`/`mw.util.escapeRegExp`、`mw.user.options.get`/`mw.user.sessionId`、`mw.Api`（构造）、`mw.loader.load`、`mw.message`、`mw.notify`、`mw.Title.newFromText`（`src/navlinks/links.ts:613`）。`mw.hook`（动态内容重扫，见 §1）已由 `src/entry.ts` 引用；`mw.loader.using`（legacy 中即被注释，见 `diffpreview.ts`）当前未被引用。
 - interwiki〔萌百：zh→en|ja、en→zh|ja、ja→zh|en；表外语言保持缺省〕，装配在 `src/title/namespaces.ts` 的 `setInterwiki`。
 
 ## 14. DOM / CSS 约定（不得改动）

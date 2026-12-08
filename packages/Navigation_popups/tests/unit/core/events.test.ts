@@ -208,6 +208,111 @@ describe("setupTooltips 绑定与容器链", () => {
         expect(link.navpopup).toBeDefined();
     });
 
+    it("等待正文替换期间的 document 回落不会固化", async () => {
+        const mod = await fresh();
+        const content = contentHost();
+        mod.events.setupTooltips();
+        content.remove();
+        const interim = wikiAnchor("Interim");
+        document.body.append(interim);
+        interim.dispatchEvent(mouseEvent("mouseover"));
+        const replacement = contentHost();
+        const inside = wikiAnchor("Inside");
+        const outside = wikiAnchor("Outside");
+        replacement.append(inside);
+        document.body.append(outside);
+        outside.dispatchEvent(mouseEvent("mouseover"));
+        inside.dispatchEvent(mouseEvent("mouseover"));
+        expect(outside.navpopup).toBeUndefined();
+        expect(inside.navpopup).toBeDefined();
+    });
+
+    it("显式禁用后，延迟初始化也不能重新启用", async () => {
+        const mod = await fresh();
+        const root = contentHost();
+        const hook = vi.spyOn(document, "addEventListener");
+        mod.events.setupTooltips(undefined, true);
+        mod.events.setupTooltips();
+        mod.events.setupTooltips(root);
+        const link = wikiAnchor("Foo");
+        root.append(link);
+        link.dispatchEvent(mouseEvent("mouseover"));
+        expect(link.navpopup).toBeUndefined();
+        expect(hook.mock.calls.filter(([type]) => type === "mouseover")).toHaveLength(0);
+        hook.mockRestore();
+    });
+
+    it("注销子树同时阻止默认范围与嵌套范围接管，并还原标题", async () => {
+        const mod = await fresh();
+        const content = contentHost();
+        const root = document.createElement("div");
+        const nested = document.createElement("div");
+        const hovered = wikiAnchor("Hovered");
+        const sibling = wikiAnchor("Sibling");
+        hovered.title = "原生提示";
+        nested.append(hovered);
+        root.append(nested);
+        content.append(root, sibling);
+        mod.events.setupTooltips();
+        mod.events.setupTooltips(root);
+        mod.events.setupTooltips(nested);
+        sibling.dispatchEvent(mouseEvent("mouseover"));
+        hovered.dispatchEvent(mouseEvent("mouseover"));
+        expect(hovered.title).toBe("");
+        mod.events.setupTooltips(root, true);
+        expect(hovered.title).toBe("原生提示");
+        const later = wikiAnchor("Later");
+        nested.append(later);
+        later.dispatchEvent(mouseEvent("mouseover"));
+        sibling.dispatchEvent(mouseEvent("mouseover"));
+        expect(later.navpopup).toBeUndefined();
+        expect(sibling.navpopup).toBeDefined();
+        mod.events.setupTooltips(root);
+        later.dispatchEvent(mouseEvent("mouseover"));
+        expect(later.navpopup).toBeDefined();
+    });
+
+    it("Document 接受旧四参数签名，包括 force 与父弹窗", async () => {
+        const mod = await fresh();
+        const firstOwner = Object.assign(new mod.popup.Navpopup(), { idNumber: 1, parentAnchor: null, delay: 0 });
+        const otherOwner = Object.assign(new mod.popup.Navpopup(), { idNumber: 2, parentAnchor: null, delay: 0 });
+        mod.events.setupTooltips(document, false, false, { owner: firstOwner });
+        mod.events.setupTooltips(document, false, false, { owner: otherOwner });
+        const link = wikiAnchor("Original");
+        document.body.append(link);
+        link.dispatchEvent(mouseEvent("mouseover"));
+        expect(link.navpopup?.parentPopup).toBe(firstOwner);
+        mod.events.setupTooltips(document, false, true, { owner: otherOwner });
+        const other = wikiAnchor("Forced");
+        document.body.append(other);
+        other.dispatchEvent(mouseEvent("mouseover"));
+        expect(other.navpopup?.parentPopup).toBe(otherOwner);
+        mod.events.setupTooltips(document, true);
+        const disabled = wikiAnchor("Disabled");
+        document.body.append(disabled);
+        disabled.dispatchEvent(mouseEvent("mouseover"));
+        expect(disabled.navpopup).toBeUndefined();
+        mod.events.setupTooltips(document);
+        disabled.dispatchEvent(mouseEvent("mouseover"));
+        expect(disabled.navpopup).toBeDefined();
+    });
+
+    it("组件阻止 mouseout 冒泡时，仍还原已经隐藏的原生提示", async () => {
+        const mod = await fresh();
+        const content = contentHost();
+        const link = wikiAnchor("Foo");
+        link.title = "native";
+        content.append(link);
+        mod.events.setupTooltips();
+        link.dispatchEvent(mouseEvent("mouseover"));
+        expect(link.title).toBe("");
+        content.addEventListener("mouseout", (event) => {
+            event.stopPropagation();
+        });
+        link.dispatchEvent(mouseEvent("mouseout"));
+        expect(link.title).toBe("native");
+    });
+
     it("只有合格链接的 mousedown 才关闭弹窗，包括没有先悬停的链接", async () => {
         const mod = await fresh();
         const content = contentHost();
@@ -476,7 +581,7 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         owner.parentAnchor = null;
         owner.delay = 0;
         content.append(a);
-        mod.events.setupTooltips(content, false, { owner });
+        mod.events.setupTooltips(content, false, true, { owner });
         a.dispatchEvent(mouseEvent("mouseover"));
         expect(a.navpopup?.parentPopup).toBe(owner);
     });

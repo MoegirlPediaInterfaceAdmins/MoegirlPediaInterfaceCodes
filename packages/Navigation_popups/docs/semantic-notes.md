@@ -23,7 +23,7 @@
 
 ## A. 差异条目（逐条，含状态标注）
 
-### A1. 兼容约定落实：`mw.hook` 动态内容委托
+### A1. 兼容约定落实：`mw.hook` 动态内容重扫（**已实现**，非偏差）
 
 本条是 `.zcode/rewrite-plan.md` §5 兼容约定第 6 条的落实跟踪，不算语义偏差——该条约定
 完全成立，legacy 确有 `mw.hook` 注册。
@@ -36,8 +36,13 @@
   `dynamicContentHandler` 的语义（存档 `:49-77`）：传入容器 `id === "mw-content-text"` 时**首个跳过一次**（`once` 旗标）；
   否则（经 `setupPopups(doIt)` 等站点初始化完成后）为当前可见弹窗重新挂 `posCheckerHook`，
   并对容器内链接置 `ranSetupTooltipsAlready = false` 后逐容器重跑 `setupTooltips`。
-- **当前行为**：`src/entry.ts` 保留启动期 `.mw-parser-output`、正文及 Echo hook，并继续为可见弹窗复挂位置守卫。`setupTooltips` 只登记容器，不再遍历链接或挂载逐链接事件；同一容器重复登记不增加监听，新增链接也无需再次触发 hook。正文容器无需以 `once` 跳过首次触发。
-- **用户可见性**：动态内容内仍可预览；大量链接不用等待分批绑定，光标从一个锚点的子元素移动到另一个时不再重新触发预览。
+- **重写版行为**：按该约定实现——`src/entry.ts` 的 ready/load 回调中（双载入守卫通过后、与
+  boot 调度并列）完成 hook 注册与启动期 `.mw-parser-output` 扫描，`dynamicContentHandler`
+  的 `once` 跳过、`posCheckerHook` 复挂、`ranSetupTooltipsAlready` 重置逐项等价
+  （`tests/unit/entry-hooks.test.ts` 8 用例锁定；legacy 原文的 `links &&` 未定义防御因
+  重写版 `eventsState.current.links` 恒为数组而无对应分支）。
+- **用户可见性**：实现落地后**不可见**（与 legacy 等价）；若缺失则用户能察觉——echo 通知面板
+  （`.mw-echo-state`）与运行期注入的正文（VisualEditor/wikEd/其他小工具）内链接不会弹出弹窗。
 - **论据**：约定条款有 legacy 双源支撑（单文件版 `6524-6525` 行 + 移植存档 `entry.ts:83-84`），
   不存在「臆断」问题；重写版的架构约束（模块顶层零副作用）要求把该注册放入 `boot()`/entry 的
   显式调用链而非模块求值期，重写版实现正是这样做的。

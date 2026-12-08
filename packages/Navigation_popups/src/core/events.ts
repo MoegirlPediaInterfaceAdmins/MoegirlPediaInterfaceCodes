@@ -172,30 +172,44 @@ const evictOldestPopup = (): boolean => {
 
 // Keep registration at the container level. A WeakMap doesn't retain detached
 // AJAX content or destroyed popup slots, and new links need no setup of their own.
-let tooltipScopes = new WeakMap<Element, AnchorPopData | null>();
+let tooltipScopes = new WeakMap<Element, AnchorPopData | null | false>();
+let documentTooltipScope: AnchorPopData | null | undefined;
 let defaultTooltipScope: Element | Document | null = null;
 let tooltipDelegation = false;
 let tooltipsDisabled = false;
 let hoveredAnchor: HTMLAnchorElement | null = null;
 
 const getTooltipScope = (a: HTMLAnchorElement): AnchorPopData | null | undefined => {
-    if (defaultTooltipScope?.isConnected === false) {
+    // If the article was detached, resolve again. The fallback document must
+    // also be rechecked so a transient gap can't permanently widen the scope.
+    if (defaultTooltipScope?.isConnected === false || defaultTooltipScope === document && getValueOf("popupOnlyArticleLinks")) {
         defaultTooltipScope = defaultPopupsContainer();
     }
+    let scope: AnchorPopData | null | false | undefined;
     for (let parent = a.parentElement; parent; parent = parent.parentElement) {
-        if (tooltipScopes.has(parent)) {
-            return tooltipScopes.get(parent);
-        }
-        // Even in whole-page mode, links in a popup need a registered slot.
-        // Otherwise an unregistered preview would ignore popupSubpopups.
-        if (parent.classList.contains("navpopup")) {
+        const registration = tooltipScopes.get(parent);
+        // Removing a subtree takes precedence over implicit and nested scopes.
+        if (registration === false) {
             return undefined;
         }
-        if (parent === defaultTooltipScope) {
-            return null;
+        if (scope === undefined) {
+            if (registration !== undefined) {
+                scope = registration;
+            } else if (parent.classList.contains("navpopup")) {
+                // A popup needs a registered slot even in whole-page mode.
+                scope = false;
+            } else if (parent === defaultTooltipScope) {
+                scope = null;
+            }
         }
     }
-    return defaultTooltipScope === document ? null : undefined;
+    if (scope === false) {
+        return undefined;
+    }
+    if (scope !== undefined) {
+        return scope;
+    }
+    return documentTooltipScope === undefined && defaultTooltipScope === document ? null : documentTooltipScope;
 };
 
 const eventAnchor = (target: EventTarget | null): HTMLAnchorElement | null => {
@@ -241,10 +255,24 @@ const onTooltipDown = (event: MouseEvent): void => {
     }
 };
 
-export const setupTooltips = (root?: Element | null, remove = false, popData: AnchorPopData | null = null): void => {
+export const setupTooltips = (
+    root?: Element | Document | null,
+    remove = false,
+    force = false,
+    popData: AnchorPopData | null = null,
+): void => {
     if (remove) {
-        if (root) {
-            tooltipScopes.delete(root);
+        if (root instanceof Element) {
+            tooltipScopes.set(root, false);
+            if (hoveredAnchor && root.contains(hoveredAnchor)) {
+                Reflect.apply(mouseOut, hoveredAnchor, []);
+                hoveredAnchor = null;
+            }
+            for (const anchor of eventsState.current.links) {
+                if (root.contains(anchor)) {
+                    restoreTitle(anchor);
+                }
+            }
             return;
         }
         if (hoveredAnchor) {
@@ -260,30 +288,42 @@ export const setupTooltips = (root?: Element | null, remove = false, popData: An
             editor.onmouseup = null;
         }
         document.removeEventListener("mouseover", onTooltipOver);
-        document.removeEventListener("mouseout", onTooltipOut);
+        document.removeEventListener("mouseout", onTooltipOut, true);
         document.removeEventListener("mousedown", onTooltipDown);
         tooltipDelegation = false;
         defaultTooltipScope = null;
         tooltipScopes = new WeakMap();
-        tooltipsDisabled = true;
+        documentTooltipScope = undefined;
+        if (!root) {
+            tooltipsDisabled = true;
+        }
+        return;
+    }
+    // Explicit disable lasts until reload, even if async boot hasn't finished.
+    if (tooltipsDisabled) {
         return;
     }
     if (!root) {
-        tooltipsDisabled = false;
         defaultTooltipScope = defaultPopupsContainer();
         if (getValueOf("popupOnEditSelection") && document.editform?.wpTextbox1) {
             document.editform.wpTextbox1.onmouseup = doSelectionPopup;
         }
-    } else if (tooltipsDisabled) {
-        return;
     } else {
-        tooltipScopes.set(root, popData);
+        const previous = root instanceof Element ? tooltipScopes.get(root) : documentTooltipScope;
+        if (force || previous === undefined || previous === false) {
+            if (root instanceof Element) {
+                tooltipScopes.set(root, popData);
+            } else {
+                documentTooltipScope = popData;
+            }
+        }
     }
     if (!tooltipDelegation) {
         wireHtmloutSeams();
         tooltipDelegation = true;
         document.addEventListener("mouseover", onTooltipOver);
-        document.addEventListener("mouseout", onTooltipOut);
+        // Always clean up a tracked hover, even if a widget stops mouseout.
+        document.addEventListener("mouseout", onTooltipOut, true);
         document.addEventListener("mousedown", onTooltipDown);
     }
 };
@@ -604,6 +644,6 @@ const wireHtmloutSeams = (): void => {
     registerPositionChecker(checkPopupPosition);
     registerTooltipScanner((root, popData): void => {
         // PopupLike is shaped for htmlout; the owner here is a BoundNavpopup.
-        setupTooltips(root, false, (popData ?? null) as unknown as AnchorPopData | null);
+        setupTooltips(root, false, true, (popData ?? null) as unknown as AnchorPopData | null);
     });
 };

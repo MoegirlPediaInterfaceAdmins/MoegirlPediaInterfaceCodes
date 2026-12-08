@@ -297,6 +297,19 @@ describe("setupPopups 序列（legacy init.ts 15 步）", () => {
         expect(f.boot.setupPopups.completed).toBe(true);
     });
 
+    it("初始化请求未完成时关闭弹窗，完成后也保持关闭", async () => {
+        const f = await fresh();
+        const { a } = hostWithLink("DisabledDuringSetup");
+        const links = await import("../../src/navlinks/links.ts");
+        const pending = f.boot.setupPopups();
+        expect(f.boot.setupPopups.completed).not.toBe(true);
+        links.disablePopups();
+        await pending;
+        expect(f.boot.setupPopups.completed).toBe(true);
+        a.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        expect(a.navpopup).toBeUndefined();
+    });
+
     it("setMisc 等价重置段：current/idNumber/轮询句柄/缓存/decodeExtras 逐项归位", async () => {
         const f = await fresh();
         const dirty = hostWithLink("Dirty");
