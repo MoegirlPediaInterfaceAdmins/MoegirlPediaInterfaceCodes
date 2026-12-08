@@ -17,19 +17,13 @@ const readAssets = async (directory) => {
 };
 
 const compileWidget = async (name, directory, fallback) => {
-    const [readme, body, assets] = await Promise.all([
+    const [readme, assets] = await Promise.all([
         readFile(join(directory, "readme.wiki"), "utf8"),
-        readFile(join(directory, "body.html"), "utf8").catch((error) => {
-            if (error.code !== "ENOENT") {
-                throw error;
-            }
-            return "";
-        }),
         readAssets(directory),
     ]);
     const assetDirectory = assets.length === 0 && fallback ? fallback : directory;
     const sources = assetDirectory === directory ? assets : await readAssets(assetDirectory);
-    return assembleWidget({ name, readme, body, sources, directory: assetDirectory });
+    return assembleWidget({ name, readme, sources, directory: assetDirectory });
 };
 
 const getCommonsSource = async (entry, commonsRoot, zhRoot, zhWidgets) => {

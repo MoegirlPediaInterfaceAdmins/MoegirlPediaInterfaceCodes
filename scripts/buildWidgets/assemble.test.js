@@ -17,17 +17,14 @@ const getScript = (markup, selector = "script") => {
 const assemble = (sources, overrides = {}) => assembleWidget({
     name: "NintendoFont",
     readme: "本页面是为模板{{tl|NintendoIcon}}编写的CSS。\n",
-    body: "",
     sources,
     directory: process.cwd(),
     ...overrides,
 });
 
-test("generates the inclusion tags, Smarty guard, and asset tags around separate docs and body", async () => {
-    const body = '<iframe src="about:blank"></iframe>\n';
-    const result = await assemble([["script.js", "globalThis.result = '$&';"], ["style.css", css]], { body });
-    assert.match(result, /^<noinclude>本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。<\/noinclude><includeonly><iframe src="about:blank"><\/iframe>/);
-    assert.match(result, /<\/iframe><!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}--><style>\.example \{ color: red; \}<\/style><script>/);
+test("keeps documentation separate from guarded asset tags", async () => {
+    const result = await assemble([["script.js", "globalThis.result = '$&';"], ["style.css", css]]);
+    assert.match(result, /^<noinclude>本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。<\/noinclude><includeonly><!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}--><style>\.example \{ color: red; \}<\/style><script>/);
     assert.match(result, /<\/script><!--\{\/if\}--><\/includeonly>\n$/);
     const context = {};
     runInNewContext(getScript(result), context);
@@ -110,7 +107,6 @@ test("builds the same page through a directory link and Git for Windows' text ch
     await mkdir(zh, { recursive: true });
     await mkdir(join(commons, "Local"), { recursive: true });
     await writeFile(join(commons, "Local", "readme.wiki"), "Commons documentation\n");
-    await writeFile(join(commons, "Local", "body.html"), "<p>Commons</p>\n");
     await writeFile(join(zh, "readme.wiki"), "Shared documentation\n");
     await writeFile(join(zh, "style.css"), css);
     await mkdir(join(fixture.path, "zh", "Custom"));
@@ -118,7 +114,6 @@ test("builds the same page through a directory link and Git for Windows' text ch
     await writeFile(join(fixture.path, "zh", "Custom", "readme.wiki"), "zh documentation\n");
     await writeFile(join(fixture.path, "zh", "Custom", "style.css"), css);
     await writeFile(join(commons, "Custom", "readme.wiki"), "Custom documentation\n");
-    await writeFile(join(commons, "Custom", "body.html"), "<p>Custom</p>\n");
     await writeFile(join(commons, "GitCheckout"), "../zh/Shared");
     await symlink("../zh/Shared", join(commons, "Shared"), "dir").catch(async (error) => {
         if (process.platform !== "win32" || error.code !== "EPERM") {
@@ -131,8 +126,8 @@ test("builds the same page through a directory link and Git for Windows' text ch
     const zhOutput = await readFile(join(output, "zh", "Shared.wikitext"), "utf8");
     assert.equal(await readFile(join(output, "commons", "Shared.wikitext"), "utf8"), zhOutput);
     assert.equal(await readFile(join(output, "commons", "GitCheckout.wikitext"), "utf8"), zhOutput.replaceAll("wgShared", "wgGitCheckout"));
-    assert.match(await readFile(join(output, "commons", "Custom.wikitext"), "utf8"), /<p>Custom<\/p><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
-    assert.equal(await readFile(join(output, "commons", "Local.wikitext"), "utf8"), "<noinclude>Commons documentation</noinclude><includeonly><p>Commons</p></includeonly>\n");
+    assert.match(await readFile(join(output, "commons", "Custom.wikitext"), "utf8"), /<noinclude>Custom documentation<\/noinclude><includeonly><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
+    assert.equal(await readFile(join(output, "commons", "Local.wikitext"), "utf8"), "<noinclude>Commons documentation</noinclude><includeonly></includeonly>\n");
 
     await unlink(join(commons, "GitCheckout"));
     await buildWidgets(fixture.path, output);
