@@ -1,4 +1,4 @@
-// 事件流域：链接绑定（setupTooltips 分批/容器链/#toc 与 .nopopups 排除）、
+// 事件流域：链接事件委托（容器链/#toc 与 .nopopups 排除）、
 // 悬停主流程（mouseOverWikiLink/mouseOverWikiLink2，含修饰键与 simplePopups
 // 简版渲染）、隐藏流（mouseOut/posCheckerHook/checkPopupPosition/
 // runStopPopupTimer）与 killPopup。行为基准 = legacy actions.ts + mouseout.ts
@@ -8,9 +8,8 @@
 // 自持的 eventsState；downloader 域的 abortAllDownloads 改为 registerAbortAll
 // 注册缝（阶段 2 注册）；htmlout 的「写入后位置检查」「tips 重扫」两个直调点
 // 由 setupTooltips 首次调用时幂等接线（对应 legacy 模块级静态 import 的效果）。
-import { log } from "./log.ts";
 import { getValueOf, optionStore, setDefault } from "./options.ts";
-import { fillEmptySpans, popupHTML, registerPositionChecker, registerTooltipScanner, setPopupHTML, setPopupIdNumber, type PopData } from "./htmlout.ts";
+import { fillEmptySpans, popupHTML, registerPositionChecker, registerTooltipScanner, setPopupHTML, setPopupIdNumber } from "./htmlout.ts";
 import { setupDraggable } from "./drag.ts";
 import { Navpopup } from "./popup.ts";
 import { Title, isPopupLink } from "../title/title.ts";
@@ -46,10 +45,6 @@ declare global {
     interface HTMLAnchorElement {
         // 悬停后挂到锚点上的弹窗（legacy a.navpopup）
         navpopup?: BoundNavpopup | null;
-        // addTooltip 写入的扫描上下文（legacy a.popData）
-        popData?: AnchorPopData | null;
-        // 绑定标记（removeTooltip 据此早退；legacy a.hasPopup）
-        hasPopup?: boolean;
         // 修饰键监听（DOM0 mouseover 时挂到 document、mouseOut/killPopup 摘除）
         modifierKeyHandler?: (evt: Event) => void;
         // 简易弹窗已被用户展开的标记（legacy a.simpleNoMore）
@@ -175,25 +170,122 @@ const evictOldestPopup = (): boolean => {
     return false;
 };
 
-export const setupTooltips = (root?: Element | Document | null, remove = false, force = false, popData: AnchorPopData | null = null): void => {
-    let container = root;
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- 调试日志照搬 legacy 的 String(container) 形态
-    log(`setupTooltips, container=${String(container)}, remove=${String(remove)}`);
-    wireHtmloutSeams();
-    if (!container) {
-        // 编辑框选区的弹窗入口：编辑页上把 onmouseup 接到选区解析（legacy
-        // actions.ts :25-27；每轮无容器装配时都会重设，上游原样）
+// Keep registration at the container level. A WeakMap doesn't retain detached
+// AJAX content or destroyed popup slots, and new links need no setup of their own.
+let tooltipScopes = new WeakMap<Element, AnchorPopData | null>();
+let defaultTooltipScope: Element | Document | null = null;
+let tooltipDelegation = false;
+let tooltipsDisabled = false;
+let hoveredAnchor: HTMLAnchorElement | null = null;
+
+const getTooltipScope = (a: HTMLAnchorElement): AnchorPopData | null | undefined => {
+    if (defaultTooltipScope?.isConnected === false) {
+        defaultTooltipScope = defaultPopupsContainer();
+    }
+    for (let parent = a.parentElement; parent; parent = parent.parentElement) {
+        if (tooltipScopes.has(parent)) {
+            return tooltipScopes.get(parent);
+        }
+        // Even in whole-page mode, links in a popup need a registered slot.
+        // Otherwise an unregistered preview would ignore popupSubpopups.
+        if (parent.classList.contains("navpopup")) {
+            return undefined;
+        }
+        if (parent === defaultTooltipScope) {
+            return null;
+        }
+    }
+    return defaultTooltipScope === document ? null : undefined;
+};
+
+const eventAnchor = (target: EventTarget | null): HTMLAnchorElement | null => {
+    const element = target instanceof Element ? target : null;
+    const anchor = element?.closest("a[href]");
+    return anchor instanceof HTMLAnchorElement ? anchor : null;
+};
+
+const crossedAnchorBoundary = (anchor: HTMLAnchorElement, related: EventTarget | null): boolean => !(related instanceof Node) || !anchor.contains(related);
+
+const onTooltipOver = (event: MouseEvent): void => {
+    const anchor = eventAnchor(event.target);
+    if (!anchor || !crossedAnchorBoundary(anchor, event.relatedTarget)
+        || getTooltipScope(anchor) === undefined || !isPopupLink(anchor)
+        || !getValueOf("popupTocLinks") && anchor.closest("#toc")) {
+        return;
+    }
+    if (hoveredAnchor && hoveredAnchor !== anchor) {
+        Reflect.apply(mouseOut, hoveredAnchor, []);
+    }
+    hoveredAnchor = anchor;
+    mouseOverWikiLink(anchor, event);
+};
+
+const onTooltipOut = (event: MouseEvent): void => {
+    const anchor = eventAnchor(event.target);
+    if (anchor && anchor === hoveredAnchor && crossedAnchorBoundary(anchor, event.relatedTarget)) {
+        hoveredAnchor = null;
+        Reflect.apply(mouseOut, anchor, []);
+    }
+};
+
+const onTooltipDown = (event: MouseEvent): void => {
+    const anchor = eventAnchor(event.target);
+    if (anchor && getTooltipScope(anchor) !== undefined && isPopupLink(anchor)
+        && (getValueOf("popupTocLinks") || !anchor.closest("#toc"))) {
+        if (hoveredAnchor) {
+            removeModifierKeyHandler(hoveredAnchor);
+            restoreTitle(hoveredAnchor);
+            hoveredAnchor = null;
+        }
+        Reflect.apply(killPopup, anchor, []);
+    }
+};
+
+export const setupTooltips = (root?: Element | null, remove = false, popData: AnchorPopData | null = null): void => {
+    if (remove) {
+        if (root) {
+            tooltipScopes.delete(root);
+            return;
+        }
+        if (hoveredAnchor) {
+            removeModifierKeyHandler(hoveredAnchor);
+            restoreTitle(hoveredAnchor);
+            hoveredAnchor = null;
+        }
+        for (const anchor of eventsState.current.links) {
+            restoreTitle(anchor);
+        }
+        const editor = document.editform?.wpTextbox1;
+        if (editor?.onmouseup === doSelectionPopup) {
+            editor.onmouseup = null;
+        }
+        document.removeEventListener("mouseover", onTooltipOver);
+        document.removeEventListener("mouseout", onTooltipOut);
+        document.removeEventListener("mousedown", onTooltipDown);
+        tooltipDelegation = false;
+        defaultTooltipScope = null;
+        tooltipScopes = new WeakMap();
+        tooltipsDisabled = true;
+        return;
+    }
+    if (!root) {
+        tooltipsDisabled = false;
+        defaultTooltipScope = defaultPopupsContainer();
         if (getValueOf("popupOnEditSelection") && document.editform?.wpTextbox1) {
             document.editform.wpTextbox1.onmouseup = doSelectionPopup;
         }
-        container = defaultPopupsContainer();
-    }
-    if (!remove && !force && container.ranSetupTooltipsAlready) {
+    } else if (tooltipsDisabled) {
         return;
+    } else {
+        tooltipScopes.set(root, popData);
     }
-    container.ranSetupTooltipsAlready = !remove;
-    const anchors = container.getElementsByTagName("A") as HTMLCollectionOf<HTMLAnchorElement>;
-    setupTooltipsLoop(anchors, 0, 250, 100, remove, popData);
+    if (!tooltipDelegation) {
+        wireHtmloutSeams();
+        tooltipDelegation = true;
+        document.addEventListener("mouseover", onTooltipOver);
+        document.addEventListener("mouseout", onTooltipOut);
+        document.addEventListener("mousedown", onTooltipDown);
+    }
 };
 
 // 容器选择器链〔萌百〕：vector-2022（现行 Vector 皮肤正文容器）→ Moeskin
@@ -210,72 +302,6 @@ export const defaultPopupsContainer = (): Element | Document => {
             ?? document;
     }
     return document;
-};
-
-// 分批绑定：每批 250 个 <A>、间隔 100ms——大量链接时避免一次性同步扫描
-// 卡死页面（legacy 定值照搬）；批次末尾按选项摘除 #toc 链接
-const setupTooltipsLoop = (anchors: HTMLCollectionOf<HTMLAnchorElement>, begin: number, howmany: number, sleep: number, remove: boolean, popData: AnchorPopData | null): void => {
-    const finish = begin + howmany;
-    const loopend = Math.min(finish, anchors.length);
-    let j = loopend - begin;
-    log(`setupTooltips: anchors.length=${anchors.length}, begin=${begin}, howmany=${howmany}, loopend=${loopend}, remove=${String(remove)}`);
-    const doTooltip: (a: HTMLAnchorElement, popData: AnchorPopData | null) => void = remove ? removeTooltip : addTooltip;
-    if (j > 0) {
-        do {
-            const a = anchors[loopend - j];
-            if (!a.href) {
-                log(`got null anchor at index ${loopend - j}`);
-                continue;
-            }
-            doTooltip(a, popData);
-        } while (--j);
-    }
-    if (finish < anchors.length) {
-        setTimeout(() => {
-            setupTooltipsLoop(anchors, finish, howmany, sleep, remove, popData);
-        }, sleep);
-    } else {
-        if (!remove && !getValueOf("popupTocLinks")) {
-            rmTocTooltips();
-        }
-    }
-};
-
-const rmTocTooltips = (): void => {
-    const toc = document.getElementById("toc");
-    if (toc) {
-        const tocLinks = toc.getElementsByTagName("A") as HTMLCollectionOf<HTMLAnchorElement>;
-        const tocLen = tocLinks.length;
-        for (let j = 0; j < tocLen; ++j) {
-            removeTooltip(tocLinks[j]);
-        }
-    }
-};
-
-const addTooltip = (a: HTMLAnchorElement, popData: AnchorPopData | null): void => {
-    // isPopupLink 首调会顺带完成 .nopopups 容器与 vector 菜单标题链的
-    // inNopopupSpan 标记（title 域的 markNopopupSpanLinks，legacy 同款分工）
-    if (!isPopupLink(a)) {
-        return;
-    }
-    // DOM0 事件属性接管（而非 addEventListener）是上游刻意为之，照搬
-    a.onmouseover = mouseOverWikiLink;
-    a.onmouseout = mouseOut;
-    a.onmousedown = killPopup;
-    a.hasPopup = true;
-    a.popData = popData;
-};
-
-const removeTooltip = (a: HTMLAnchorElement): void => {
-    if (!a.hasPopup) {
-        return;
-    }
-    a.onmouseover = null;
-    a.onmouseout = null;
-    if (a.originalTitle) {
-        a.title = a.originalTitle;
-    }
-    a.hasPopup = false;
 };
 
 const removeTitle = (a: HTMLAnchorElement): void => {
@@ -301,25 +327,19 @@ export const removeModifierKeyHandler = (a: HTMLAnchorElement): void => {
     document.removeEventListener("keyup", a.modifierKeyHandler as EventListener, false);
 };
 
-export function mouseOverWikiLink(this: GlobalEventHandlers, _evt?: MouseEvent): void {
-    let evt = _evt;
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- ??= 是 es2021 语法，产物目标 es2020 禁用
-    if (evt === undefined) {
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- legacy window.event 回退是上游行为
-        evt = window.event as MouseEvent | undefined;
-    }
+const mouseOverWikiLink = (a: HTMLAnchorElement, event: MouseEvent): void => {
     if (getValueOf("popupModifier")) {
         const action = getValueOf("popupModifierAction");
         // enable=按下才触发（keydown）；disable=按下屏蔽、松开放行（keyup）
         const key = action === "disable" ? "keyup" : "keydown";
-        const a = this as HTMLAnchorElement;
+        removeModifierKeyHandler(a);
         a.modifierKeyHandler = (e: Event): void => {
             mouseOverWikiLink2(a, e as MouseEvent);
         };
         document.addEventListener(key, a.modifierKeyHandler, false);
     }
-    mouseOverWikiLink2(this as HTMLAnchorElement, evt);
-}
+    mouseOverWikiLink2(a, event);
+};
 
 const modifierPressed = (_evt?: MouseEvent): boolean => {
     let evt = _evt;
@@ -462,7 +482,7 @@ const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup | null
     // htmlout 的 setPopupHTML 缺省 id 回落值与弹窗编号同步（legacy 共用 pg.idNumber）
     setPopupIdNumber(navpopup.idNumber);
     navpopup.parentAnchor = a;
-    navpopup.parentPopup = a.popData?.owner;
+    navpopup.parentPopup = getTooltipScope(a)?.owner;
     navpopup.article = article;
     registerHooks(navpopup);
     // 当前弹窗隐藏时停掉 600ms 位置轮询；其他弹窗（如仍可见的父弹窗）隐藏
@@ -514,6 +534,7 @@ export const checkPopupPosition = (): void => {
 export function mouseOut(this: GlobalEventHandlers): void {
     const a = this as HTMLAnchorElement;
     removeModifierKeyHandler(a);
+    restoreTitle(a);
     if (!a.navpopup) {
         return;
     }
@@ -521,7 +542,6 @@ export function mouseOut(this: GlobalEventHandlers): void {
         a.navpopup.banish();
         return;
     }
-    restoreTitle(a);
     Navpopup.tracker.addHook(posCheckerHook(a.navpopup));
 }
 
@@ -579,21 +599,11 @@ export const runStopPopupTimer = (navpop: Navpopup): void => {
     }
 };
 
-// htmlout 两个回调缝的接线（legacy 是模块级静态直调，重写版改为注册缝）；
-// 幂等：仅首次 setupTooltips 时注册
-let htmloutSeamsWired = false;
-
+// Register the htmlout callbacks alongside the delegated listeners.
 const wireHtmloutSeams = (): void => {
-    if (htmloutSeamsWired) {
-        return;
-    }
-    htmloutSeamsWired = true;
     registerPositionChecker(checkPopupPosition);
-    // legacy popTipsSoonFn 直调 setupTooltips(el, false, true, popData)：
-    // fixed 实参（force=true 重扫已标记容器）在此补齐
-    registerTooltipScanner((root: HTMLElement | null, popData: PopData | null | undefined): void => {
-        // popData 的 owner 运行时必为 events 域装配的弹窗（htmlout 侧只作
-        // PopupLike 透传），类型层经双重收窄还原
-        setupTooltips(root, false, true, (popData ?? null) as unknown as AnchorPopData | null);
+    registerTooltipScanner((root, popData): void => {
+        // PopupLike is shaped for htmlout; the owner here is a BoundNavpopup.
+        setupTooltips(root, false, (popData ?? null) as unknown as AnchorPopData | null);
     });
 };

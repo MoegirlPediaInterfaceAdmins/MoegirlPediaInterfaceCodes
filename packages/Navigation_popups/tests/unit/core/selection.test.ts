@@ -229,7 +229,6 @@ describe("doSelectionPopup（boxpreview 模式）", () => {
         // insertBefore(div, box)：div 位于编辑框之前（previousSibling 语义
         // 用 box 侧断言——div 是 form 首子节点时其 previousSibling 为 null）
         expect(box.previousElementSibling).toBe(div);
-        expect((div as unknown as Record<string, unknown>).ranSetupTooltipsAlready).toBe(false);
         // popTipsSoonFn 的注入定时器推进后不再崩溃（tooltip 扫描缝未注册时安全）
         vi.advanceTimersByTime(700);
         expect(document.getElementById("selectionPreview")).toBe(div);

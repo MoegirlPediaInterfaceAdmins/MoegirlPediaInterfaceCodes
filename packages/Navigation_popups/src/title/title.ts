@@ -558,10 +558,7 @@ declare global {
 }
 
 export const isPopupLink = (a: HTMLAnchorElement): boolean => {
-    if (!markNopopupSpanLinks.done) {
-        markNopopupSpanLinks();
-    }
-    if (a.inNopopupSpan) {
+    if (a.inNopopupSpan || a.closest(".nopopups") || isVectorMenuHeadingLink(a)) {
         return false;
     }
     if (a.onmousedown || a.getAttribute("nopopup")) {
@@ -580,22 +577,11 @@ export const isPopupLink = (a: HTMLAnchorElement): boolean => {
     return (assume(wiki.re.email).test(h) || assume(wiki.re.contribs).test(h) || assume(wiki.re.backlinks).test(h) || assume(wiki.re.specialdiff).test(h)) && !h.includes("&limit=");
 };
 
-// 首次 isPopupLink 调用时扫描一次 .nopopups 容器并置 done；legacy 无重置
-// 入口（动态内容重扫属 events 域职责，届时由装配层处理）
-const markNopopupSpanLinks: (() => void) & { done?: boolean } = () => {
-    if (!wiki.getOption("popupOnlyArticleLinks")) {
-        fixVectorMenuPopups();
+// Preserve the menu heading exclusion without marking every link in advance.
+const isVectorMenuHeadingLink = (a: HTMLAnchorElement): boolean => {
+    if (wiki.getOption("popupOnlyArticleLinks") || !a.closest("h3")) {
+        return false;
     }
-    const s = $(".nopopups").toArray();
-    for (const container of s) {
-        const as = container.getElementsByTagName("a");
-        for (const a of as) {
-            a.inNopopupSpan = true;
-        }
-    }
-    markNopopupSpanLinks.done = true;
-};
-
-const fixVectorMenuPopups = (): void => {
-    $("div.vectorMenu h3:first a:first, div.vector-menu h3:first a:first, nav.vector-menu h3:first a:first").prop("inNopopupSpan", true);
+    const menu = a.closest("div.vectorMenu, div.vector-menu, nav.vector-menu");
+    return menu?.querySelector("h3")?.querySelector("a") === a;
 };

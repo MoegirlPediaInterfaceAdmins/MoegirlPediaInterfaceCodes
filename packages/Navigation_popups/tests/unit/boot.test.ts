@@ -171,7 +171,8 @@ const hostWithLink = (name: string): { content: HTMLElement; a: HTMLAnchorElemen
     return { content, a };
 };
 
-afterEach(() => {
+afterEach(async () => {
+    (await import("../../src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }
@@ -281,12 +282,11 @@ describe("setupPopups 序列（legacy init.ts 15 步）", () => {
         expect(f.insta.instaConf.wiki.interwiki).toBe("en|ja");
         expect(f.insta.instaConf.locale.image).toBe("File");
         expect(f.insta.instaConf.locale.category).toBe("Category");
-        // 13 setupTooltips：容器标记 + DOM0 事件属性接管
-        expect(content.ranSetupTooltipsAlready).toBe(true);
-        expect(a.hasPopup).toBe(true);
-        expect(a.onmouseover).toBeTypeOf("function");
-        expect(a.onmouseout).toBeTypeOf("function");
-        expect(a.onmousedown).toBeTypeOf("function");
+        // 13 setupTooltips：正文链接能通过容器代理触发，不绑 DOM0 处理器。
+        expect(content.contains(a)).toBe(true);
+        expect(a.onmouseover).toBeNull();
+        a.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        expect(a.navpopup).toBeDefined();
         // 槽填充器注册（navlinks 静态引入 + preview 域 popupImage 注册）
         expect(f.structures.getSlotFiller("original.popupImage")).toBeTypeOf("function");
         expect(f.structures.getSlotFiller("shortmenus.popupTopLinks")).toBeTypeOf("function");

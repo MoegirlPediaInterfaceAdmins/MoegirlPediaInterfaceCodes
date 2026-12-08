@@ -148,10 +148,10 @@ const installEditbox = (): HTMLTextAreaElement => {
 beforeEach(() => {
     vi.useFakeTimers();
     document.body.innerHTML = "";
-    Reflect.deleteProperty(document, "ranSetupTooltipsAlready");
 });
 
-afterEach(() => {
+afterEach(async () => {
+    (await import("../../../src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }

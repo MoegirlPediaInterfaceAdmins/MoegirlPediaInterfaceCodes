@@ -675,15 +675,16 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         expect(f.downloader.downloadsInProgress["4"]).toBeUndefined();
     });
 
-    it("disablePopups：banish 但不摘 navpopup，并以 remove=true 重扫链接", async () => {
+    it("disablePopups：banish 但不摘 navpopup，并停止事件委托", async () => {
         const f = await fresh();
         const banished = new f.popup.Navpopup();
         banished.visible = false;
         const keep = document.createElement("a");
+        keep.href = `${f.title.wiki.titlebase}Page`;
         keep.navpopup = banished as EventsNs.BoundNavpopup;
         f.events.eventsState.current.links = [keep];
         f.events.eventsState.current.link = keep;
-        document.ranSetupTooltipsAlready = true;
+        f.events.setupTooltips();
         f.links.disablePopups();
         expect(banished.noshow).toBe(true);
         // nullify=false：navpopup 与 links/link 保留（与 purgePopups 的差异）
@@ -691,8 +692,11 @@ describe("pg.fn 家族：purgePopups / disablePopups / togglePreviews", () => {
         expect(f.events.eventsState.current.links).toEqual([keep]);
         expect(f.events.eventsState.current.link).toBe(keep);
         expect(keep.simpleNoMore).toBe(false);
-        // setupTooltips(null, true) 已执行：装配标记被置回 false
-        expect(document.ranSetupTooltipsAlready).toBe(false);
+        const afterDisable = document.createElement("a");
+        afterDisable.href = keep.href;
+        document.body.append(afterDisable);
+        afterDisable.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        expect(afterDisable.navpopup).toBeUndefined();
     });
 
     it("togglePreviews：摘 navpopup 并翻转 simplePopups（直读直写 optionStore）", async () => {

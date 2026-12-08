@@ -1,4 +1,4 @@
-// 事件流域镜像测试：setupTooltips 绑定（分批/容器链/#toc/.nopopups）、
+// 事件流域镜像测试：setupTooltips 委托（容器链/#toc/.nopopups）、
 // mouseOverWikiLink2 悬停主流程（修饰键/removeTitles/静止检测延迟/弹窗装配）、
 // simplePopups 简版渲染与 popupPreviewButton、mouseOut/posCheckerHook 隐藏流、
 // killPopup、checkPopupPosition/runStopPopupTimer、htmlout 两个注册缝与
@@ -114,7 +114,8 @@ beforeEach(() => {
     windowOptionKeys = [];
 });
 
-afterEach(() => {
+afterEach(async () => {
+    (await import("../../../src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }
@@ -128,60 +129,120 @@ afterEach(() => {
 });
 
 describe("setupTooltips 绑定与容器链", () => {
-    it("默认容器为 #content：容器内 wiki 链接绑 DOM0 三事件并挂 popData/hasPopup，容器外不绑", async () => {
+    it("默认容器内链接响应冒泡事件，外部链接和原有处理器不受影响", async () => {
         const mod = await fresh();
         const content = contentHost();
         const inside = wikiAnchor("Foo");
+        inside.title = "原生提示";
+        const span = document.createElement("span");
+        inside.append(span);
         content.append(inside);
         const outside = wikiAnchor("Bar");
         document.body.append(outside);
+
+        const documentListeners = vi.spyOn(document, "addEventListener");
         mod.events.setupTooltips();
-        expect(inside.onmouseover).toBe(mod.events.mouseOverWikiLink);
-        expect(inside.onmouseout).toBe(mod.events.mouseOut);
-        expect(inside.onmousedown).toBe(mod.events.killPopup);
-        expect(inside.hasPopup).toBe(true);
-        expect(inside.popData).toBeNull();
-        expect(outside.hasPopup).toBeUndefined();
-        expect(content.ranSetupTooltipsAlready).toBe(true);
+        mod.events.setupTooltips(content);
+        expect(documentListeners.mock.calls.filter(([type]) => ["mouseover", "mouseout", "mousedown"].includes(type))
+            .map(([type]) => type).sort()).toEqual(["mousedown", "mouseout", "mouseover"]);
+        expect(inside.onmouseover).toBeNull();
+        expect(inside.onmouseout).toBeNull();
+        expect(inside.onmousedown).toBeNull();
+
+        outside.dispatchEvent(mouseEvent("mouseover"));
+        expect(outside.navpopup).toBeUndefined();
+        span.dispatchEvent(mouseEvent("mouseover"));
+        expect(inside.navpopup?.parentAnchor).toBe(inside);
+        span.dispatchEvent(mouseEvent("mouseout", { relatedTarget: inside }));
+        expect(inside.title).toBe("");
+        expect(mod.events.eventsState.current.link).toBe(inside);
+        inside.dispatchEvent(mouseEvent("mouseout", { relatedTarget: outside }));
+        expect(inside.title).toBe("原生提示");
+        documentListeners.mockRestore();
     });
 
-    it("显式 root 只绑定该子树，popData 透传到锚点（子弹窗扫描入参）", async () => {
+    it("显式 root 支持后插入的链接，移除委托后不再响应", async () => {
         const mod = await fresh();
         const root = document.createElement("div");
-        const a = wikiAnchor("Foo");
-        root.append(a);
         document.body.append(root);
-        const owner = { idNumber: 9, parentAnchor: null } as EventsNs.BoundNavpopup;
-        mod.events.setupTooltips(root, false, false, { owner });
-        expect(a.hasPopup).toBe(true);
-        expect(a.popData).toEqual({ owner });
+        mod.events.setupTooltips(root);
+        const later = wikiAnchor("Bar");
+        root.append(later);
+        later.dispatchEvent(mouseEvent("mouseover"));
+        expect(later.navpopup).toBeDefined();
+        mod.events.setupTooltips(undefined, true);
+
+        const disabled = wikiAnchor("NoPopupAfterDisable");
+        root.append(disabled);
+        mod.events.setupTooltips(root); // 普通内容刷新不能重新启用手动关闭的弹窗。
+        disabled.dispatchEvent(mouseEvent("mouseover"));
+        expect(disabled.navpopup).toBeUndefined();
     });
 
-    it("ranSetupTooltipsAlready：二次默认调用不重扫，force 补绑新链接，remove 解绑并复位标记", async () => {
+    it("全页委托也不接管未注册的子弹窗链接", async () => {
+        const mod = await fresh();
+        setWindowOption("popupOnlyArticleLinks", false);
+        setWindowOption("popupSubpopups", false);
+        mod.events.setupTooltips();
+
+        const popup = document.createElement("div");
+        popup.className = "navpopup";
+        const slot = document.createElement("div");
+        const inside = wikiAnchor("Nested");
+        popup.append(slot);
+        slot.append(inside);
+        document.body.append(popup);
+        inside.dispatchEvent(mouseEvent("mouseover"));
+        expect(inside.navpopup).toBeUndefined();
+    });
+
+    it("容器替换后，新内容继续响应鼠标事件", async () => {
+        const mod = await fresh();
+        const old = contentHost();
+        mod.events.setupTooltips();
+        old.remove();
+        const freshContent = contentHost();
+        const link = wikiAnchor("Replacement");
+        freshContent.append(link);
+        link.dispatchEvent(mouseEvent("mouseover"));
+        expect(link.navpopup).toBeDefined();
+    });
+
+    it("只有合格链接的 mousedown 才关闭弹窗，包括没有先悬停的链接", async () => {
         const mod = await fresh();
         const content = contentHost();
-        const a = wikiAnchor("Foo");
-        content.append(a);
+        const link = wikiAnchor("Inside");
+        content.append(link);
+        const outside = wikiAnchor("Outside");
+        document.body.append(outside);
         mod.events.setupTooltips();
-        a.onmouseover = null;
-        const later = wikiAnchor("Bar");
-        content.append(later);
-        mod.events.setupTooltips();
-        // 标记早退：后加入的链接不补绑
-        expect(later.onmouseover).toBeNull();
-        mod.events.setupTooltips(undefined, false, true);
-        // force 重扫补绑新链接；已绑链接因 onmousedown=killPopup 被 isPopupLink
-        // 排除（legacy titles.ts 同款守卫），被外力清除的绑定不会恢复
-        expect(later.onmouseover).toBe(mod.events.mouseOverWikiLink);
-        expect(a.onmouseover).toBeNull();
-        mod.events.setupTooltips(undefined, true);
-        expect(a.onmouseover).toBeNull();
-        expect(a.onmouseout).toBeNull();
-        expect(a.hasPopup).toBe(false);
-        expect(content.ranSetupTooltipsAlready).toBe(false);
+        const abort = vi.fn();
+        mod.events.registerAbortAll(abort);
+        document.dispatchEvent(mouseEvent("mousedown"));
+        outside.dispatchEvent(mouseEvent("mousedown"));
+        expect(abort).not.toHaveBeenCalled();
+        link.dispatchEvent(mouseEvent("mousedown"));
+        expect(abort).toHaveBeenCalledOnce();
     });
 
-    it("removeTooltip 还原暂存的 originalTitle；未绑定锚点为 no-op", async () => {
+    it("修饰键尚未按下就离开链接时，移除临时键盘处理器", async () => {
+        const mod = await fresh();
+        setWindowOption("popupModifier", "ctrl");
+        const content = contentHost();
+        const link = wikiAnchor("Modifier");
+        content.append(link);
+        mod.events.setupTooltips();
+        link.dispatchEvent(mouseEvent("mouseover"));
+        expect(link.navpopup).toBeUndefined();
+        const remove = vi.spyOn(document, "removeEventListener");
+        link.dispatchEvent(mouseEvent("mouseout"));
+        expect(remove).toHaveBeenCalledWith("keydown", link.modifierKeyHandler, false);
+        document.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true }));
+        expect(link.navpopup).toBeUndefined();
+        remove.mockRestore();
+    });
+
+    it("关闭委托还原暂存的 originalTitle；未悬停的锚点不受影响", async () => {
         const mod = await fresh();
         const content = contentHost();
         const a = wikiAnchor("Foo");
@@ -195,8 +256,8 @@ describe("setupTooltips 绑定与容器链", () => {
         expect(a.title).toBe("原生提示");
         const untouched = wikiAnchor("Baz");
         content.append(untouched);
-        // 未绑定锚点直接走 removeTooltip 的 hasPopup 早退分支
-        mod.events.setupTooltips(content, true, true, null);
+        // 未悬停过的链接没有暂存标题。
+        mod.events.setupTooltips(content, true);
         expect(untouched.title).toBe("");
     });
 
@@ -234,7 +295,8 @@ describe("setupTooltips 绑定与容器链", () => {
         const bodyLink = wikiAnchor("Foo");
         document.body.append(bodyLink);
         mod.events.setupTooltips();
-        expect(bodyLink.hasPopup).toBe(true);
+        bodyLink.dispatchEvent(mouseEvent("mouseover"));
+        expect(bodyLink.navpopup).toBeDefined();
     });
 
     it("无 href 锚点跳过，其余照常绑定", async () => {
@@ -245,25 +307,27 @@ describe("setupTooltips 绑定与容器链", () => {
         const good = wikiAnchor("Foo");
         content.append(plain, good);
         mod.events.setupTooltips();
-        expect(plain.hasPopup).toBeUndefined();
-        expect(good.hasPopup).toBe(true);
+        plain.dispatchEvent(mouseEvent("mouseover"));
+        expect(mod.events.eventsState.current.link).toBeNull();
+        good.dispatchEvent(mouseEvent("mouseover"));
+        expect(good.navpopup).toBeDefined();
     });
 
-    it("分批处理：250 个同步绑定，其余 100ms 后补齐（批量上限与间隔为 legacy 定值）", async () => {
+    it("数千个链接不逐条绑定，也无需等待分批扫描", async () => {
         const mod = await fresh();
         const content = contentHost();
         const anchors: HTMLAnchorElement[] = [];
-        for (let i = 0; i < 300; ++i) {
+        for (let i = 0; i < 3000; ++i) {
             const a = wikiAnchor(`Page${i}`);
             content.append(a);
             anchors.push(a);
         }
         mod.events.setupTooltips();
-        expect(anchors[249].hasPopup).toBe(true);
-        expect(anchors[250].hasPopup).toBeUndefined();
-        vi.advanceTimersByTime(100);
-        expect(anchors[250].hasPopup).toBe(true);
-        expect(anchors[299].hasPopup).toBe(true);
+        expect(anchors.every((a) => !a.onmouseover && !a.onmouseout && !a.onmousedown)).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+        const last = anchors[2999];
+        last.dispatchEvent(mouseEvent("mouseover"));
+        expect(last.navpopup).toBeDefined();
     });
 });
 
@@ -279,10 +343,10 @@ describe("链接排除（#toc 与 .nopopups）", () => {
         toc.append(tocLink);
         content.append(toc);
         mod.events.setupTooltips();
-        expect(normal.hasPopup).toBe(true);
-        // legacy removeTooltip 置 hasPopup=false（不删属性）
-        expect(tocLink.hasPopup).toBe(false);
-        expect(tocLink.onmouseover).toBeNull();
+        tocLink.dispatchEvent(mouseEvent("mouseover"));
+        expect(tocLink.navpopup).toBeUndefined();
+        normal.dispatchEvent(mouseEvent("mouseover"));
+        expect(normal.navpopup).toBeDefined();
     });
 
     it("popupTocLinks=true 时保留 #toc 链接", async () => {
@@ -295,7 +359,8 @@ describe("链接排除（#toc 与 .nopopups）", () => {
         toc.append(tocLink);
         content.append(toc);
         mod.events.setupTooltips();
-        expect(tocLink.hasPopup).toBe(true);
+        tocLink.dispatchEvent(mouseEvent("mouseover"));
+        expect(tocLink.navpopup).toBeDefined();
     });
 
     it(".nopopups 容器内链接不绑定", async () => {
@@ -307,8 +372,8 @@ describe("链接排除（#toc 与 .nopopups）", () => {
         span.append(excluded);
         content.append(span);
         mod.events.setupTooltips();
-        expect(excluded.hasPopup).toBeUndefined();
-        expect(excluded.inNopopupSpan).toBe(true);
+        excluded.dispatchEvent(mouseEvent("mouseover"));
+        expect(excluded.navpopup).toBeUndefined();
     });
 });
 
@@ -365,8 +430,6 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         a.dispatchEvent(mouseEvent("mouseover"));
         const second = wikiAnchor("Bar");
         content.append(second);
-        // 后加入的链接需 force 重扫补绑后再悬停
-        mod.events.setupTooltips(undefined, false, true);
         second.dispatchEvent(mouseEvent("mouseover"));
         expect(second.navpopup?.idNumber).toBe(2);
         mod.htmlout.setPopupHTML("X", "popupData");
@@ -403,7 +466,7 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         expect(a.navpopup.mainDiv.innerHTML).toBe("<b>marker</b>");
     });
 
-    it("子弹窗：a.popData.owner 成为 parentPopup", async () => {
+    it("子弹窗：注册容器的 owner 成为 parentPopup", async () => {
         const mod = await fresh();
         stubClientWidth(1000);
         const content = contentHost();
@@ -412,9 +475,8 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         owner.idNumber = 7;
         owner.parentAnchor = null;
         owner.delay = 0;
-        a.popData = { owner };
         content.append(a);
-        mod.events.setupTooltips(content, false, true, a.popData);
+        mod.events.setupTooltips(content, false, { owner });
         a.dispatchEvent(mouseEvent("mouseover"));
         expect(a.navpopup?.parentPopup).toBe(owner);
     });
@@ -624,23 +686,6 @@ describe("修饰键（popupModifier）", () => {
         a.dispatchEvent(mouseEvent("mouseover"));
         expect(addSpy).toHaveBeenCalledWith("keyup", a.modifierKeyHandler, false);
         addSpy.mockRestore();
-    });
-
-    it("事件缺省时回落 window.event（legacy 上游回退路径）", async () => {
-        const mod = await fresh();
-        Reflect.defineProperty(window, "event", { value: mouseEvent("mouseover", { ctrlKey: true }), configurable: true });
-        const content = contentHost();
-        const a = wikiAnchor("Foo");
-        content.append(a);
-        mod.events.setupTooltips();
-        // evt 缺省 → window.event（带 ctrlKey）→ 弹窗
-        const handler = a.onmouseover;
-        expect(handler).toBeTypeOf("function");
-        if (handler) {
-            Reflect.apply(handler, a, []);
-        }
-        expect(a.navpopup).toBeDefined();
-        Reflect.deleteProperty(window, "event");
     });
 
     it("mouseOverWikiLink2 直调且事件缺省：modifierPressed 经 window.event 判定修饰键", async () => {
@@ -952,11 +997,7 @@ describe("killPopup", () => {
         const abortAll = vi.fn();
         mod.events.registerAbortAll(abortAll);
         const removeSpy = vi.spyOn(document, "removeEventListener");
-        const mousedown = a.onmousedown;
-        if (!mousedown) {
-            throw new Error("onmousedown handler missing");
-        }
-        expect(Reflect.apply(mousedown, a, [mouseEvent("mousedown")])).toBe(true);
+        expect(a.dispatchEvent(mouseEvent("mousedown"))).toBe(true);
         expect(a.navpopup?.isVisible()).toBe(false);
         expect(a.navpopup?.noshow).toBe(true);
         expect(mod.events.eventsState.current.link).toBeNull();
@@ -1023,11 +1064,11 @@ describe("htmlout 注册缝接线", () => {
         spy.mockRestore();
     });
 
-    it("setupTooltips 后 popTipsSoonFn 的 250ms 重扫接线 setupTooltips(force)（子弹窗递归绑定）", async () => {
+    it("popTipsSoonFn 延迟注册子弹窗容器，链接由委托处理", async () => {
         const mod = await fresh();
         contentHost();
         mod.events.setupTooltips();
-        // 模拟 TopLinks 槽：槽元素内出现新 wiki 链接后经 popTipsSoon 重扫绑定
+        // 模拟 TopLinks 槽：注册后即可由 document 委托处理链接。
         const slot = document.createElement("div");
         slot.id = "popupTopLinks3";
         const freshLink = wikiAnchor("NewLink");
@@ -1035,7 +1076,8 @@ describe("htmlout 注册缝接线", () => {
         document.body.append(slot);
         mod.htmlout.popTipsSoonFn("popupTopLinks3")();
         vi.advanceTimersByTime(250);
-        expect(freshLink.hasPopup).toBe(true);
+        freshLink.dispatchEvent(mouseEvent("mouseover"));
+        expect(freshLink.navpopup).toBeDefined();
     });
 });
 
@@ -1120,7 +1162,6 @@ describe("弹窗实例上限与回收", () => {
         }
         const freshAnchor = wikiAnchor("Fresh");
         content.append(freshAnchor);
-        mod.events.setupTooltips(undefined, false, true);
         mod.popup.Navpopup.tracker.setPosition(30, 40);
         freshAnchor.dispatchEvent(mouseEvent("mouseover"));
         expect(visibleAnchor.navpopup).toBe(visiblePopup);
@@ -1150,7 +1191,6 @@ describe("弹窗实例上限与回收", () => {
         }
         const freshAnchor = wikiAnchor("Fresh");
         content.append(freshAnchor);
-        mod.events.setupTooltips(undefined, false, true);
         mod.popup.Navpopup.tracker.setPosition(30, 40);
         freshAnchor.dispatchEvent(mouseEvent("mouseover"));
         expect(hiddenAnchor.navpopup).toBeNull();
@@ -1205,7 +1245,6 @@ describe("弹窗实例上限与回收", () => {
         // 再建一个新弹窗触发淘汰：应淘汰队首最旧的 victimAnchor，而不是刚重建的 reusedAnchor
         const extraAnchor = wikiAnchor("Extra");
         content.append(extraAnchor);
-        mod.events.setupTooltips(undefined, false, true);
         extraAnchor.dispatchEvent(mouseEvent("mouseover"));
         expect(victimAnchor.navpopup).toBeNull();
         expect(document.body.contains(victimPopup.mainDiv)).toBe(false);
@@ -1263,7 +1302,6 @@ describe("弹窗实例上限与回收", () => {
         mod.events.eventsState.current.link = childAnchor;
         const freshAnchor2 = wikiAnchor("Fresh2");
         content.append(freshAnchor2);
-        mod.events.setupTooltips(undefined, false, true);
         freshAnchor2.dispatchEvent(mouseEvent("mouseover"));
         expect(ancestorAnchor.navpopup).toBeNull();
         expect(childAnchor.navpopup).toBeNull();
@@ -1342,7 +1380,6 @@ describe("弹窗实例上限与回收", () => {
         const blocked = wikiAnchor("Blocked");
         blocked.title = "保留原标题";
         content.append(blocked);
-        mod.events.setupTooltips(undefined, false, true);
         blocked.dispatchEvent(mouseEvent("mouseover"));
         expect(blocked.navpopup).toBeUndefined();
         expect(blocked.title).toBe("保留原标题");
@@ -1354,13 +1391,13 @@ describe("弹窗实例上限与回收", () => {
         const articleAnchor = wikiAnchor("ArticleLink");
         content.append(articleAnchor);
         mod.events.setupTooltips();
-        expect(articleAnchor.popData).toBeNull();
         const np = new mod.popup.Navpopup() as EventsNs.BoundNavpopup;
         np.idNumber = 77;
         np.setInnerHTML('<div id="popupTopLinks77"><a href="https://zh.moegirl.org.cn/index.php?title=Sub">Sub</a></div>');
         mod.htmlout.popTipsSoonFn("popupTopLinks77", null, { owner: np })();
         np.destroy();
         vi.advanceTimersByTime(250);
-        expect(articleAnchor.popData).toBeNull();
+        articleAnchor.dispatchEvent(mouseEvent("mouseover"));
+        expect(articleAnchor.navpopup?.parentPopup).toBeUndefined();
     });
 });

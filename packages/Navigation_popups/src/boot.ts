@@ -12,7 +12,7 @@
 //   9  setRegexps()                    站点派生正则（依赖 1 的别名与 5 的选项）
 //   11 setMisc()                       状态重置（逐项映射见下）
 //   12 setupLivePreview(site)          legacy 无参读 pg.wiki，重写版参数化注入
-//   13 setupTooltips()                 链接绑定（分批 + #toc 摘除）
+//   13 setupTooltips()                 链接事件委托（容器与 #toc 范围过滤）
 //   14 Navpopup.tracker.enable()       鼠标追踪接管
 //   15 markSetupCompleted()            completed = true + 回调
 //

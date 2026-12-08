@@ -1,12 +1,4 @@
-// entry 动态内容重扫（legacy entry.ts:47-87 的 ready 内同层 IIFE）：
-// ready 时既有 .mw-parser-output 的初始扫描、wikipage.content 与 Echo 浮层
-// hook 的新内容补扫、mw-content-text 首帧的 once 抑制、可见弹窗的
-// posCheckerHook 注册，以及 setupPopups 未完成时 doIt 延迟到初始化完成。
-// 行为基准 = legacy src/entry.ts（commit 02c8dec）。
-//
-// 装配形态：installMw + location 桩 + 真 boot（boot.test.ts 同款）——entry
-// 的 ready 回调把 boot() 与 hook 装配并列，setupPopups 由 boot 真实驱动，
-// 因此本文件不 mock 任何 src 模块；hook 的 fire 走 mockMw 的可编程实现。
+// 入口层验证委托容器、局部刷新、Echo 浮层和初始化顺序。
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installMw, type MockApi, type MockMw } from "../helpers/mockMw.ts";
 import { SPECIAL_PAGE_ALIASES, SITEBASE, TITLEBASE } from "../helpers/wikiFixtures.ts";
@@ -139,7 +131,8 @@ const boundNavpop = (f: Fresh, id: number): BoundNavpopup => {
     return navpop;
 };
 
-afterEach(() => {
+afterEach(async () => {
+    (await import("../../src/core/events.ts")).setupTooltips(undefined, true);
     currentPopup?.Navpopup.tracker.disable();
     currentPopup = null;
     $(window).off("load");
@@ -151,114 +144,66 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe("entry 初始 .mw-parser-output 扫描", () => {
-    it("ready 时既有 .mw-parser-output 逐个立即处理（真实初始化驱动的延迟回调）", async () => {
-        // loading：boot 只在 load 事件后跑，本用例只走初始扫描触发的
-        // setupPopups(doIt)——链接绑定与容器标记只可能来自该延迟回调
+const hover = (a: HTMLAnchorElement): void => {
+    a.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+};
+
+describe("入口的委托范围", () => {
+    it("初始化时处理正文以及既有的 .mw-parser-output 容器", async () => {
         const f = await fresh({
             readyState: "loading",
-            bodyHtml: `<div class="mw-parser-output"><a href="${TITLEBASE}Foo">Foo</a></div>`,
+            bodyHtml: `<div id="content"><div class="mw-parser-output" id="mw-content-text"><a href="${TITLEBASE}Body">Body</a></div></div>`
+                + `<div class="mw-parser-output"><a href="${TITLEBASE}Extra">Extra</a></div>`,
         });
         await waitSetup(f);
-        const container = assume(document.querySelector<HTMLElement>(".mw-parser-output"));
-        const a = assume(container.querySelector("a"));
-        expect(a.hasPopup).toBe(true);
-        expect(container.ranSetupTooltipsAlready).toBe(true);
+        const bodyLink = assume(document.querySelector<HTMLAnchorElement>("#mw-content-text a"));
+        const extraLink = assume(document.querySelector<HTMLAnchorElement>(".mw-parser-output:not(#mw-content-text) a"));
+        hover(bodyLink);
+        expect(bodyLink.navpopup).toBeDefined();
+        hover(extraLink);
+        expect(extraLink.navpopup).toBeDefined();
     });
 
-    it("初始扫描中 id=mw-content-text 的 .mw-parser-output 同样被 once 跳过", async () => {
-        // 首帧该元素的动态内容会由 MediaWiki 在 wikipage.content 上重放，
-        // 初始扫描这一遍即白跑——legacy 正是让它吃掉 once。另设一个普通
-        // .mw-parser-output：初始扫描的 setupPopups(doIt) 由它触发，
-        // 否则整段初始化根本没人调起（once 分支在 setupPopups 之前返回）
-        const f = await fresh({
-            readyState: "loading",
-            bodyHtml:
-                `<div class="mw-parser-output"><a href="${TITLEBASE}Plain">Plain</a></div>`
-                + `<div class="mw-parser-output" id="mw-content-text"><a href="${TITLEBASE}Body">Body</a></div>`,
-        });
+    it("wikipage.content 注册替换后的多个容器，后插入链接无需重扫", async () => {
+        const f = await fresh({ bodyHtml: '<div id="content"></div>' });
         await waitSetup(f);
-        const plain = assume(document.querySelector<HTMLElement>(".mw-parser-output:not(#mw-content-text)"));
-        expect(assume(plain.querySelector("a")).hasPopup).toBe(true);
-        // 正文容器被跳过：标记与链接绑定都不存在
-        const body = assume(document.getElementById("mw-content-text"));
-        const bodyLink = assume(body.querySelector("a"));
-        expect(bodyLink.hasPopup).toBeUndefined();
-        expect(body.ranSetupTooltipsAlready).toBeUndefined();
-        // once 已被初始扫描消耗，后续正文触发直接处理
-        f.mw.hook("wikipage.content").fire($(body));
-        expect(bodyLink.hasPopup).toBe(true);
-        expect(body.ranSetupTooltipsAlready).toBe(true);
-    });
-});
-
-describe("mw-content-text 的 once 抑制", () => {
-    it("首帧触发的正文容器被跳过，once 用尽后同一容器再触发才重扫", async () => {
-        const f = await fresh();
-        await waitSetup(f);
-        // setup 完成后新建的容器不会被 boot 的全局扫描碰到，
-        // 「未绑定」只可能来自 once 抑制
-        const { container, a } = hostWithLink("Foo", { id: "mw-content-text" });
-        f.mw.hook("wikipage.content").fire($(container));
-        expect(a.hasPopup).toBeUndefined();
-        expect(container.ranSetupTooltipsAlready).toBeUndefined();
-        f.mw.hook("wikipage.content").fire($(container));
-        expect(a.hasPopup).toBe(true);
-        expect(container.ranSetupTooltipsAlready).toBe(true);
-    });
-
-    it("非 mw-content-text 的首次触发立即处理（多元素集合逐个扫），且不消耗 once", async () => {
-        const f = await fresh();
-        await waitSetup(f);
-        const first = hostWithLink("Alpha");
+        const first = hostWithLink("Alpha", { id: "mw-content-text" });
         const second = hostWithLink("Gamma");
+        const outside = hostWithLink("Outside");
         f.mw.hook("wikipage.content").fire($([first.container, second.container]));
-        expect(first.a.hasPopup).toBe(true);
-        expect(second.a.hasPopup).toBe(true);
-        // once 未被前一次触发消耗：正文容器的首次触发仍被跳过
-        const body = hostWithLink("Beta", { id: "mw-content-text" });
-        f.mw.hook("wikipage.content").fire($(body.container));
-        expect(body.a.hasPopup).toBeUndefined();
-    });
-});
+        hover(outside.a);
+        expect(outside.a.navpopup).toBeUndefined();
 
-describe("wikipage.content hook 的新内容补扫", () => {
-    it("清容器标记后重扫：初次扫描后追加的新链接被补挂", async () => {
-        const f = await fresh();
-        await waitSetup(f);
-        expect(f.mw.hook("wikipage.content").add).toHaveBeenCalledTimes(1);
-        const { container, a } = hostWithLink("Old");
-        // 先手动扫一遍：标记置位、旧链接已绑定
-        f.events.setupTooltips(container);
-        expect(container.ranSetupTooltipsAlready).toBe(true);
-        const b = document.createElement("a");
-        b.href = `${TITLEBASE}New`;
-        b.append(document.createTextNode("New"));
-        container.append(b);
-        f.mw.hook("wikipage.content").fire($(container));
-        // doIt 先复位标记再 setupTooltips，否则二级扫描会被标记挡掉
-        expect(b.hasPopup).toBe(true);
-        expect(a.hasPopup).toBe(true);
-        expect(container.ranSetupTooltipsAlready).toBe(true);
+        const later = document.createElement("a");
+        later.href = `${TITLEBASE}New`;
+        first.container.append(later);
+        for (const link of [first.a, second.a, later]) {
+            expect(link.onmouseover).toBeNull();
+            hover(link);
+            expect(link.navpopup).toBeDefined();
+        }
+        first.container.remove();
+        const replacement = hostWithLink("Replacement", { id: "mw-content-text" });
+        f.mw.hook("wikipage.content").fire($(replacement.container));
+        hover(replacement.a);
+        expect(replacement.a.navpopup).toBeDefined();
     });
-});
 
-describe("Echo 浮层 hook", () => {
-    it("只扫 $overlay.find('.mw-echo-state') 子树", async () => {
-        const f = await fresh();
+    it("Echo 浮层只注册 .mw-echo-state 子树", async () => {
+        const f = await fresh({ bodyHtml: '<div id="content"></div>' });
         await waitSetup(f);
         const overlay = $("<div>").append(
             `<div class="mw-echo-state"><a href="${TITLEBASE}Echo">Echo</a></div>`,
             `<div class="mw-echo-other"><a href="${TITLEBASE}Other">Other</a></div>`,
         );
         f.mw.hook("ext.echo.overlay.beforeShowingOverlay").fire(overlay);
-        const stateEl = assume(overlay.find(".mw-echo-state")[0]);
-        const inside = assume(stateEl.querySelector("a"));
-        expect(inside.hasPopup).toBe(true);
-        expect(stateEl.ranSetupTooltipsAlready).toBe(true);
-        // 子树之外的同级内容不归本次重扫管
-        const outside = assume(assume(overlay.find(".mw-echo-other")[0]).querySelector("a"));
-        expect(outside.hasPopup).toBeUndefined();
+        overlay.appendTo(document.body);
+        const inside = assume(overlay.find<HTMLAnchorElement>(".mw-echo-state a")[0]);
+        const outside = assume(overlay.find<HTMLAnchorElement>(".mw-echo-other a")[0]);
+        hover(outside);
+        expect(outside.navpopup).toBeUndefined();
+        hover(inside);
+        expect(inside.navpopup).toBeDefined();
     });
 });
 
@@ -284,21 +229,18 @@ describe("可见弹窗的位置守卫注册", () => {
     });
 });
 
-describe("setupPopups 未完成时的 doIt 延迟", () => {
-    it("初始化挂起时 fire hook 不重扫，放行后延迟回调才绑定", async () => {
-        const f = await fresh({ deferApiGet: true });
+describe("setupPopups 初始化顺序", () => {
+    it("初始化挂起时不处理悬停，放行后注册 hook 的容器", async () => {
+        const f = await fresh({ deferApiGet: true, bodyHtml: '<div id="content"></div>' });
         expect(f.boot.setupPopups.completed).toBeUndefined();
-        // 容器不入文档：初始化完成时的全局扫描（默认容器回落 document）
-        // 碰不到它，绑定只可能来自 doIt
-        const { container, a } = hostWithLink("Deferred", { attach: false });
+        const { container, a } = hostWithLink("Deferred");
         f.mw.hook("wikipage.content").fire($(container));
         await tick();
-        expect(a.hasPopup).toBeUndefined();
-        expect(container.ranSetupTooltipsAlready).toBeUndefined();
+        hover(a);
+        expect(a.navpopup).toBeUndefined();
         f.resolveGet({ query: { specialpagealiases: SPECIAL_PAGE_ALIASES } });
-        await vi.waitFor(() => {
-            expect(a.hasPopup).toBe(true);
-        });
-        expect(container.ranSetupTooltipsAlready).toBe(true);
+        await waitSetup(f);
+        hover(a);
+        expect(a.navpopup).toBeDefined();
     });
 });

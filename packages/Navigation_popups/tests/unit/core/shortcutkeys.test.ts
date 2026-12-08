@@ -99,7 +99,8 @@ beforeEach(() => {
     windowOptionKeys = [];
 });
 
-afterEach(() => {
+afterEach(async () => {
+    (await import("../../../src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }
