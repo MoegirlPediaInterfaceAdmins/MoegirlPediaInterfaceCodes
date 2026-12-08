@@ -71,6 +71,7 @@
     };
     // 给长列表留出绘制时间；视口附近的头像优先，其余在后续帧继续处理。
     const BATCH_SIZE = 24;
+    const MAX_INSPECTIONS = BATCH_SIZE * 4;
     const PENDING_CLASS = "userlink-avatar-pending";
     const USER_LINK = ".mw-userlink[data-user-avatar]:not([data-user-avatar-loaded])";
     /** @type {Set<HTMLAnchorElement>} */
@@ -94,20 +95,22 @@
 
     const flush = () => {
         let remaining = BATCH_SIZE;
+        // 脱离页面的节点不消耗插入额度，但每帧清理量仍须有限。
+        let remainingInspections = MAX_INSPECTIONS;
         for (const batch of [nearby, queued]) {
             for (const target of batch) {
-                if (!remaining) {
+                if (!remaining || !remainingInspections) {
                     break;
                 }
-                --remaining;
+                --remainingInspections;
                 queued.delete(target);
                 nearby.delete(target);
                 if (observer) {
                     observer.unobserve(target);
                 }
                 target.classList.remove(PENDING_CLASS);
-                if (target.isConnected) {
-                    attachAvatarToUserLink(target);
+                if (target.isConnected && attachAvatarToUserLink(target)) {
+                    --remaining;
                 }
             }
         }

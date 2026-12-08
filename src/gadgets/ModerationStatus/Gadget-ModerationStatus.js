@@ -35,6 +35,7 @@
         const retryDelay = 1000;
         const statusCache = statusStorage.getItem(wgCanonicalSpecialPageName, []);
         const settled = new Map(statusCache.map(({ revid, status }) => [Number(revid), status]));
+        const unavailable = new Set();
         const decorated = new WeakMap();
         const icons = new Map();
         let visibleRows = [];
@@ -107,11 +108,22 @@
                         revids: [...pending],
                         rvprop: "ids",
                     }, { timeout: requestTimeout });
+                    // API 明确判定不存在的修订，不再重试。
+                    for (const id of Object.keys(query?.badrevids ?? {})) {
+                        const revid = Number(id);
+                        if (pending.delete(revid)) {
+                            unavailable.add(revid);
+                        }
+                    }
                     for (const { revisions = [] } of Object.values(query?.pages ?? {})) {
                         for (const { revid: id, moderation } of revisions) {
                             const revid = Number(id);
+                            if (!pending.delete(revid)) {
+                                continue;
+                            }
                             const status = moderation?.status_code;
-                            if (typeof modIcons[status] !== "string" || !pending.delete(revid)) {
+                            if (typeof modIcons[status] !== "string") {
+                                unavailable.add(revid);
                                 continue;
                             }
                             fresh.set(revid, status);
@@ -158,7 +170,7 @@
                     const status = settled.get(revid) ?? fresh.get(revid);
                     if (status !== undefined) {
                         showStatus(row, revid, status);
-                    } else if (!attempted.has(revid)) {
+                    } else if (!attempted.has(revid) && !unavailable.has(revid)) {
                         if (!missing.has(revid)) {
                             missing.set(revid, []);
                         }
@@ -181,6 +193,12 @@
             for (const revid of settled.keys()) {
                 if (!visibleIds.has(revid)) {
                     settled.delete(revid);
+                }
+            }
+            // 只记住当前列表中的明确无结果项，不写入长期缓存。
+            for (const revid of unavailable) {
+                if (!visibleIds.has(revid)) {
+                    unavailable.delete(revid);
                 }
             }
             statusStorage.setItem(
@@ -207,7 +225,7 @@
             const unchanged = rows.length === visibleRows.length
                 && rows.every(({ row, revid }, i) => row === visibleRows[i].row && revid === visibleRows[i].revid);
             if (unchanged) {
-                const unresolved = rows.some(({ row, revid }) => revid > 0 && decorated.get(row)?.revid !== revid);
+                const unresolved = rows.some(({ row, revid }) => revid > 0 && !unavailable.has(revid) && decorated.get(row)?.revid !== revid);
                 const refreshesList = $content.find(selector).addBack(selector).length > 0;
                 if (loading || !unresolved || !refreshesList) {
                     return;
@@ -218,6 +236,7 @@
             }
             visibleRows = rows;
             for (const { row, revid } of rows) {
+                removeStaleStatus(row, revid);
                 const status = settled.get(revid);
                 if (status !== undefined) {
                     showStatus(row, revid, status);

@@ -234,18 +234,23 @@
                 await yieldToMainThread();
             }
             const ele = elements[_i];
-            if (ele.closest(".navbox")) {
+            if (!ele.isConnected || ele.closest(".navbox")) {
                 continue;
             }
             ele.classList.add("markrights");
             const href = ele.href;
             let username = usernamesByHref.get(href);
             if (username === undefined) {
-                const url = new URL(href, location.origin);
-                const pathname = decodeURIComponent(url.pathname);
-                const title = url.searchParams.get("title");
-                const match = /^\/User:([^/=%]+)/.exec(pathname) || /^User:([^/=%]+)/.exec(title || "");
-                username = match ? match[1].replace(/_/g, " ") : "";
+                try {
+                    const url = new URL(href, location.origin);
+                    const pathname = decodeURIComponent(url.pathname);
+                    const title = url.searchParams.get("title");
+                    const match = /^\/User:([^/=%]+)/.exec(pathname) || /^User:([^/=%]+)/.exec(title || "");
+                    username = match ? match[1].replace(/_/g, " ") : "";
+                } catch {
+                    // 单个链接的地址或编码无效，不影响同一批次的其他用户。
+                    username = "";
+                }
                 usernamesByHref.set(href, username);
             }
             if (!username) {

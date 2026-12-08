@@ -35,7 +35,7 @@ test("queues avatar work once and prioritizes links near the viewport", async ()
     const detached = $(".mw-userlink").first().remove().get(0);
     frames.shift()();
     expect($last.prev(".userlink-avatar")).toHaveLength(1);
-    expect($(".userlink-avatar").length).toBeLessThanOrEqual(24);
+    expect($(".userlink-avatar")).toHaveLength(24);
     while (frames.length) {
         frames.shift()();
     }
@@ -43,6 +43,35 @@ test("queues avatar work once and prioritizes links near the viewport", async ()
     expect($(".userlink-avatar-pending")).toHaveLength(0);
     expect(detached.hasAttribute("data-user-avatar-loaded")).toBe(false);
     expect($last.prev().find("img").get(0).loading).toBe("lazy");
+    window.close();
+});
+
+test("bounds cleanup of detached avatars without consuming the next frame's rendering quota", async () => {
+    const { window } = new JSDOM("<main></main>", { runScripts: "outside-only" });
+    const $ = jQueryFactory(window);
+    const frames = [];
+    const hook = $.Callbacks("memory");
+    const unobserve = vi.fn();
+    Object.assign(window, {
+        $,
+        mw: { hook: () => hook },
+        requestAnimationFrame: (renderFrame) => frames.push(renderFrame),
+        IntersectionObserver: class {
+            observe = () => {};
+            unobserve = unobserve;
+        },
+    });
+    const links = Array.from({ length: 100 }, (_, i) => `<a class="mw-userlink" href="/User:Name${i}" data-user-avatar="/avatar.png">Name</a>`).join("");
+    window.eval(await gadget("UserLinkAvatar"));
+    $("main").html(links);
+    hook.fire($("main"));
+    $("main").html(links);
+    hook.fire($("main"));
+    frames.shift()();
+    expect(unobserve).toHaveBeenCalledTimes(96);
+    expect($(".userlink-avatar")).toHaveLength(0);
+    frames.shift()();
+    expect($(".userlink-avatar")).toHaveLength(24);
     window.close();
 });
 
@@ -121,6 +150,47 @@ test("renders successful batches immediately and retries only missing results wi
     await tick();
     expect($("[data-mw-revid='103'] .mod-icon")).toHaveLength(1);
     expect(writes.at(-1).some(({ revid }) => revid === 2)).toBe(false);
+    window.close();
+});
+
+test("retries only omitted revisions, not bad revisions or invalid moderation results", async () => {
+    const { $, window, requests, retries, writes, render, finish, hook } = await makeModerationPage();
+    render([2, 3, 4]);
+    requests[0].resolve({ query: { badrevids: { 2: {} }, pages: [{ revisions: [{ revid: 3 }] }] } });
+    await tick();
+    expect(retries).toHaveLength(1);
+    retries.shift().run();
+    await tick();
+    expect(requests[1].revids).toEqual([4]);
+    finish(1);
+    await tick();
+    expect(retries).toHaveLength(0);
+    expect($(".mod-icon")).toHaveLength(1);
+    expect(writes.at(-1)).toEqual([{ revid: 4, status: 1 }]);
+    hook.fire($("main"));
+    expect(requests).toHaveLength(2);
+    window.close();
+});
+
+test("clears its old icon when a reused row reenters the capped list", async () => {
+    const { $, window, requests, render, finish, hook } = await makeModerationPage();
+    render(Array.from({ length: 151 }, (_, i) => i + 1));
+    const $row = $("[data-mw-revid='1']");
+    expect($row.children(".mod-icon")).toHaveLength(1);
+    $("ul").append($row);
+    hook.fire($("main"));
+    $row.attr("data-mw-revid", "152");
+    $("ul").prepend($row);
+    hook.fire($row);
+    expect($row.children(".mod-icon")).toHaveLength(0);
+    for (let i = 0; i < 3; i++) {
+        finish(i);
+    }
+    await tick();
+    expect(requests[3].revids).toEqual([152]);
+    finish(3, 2);
+    await tick();
+    expect($row.children(".mod-icon").attr("title")).toBe("Rejected");
     window.close();
 });
 
