@@ -1,5 +1,7 @@
 import { parse } from "acorn";
 import { build } from "esbuild";
+import JSON5 from "json5";
+import { readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
@@ -23,23 +25,34 @@ const compileCss = async (source, path) => {
     return result.css;
 };
 
+// Widget 不走普通 JS 的 tsc 发布链，但三步都沿用同一个生产语法目标。
+const { compilerOptions } = JSON5.parse(await readFile(new URL("../../tsconfig.production.json", import.meta.url), "utf8"));
+const target = compilerOptions?.target;
+const edition = typeof target === "string" && /^es(5|6|20\d{2})$/i.exec(target);
+if (!edition) {
+    throw new Error("tsconfig.production.json must set an explicit ECMAScript target for Widget builds");
+}
+const ecmaVersion = edition[1] === "6" ? 2015 : Number(edition[1]);
+
 const compileScript = async (source, path, module) => {
     const { outputFiles } = await build({
         stdin: { contents: source, sourcefile: basename(path), resolveDir: dirname(path) },
         bundle: true,
         format: module ? "esm" : "iife",
-        target: "es2020",
+        target: `es${ecmaVersion}`,
         charset: "utf8",
         minifySyntax: true,
         write: false,
     });
     const { code } = await minify(outputFiles[0].text, {
         ...terserOptions,
-        compress: { ...terserOptions.compress, module },
+        ecma: ecmaVersion,
+        compress: { ...terserOptions.compress, ecma: ecmaVersion, module },
+        format: { ...terserOptions.format, ecma: ecmaVersion },
         mangle: { ...terserOptions.mangle, module },
         module,
     });
-    parse(code, { ecmaVersion: 2020, sourceType: module ? "module" : "script" });
+    parse(code, { ecmaVersion, sourceType: module ? "module" : "script" });
     return code;
 };
 

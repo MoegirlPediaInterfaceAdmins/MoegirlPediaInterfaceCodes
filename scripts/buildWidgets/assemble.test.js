@@ -32,13 +32,13 @@ test("keeps documentation separate from guarded asset tags", async () => {
     await assert.rejects(assemble([], { readme: "<includeonly>body</includeonly>" }), /inclusion tags are generated/);
 });
 
-test("bundles ES modules and lowers JavaScript to ES2020", async (context) => {
+test("bundles ES modules at the production JavaScript target", async (context) => {
     const fixture = await mkdtempDisposable(join(tmpdir(), "widget-bundle-"));
     context.after(fixture.remove);
     await writeFile(join(fixture.path, "helper.js"), "export const read = () => { let value; return value ||= 3; };");
     const result = await assemble([["script.mjs", 'import { read } from "./helper.js"; globalThis.result = read();']], { directory: fixture.path });
     assert.match(result, /<script type="module">/);
-    assert.doesNotMatch(result, /import|\|\|=/);
+    assert.doesNotMatch(result, /\bimport\b/);
     const browser = {};
     runInNewContext(getScript(result, 'script[type="module"]'), browser);
     assert.equal(browser.result, 3);
