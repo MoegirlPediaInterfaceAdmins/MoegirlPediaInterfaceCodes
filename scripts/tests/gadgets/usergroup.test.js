@@ -1,0 +1,82 @@
+import { readFile } from "node:fs/promises";
+import { jQueryFactory } from "jquery/factory";
+import { JSDOM } from "jsdom";
+import { expect, test, vi } from "vitest";
+
+test("preserves badge order, skips stale and malformed links, and coalesces refreshes", async () => {
+    const { window } = new JSDOM("<main></main>", { url: "https://example.org/", runScripts: "outside-only" });
+    try {
+        const $ = jQueryFactory(window);
+        const hooks = new Map();
+        const cache = { groups: Object.fromEntries("staff bureaucrat checkuser suppress sysop interface-admin patroller honoredmaintainer techeditor file-maintainer bot flood ipblock-exempt extendedconfirmed manually-confirmed goodeditor special-contributor".split(" ").map((group) => [group, group === "sysop" || group === "staff" ? ["Alice", "Bob", "Removed"] : []])) };
+        const stored = new Map([["cache", cache]]);
+        const requests = [];
+        const warn = vi.fn();
+        const scan = vi.spyOn(window.document, "querySelectorAll");
+        let resume;
+        const yieldThread = vi.fn(() => new Promise((resolve) => {
+            resume = resolve;
+        }));
+        Object.assign(window, {
+            $,
+            scheduler: { yield: yieldThread },
+            LocalObjectStorage: class {
+                getItem = (key, fallback) => stored.get(key) ?? fallback;
+
+                setItem = (key, value) => {
+                    stored.set(key, value);
+                };
+            },
+            wgULS: (zh) => zh,
+            mw: {
+                config: { get: () => ({ wgUserName: "Test" }) },
+                log: { warn },
+                loader: { addStyleTag: vi.fn() },
+                user: { getRights: () => Promise.resolve([]) },
+                Api: class {
+                    post = (params) => {
+                        requests.push([...params.bkusers]);
+                        return Promise.resolve({ query: { blocks: [] } });
+                    };
+
+                    loadMessagesIfMissing = () => Promise.resolve();
+                },
+                hook: (name) => {
+                    if (!hooks.has(name)) {
+                        hooks.set(name, $.Callbacks("memory"));
+                    }
+                    return hooks.get(name);
+                },
+            },
+        });
+        const main = window.document.querySelector("main");
+        const link = (id, href) => `<p><a id="${id}" class="mw-userlink" href="${href}">${id}</a></p>`;
+        main.innerHTML = link("bad-url", "http://[") + link("bad-encoding", "/User:%FF")
+            + Array.from({ length: 48 }, (_, index) => link(`alice-${index}`, "/User:Alice")).join("")
+            + link("removed", "/User:Removed");
+        window.eval(await readFile(new URL("../../../src/gadgets/usergroup/Gadget-usergroup.js", import.meta.url), "utf8"));
+        await vi.waitFor(() => expect(yieldThread).toHaveBeenCalledOnce());
+        const removed = window.document.querySelector("#removed");
+        removed.closest("p").remove();
+        main.insertAdjacentHTML("beforeend", link("new", "/User:Bob"));
+        for (let i = 0; i < 10; i++) {
+            hooks.get("wikipage.content").fire($(main));
+            hooks.get("anntools.usergroup").fire();
+        }
+        resume();
+
+        await vi.waitFor(() => expect(window.document.querySelector("#new").classList.contains("markBlockInfo")).toBe(true));
+        const badgeClasses = (id) => [...window.document.querySelector(`#${id}`).parentElement.querySelectorAll("sup")].map((badge) => badge.className);
+        expect(badgeClasses("alice-0")).toEqual(["markrights-staff", "markrights-sysop"]);
+        expect(badgeClasses("new")).toEqual(["markrights-staff", "markrights-sysop"]);
+        expect(badgeClasses("bad-url")).toEqual([]);
+        expect(badgeClasses("bad-encoding")).toEqual([]);
+        expect(removed.classList.contains("markrights")).toBe(false);
+        expect(removed.nextElementSibling).toBeNull();
+        expect(requests).toEqual([["Alice"], ["Bob"]]);
+        expect(scan.mock.calls.filter(([selector]) => selector.includes("a.mw-userlink"))).toHaveLength(2);
+        expect(warn).not.toHaveBeenCalled();
+    } finally {
+        window.close();
+    }
+});

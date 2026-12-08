@@ -49,6 +49,9 @@ $(() => {
         }
     };
 
+    const copyDetails = new WeakMap();
+    const rendered = new WeakMap();
+
     const createCopyButton = (icon, text, label) => {
         const button = document.createElement("span");
         button.classList.add("displayname-copy-button");
@@ -57,11 +60,7 @@ $(() => {
         button.style.cursor = "pointer";
         button.style.fontSize = "0.9em";
         button.title = `复制${label}: ${text}`;
-        button.addEventListener("click", async (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            await copyText(text, label);
-        });
+        copyDetails.set(button, { text, label });
         return button;
     };
 
@@ -80,57 +79,88 @@ $(() => {
         return;
     }
 
-    const enableCopy = +mw.user.options.get("gadget-displayname-copy", 0) === 1;
+    const enableCopy = Number(mw.user.options.get("gadget-displayname-copy", 0)) === 1
+        && (wgCanonicalSpecialPageName === "Contributions" || wgAction === "history");
+    const showCancelledName = wgUserGroups?.includes("suppress");
+
+    if (enableCopy) {
+        // 一个捕获监听器处理所有复制按钮，仍阻止点击传到历史行或其他父元素。
+        document.addEventListener("click", async (event) => {
+            const details = copyDetails.get(event.target);
+            if (!details) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            await copyText(details.text, details.label);
+        }, true);
+    }
+
+    const updateCopyButtons = (userLink, userName, userNick, previous) => {
+        const buttons = [];
+        for (let sibling = userLink.nextElementSibling; sibling?.classList.contains("displayname-copy-button"); sibling = sibling.nextElementSibling) {
+            buttons.push(sibling);
+        }
+        if (previous?.userName === userName && previous.userNick === userNick
+            && buttons.length === previous.buttons.length && buttons.every((button, i) => button === previous.buttons[i])) {
+            return buttons;
+        }
+        for (const button of buttons) {
+            button.remove();
+        }
+        const replacements = [];
+        if (userName) {
+            replacements.push(createCopyButton("👤", userName, "用户名"));
+        }
+        if (userNick) {
+            replacements.push(createCopyButton("🏷️", userNick, "昵称"));
+        }
+        userLink.after(...replacements);
+        return replacements;
+    };
+
+    const renderLink = (userLink) => {
+        if (userLink.classList.contains("history-deleted")) {
+            return;
+        }
+
+        const previous = rendered.get(userLink);
+        const { firstChild } = userLink;
+        const originalText = previous?.textNode
+            && firstChild === previous.textNode && firstChild.textContent === previous.displayText
+            ? previous.originalText
+            : userLink.textContent;
+        let { userName = originalText } = userLink.dataset;
+        const { userNick = "" } = userLink.dataset;
+        if (userNick === "已注销#0000" && !showCancelledName) {
+            userName = "";
+        }
+        const displayText = buildDisplayText(userName, userNick);
+        if (!displayText) {
+            return;
+        }
+
+        // 相同内容不重写链接 DOM；改名或换行后仍可重新处理。
+        const children = [...userLink.childNodes].filter((node) => node.nodeType !== Node.TEXT_NODE && node.textContent !== displayText);
+        if (firstChild?.nodeType !== Node.TEXT_NODE || firstChild.textContent !== displayText
+            || children.length !== userLink.childNodes.length - 1) {
+            userLink.replaceChildren(displayText, ...children);
+        }
+        const buttons = enableCopy ? updateCopyButtons(userLink, userName, userNick, previous) : [];
+        rendered.set(userLink, { textNode: userLink.firstChild, originalText, displayText, buttons, userName, userNick });
+    };
 
     const render = (content) => {
         if (wgCanonicalSpecialPageName === "Contributions") {
             document.querySelector(".mw-contributions-user-tools a")?.classList.add("mw-userlink");
         }
 
-        const root = content?.[0] ?? document;
-        const userLinks = root.querySelectorAll?.(".mw-userlink") ?? [];
-
-        for (const userLink of userLinks) {
-            if (userLink.classList.contains("history-deleted")) {
-                continue;
+        for (const root of content ?? [document]) {
+            if (root.matches?.(".mw-userlink")) {
+                renderLink(root);
             }
-
-            let { userName = userLink.textContent } = userLink.dataset;
-            const { userNick = "" } = userLink.dataset;
-            if (userNick === "已注销#0000" && !wgUserGroups.includes("suppress")) {
-                userName = "";
-            }
-            const displayText = buildDisplayText(userName, userNick);
-
-            if (!displayText) {
-                continue;
-            }
-
-            const children = [...userLink.childNodes].filter((node) => node.nodeType !== Node.TEXT_NODE && node.textContent !== displayText);
-            userLink.textContent = displayText;
-            userLink.append(...children);
-
-            if (!enableCopy
-                || wgCanonicalSpecialPageName !== "Contributions" && wgAction !== "history") {
-                continue;
-            }
-
-            const buttonsToAppend = [];
-
-            while (userLink.nextElementSibling?.classList.contains("displayname-copy-button")) {
-                userLink.nextElementSibling.remove();
-            }
-
-            if (userName) {
-                buttonsToAppend.push(createCopyButton("👤", userName, "用户名"));
-            }
-
-            if (userNick) {
-                buttonsToAppend.push(createCopyButton("🏷️", userNick, "昵称"));
-            }
-
-            if (buttonsToAppend.length > 0) {
-                userLink.after(...buttonsToAppend);
+            for (const userLink of root.querySelectorAll?.(".mw-userlink") ?? []) {
+                renderLink(userLink);
             }
         }
     };

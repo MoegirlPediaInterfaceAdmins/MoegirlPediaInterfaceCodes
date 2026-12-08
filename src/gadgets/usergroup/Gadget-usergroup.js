@@ -142,7 +142,7 @@
             }
         }
     } catch {
-        const result = Object.fromEntries(groupsKey.map((n) => [n, []]));
+        const result = new Map(groupsKey.map((name) => [name, new Set()]));
         let aufrom = undefined;
         while (aufrom !== eol) {
             const _result = await api.post({
@@ -164,17 +164,12 @@
                 groups,
             }) => {
                 groups.forEach((group) => {
-                    if (groupsKey.includes(group)) {
-                        result[group] ||= [];
-                        if (!result[group].includes(name)) {
-                            result[group].push(name);
-                        }
-                    }
+                    result.get(group)?.add(name);
                 });
             });
         }
         cache = {
-            groups: result,
+            groups: Object.fromEntries(Array.from(result, ([group, names]) => [group, [...names]])),
         };
         localObjectStorage.setItem("cache", cache);
     }
@@ -231,24 +226,32 @@
         })();
     const hook = async () => {
         const unknownUsernames = new Set();
+        /** @type {Map<string, string>} */
+        const usernamesByHref = new Map();
         const elements = querySelectorAll("a.mw-userlink:not(.markrights), .userlink > a:not(.markrights)");
         for (let _i = 0; _i < elements.length; _i++) {
             if (_i > 0 && _i % 50 === 0) {
                 await yieldToMainThread();
             }
             const ele = elements[_i];
-            if (ele.closest(".navbox")) {
+            if (!ele.isConnected || ele.closest(".navbox")) {
                 continue;
             }
             ele.classList.add("markrights");
-            const url = new URL(ele.href, location.origin);
-            let username;
-            const pathname = decodeURIComponent(url.pathname);
-            const title = url.searchParams.get("title");
-            if (/^\/User:[^/=%]+/.test(pathname)) {
-                username = pathname.match(/^\/User:([^/=%]+)/)[1].replace(/_/g, " ");
-            } else if (/^User:[^/=%]+/.test(title)) {
-                username = title.match(/^User:([^/=%]+)/)[1].replace(/_/g, " ");
+            const href = ele.href;
+            let username = usernamesByHref.get(href);
+            if (username === undefined) {
+                try {
+                    const url = new URL(href, location.origin);
+                    const pathname = decodeURIComponent(url.pathname);
+                    const title = url.searchParams.get("title");
+                    const match = /^\/User:([^/=%]+)/.exec(pathname) || /^User:([^/=%]+)/.exec(title || "");
+                    username = match ? match[1].replace(/_/g, " ") : "";
+                } catch {
+                    // 单个链接的地址或编码无效，不影响同一批次的其他用户。
+                    username = "";
+                }
+                usernamesByHref.set(href, username);
             }
             if (!username) {
                 continue;
@@ -256,11 +259,13 @@
             ele.dataset.username = username;
             const userGroups = usernameToGroups.get(username);
             if (userGroups) {
+                const badges = document.createDocumentFragment();
                 for (const group of userGroups) {
                     const sup = document.createElement("sup");
                     sup.classList.add(`markrights-${group}`);
-                    ele.after(sup);
+                    badges.prepend(sup);
                 }
+                ele.after(badges);
             }
             if (!ele.classList.contains("markBlockInfo")) {
                 const blockInfo = blockCache[username];
@@ -360,7 +365,13 @@
                     };
                 }
             }
-            for (const ele of querySelectorAll(".unknownBlockInfo")) {
+            for (const [index, ele] of querySelectorAll(".unknownBlockInfo").entries()) {
+                if (index > 0 && index % 50 === 0) {
+                    await yieldToMainThread();
+                }
+                if (!ele.isConnected) {
+                    continue;
+                }
                 const { username } = ele.dataset;
                 const blockInfo = blockCache[username];
                 if (blockInfo?.timestamp) {
@@ -370,20 +381,26 @@
             localObjectStorage.setItem("blockCache", blockCache);
         }
     };
-    let currentHook = Promise.resolve();
+    let running = false;
     let hookPending = false;
-    const guardedHook = () => {
-        if (hookPending) {
-            return;
-        }
-        hookPending = true;
-        const prev = currentHook;
-        currentHook = (async () => {
-            await prev;
-            hookPending = true;
-            await hook();
+    const drainHooks = async () => {
+        do {
             hookPending = false;
-        })();
+            try {
+                await hook();
+            } catch (error) {
+                mw.log.warn("usergroup: 无法更新用户标识", error);
+            }
+            // 处理期间多次触发只合并成一次补跑。
+        } while (hookPending);
+        running = false;
+    };
+    const guardedHook = () => {
+        hookPending = true;
+        if (!running) {
+            running = true;
+            void drainHooks();
+        }
     };
     guardedHook();
     mw.hook("wikipage.content").add(guardedHook);

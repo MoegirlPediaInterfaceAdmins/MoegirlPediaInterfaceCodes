@@ -26,96 +26,226 @@
     const wgCanonicalSpecialPageName = mw.config.get("wgCanonicalSpecialPageName");
 
     if (wgCanonicalSpecialPageName !== "Contributions") {
-        /** 最近更改行，暂时设置最大150避免请求过多导致WAF */
-        const $changelistLines = $(".mw-changeslist-line[data-mw-revid]").slice(0, isUnlimited ? 500 : 150);
-
-        /**
-         * 按照修订版本列表读取审核状态
-         * - `0`为未审核的他人编辑，`1`为审核通过，`2`为未通过，`3`为不确定，`4`为跳过
-         * @param {(string | number)[]} revids 修订版本列表
-         * @returns {{ revid: number | string, status: 0 | 1 | 2 | 3 | 4 }[]}
-         */
-        const queryModerationStatus = async (revids) => {
-            const { query: { pages } } = await api.post({
-                action: "query",
-                format: "json",
-                prop: "revisions",
-                revids,
-                rvprop: "ids",
-            });
-            return Object.values(pages)
-                .map(({ revisions }) => revisions)
-                .flat()
-                .map(({ revid, moderation }) => ({ revid, status: moderation.status_code }));
-        };
-
-        /**
-         * 将revid拆分为50个一组的二维数组
-         * @param {any[]} revids
-         * @returns {any[][]}
-         */
-        const sliceRevids = (revids) => {
-            const maxCount = isUnlimited ? 500 : 50;
-            const result = [];
-            for (let i = 0; i < revids.length; i += maxCount) {
-                result.push(revids.slice(i, i + maxCount));
-            }
-            return result;
-        };
-
+        const selector = ".mw-changeslist-line[data-mw-revid]";
+        // 沿用现有行数和请求批次上限，避免过多请求触发防火墙。
+        const maxRows = isUnlimited ? 500 : 150;
+        const batchSize = isUnlimited ? 500 : 50;
+        const requestTimeout = 15 * 1000;
+        const maxAttempts = 3;
+        const retryDelay = 1000;
         const statusCache = statusStorage.getItem(wgCanonicalSpecialPageName, []);
-        /** @type {Map<number, number>} revid → status_code */
-        const cachedStatusMap = new Map(statusCache.map(({ revid, status }) => [+revid, status]));
+        const settled = new Map(statusCache.map(({ revid, status }) => [Number(revid), status]));
+        const unavailable = new Set();
+        const decorated = new WeakMap();
+        const icons = new Map();
+        let visibleRows = [];
+        let loading = false;
 
-        const revids = $changelistLines.map((_, ele) => ele.dataset.mwRevid).get();
-        // 过滤掉已经存储过的更改，再请求
-        const promises = sliceRevids(revids.filter((rid) => !cachedStatusMap.has(+rid)))
-            .map(queryModerationStatus);
-        const freshResults = (await Promise.all(promises)).flat();
-
-        /** @type {Map<number, number>} revid → status_code，合并缓存与新结果 */
-        const statusMap = new Map(cachedStatusMap);
-        for (const { revid, status } of freshResults) {
-            if (!statusMap.has(+revid)) {
-                statusMap.set(+revid, status);
+        const removeStaleStatus = (row, revid) => {
+            const previous = decorated.get(row);
+            if (previous && previous.revid !== revid) {
+                previous.$icons.remove();
+                decorated.delete(row);
             }
-        }
+        };
 
-        // 过滤读取到的数据，将剩下状态为1、2的数据存入localStorage
-        const revidSet = new Set(revids.map(Number));
-        statusStorage.setItem(
-            wgCanonicalSpecialPageName,
-            [...statusMap]
-                .filter(([revid, status]) => (status === 1 || status === 2) && revidSet.has(revid))
-                .map(([revid, status]) => ({ revid, status })),
-        );
-
-        const collapsibleInners = [];
-        $changelistLines.each((_, ele) => {
-            const status = statusMap.get(+ele.dataset.mwRevid);
-            if (status === undefined) {
+        const showStatus = (row, revid, status) => {
+            if (!row.isConnected || Number(row.dataset.mwRevid) !== revid || typeof modIcons[status] !== "string") {
                 return;
             }
-            const iconHtml = modIcons[status];
-            if (ele.tagName === "TABLE") {
-                $(ele).find(".mw-changeslist-line-inner").prepend(iconHtml);
-            } else if (ele.tagName === "TR") {
-                $(ele).find(".mw-enhanced-rc-time").before(iconHtml);
-            } else {
-                $(ele).prepend(iconHtml);
+            removeStaleStatus(row, revid);
+            if (decorated.has(row)) {
+                return;
             }
-            if (ele.classList.contains("mw-collapsible") && ele.classList.contains("mw-changeslist-line")) {
-                collapsibleInners.push(ele);
+            if (!icons.has(status)) {
+                icons.set(status, $(modIcons[status]));
+            }
+            const $icon = icons.get(status);
+            const $row = $(row);
+            let $placed;
+            if (row.tagName === "TABLE") {
+                $placed = $icon.clone().prependTo($row.find(".mw-changeslist-line-inner"));
+            } else {
+                $placed = row.tagName === "TR"
+                    ? $icon.clone().insertBefore($row.find(".mw-enhanced-rc-time"))
+                    : $icon.clone().prependTo($row);
+                if (row.classList.contains("mw-collapsible")) {
+                    $placed = $placed.add($icon.clone().prependTo($row.find(".mw-changeslist-line-inner")));
+                }
+            }
+            // 记录本工具实际插入的节点，不动页面或其他脚本的图标。
+            decorated.set(row, { revid, $icons: $placed });
+        };
+
+        const fetchBatch = async (ids, rows, missing, fresh) => {
+            const pending = new Set(ids);
+            let lastError;
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                if (attempt > 0) {
+                    await new Promise((resolve) => {
+                        window.setTimeout(resolve, retryDelay * 2 ** (attempt - 1));
+                    });
+                    // 筛选条件变化后，不重试已离开列表的版本。
+                    const visibleIds = new Set(visibleRows
+                        .filter(({ row, revid }) => row.isConnected && Number(row.dataset.mwRevid) === revid)
+                        .map(({ revid }) => revid));
+                    for (const revid of pending) {
+                        if (!visibleIds.has(revid)) {
+                            pending.delete(revid);
+                        }
+                    }
+                    if (!pending.size) {
+                        return;
+                    }
+                }
+
+                lastError = undefined;
+                try {
+                    const { query } = await api.post({
+                        action: "query",
+                        format: "json",
+                        prop: "revisions",
+                        revids: [...pending],
+                        rvprop: "ids",
+                    }, { timeout: requestTimeout });
+                    // API 明确判定不存在的修订，不再重试。
+                    for (const id of Object.keys(query?.badrevids ?? {})) {
+                        const revid = Number(id);
+                        if (pending.delete(revid)) {
+                            unavailable.add(revid);
+                        }
+                    }
+                    for (const { revisions = [] } of Object.values(query?.pages ?? {})) {
+                        for (const { revid: id, moderation } of revisions) {
+                            const revid = Number(id);
+                            if (!pending.delete(revid)) {
+                                continue;
+                            }
+                            const status = moderation?.status_code;
+                            if (typeof modIcons[status] !== "string") {
+                                unavailable.add(revid);
+                                continue;
+                            }
+                            fresh.set(revid, status);
+                            if (status === 1 || status === 2) {
+                                settled.set(revid, status);
+                            }
+                            // 过期快照不改 DOM，新一轮可复用已取到的结果。
+                            if (rows === visibleRows) {
+                                for (const row of missing.get(revid) ?? []) {
+                                    showStatus(row, revid, status);
+                                }
+                            }
+                        }
+                    }
+                } catch (error) {
+                    lastError = error;
+                }
+                if (!pending.size) {
+                    return;
+                }
+            }
+            mw.log.warn(`ModerationStatus: ${pending.size} 个修订在 ${maxAttempts} 次查询后仍没有审核状态`, lastError);
+        };
+
+        const fetchStatuses = async () => {
+            // 临时状态只在重叠刷新期间复用，不写入长期缓存。
+            const fresh = new Map();
+            // 每个版本在本轮只加入一个批次，批次自己负责有上限的重试。
+            const attempted = new Set();
+            let rows;
+            do {
+                rows = visibleRows;
+                const visibleIds = new Set(rows.map(({ revid }) => revid));
+                for (const revid of fresh.keys()) {
+                    if (!visibleIds.has(revid)) {
+                        fresh.delete(revid);
+                    }
+                }
+                const missing = new Map();
+                for (const { row, revid } of rows) {
+                    if (!row.isConnected || !(revid > 0) || decorated.get(row)?.revid === revid) {
+                        continue;
+                    }
+                    const status = settled.get(revid) ?? fresh.get(revid);
+                    if (status !== undefined) {
+                        showStatus(row, revid, status);
+                    } else if (!attempted.has(revid) && !unavailable.has(revid)) {
+                        if (!missing.has(revid)) {
+                            missing.set(revid, []);
+                        }
+                        missing.get(revid).push(row);
+                    }
+                }
+                const revids = [...missing.keys()];
+                for (const revid of revids) {
+                    attempted.add(revid);
+                }
+                const batches = [];
+                for (let i = 0; i < revids.length; i += batchSize) {
+                    batches.push(revids.slice(i, i + batchSize));
+                }
+                const snapshot = rows;
+                await Promise.all(batches.map((ids) => fetchBatch(ids, snapshot, missing, fresh)));
+            } while (rows !== visibleRows);
+
+            const visibleIds = new Set(rows.map(({ revid }) => revid));
+            for (const revid of settled.keys()) {
+                if (!visibleIds.has(revid)) {
+                    settled.delete(revid);
+                }
+            }
+            // 只记住当前列表中的明确无结果项，不写入长期缓存。
+            for (const revid of unavailable) {
+                if (!visibleIds.has(revid)) {
+                    unavailable.delete(revid);
+                }
+            }
+            statusStorage.setItem(
+                wgCanonicalSpecialPageName,
+                [...settled].map(([revid, status]) => ({ revid, status })),
+            );
+        };
+
+        const startFetch = async () => {
+            loading = true;
+            try {
+                await fetchStatuses();
+            } catch (error) {
+                mw.log.warn("ModerationStatus: 无法刷新审核状态", error);
+            } finally {
+                loading = false;
+            }
+        };
+
+        mw.hook("wikipage.content").add(($content) => {
+            // 局部刷新只告诉我们哪块内容变了，限额仍按当前整页的行序计算。
+            const rows = $(selector).slice(0, maxRows).get()
+                .map((row) => ({ row, revid: Number(row.dataset.mwRevid) }));
+            const unchanged = rows.length === visibleRows.length
+                && rows.every(({ row, revid }, i) => row === visibleRows[i].row && revid === visibleRows[i].revid);
+            if (unchanged) {
+                const unresolved = rows.some(({ row, revid }) => revid > 0 && !unavailable.has(revid) && decorated.get(row)?.revid !== revid);
+                const refreshesList = $content.find(selector).addBack(selector).length > 0;
+                if (loading || !unresolved || !refreshesList) {
+                    return;
+                }
+            }
+            for (const { row } of visibleRows) {
+                removeStaleStatus(row, Number(row.dataset.mwRevid));
+            }
+            visibleRows = rows;
+            for (const { row, revid } of rows) {
+                removeStaleStatus(row, revid);
+                const status = settled.get(revid);
+                if (status !== undefined) {
+                    showStatus(row, revid, status);
+                }
+            }
+            if (!loading) {
+                void startFetch();
             }
         });
-
-        for (const ele of collapsibleInners) {
-            const $inner = $(ele).find(".mw-changeslist-line-inner");
-            const $icon = $(ele).find(".mod-icon").eq(0);
-            if ($inner.length && $icon.length) {
-                $inner.prepend($icon.clone());
-            }
-        }
     } else {
         /**
          * 用户可以更改自己的时区，从浏览器获得的时间不一定准确
