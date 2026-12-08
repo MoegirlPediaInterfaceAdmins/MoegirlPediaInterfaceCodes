@@ -26,96 +26,151 @@
     const wgCanonicalSpecialPageName = mw.config.get("wgCanonicalSpecialPageName");
 
     if (wgCanonicalSpecialPageName !== "Contributions") {
-        /** 最近更改行，暂时设置最大150避免请求过多导致WAF */
-        const $changelistLines = $(".mw-changeslist-line[data-mw-revid]").slice(0, isUnlimited ? 500 : 150);
-
-        /**
-         * 按照修订版本列表读取审核状态
-         * - `0`为未审核的他人编辑，`1`为审核通过，`2`为未通过，`3`为不确定，`4`为跳过
-         * @param {(string | number)[]} revids 修订版本列表
-         * @returns {{ revid: number | string, status: 0 | 1 | 2 | 3 | 4 }[]}
-         */
-        const queryModerationStatus = async (revids) => {
-            const { query: { pages } } = await api.post({
-                action: "query",
-                format: "json",
-                prop: "revisions",
-                revids,
-                rvprop: "ids",
-            });
-            return Object.values(pages)
-                .map(({ revisions }) => revisions)
-                .flat()
-                .map(({ revid, moderation }) => ({ revid, status: moderation.status_code }));
-        };
-
-        /**
-         * 将revid拆分为50个一组的二维数组
-         * @param {any[]} revids
-         * @returns {any[][]}
-         */
-        const sliceRevids = (revids) => {
-            const maxCount = isUnlimited ? 500 : 50;
-            const result = [];
-            for (let i = 0; i < revids.length; i += maxCount) {
-                result.push(revids.slice(i, i + maxCount));
-            }
-            return result;
-        };
-
+        const selector = ".mw-changeslist-line[data-mw-revid]";
+        const maxRows = isUnlimited ? 500 : 150;
+        const batchSize = isUnlimited ? 500 : 50;
         const statusCache = statusStorage.getItem(wgCanonicalSpecialPageName, []);
-        /** @type {Map<number, number>} revid → status_code */
-        const cachedStatusMap = new Map(statusCache.map(({ revid, status }) => [+revid, status]));
+        const settled = new Map(statusCache.map(({ revid, status }) => [+revid, status]));
+        const decorated = new WeakMap();
+        const icons = new Map();
+        let visibleRows = [];
+        let loading = false;
 
-        const revids = $changelistLines.map((_, ele) => ele.dataset.mwRevid).get();
-        // 过滤掉已经存储过的更改，再请求
-        const promises = sliceRevids(revids.filter((rid) => !cachedStatusMap.has(+rid)))
-            .map(queryModerationStatus);
-        const freshResults = (await Promise.all(promises)).flat();
-
-        /** @type {Map<number, number>} revid → status_code，合并缓存与新结果 */
-        const statusMap = new Map(cachedStatusMap);
-        for (const { revid, status } of freshResults) {
-            if (!statusMap.has(+revid)) {
-                statusMap.set(+revid, status);
-            }
-        }
-
-        // 过滤读取到的数据，将剩下状态为1、2的数据存入localStorage
-        const revidSet = new Set(revids.map(Number));
-        statusStorage.setItem(
-            wgCanonicalSpecialPageName,
-            [...statusMap]
-                .filter(([revid, status]) => (status === 1 || status === 2) && revidSet.has(revid))
-                .map(([revid, status]) => ({ revid, status })),
-        );
-
-        const collapsibleInners = [];
-        $changelistLines.each((_, ele) => {
-            const status = statusMap.get(+ele.dataset.mwRevid);
-            if (status === undefined) {
+        const showStatus = (row, revid, status) => {
+            if (!row.isConnected || +row.dataset.mwRevid !== revid || decorated.get(row) === revid
+                || typeof modIcons[status] !== "string") {
                 return;
             }
-            const iconHtml = modIcons[status];
-            if (ele.tagName === "TABLE") {
-                $(ele).find(".mw-changeslist-line-inner").prepend(iconHtml);
-            } else if (ele.tagName === "TR") {
-                $(ele).find(".mw-enhanced-rc-time").before(iconHtml);
-            } else {
-                $(ele).prepend(iconHtml);
+            if (!icons.has(status)) {
+                icons.set(status, $(modIcons[status]));
             }
-            if (ele.classList.contains("mw-collapsible") && ele.classList.contains("mw-changeslist-line")) {
-                collapsibleInners.push(ele);
+            const $icon = icons.get(status);
+            const $row = $(row);
+            if (row.tagName === "TABLE") {
+                $row.find(".mw-changeslist-line-inner").prepend($icon.clone());
+            } else {
+                if (row.tagName === "TR") {
+                    $row.find(".mw-enhanced-rc-time").before($icon.clone());
+                } else {
+                    $row.prepend($icon.clone());
+                }
+                if (row.classList.contains("mw-collapsible")) {
+                    $row.find(".mw-changeslist-line-inner").prepend($icon.clone());
+                }
+            }
+            decorated.set(row, revid);
+        };
+
+        const fetchBatch = async (ids, rows, missing, fresh) => {
+            try {
+                const { query: { pages } } = await api.post({
+                    action: "query",
+                    format: "json",
+                    prop: "revisions",
+                    revids: ids,
+                    rvprop: "ids",
+                });
+                for (const { revisions = [] } of Object.values(pages)) {
+                    for (const { revid, moderation } of revisions) {
+                        const status = moderation?.status_code;
+                        if (typeof modIcons[status] !== "string") {
+                            continue;
+                        }
+                        fresh.set(revid, status);
+                        if (status === 1 || status === 2) {
+                            settled.set(revid, status);
+                        }
+                        // 过期快照不改 DOM，新一轮可复用已取到的结果。
+                        if (rows === visibleRows) {
+                            for (const row of missing.get(revid) ?? []) {
+                                showStatus(row, revid, status);
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                mw.log.warn("ModerationStatus: 无法读取这批审核状态", error);
+            }
+        };
+
+        const fetchStatuses = async () => {
+            // 临时状态只在重叠刷新期间复用，不写入长期缓存。
+            const fresh = new Map();
+            let rows;
+            do {
+                rows = visibleRows;
+                const visibleIds = new Set(rows.map((row) => +row.dataset.mwRevid));
+                for (const revid of fresh.keys()) {
+                    if (!visibleIds.has(revid)) {
+                        fresh.delete(revid);
+                    }
+                }
+                const missing = new Map();
+                for (const row of rows) {
+                    const revid = +row.dataset.mwRevid;
+                    if (!row.isConnected || !(revid > 0) || decorated.get(row) === revid) {
+                        continue;
+                    }
+                    const status = settled.get(revid) ?? fresh.get(revid);
+                    if (status !== undefined) {
+                        showStatus(row, revid, status);
+                    } else {
+                        if (!missing.has(revid)) {
+                            missing.set(revid, []);
+                        }
+                        missing.get(revid).push(row);
+                    }
+                }
+                const revids = [...missing.keys()];
+                const batches = [];
+                for (let i = 0; i < revids.length; i += batchSize) {
+                    batches.push(revids.slice(i, i + batchSize));
+                }
+                const snapshot = rows;
+                await Promise.all(batches.map((ids) => fetchBatch(ids, snapshot, missing, fresh)));
+            } while (rows !== visibleRows);
+
+            const visibleIds = new Set(rows.map((row) => +row.dataset.mwRevid));
+            for (const revid of settled.keys()) {
+                if (!visibleIds.has(revid)) {
+                    settled.delete(revid);
+                }
+            }
+            statusStorage.setItem(
+                wgCanonicalSpecialPageName,
+                [...settled].map(([revid, status]) => ({ revid, status })),
+            );
+        };
+
+        const startFetch = async () => {
+            loading = true;
+            try {
+                await fetchStatuses();
+            } catch (error) {
+                mw.log.warn("ModerationStatus: 无法刷新审核状态", error);
+            } finally {
+                loading = false;
+            }
+        };
+
+        mw.hook("wikipage.content").add(($content) => {
+            const rows = $content.find(selector).addBack(selector).slice(0, maxRows).get();
+            if (!rows.length && visibleRows.some((row) => row.isConnected)
+                || rows.length === visibleRows.length && rows.every((row, i) => row === visibleRows[i])) {
+                return;
+            }
+            visibleRows = rows;
+            for (const row of rows) {
+                const revid = +row.dataset.mwRevid;
+                const status = settled.get(revid);
+                if (status !== undefined) {
+                    showStatus(row, revid, status);
+                }
+            }
+            if (!loading) {
+                void startFetch();
             }
         });
-
-        for (const ele of collapsibleInners) {
-            const $inner = $(ele).find(".mw-changeslist-line-inner");
-            const $icon = $(ele).find(".mod-icon").eq(0);
-            if ($inner.length && $icon.length) {
-                $inner.prepend($icon.clone());
-            }
-        }
     } else {
         /**
          * 用户可以更改自己的时区，从浏览器获得的时间不一定准确
