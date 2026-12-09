@@ -75,7 +75,7 @@
   - 由脚本注入的 CSS 可以拆成多份。`script.css` 对应字符串或模板字面量中的 `/* WIDGET:JS-CSS */`，`script.dialog.css` 等具名文件对应 `/* WIDGET:JS-CSS:dialog */`。每份文件对应一个占位符，样式仍由原来的调用注入。
   - JavaScript 经过 esbuild 打包为 ES2020，再用仓库的 Terser 配置压缩。普通 `<script>` 的打包入口有独立作用域。CSS 使用仓库的 PostCSS 配置。
   - Commons 原样复用 zh 时，用 Git 跟踪相对目录符号链接，例如 `widgets/commons/BatchEdit` 指向 `../zh/BatchEdit`。Git for Windows 以 `core.symlinks=false` 检出时，构建器也识别 Git 写出的链接目标文本。Commons 有自己的 `readme.wiki` 时，若目录没有 JS/CSS 且 zh 有同名 Widget，构建器会取得 zh 的 JS/CSS 并和 Commons 的说明组装。
-  - `npm run test:tsc:widgets` 使用独立的 TypeScript 项目，只检查类型。新 JS 可用 `// @ts-check` 启用类型检查。
+  - `npm run test:tsc:widgets` 使用独立的 TypeScript 项目，只检查类型，`npm test` 也会执行这项检查。新 JS 可用 `// @ts-check` 启用类型检查。
 - `npm run build` 手动编译全部（CSS、JS 和 Widget）源码
   - `npm run build:css` 手动编译所有 CSS 代码
   - `npm run build:js` 手动编译所有 JS 代码
@@ -109,7 +109,7 @@
 
 - 执行 `npm ci` 安装依赖；
 - 执行 `npm run build` 完成编译：其中 `build:artifacts` 先把三类产物（browserify 打包、vendor 从 `node_modules` 读取、packages/ 源码包构建）生成到中间目录 `dist/_generated`，随后分别编译手写 CSS、JavaScript 和 Widget。JS 链会压缩编译后的代码、处理产物 CSS 并清理中间目录。Widget 在打包和压缩资源后，输出完整的站内页面到 `dist/widgets/`；
-- Widget 产物映射：`dist/widgets/<站点>/<名称>.wikitext` 对应该站点的 `Widget:<名称>`；`zh` 为中文站，`commons` 为共享站。部署端应按这条规则整批扫描，不通过常规 JS/CSS 的页面映射。
+- Widget 产物映射：`dist/widgets/<站点>/<名称>.wiki` 对应该站点的 `Widget:<名称>`；`zh` 为中文站，`commons` 为共享站。部署端应按这条规则整批扫描，不通过常规 JS/CSS 的页面映射。
 - 根据模板生成 `MediaWiki:Gadgets-definition` 页面。
 
 如需手动唤起机器人，请到 [`post commit CI` workflow](https://github.com/MoegirlPediaInterfaceAdmins/MoegirlPediaInterfaceCodes/actions/workflows/postCommit.yaml) 处，选择 `Branch` 为 `master`，手动执行该 workflow。

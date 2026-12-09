@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtempDisposable, readFile, symlink, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, readFile, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -122,16 +122,25 @@ test("builds the same page through a directory link and Git for Windows' text ch
         await symlink(zh, join(commons, "Shared"), "junction");
     });
 
+    await mkdir(join(output, "zh"), { recursive: true });
+    await writeFile(join(output, "zh", "Shared.wikitext"), "old output");
+    await writeFile(join(fixture.path, "zh", ".DS_Store"), "ignored");
     await buildWidgets(fixture.path, output);
-    const zhOutput = await readFile(join(output, "zh", "Shared.wikitext"), "utf8");
-    assert.equal(await readFile(join(output, "commons", "Shared.wikitext"), "utf8"), zhOutput);
-    assert.equal(await readFile(join(output, "commons", "GitCheckout.wikitext"), "utf8"), zhOutput.replaceAll("wgShared", "wgGitCheckout"));
-    assert.match(await readFile(join(output, "commons", "Custom.wikitext"), "utf8"), /<noinclude>Custom documentation<\/noinclude><includeonly><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
-    assert.equal(await readFile(join(output, "commons", "Local.wikitext"), "utf8"), "<noinclude>Commons documentation</noinclude><includeonly></includeonly>\n");
+    await assert.rejects(readFile(join(output, "zh", "Shared.wikitext")), { code: "ENOENT" });
+    const zhOutput = await readFile(join(output, "zh", "Shared.wiki"), "utf8");
+    assert.equal(await readFile(join(output, "commons", "Shared.wiki"), "utf8"), zhOutput);
+    assert.equal(await readFile(join(output, "commons", "GitCheckout.wiki"), "utf8"), zhOutput.replaceAll("wgShared", "wgGitCheckout"));
+    assert.match(await readFile(join(output, "commons", "Custom.wiki"), "utf8"), /<noinclude>Custom documentation<\/noinclude><includeonly><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
+    assert.equal(await readFile(join(output, "commons", "Local.wiki"), "utf8"), "<noinclude>Commons documentation</noinclude><includeonly></includeonly>\n");
 
     await unlink(join(commons, "GitCheckout"));
     await buildWidgets(fixture.path, output);
-    await assert.rejects(readFile(join(output, "commons", "GitCheckout.wikitext")), { code: "ENOENT" });
+    await assert.rejects(readFile(join(output, "commons", "GitCheckout.wiki")), { code: "ENOENT" });
+
+    const invalidName = join(commons, "Invalid Widget");
+    await mkdir(invalidName);
+    await assert.rejects(buildWidgets(fixture.path, output), /Invalid Widget: invalid Widget name/);
+    await rmdir(invalidName);
 
     await writeFile(join(commons, "Broken"), "../zh/DoesNotExist");
     await assert.rejects(buildWidgets(fixture.path, output), /Broken: expected a directory link/);

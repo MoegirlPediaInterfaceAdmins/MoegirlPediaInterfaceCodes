@@ -1,14 +1,12 @@
 import { mkdir, readdir, readFile, readlink, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isWidgetName, readWidgetEntries, widgetSites } from "../modules/widgetEntries.js";
 import { assembleWidget, isWidgetAsset } from "./assemble.js";
 
-const isWidgetName = (name) => /^[A-Za-z][A-Za-z0-9_-]*$/.test(name);
+const outputExtension = ".wiki";
+const previousOutputExtension = ".wikitext";
 const checkoutLinkPattern = /^\.\.\/zh\/[A-Za-z][A-Za-z0-9_-]*$/;
-
-const readWidgets = async (directory) => (await readdir(directory, { withFileTypes: true }))
-    .filter(({ name }) => isWidgetName(name))
-    .sort((a, b) => a.name.localeCompare(b.name));
 
 const readAssets = async (directory) => {
     const entries = await readdir(directory, { withFileTypes: true });
@@ -46,25 +44,23 @@ const getCommonsSource = async (entry, commonsRoot, zhRoot, zhWidgets) => {
 export const buildWidgets = async (sourceRoot, outputRoot) => {
     const zhRoot = join(sourceRoot, "zh");
     const commonsRoot = join(sourceRoot, "commons");
-    const [zhEntries, commonsEntries] = await Promise.all([readWidgets(zhRoot), readWidgets(commonsRoot)]);
-    const zhWidgets = new Map(zhEntries.filter((entry) => entry.isDirectory()).map(({ name }) => [name, join(zhRoot, name)]));
-    const commonsWidgets = await Promise.all(commonsEntries
-        .filter((entry) => entry.isDirectory() || entry.isSymbolicLink() || entry.isFile())
-        .map(async (entry) => ({
-            site: "commons",
-            name: entry.name,
-            directory: await getCommonsSource(entry, commonsRoot, zhRoot, zhWidgets),
-            fallback: entry.isDirectory() ? zhWidgets.get(entry.name) : undefined,
-        })));
+    const [zhEntries, commonsEntries] = await Promise.all(widgetSites.map((site) => readWidgetEntries(sourceRoot, site)));
+    const zhWidgets = new Map(zhEntries.map(({ name }) => [name, join(zhRoot, name)]));
+    const commonsWidgets = await Promise.all(commonsEntries.map(async (entry) => ({
+        site: "commons",
+        name: entry.name,
+        directory: await getCommonsSource(entry, commonsRoot, zhRoot, zhWidgets),
+        fallback: entry.isDirectory() ? zhWidgets.get(entry.name) : undefined,
+    })));
     const widgets = [
         ...Array.from(zhWidgets, ([name, directory]) => ({ site: "zh", name, directory })),
         ...commonsWidgets,
     ];
-    const pages = new Map([["zh", new Map()], ["commons", new Map()]]);
+    const pages = new Map(widgetSites.map((site) => [site, new Map()]));
     for (const { site, name } of widgets) {
         // Windows 的目录通常不区分大小写，同一个构建目标只能写一次。
         const filenames = pages.get(site);
-        const filename = `${name}.wikitext`;
+        const filename = `${name}${outputExtension}`;
         const key = filename.toLowerCase();
         if (filenames.has(key)) {
             throw new Error(`${site}:Widget:${name} conflicts with another Widget name`);
@@ -84,12 +80,18 @@ export const buildWidgets = async (sourceRoot, outputRoot) => {
         const directory = join(outputRoot, site);
         await mkdir(directory, { recursive: true });
         const entries = await readdir(directory, { withFileTypes: true });
-        await Promise.all(entries.filter((entry) => entry.isFile() && entry.name.endsWith(".wikitext")
-            && isWidgetName(basename(entry.name, ".wikitext")) && filenames.get(entry.name.toLowerCase()) !== entry.name)
-            .map(({ name }) => unlink(join(directory, name))));
+        await Promise.all(entries.filter((entry) => {
+            if (!entry.isFile()) {
+                return false;
+            }
+            const { name } = entry;
+            // 同时清除旧后缀的构建产物，避免单独重建时残留两份。
+            return name.endsWith(previousOutputExtension) && isWidgetName(basename(name, previousOutputExtension))
+                || name.endsWith(outputExtension) && isWidgetName(basename(name, outputExtension)) && filenames.get(name.toLowerCase()) !== name;
+        }).map(({ name }) => unlink(join(directory, name))));
     }
     return Promise.all(outputs.map(async ({ site, name, text }) => {
-        const outputPath = join(outputRoot, site, `${name}.wikitext`);
+        const outputPath = join(outputRoot, site, `${name}${outputExtension}`);
         await writeFile(outputPath, text);
         return `${site}:Widget:${name} → ${outputPath}`;
     }));

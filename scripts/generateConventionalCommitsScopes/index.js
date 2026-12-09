@@ -4,6 +4,7 @@ import console from "../modules/console.js";
 import createCommit from "../modules/createCommit.js";
 import jsonModule from "../modules/jsonModule.js";
 import { sortWithLowerFirstCharacter } from "../modules/sortWithLowerFirstCharacter.js";
+import { readWidgetEntries, widgetSites } from "../modules/widgetEntries.js";
 console.info("Initialization done.");
 
 const settings = await jsonModule.readFile(".vscode/settings.json", "jsonc");
@@ -32,6 +33,12 @@ for (const type of typeNames) {
                 continue;
             }
             listSet.add(item);
+        }
+    } else if (type === "widgets") {
+        for (const entries of await Promise.all(widgetSites.map((site) => readWidgetEntries(directory, site)))) {
+            for (const { name } of entries) {
+                listSet.add(name);
+            }
         }
     } else {
         // sites 需要目录守卫：源码目录下可能存在 gitignored 的杂项文件，
