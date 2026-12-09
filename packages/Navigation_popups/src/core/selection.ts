@@ -8,6 +8,7 @@ import { mouseOverWikiLink2, runStopPopupTimer } from "./events.ts";
 import { popTipsSoonFn } from "./htmlout.ts";
 import { wiki2html } from "../preview/insta.ts";
 import { getValueOf } from "./options.ts";
+import { escapeQuotesHTML } from "./tools.ts";
 import { Title, wiki } from "../title/title.ts";
 
 const getEditboxSelection = (): string => {
@@ -69,6 +70,8 @@ const doSeparateSelectionPopup = (str: string): void => {
         }
         box.parentNode.insertBefore(div, box);
     }
-    div.innerHTML = wiki2html(str);
+    // 选区来自编辑框源码（可能含他人写入的原始 HTML），而 wiki2html 不清洗正文 HTML；
+    // 先转义 & " < > 再解析（保留 ' 以兼容 ''/''' 粗斜体），阻断 boxpreview DOM XSS（见 semantic-notes A19）
+    div.innerHTML = wiki2html(escapeQuotesHTML(str));
     popTipsSoonFn("selectionPreview")();
 };
