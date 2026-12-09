@@ -97,7 +97,8 @@ beforeEach(() => {
     Reflect.defineProperty(document.body, "clientWidth", { value: 1000, configurable: true });
 });
 
-afterEach(() => {
+afterEach(async () => {
+    (await import("../../src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }

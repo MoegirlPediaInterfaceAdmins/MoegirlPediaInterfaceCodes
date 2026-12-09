@@ -299,6 +299,19 @@
                 .addClass("annotation-marker")
                 .appendTo(document.body);
 
+            // 逐个注解保存移动前的来源，供稍后载入的事件委托脚本读取。
+            $content.each((_, root) => {
+                const ancestors = [];
+                for (let parent = root.parentElement; parent; parent = parent.parentElement) {
+                    ancestors.push(parent);
+                }
+                $(root).data("annotationTooltipOrigin", {
+                    ancestors,
+                    noPopups: !!root.closest(".nopopups"),
+                    inToc: !!root.closest("#toc"),
+                });
+            });
+            mw.hook("moegirl.annotation.beforeMove").fire($content);
             popup = new OO.ui.PopupWidget({
                 $content: $content,
                 padded: true,

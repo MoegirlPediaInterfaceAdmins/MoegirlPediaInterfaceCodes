@@ -745,9 +745,7 @@ describe("isPopupLink", () => {
         expect(isPopupLink(anchor(`${TITLEBASE}Special:Contributions/Foo&limit=50`))).toBe(false);
     });
 
-    // markNopopupSpanLinks.done 是模块实例级一次性标记（legacy 无重置入口），
-    // 需要观察"首次扫描"行为的用例以 vi.resetModules 取 fresh 模块实例
-    it("首扫把 .nopopups 容器内链接标记为不弹；之后新增容器不再重扫（done 标记）", async () => {
+    it("每次按当前容器判断 .nopopups，新插入或移动的链接也遵守", async () => {
         vi.resetModules();
         const titleMod = await import("../../../src/title/title.ts");
         const nsMod = await import("../../../src/title/namespaces.ts");
@@ -758,12 +756,13 @@ describe("isPopupLink", () => {
         span.append(first);
         document.body.append(span);
         expect(titleMod.isPopupLink(first)).toBe(false);
-        // done 已置位：后加入的 nopopups 容器不会被补扫
         const second = anchor(`${TITLEBASE}Bar`);
         const span2 = document.createElement("span");
         span2.className = "nopopups";
         span2.append(second);
         document.body.append(span2);
+        expect(titleMod.isPopupLink(second)).toBe(false);
+        document.body.append(second);
         expect(titleMod.isPopupLink(second)).toBe(true);
     });
 

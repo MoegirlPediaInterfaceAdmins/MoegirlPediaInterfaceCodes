@@ -61,9 +61,9 @@ const MAX_POPUP_HTML_RETRIES = 10;
 
 // 「tips 重扫」回调注册点（legacy popTipsSoonFn 直调 setupTooltips(根, false,
 // true, popData)；fixed 实参由 actions 域的适配闭包补齐）
-let tooltipScanner: ((root: HTMLElement | null, popData: PopData | null | undefined) => void) | null = null;
+let tooltipScanner: ((root: HTMLElement, popData: PopData | null | undefined) => void) | null = null;
 
-export const registerTooltipScanner = (fn: ((root: HTMLElement | null, popData: PopData | null | undefined) => void) | null): void => {
+export const registerTooltipScanner = (fn: ((root: HTMLElement, popData: PopData | null | undefined) => void) | null): void => {
     tooltipScanner = fn;
 };
 

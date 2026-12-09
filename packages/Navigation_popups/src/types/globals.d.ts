@@ -43,9 +43,3 @@ interface Document {
     scrollLeft?: number;
     scrollTop?: number;
 }
-
-interface Node {
-    // ad-hoc marker property the gadget sets on tooltip containers
-    // (Element or Document — both are used as setupTooltips containers)
-    ranSetupTooltipsAlready?: boolean;
-}

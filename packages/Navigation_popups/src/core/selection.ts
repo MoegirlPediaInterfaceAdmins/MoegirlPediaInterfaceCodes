@@ -70,6 +70,5 @@ const doSeparateSelectionPopup = (str: string): void => {
         box.parentNode.insertBefore(div, box);
     }
     div.innerHTML = wiki2html(str);
-    div.ranSetupTooltipsAlready = false;
     popTipsSoonFn("selectionPreview")();
 };
