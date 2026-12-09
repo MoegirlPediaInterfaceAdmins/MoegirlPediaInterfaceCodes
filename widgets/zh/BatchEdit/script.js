@@ -564,7 +564,7 @@
                 action: "query",
                 prop: "revisions",
                 titles: title,
-                rvprop: "content",
+                rvprop: "ids|user|content",
                 rvslots: "main",
                 formatversion: "2",
             });
@@ -572,11 +572,12 @@
             if (!page || page.missing || page.invalid) {
                 throw "missingtitle";
             }
-            const content = page?.revisions?.[0]?.slots?.main?.content;
-            if (typeof content !== "string") {
+            const revision = page.revisions?.[0];
+            const content = revision?.slots?.main?.content;
+            if (typeof content !== "string" || !Number.isSafeInteger(revision.revid) || revision.revid <= 0) {
                 throw "missingtitle";
             }
-            return content;
+            return { content, revid: revision.revid, parentid: revision.parentid, user: revision.user };
         };
 
         const fetchDiffHTML = async (fromText, toText) => {
@@ -608,6 +609,106 @@
                     .done((data) => resolve({ ok: true, data }))
                     .fail((code, obj) => resolve({ ok: false, code, obj }));
             });
+
+        const getEditErrorMessage = (code, info) => {
+            switch (code) {
+                case "missingtitle":
+                    return uls("页面不存在", "頁面不存在");
+                case "http":
+                    return uls("网络连接出错", "網路連接出錯");
+                case "editconflict":
+                    return uls("编辑冲突，请核对页面的最新修订。", "編輯衝突，請核對頁面的最新修訂。");
+                case "protectedpage":
+                    return uls("页面被保护", "頁面被保護");
+                case "ratelimited":
+                    return uls("触发速率限制 (ratelimited)", "觸發速率限制 (ratelimited)");
+                default:
+                    return info ? `[${code}] ${info}` : String(code?.message || code);
+            }
+        };
+
+        const replacePageSource = async (title, searchPattern, replaceStr, extraSummary, watchlist, {
+            hasBotRight,
+            maxRetries,
+            isStopped,
+            setAction,
+            onRetry,
+        }) => {
+            const stopped = { status: "failed", message: uls("已手动终止", "已手動終止") };
+            let retries = 0;
+            let source;
+            setAction("getting");
+            while (!source) {
+                if (isStopped()) {
+                    return stopped;
+                }
+                try {
+                    source = await fetchPageSource(title);
+                } catch (err) {
+                    if (err !== "http" || retries >= maxRetries) {
+                        return { status: "failed", message: getEditErrorMessage(err) };
+                    }
+                    retries += 1;
+                    onRetry?.(retries);
+                }
+            }
+
+            if (isStopped()) {
+                return stopped;
+            }
+            const text = source.content.replaceAll(searchPattern, replaceStr);
+            if (source.content === text) {
+                return { status: "nochange", message: uls("编辑前后无变化", "編輯前後無變化") };
+            }
+
+            const fromSummaryDisplay = String(searchPattern).replace(/\n/g, "↵");
+            const toSummaryDisplay = String(replaceStr).replace(/\n/g, "↵");
+            const summary = `[[MediaWiki:BatchEdit|批量编辑]]：【${fromSummaryDisplay}】→【${toSummaryDisplay}】${extraSummary ? `：${extraSummary}` : ""}`;
+            setAction("editing");
+            const attempt = await postWithCsrf({
+                format: "json",
+                formatversion: "2",
+                action: "edit",
+                title,
+                text,
+                baserevid: source.revid,
+                summary,
+                watchlist,
+                minor: true,
+                nocreate: true,
+                tags: hasBotRight ? "BatchTool|Bot" : "BatchTool",
+                bot: hasBotRight,
+            });
+            if (!attempt.ok) {
+                const code = String(attempt.obj?.error?.code || attempt.code || "error");
+                if (code === "http") {
+                    // 写入可能已成功。只核对最新修订，避免再次应用同一替换。
+                    const latest = await fetchPageSource(title).catch(() => null);
+                    if (latest?.parentid === source.revid && latest.user === userName && latest.content === text) {
+                        return { status: "success", message: uls("已核对修订，确认编辑完成", "已核對修訂，確認編輯完成"), newrevid: latest.revid };
+                    }
+                    return {
+                        status: "uncertain",
+                        message: uls("网络连接出错，无法确认是否已保存，请查看页面历史。", "網路連接出錯，無法確認是否已儲存，請查看頁面歷史。"),
+                    };
+                }
+                return { status: "failed", message: getEditErrorMessage(code, attempt.obj?.error?.info) };
+            }
+
+            const editInfo = attempt.data?.edit || {};
+            if (editInfo.result === "Success") {
+                if (editInfo.nochange !== undefined) {
+                    return { status: "nochange", message: uls("内容无变化 (nochange)", "內容無變化 (nochange)") };
+                }
+                return { status: "success", message: uls("编辑完成", "編輯完成"), newrevid: editInfo.newrevid || null };
+            }
+            if (editInfo.abusefilter) {
+                const { id, description } = editInfo.abusefilter;
+                const detail = description ? `（${description}）` : "";
+                return { status: "failed", message: uls(`被滥用过滤器 #${id} 阻止${detail}`, `被濫用過濾器 #${id} 阻止${detail}`) };
+            }
+            return { status: "failed", message: uls(`编辑失败：${JSON.stringify(editInfo)}`, `編輯失敗：${JSON.stringify(editInfo)}`) };
+        };
 
         // 优先挂载原生 Codex Vue 应用
         let mountedCodexVue = false;
@@ -712,6 +813,9 @@
                         },
                     }),
                     computed: {
+                        hasRetryablePages() {
+                            return this.editRows.some((row) => row.status === "failed");
+                        },
                         canExtractPrefixOrCategory() {
                             return initialCanExtractPrefixOrCat || this.hasBotRight || this.selfFloodActive;
                         },
@@ -954,7 +1058,7 @@
                             const replaceStr = String(this.changeTo ?? "");
                             this.previewingTitle = rawTitle;
                             try {
-                                const source = await fetchPageSource(title);
+                                const { content: source } = await fetchPageSource(title);
                                 const newText = source.replaceAll(searchPattern, replaceStr);
                                 const diffTableHTML = await fetchDiffHTML(source, newText);
                                 await this.showHtmlAlert(diffTableHTML, uls(`预览【${title}】的更改`, `預覽【${title}】的更改`), { wide: true, closeOnly: true });
@@ -1175,110 +1279,22 @@
                             }
                         },
                         async executeSingleEdit(row, searchPattern, replaceStr, extraSummary, watchlist) {
-                            const enableRetry = this.useRetry;
-                            const maxRetryCount = Math.max(0, Number(this.retryTimes) || 0);
-                            let retryTimes = 0;
-
-                            const fromSummaryDisplay = String(searchPattern).replace(/\n/g, "↵");
-                            const toSummaryDisplay = String(replaceStr).replace(/\n/g, "↵");
-                            const fullSummary = `[[MediaWiki:BatchEdit|批量编辑]]：【${fromSummaryDisplay}】→【${toSummaryDisplay}】${extraSummary ? `：${extraSummary}` : ""}`;
-
-                            do {
-                                try {
-                                    if (this.isStopped) {
-                                        return { status: "failed", message: uls("已手动终止", "已手動終止") };
-                                    }
-                                    this.currentAction = "getting";
-                                    const source = await fetchPageSource(row.title);
-                                    const replacedSource = source.replaceAll(searchPattern, replaceStr);
-
-                                    if (source === replacedSource) {
-                                        this.currentAction = "waiting";
-                                        return { status: "nochange", message: uls("编辑前后无变化", "編輯前後無變化") };
-                                    }
-                                    if (this.isStopped) {
-                                        this.currentAction = "waiting";
-                                        return { status: "failed", message: uls("已手动终止", "已手動終止") };
-                                    }
-
-                                    this.currentAction = "editing";
-                                    const payload = {
-                                        format: "json",
-                                        formatversion: "2",
-                                        action: "edit",
-                                        title: row.title,
-                                        text: replacedSource,
-                                        summary: fullSummary,
-                                        watchlist,
-                                        minor: true,
-                                        nocreate: true,
-                                        tags: this.hasBotRight ? "BatchTool|Bot" : "BatchTool",
-                                    };
-                                    if (this.hasBotRight) {
-                                        payload.bot = true;
-                                    }
-
-                                    const attempt = await postWithCsrf(payload);
-                                    this.currentAction = "waiting";
-
-                                    if (attempt.ok) {
-                                        const editInfo = attempt.data?.edit || {};
-                                        if (editInfo.result === "Success") {
-                                            if (editInfo.nochange !== undefined) {
-                                                return { status: "nochange", message: uls("内容无变化 (nochange)", "內容無變化 (nochange)") };
-                                            }
-                                            return { status: "success", message: uls("编辑完成", "編輯完成"), newrevid: editInfo.newrevid || null };
-                                        }
-                                        if (editInfo.abusefilter) {
-                                            return {
-                                                status: "failed",
-                                                message: uls(`被滥用过滤器 #${editInfo.abusefilter.id} 阻止（${editInfo.abusefilter.description || ""}）`, `被濫用過濾器 #${editInfo.abusefilter.id} 阻止（${editInfo.abusefilter.description || ""}）`),
-                                            };
-                                        }
-                                        return {
-                                            status: "failed",
-                                            message: uls(`编辑失败：${JSON.stringify(editInfo)}`, `編輯失敗：${JSON.stringify(editInfo)}`),
-                                        };
-                                    }
-                                    throw {
-                                        code: String(attempt.obj?.error?.code || attempt.code || "error"),
-                                        info: attempt.obj?.error?.info || "",
-                                    };
-                                } catch (err) {
-                                    this.currentAction = "waiting";
-                                    const code = typeof err === "string" ? err : err?.code || "error";
-                                    const info = typeof err === "object" && err?.info ? err.info : "";
-
-                                    if (code === "http" && enableRetry && retryTimes < maxRetryCount) {
-                                        retryTimes += 1;
-                                        Object.assign(row, {
-                                            status: "running",
-                                            message: uls(`网络连接出错，正在重试（${retryTimes}/${maxRetryCount}）…`, `網路連接出錯，正在重試（${retryTimes}/${maxRetryCount}）…`),
-                                        });
-                                        continue;
-                                    }
-
-                                    let errorMessage;
-                                    switch (code) {
-                                        case "missingtitle":
-                                            errorMessage = uls("页面不存在", "頁面不存在");
-                                            break;
-                                        case "http":
-                                            errorMessage = uls("网络连接出错", "網路連接出錯");
-                                            break;
-                                        case "protectedpage":
-                                            errorMessage = uls("页面被保护", "頁面被保護");
-                                            break;
-                                        case "ratelimited":
-                                            errorMessage = uls("触发速率限制 (ratelimited)", "觸發速率限制 (ratelimited)");
-                                            break;
-                                        default: errorMessage = info ? `[${code}] ${info}` : String(code);
-                                    }
-                                    return { status: "failed", message: errorMessage };
-                                }
-                            } while (retryTimes <= maxRetryCount);
-
-                            return { status: "failed", message: uls("超过最大重试次数", "超過最大重試次數") };
+                            const maxRetries = this.useRetry ? Math.max(0, Number(this.retryTimes) || 0) : 0;
+                            try {
+                                return await replacePageSource(row.title, searchPattern, replaceStr, extraSummary, watchlist, {
+                                    hasBotRight: this.hasBotRight,
+                                    maxRetries,
+                                    isStopped: () => this.isStopped,
+                                    setAction: (action) => {
+                                        this.currentAction = action;
+                                    },
+                                    onRetry: (retry) => {
+                                        row.message = uls(`读取失败，正在重试（${retry}/${maxRetries}）…`, `讀取失敗，正在重試（${retry}/${maxRetries}）…`);
+                                    },
+                                });
+                            } finally {
+                                this.currentAction = "waiting";
+                            }
                         },
                         async runBatchEditTask(isRetryMode = false) {
                             if (this.currentAction !== "waiting" || this.isExecuting) {
@@ -1483,7 +1499,7 @@
                             if (status === "success") {
                                 return "success";
                             }
-                            if (status === "failed") {
+                            if (status === "failed" || status === "uncertain") {
                                 return "error";
                             }
                             return "notice";
@@ -1636,7 +1652,7 @@
                                         </cdx-field>
 
                                         <cdx-field>
-                                            <template #label>{{ uls("网络错误重试", "網路錯誤重試") }}</template>
+                                            <template #label>{{ uls("读取失败重试", "讀取失敗重試") }}</template>
                                             <div class="be-retry-box">
                                                 <cdx-checkbox v-model="useRetry" :inline="true" :disabled="isExecuting">{{ uls("重试至多", "重試至多") }}</cdx-checkbox>
                                                 <cdx-text-input v-model="retryTimes" class="be-retry-input" input-type="number" min="0" max="10" :disabled="isExecuting || !useRetry"></cdx-text-input>
@@ -1661,7 +1677,7 @@
                                     <div class="be-btn-group">
                                         <cdx-button v-if="!isExecuting" action="progressive" weight="primary" type="button" @click="runBatchEditTask(false)">{{ uls("提交批量编辑", "提交批量編輯") }}</cdx-button>
                                         <cdx-button v-if="isExecuting" action="destructive" weight="primary" type="button" :disabled="stopDisabled" @click="stopTask">{{ uls("终止任务", "終止任務") }}</cdx-button>
-                                        <cdx-button v-if="!isExecuting && failedCount > 0" type="button" @click="runBatchEditTask(true)">{{ uls("重试失败页面", "重試失敗頁面") }}</cdx-button>
+                                        <cdx-button v-if="!isExecuting && hasRetryablePages" type="button" @click="runBatchEditTask(true)">{{ uls("重试失败页面", "重試失敗頁面") }}</cdx-button>
                                     </div>
                                     <div class="be-policy-hint">{{ policyHintText }}</div>
                                 </div>
@@ -1728,7 +1744,7 @@
                                                 <td>
                                                     <div class="be-status-wrap">
                                                         <cdx-info-chip :status="getStatusChipType(row.status)">{{ getStatusText(row) }}</cdx-info-chip>
-                                                        <span v-if="row.status !== 'pending' && row.status !== 'running' && row.message" class="be-return-msg" :class="{ 'be-return-msg--error': row.status === 'failed' }">
+                                                        <span v-if="row.status !== 'pending' && row.status !== 'running' && row.message" class="be-return-msg" :class="{ 'be-return-msg--error': row.status === 'failed' || row.status === 'uncertain' }">
                                                             {{ row.message }}
                                                             <a v-if="row.status === 'success' && row.newrevid" target="_blank" :href="getDiffUrl(row.newrevid)">(diff: #{{ row.newrevid }})</a>
                                                         </span>
@@ -1749,6 +1765,7 @@
                                 :use-close-button="true"
                                 :primary-action="dialog.primaryAction"
                                 :default-action="dialog.defaultAction"
+                                class="be-dialog"
                                 :class="{ 'be-dialog-wide': dialog.wide }"
                                 @primary="onDialogPrimary"
                                 @default="onDialogDefault"
@@ -1824,15 +1841,15 @@
 
             const showFallbackDialog = ({ title, text = "", content, isRegexHelp = false, isSearchHelp = false, wide = false, showCancel = false, closeOnly = false, noFooter = false }) =>
                 new Promise((resolve) => {
-                    const $backdrop = $("<div class=\"be-dialog-backdrop\"></div>");
-                    const $box = $(`<div class="be-dialog-box${wide ? " be-dialog-box--wide" : ""}"></div>`);
+                    const dialog = document.createElement("dialog");
+                    const $box = $(dialog).addClass(wide ? "be-dialog be-dialog-box be-dialog-box--wide" : "be-dialog be-dialog-box");
                     const $header = $("<div class=\"be-dialog-header\"></div>").append(
-                        $("<span></span>").text(title || toolName),
-                        $("<button type=\"button\" class=\"be-native-btn be-native-btn--sm\">✕</button>").on("click", () => {
-                            $backdrop.remove();
-                            resolve(false);
-                        }),
+                        $("<span id=\"be-fallback-dialog-title\"></span>").text(title || toolName),
+                        $("<button type=\"button\" class=\"be-native-btn be-native-btn--sm\">✕</button>")
+                            .attr("aria-label", uls("关闭", "關閉"))
+                            .on("click", () => dialog.close()),
                     );
+                    dialog.setAttribute("aria-labelledby", "be-fallback-dialog-title");
                     const $body = $("<div class=\"be-dialog-body\"></div>");
                     if (isRegexHelp) {
                         const $ul = $("<ul class=\"be-regex-list\"></ul>");
@@ -1894,28 +1911,26 @@
                     const $footer = $("<div class=\"be-dialog-footer\"></div>");
                     if (showCancel) {
                         $footer.append(
-                            $("<button type=\"button\" class=\"be-native-btn\"></button>")
+                            $("<button type=\"button\" class=\"be-native-btn\" autofocus></button>")
                                 .text(uls("取消", "取消"))
-                                .on("click", () => {
-                                    $backdrop.remove();
-                                    resolve(false);
-                                }),
+                                .on("click", () => dialog.close()),
                         );
                     }
                     $footer.append(
                         $(`<button type="button" class="be-native-btn${closeOnly ? "" : " be-native-btn--progressive"}"></button>`)
                             .text(closeOnly ? uls("关闭", "關閉") : uls("确定", "確定"))
-                            .on("click", () => {
-                                $backdrop.remove();
-                                resolve(!closeOnly);
-                            }),
+                            .on("click", () => dialog.close(closeOnly ? "" : "confirm")),
                     );
-                    if (noFooter) {
-                        $box.append($header, $body);
-                    } else {
-                        $box.append($header, $body, $footer);
+                    $box.append($header, $body);
+                    if (!noFooter) {
+                        $box.append($footer);
                     }
-                    $backdrop.append($box).appendTo(document.body);
+                    dialog.addEventListener("close", () => {
+                        dialog.remove();
+                        resolve(dialog.returnValue === "confirm");
+                    }, { once: true });
+                    $box.appendTo(document.body);
+                    dialog.showModal();
                 });
 
             const showAlert = (text, title = toolName, { isRegexHelp, isSearchHelp, noFooter } = {}) =>
@@ -1999,7 +2014,7 @@
                 + `<div class="be-field"><label class="be-label" for="beSummary">${uls("附加编辑摘要（选填）", "附加編輯摘要（選填）")}</label><input class="be-native-input" type="text" id="beSummary" maxlength="200" placeholder="${uls("自动附加在批量编辑摘要末尾…", "自動附加在批量編輯摘要末尾…")}"></div>`
                 + `<div class="be-field"><label class="be-label" for="beInterval">${uls("编辑间隔（秒）", "編輯間隔（秒）")}</label><input class="be-native-input" type="number" id="beInterval" min="0" step="1" value="${hasBotRight ? "0" : "20"}" placeholder="20"></div>`
                 + `<div class="be-field"><label class="be-label" for="beWatch">${uls("监视列表设置", "監視列表設置")}</label><select class="be-native-select" id="beWatch"><option value="nochange" selected>${uls("不更改 (nochange)", "不更改 (nochange)")}</option><option value="preferences">${uls("与参数设置同步 (preferences)", "與參數設置同步 (preferences)")}</option><option value="watch">${uls("加入监视列表 (watch)", "加入監視列表 (watch)")}</option><option value="unwatch">${uls("取消监视 (unwatch)", "取消監視 (unwatch)")}</option></select></div>`
-                + `<div class="be-field"><label class="be-label">${uls("网络错误重试", "網路錯誤重試")}</label><div class="be-retry-box"><label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;"><input type="checkbox" id="beUseRetry"><span>${uls("重试至多", "重試至多")}</span></label><input class="be-native-input be-retry-input" type="number" id="beRetryTimes" min="0" max="10" value="2" disabled><span>${uls("次", "次")}</span></div></div>`
+                + `<div class="be-field"><label class="be-label">${uls("读取失败重试", "讀取失敗重試")}</label><div class="be-retry-box"><label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;"><input type="checkbox" id="beUseRetry"><span>${uls("重试至多", "重試至多")}</span></label><input class="be-native-input be-retry-input" type="number" id="beRetryTimes" min="0" max="10" value="2" disabled><span>${uls("次", "次")}</span></div></div>`
                 + "</div>"
                 + `<ul class="be-notes"><li>${uls("正则表达式须使用斜线包裹（如 <code>/regex/g</code>），且必须包含 <code>g</code> 修饰符。", "正則表達式須使用斜線包裹（如 <code>/regex/g</code>），且必須包含 <code>g</code> 修飾符。")}</li><li>${uls("编辑间隔单位为秒（s），不填默认为 20s（不含服务器响应耗时）。请注意", "編輯間隔單位為秒（s），不填默認為 20s（不含伺服器響應耗時）。請注意")} <a target="_blank" href="${mw.util.getUrl("萌娘百科:机器用户")}">${uls("机器用户方针", "機器用戶方針")}</a> ${uls("所规定的速率和", "所規定的速率和")} <a target="_blank" href="${mw.config.get("wgScriptPath")}/api.php?action=query&meta=userinfo&uiprop=ratelimits">ratelimit 限制</a>。</li><li>${uls("报错“http”不一定是编辑失败，可能实际已提交但等待响应超时。", "報錯「http」不一定是編輯失敗，可能實際已提交但等待響應超時。")}</li></ul>`
                 + "</div>"
@@ -2209,7 +2224,7 @@
                         statusHTML = `<span class="be-chip be-chip--success">✓ ${uls("已完成", "已完成")}</span><span class="be-return-msg">${escapeHTML(row.message)}${diffLink}</span>`;
                     } else if (row.status === "nochange") {
                         statusHTML = `<span class="be-chip">○ ${uls("无变化", "無變化")}</span><span class="be-return-msg">${escapeHTML(row.message)}</span>`;
-                    } else if (row.status === "failed") {
+                    } else if (row.status === "failed" || row.status === "uncertain") {
                         statusHTML = `<span class="be-chip be-chip--error">✕ ${uls("出错", "出錯")}</span><span class="be-return-msg be-return-msg--error">${escapeHTML(row.message)}</span>`;
                     }
                     return (
@@ -2244,7 +2259,7 @@
                 $tableContainer.find(".be-row-preview-btn").prop("disabled", true);
                 $btn.text(uls("预览中…", "預覽中…"));
                 try {
-                    const source = await fetchPageSource(title);
+                    const { content: source } = await fetchPageSource(title);
                     const diffHTML = await fetchDiffHTML(source, source.replaceAll(searchPattern, String($changeTo.val() ?? "")));
                     await showHtmlAlert(diffHTML, uls(`预览【${title}】的更改`, `預覽【${title}】的更改`), { wide: true, closeOnly: true });
                 } catch (err) {
@@ -2488,59 +2503,19 @@
             };
 
             const executeSingleEdit = async (title, searchPattern, replaceStr, extraSummary, watchlist) => {
-                const enableRetry = $useRetry.prop("checked");
-                const maxRetryCount = Math.max(0, Number($retryTimes.val()) || 0);
-                let retryTimes = 0;
-                const fullSummary = `[[MediaWiki:BatchEdit|批量编辑]]：【${String(searchPattern).replace(/\n/g, "↵")}】→【${String(replaceStr).replace(/\n/g, "↵")}】${extraSummary ? `：${extraSummary}` : ""}`;
-
-                do {
-                    try {
-                        if (isStopped) {
-                            return { status: "failed", message: uls("已手动终止", "已手動終止") };
-                        }
-                        currentAction = "getting";
-                        const source = await fetchPageSource(title);
-                        const replacedSource = source.replaceAll(searchPattern, replaceStr);
-                        if (source === replacedSource) {
-                            currentAction = "waiting";
-                            return { status: "nochange", message: uls("编辑前后无变化", "編輯前後無變化") };
-                        }
-                        if (isStopped) {
-                            currentAction = "waiting";
-                            return { status: "failed", message: uls("已手动终止", "已手動終止") };
-                        }
-
-                        currentAction = "editing";
-                        const payload = { format: "json", formatversion: "2", action: "edit", title, text: replacedSource, summary: fullSummary, watchlist, minor: true, nocreate: true, tags: hasBotRight ? "BatchTool|Bot" : "BatchTool" };
-                        if (hasBotRight) {
-                            payload.bot = true;
-                        }
-                        const attempt = await postWithCsrf(payload);
-                        currentAction = "waiting";
-                        if (attempt.ok) {
-                            const editInfo = attempt.data?.edit || {};
-                            if (editInfo.result === "Success") {
-                                return editInfo.nochange !== undefined
-                                    ? { status: "nochange", message: uls("内容无变化 (nochange)", "內容無變化 (nochange)") }
-                                    : { status: "success", message: uls("编辑完成", "編輯完成"), newrevid: editInfo.newrevid };
-                            }
-                            if (editInfo.abusefilter) {
-                                return { status: "failed", message: uls(`被滥用过滤器 #${editInfo.abusefilter.id} 阻止`, `被濫用過濾器 #${editInfo.abusefilter.id} 阻止`) };
-                            }
-                            return { status: "failed", message: uls(`编辑失败：${JSON.stringify(editInfo)}`, `編輯失敗：${JSON.stringify(editInfo)}`) };
-                        }
-                        throw { code: String(attempt.obj?.error?.code || attempt.code || "error"), info: attempt.obj?.error?.info || "" };
-                    } catch (err) {
-                        currentAction = "waiting";
-                        const code = typeof err === "string" ? err : err?.code || "error";
-                        if (code === "http" && enableRetry && retryTimes < maxRetryCount) {
-                            retryTimes += 1;
-                            continue;
-                        }
-                        return { status: "failed", message: err?.info ? `[${code}] ${err.info}` : String(code) };
-                    }
-                } while (retryTimes <= maxRetryCount);
-                return { status: "failed", message: uls("超过最大重试次数", "超過最大重試次數") };
+                const maxRetries = $useRetry.prop("checked") ? Math.max(0, Number($retryTimes.val()) || 0) : 0;
+                try {
+                    return await replacePageSource(title, searchPattern, replaceStr, extraSummary, watchlist, {
+                        hasBotRight,
+                        maxRetries,
+                        isStopped: () => isStopped,
+                        setAction: (action) => {
+                            currentAction = action;
+                        },
+                    });
+                } finally {
+                    currentAction = "waiting";
+                }
             };
 
             const runBatchEditTask = async (isRetryMode = false) => {
@@ -2667,7 +2642,7 @@
                     }
                     lastReportText = reportLines.join("\n");
                     $copyReportBtn.show();
-                    if (failedCount > 0) {
+                    if (editRows.some((row) => row.status === "failed")) {
                         $retryFailedBtn.show();
                     }
                     mw.notify(uls(`批量编辑${isStopped ? "已终止" : "完毕"}：已完成 ${successCount} 个，无变化 ${nochangeCount} 个，出错 ${failedCount} 个。`, `批量編輯${isStopped ? "已終止" : "完畢"}：已完成 ${successCount} 個，無變化 ${nochangeCount} 個，出錯 ${failedCount} 個。`), { title: toolName, type: isStopped || failedCount > 0 ? "warn" : "info" });

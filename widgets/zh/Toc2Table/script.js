@@ -44,8 +44,6 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         return o;
     };
 
-    let tocnumberLength;
-
     const isV22 = mw.config.get("skin") === "vector-2022";
 
     const $tocLine = isV22
@@ -85,7 +83,6 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         if (!$link.find(".tocnumber").length) {
             $link.prepend(`<span class="tocnumber">${idx + 1}</span>`);
         }
-        tocnumberLength = `${idx + 1}`.length;
     });
 
     $setting.after($tocTable);
@@ -107,15 +104,17 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         width: `${100 / setting.listLength}%`,
     });
 
+    const $tocNumbers = $tocTable.find(".tocnumber");
     if (setting.noNumber === "true") {
-        $(".tocnumber").remove();
+        $tocNumbers.remove();
     } else {
-        $(".tocnumber").each((_, ele) => {
-            const $ele = $(ele);
-            if ($ele.text().length === tocnumberLength) {
-                return;
+        const lengths = $tocNumbers.toArray().map((number) => number.textContent.length);
+        const maxLength = lengths.reduce((max, length) => Math.max(max, length), 0);
+        $tocNumbers.each((index, number) => {
+            const padding = maxLength - lengths[index];
+            if (padding > 0) {
+                $(number).prepend(`<span aria-hidden="true" style="speak:none;visibility:hidden;color:transparent">${"0".repeat(padding)}</span>`);
             }
-            $ele.prepend(`<span style="speak:none;visibility:hidden;color:transparent">${"0".repeat(tocnumberLength - $ele.text().length)}</span>`);
         });
     }
 }]);

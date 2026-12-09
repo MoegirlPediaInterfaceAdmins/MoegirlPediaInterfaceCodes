@@ -3,7 +3,8 @@
     display: none !important;
 }
 
-.be-app {
+.be-app,
+.be-dialog {
     --be-bg: var(--background-color-base, #fff);
     --be-bg-subtle: var(--background-color-neutral-subtle, #f8f9fa);
     --be-bg-hover: var(--background-color-interactive-subtle, #eaecf0);
@@ -23,7 +24,9 @@
     --be-border-strong: var(--border-color-base, #a2a9b1);
     --be-border-progressive: var(--border-color-progressive, #36c);
     --be-radius: var(--border-radius-base, 2px);
+}
 
+.be-app {
     width: 100%;
     max-width: 100%;
     color: var(--be-text);
@@ -32,15 +35,15 @@
 }
 
 html.skin-theme-clientpref-night .be-app,
-html.skin-theme-clientpref-night .be-dialog-backdrop,
+html.skin-theme-clientpref-night .be-dialog,
 html.dark .be-app,
-html.dark .be-dialog-backdrop,
+html.dark .be-dialog,
 html.dark #mw-teleport-target,
 body.theme-dark .be-app,
-body.theme-dark .be-dialog-backdrop,
+body.theme-dark .be-dialog,
 body.theme-dark #mw-teleport-target,
 html.theme-dark .be-app,
-html.theme-dark .be-dialog-backdrop,
+html.theme-dark .be-dialog,
 html.theme-dark #mw-teleport-target {
     color-scheme: dark;
 
@@ -142,7 +145,7 @@ html.dark .be-app .cdx-menu {
 
 @media (prefers-color-scheme: dark) {
     html.skin-theme-clientpref-os .be-app,
-    html.skin-theme-clientpref-os .be-dialog-backdrop {
+    html.skin-theme-clientpref-os .be-dialog {
         --be-bg: var(--background-color-base, #101418);
         --be-bg-subtle: var(--background-color-neutral-subtle, #202122);
         --be-bg-hover: var(--background-color-interactive-subtle, #27292d);
@@ -776,20 +779,14 @@ html.dark .be-app .cdx-menu {
     margin: 12px 0;
 }
 
-.be-dialog-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
+.be-dialog-box::backdrop {
     background: rgb(0 0 0 / 55%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
 }
 
 .be-dialog-box {
-    width: 100%;
+    width: calc(100% - 32px);
     max-width: 560px;
+    padding: 0;
     background-color: var(--be-bg);
     color: var(--be-text);
     border: 1px solid var(--be-border);
