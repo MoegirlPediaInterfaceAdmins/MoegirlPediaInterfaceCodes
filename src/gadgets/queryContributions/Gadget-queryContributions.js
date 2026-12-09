@@ -61,13 +61,14 @@ $(() => (async () => {
             nslist[item.ns].distinct.add(item.title);
             globalInfo.distinct.add(item.title);
         });
-        let GHIAEditCount = 0;
-        let GHWEditCount = 0;
+        let GHIAEditCount;
+        let GHWEditCount;
+        let githubEdits = { generatedAt: undefined, rows: [] };
         if (["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname)) {
             const { query: { pages } } = await api.post({
                 action: "query",
                 assertuser: wgUserName,
-                titles: "MediaWiki:GHIAHistory.json|MediaWiki:GHWHistory.json",
+                titles: "MediaWiki:GHIAHistory.json",
                 prop: "revisions",
                 rvprop: ["content"],
                 rvslots: "main",
@@ -75,27 +76,31 @@ $(() => (async () => {
                 rvdir: "older",
                 formatversion: 2,
             });
-            const countHistory = (filename) => {
-                const page = pages.find(({ title }) => title.slice(title.indexOf(":") + 1) === filename);
-                const content = page?.revisions?.[0]?.slots?.main?.content;
-                if (typeof content !== "string") {
-                    return 0;
-                }
+            const content = pages[0]?.revisions?.[0]?.slots?.main?.content;
+            if (typeof content === "string") {
                 try {
-                    const entries = JSON.parse(content)?.[`U:${target}`];
-                    return Array.isArray(entries) ? entries.reduce((sum, { changedFiles }) => sum + changedFiles, 0) : 0;
+                    // 文件结构由 scripts/generateCommitsHistory/summarizeHistory.js 定义并与此处耦合：
+                    // 三个时间范围的计数在生成时算好，这里只读取，不重新计算。
+                    // 页面可能仍是旧的逐提交数组（新文件尚未部署），那时没有 users，按没有记录处理。
+                    const history = JSON.parse(content);
+                    const entry = history?.users?.[`U:${target}`];
+                    const readCounts = (counts) => ["all", "365d", "180d"].every((range) => typeof counts?.[range] === "number") ? counts : undefined;
+                    const interfaceCounts = readCounts(entry?.interface);
+                    const widgetCounts = readCounts(entry?.widget);
+                    GHIAEditCount = interfaceCounts?.all ?? 0;
+                    nslist[8].count += GHIAEditCount;
+                    GHWEditCount = widgetCounts?.all ?? 0;
+                    const widgetNamespace = mw.config.get("wgNamespaceIds")?.widget;
+                    if (typeof widgetNamespace === "number" && Reflect.has(nslist, widgetNamespace)) {
+                        nslist[widgetNamespace].count += GHWEditCount;
+                    }
+                    githubEdits = {
+                        generatedAt: typeof history?.generatedAt === "string" ? history.generatedAt : undefined,
+                        rows: [["界面代码", interfaceCounts], ["Widget", widgetCounts]].filter(([, counts]) => counts && Object.values(counts).some((count) => count > 0)),
+                    };
                 } catch (error) {
-                    mw.log.warn(`Failed to parse ${filename}`, error);
-                    return 0;
+                    mw.log.warn("Failed to parse MediaWiki:GHIAHistory.json", error);
                 }
-            };
-            // generated changedFiles 的旧文件计数口径不变；GHW 则以 Widget 源目录计数。
-            GHIAEditCount = countHistory("GHIAHistory.json");
-            nslist[8].count += GHIAEditCount;
-            const widgetNamespace = mw.config.get("wgNamespaceIds")?.widget;
-            if (typeof widgetNamespace === "number" && Reflect.has(nslist, widgetNamespace)) {
-                GHWEditCount = countHistory("GHWHistory.json");
-                nslist[widgetNamespace].count += GHWEditCount;
             }
         }
         const table = $(`<table class="wikitable sortable"><thead><tr><th>命名空间</th><th>编辑次数</th>${isPatrolViewable ? "<th>被巡查次数</th><th>被手动巡查次数</th>" : ""}<th>不同页面数量</th>><th>创建页面数量</th></tr></thead><tbody></tbody></table>`).find("tbody");
@@ -110,15 +115,18 @@ $(() => (async () => {
         if (typeof table.closest("table").tablesorter === "function") {
             table.closest("table").tablesorter();
         }
-        if (GHIAEditCount > 0) {
-            const GHIAInfo = $("<p>");
-            GHIAInfo.text(`注：来自 GHIA 库的未被删除的编辑共有 ${GHIAEditCount} 笔，这些编辑均会被视为 MediaWiki 命名空间下的编辑，且不会被统计为“被巡查”“被手动巡查”“不同页面”和“创建页面”。在 GHIA 库里对已被删除文件的编辑无法统计。`);
-            p.append(GHIAInfo);
-        }
-        if (GHWEditCount > 0) {
-            const GHWInfo = $("<p>");
-            GHWInfo.text(`注：另有 ${GHWEditCount} 笔来自 GitHub 的 Widget 贡献，计入 Widget 命名空间，不计入巡查、不同页面数或创建页面数。`);
-            p.append(GHWInfo);
+        if (githubEdits.rows.length > 0) {
+            // 统计时间按北京时间显示，不随访问者所在时区变化；generatedAt 缺失或无法解析时标题不写统计时间
+            const generatedAt = new Date(githubEdits.generatedAt);
+            const validGeneratedAt = !Number.isNaN(generatedAt.getTime());
+            const parts = validGeneratedAt ? Object.fromEntries(new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(generatedAt).filter(({ type }) => type !== "literal").map(({ type, value }) => [type, value])) : {};
+            const githubTable = $('<table class="wikitable"><caption></caption><thead><tr><th>类型</th><th>总数</th><th>过去365日内</th><th>过去180日内</th></tr></thead><tbody></tbody></table>');
+            githubTable.find("caption").text(`来自 GitHub 仓库的编辑${validGeneratedAt ? `（统计于 ${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}）` : ""}`);
+            const githubTableBody = githubTable.find("tbody");
+            for (const [type, counts] of githubEdits.rows) {
+                githubTableBody.append($("<tr>").append([type, counts.all, counts["365d"], counts["180d"]].map((text) => $("<td>").text(text))));
+            }
+            p.append(githubTable);
         }
         p.append("<button id=\"toChartQueryContributions\" class=\"cdx-button cdx-button--action-progressive\">显示饼图</button>");
         p.find("#toChartQueryContributions").on("click", async (e) => {
