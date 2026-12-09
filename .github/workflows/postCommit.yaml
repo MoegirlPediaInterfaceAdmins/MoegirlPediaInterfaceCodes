@@ -122,7 +122,7 @@ jobs:
       - name: Git config
         run: node scripts/postCommit/prepareGit.js
       - name: Expose GitHub Runtime
-        uses: crazy-max/ghaction-github-runtime@v4.0.0
+        uses: crazy-max/ghaction-github-runtime@v4.1.0
       - name: Gadgets-definition Generator
         run: node scripts/generateGadgetsDefinition/index.js
       - name: Conventional Commits scopes generator

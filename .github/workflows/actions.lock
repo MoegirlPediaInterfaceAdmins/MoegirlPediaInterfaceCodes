@@ -31,7 +31,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
         - 'annangela/cached_node-modules@v7.0.0'
-        - 'crazy-max/ghaction-github-runtime@v4.0.0'
+        - 'crazy-max/ghaction-github-runtime@v4.1.0'
     '.github/workflows/verifyLockfile.yaml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -55,9 +55,9 @@ dependencies:
         commit: 'sha1-bcabd1babef5474e675b0a909e637e00fe046123'
         owner_id: 9762652
         repo_id: 734140971
-    'crazy-max/ghaction-github-runtime@v4.0.0':
-        ref: 'v4.0.0'
-        commit: 'sha1-04d248b84655b509d8c44dc1d6f990c879747487'
+    'crazy-max/ghaction-github-runtime@v4.1.0':
+        ref: 'v4.1.0'
+        commit: 'sha1-878d8b7a6623bf7103d29f99dc61bf060c1253a5'
         owner_id: 1951866
         repo_id: 330203279
     'github/codeql-action@v4.39.5':
