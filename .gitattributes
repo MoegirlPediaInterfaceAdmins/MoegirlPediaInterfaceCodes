@@ -11,5 +11,4 @@ src/*.yaml linguist-generated=false
 # >>> managed by scripts/postCommit/linguist-generated.js >>>
 # From generateCommitsHistory
 src/global/zh/GHIAHistory.json linguist-generated=true
-src/global/zh/GHWHistory.json linguist-generated=true
 # <<< managed <<<

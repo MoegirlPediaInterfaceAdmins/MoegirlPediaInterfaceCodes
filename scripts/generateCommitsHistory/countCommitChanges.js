@@ -3,8 +3,8 @@ import { getChangeUnitKey, renamePathValidator } from "./pathValidators.js";
 
 /**
  * 统计单个提交的 src/ 与 packages/ 改动量（其中 packages/ 同一提交内按包名去重计数）。
- * 计数与入选必须解耦：changedFiles 会被 Gadget-queryContributions 直接求和成
- * GHIA 编辑数，须保持修复前口径——纯重命名（`0 0 路径`）不计权，否则重命名
+ * 计数与入选必须解耦：changedFiles 经 summarizeHistory 汇总成各时间范围的
+ * 编辑数后由 Gadget-queryContributions 读取，须保持修复前口径——纯重命名（`0 0 路径`）不计权，否则重命名
  * 密集提交会显著膨胀该统计；但入选判定用 touchedSrc（含纯重命名），否则纯
  * 重命名提交会重新被整体丢弃（#1065 实测漏掉 6 个此类提交），以
  * changedFiles: 0 入库即可两全。

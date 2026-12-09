@@ -100,7 +100,10 @@ const selfCoAuthorCommit = {
     diff: { files: [{ file: "src/global/zh/a.js", changes: 3 }] },
 };
 
+// 时间范围的起点取决于生成时刻，固定系统时间使期望值可以预先确定
 beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-02T08:00:00+08:00"));
     vi.resetModules();
     gitState.commits = [structuredClone(selfCoAuthorCommit)];
     botsState.bots = [];
@@ -108,7 +111,13 @@ beforeEach(() => {
 
 afterEach(() => {
     jsonState.writeCalls = [];
+    vi.useRealTimers();
 });
+
+// fixture 提交发生在 2026-01-02：在 365 日内、180 日外
+const countedOnce = { all: 1, "365d": 1, "180d": 0 };
+const notCounted = { all: 0, "365d": 0, "180d": 0 };
+const entryOf = (history, username) => history.users[username];
 
 const importScript = async () => {
     try {
@@ -126,11 +135,7 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(history["GH:AnnAngela"]).toHaveLength(1);
-        expect(history["GH:AnnAngela"][0]).toMatchObject({
-            commit: selfCoAuthorCommit.hash,
-            changedFiles: 1,
-        });
+        expect(entryOf(history, "GH:AnnAngela").interface).toEqual(countedOnce);
     });
 
     it("去重键是用户名+提交哈希：同一用户的不同提交仍分别记录", async () => {
@@ -141,7 +146,7 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(history["GH:AnnAngela"]).toHaveLength(2);
+        expect(entryOf(history, "GH:AnnAngela").interface).toEqual({ all: 2, "365d": 2, "180d": 0 });
     });
 
     it("不同用户各自记录，互不影响", async () => {
@@ -152,8 +157,8 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(history["GH:AnnAngela"]).toHaveLength(1);
-        expect(history["GH:Bob"]).toHaveLength(1);
+        expect(entryOf(history, "GH:AnnAngela").interface).toEqual(countedOnce);
+        expect(entryOf(history, "GH:Bob").interface).toEqual(countedOnce);
     });
 
     it("co-author 解析出的用户名在 bots 列表中时不计入历史", async () => {
@@ -165,12 +170,20 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(history["GH:AnnAngela"]).toHaveLength(1);
-        expect(history["GH:Bob"]).toBeUndefined();
+        expect(entryOf(history, "GH:AnnAngela").interface).toEqual(countedOnce);
+        expect(entryOf(history, "GH:Bob")).toBeUndefined();
     });
 });
 
-it("分别生成界面与 Widget 贡献；同目录多文件只计一次，部署链接和构建产物不计", async () => {
+it("只写出一份历史文件，顶部带生成时刻与两个时间范围的起点", async () => {
+    expect(await importScript()).toBeNull();
+    const history = lastHistoryWrite();
+    expect(history.generatedAt).toBe("2026-12-02T08:00:00+08:00");
+    expect(history.since).toEqual({ "365d": "2025-12-02T00:00:00+08:00", "180d": "2026-06-05T00:00:00+08:00" });
+    expect(jsonState.writeCalls.map(([target]) => target).filter((target) => target.startsWith("src/"))).toEqual(["src/global/zh/GHIAHistory.json"]);
+});
+
+it("界面与 Widget 贡献分别计数；同目录多文件只计一次，部署链接和构建产物不计", async () => {
     gitState.commits[0].diff.files.push(
         { file: "widgets/zh/BatchEdit/readme.wiki", changes: 2 },
         { file: "widgets/zh/BatchEdit/script.js", changes: 3 },
@@ -178,13 +191,12 @@ it("分别生成界面与 Widget 贡献；同目录多文件只计一次，部�
         { file: "widgets/commons/BatchEdit", changes: 1 },
         { file: "widgets/commons/Standalone/style.css", changes: 2 },
         { file: "dist/widgets/zh/BatchEdit.wiki", changes: 4 },
-        { file: "src/global/zh/GHWHistory.json", changes: 10 },
     );
     expect(await importScript()).toBeNull();
-    const [, widgetHistory] = jsonState.writeCalls.find(([target]) => target === "src/global/zh/GHWHistory.json");
-    const [interfaceEntry] = lastHistoryWrite()["GH:AnnAngela"];
-    expect(interfaceEntry.changedFiles).toBe(1);
-    expect(widgetHistory["GH:AnnAngela"]).toEqual([{ ...interfaceEntry, changedFiles: 2 }]);
+    expect(entryOf(lastHistoryWrite(), "GH:AnnAngela")).toEqual({
+        "interface": countedOnce,
+        widget: { all: 2, "365d": 2, "180d": 0 },
+    });
 });
 
 it("合并提交仅归属与所有父提交不同的 Widget 源码", async () => {
@@ -194,7 +206,7 @@ it("合并提交仅归属与所有父提交不同的 Widget 源码", async () =>
     git.raw.mockResolvedValueOnce("2\t1\twidgets/zh/BatchEdit/script.js\n2\t1\twidgets/zh/AlreadyCounted/readme.wiki\n")
         .mockResolvedValueOnce("3\t2\twidgets/zh/BatchEdit/script.js\n");
     expect(await importScript()).toBeNull();
-    const [, widgetHistory] = jsonState.writeCalls.find(([target]) => target === "src/global/zh/GHWHistory.json");
-    expect(lastHistoryWrite()).toEqual({});
-    expect(widgetHistory["GH:AnnAngela"]).toMatchObject([{ commit: selfCoAuthorCommit.hash, changedFiles: 1 }]);
+    const history = lastHistoryWrite();
+    expect(Object.keys(history.users)).toEqual(["GH:AnnAngela"]);
+    expect(entryOf(history, "GH:AnnAngela")).toEqual({ "interface": notCounted, widget: countedOnce });
 });
