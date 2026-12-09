@@ -1,7 +1,5 @@
 import { isWidgetName, widgetSites } from "../modules/widgetEntries.js";
 
-export const widgetHistoryPath = "src/global/zh/GHWHistory.json";
-
 const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\.yaml$|rollup\.config\.js$)/;
 
 /**
@@ -9,7 +7,7 @@ const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\
  * @returns { boolean }
  */
 export const pathValidator = (file) =>
-    file.startsWith("src/") && !file.startsWith("src/@types/") && file !== widgetHistoryPath
+    file.startsWith("src/") && !file.startsWith("src/@types/")
     || PACKAGE_VALID_PATH_RE.test(file);
 
 /**

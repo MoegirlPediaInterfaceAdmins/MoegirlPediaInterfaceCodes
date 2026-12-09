@@ -13,7 +13,6 @@ on:
       - src/**/*.css
       - src/**/*.json
       - "!src/global/zh/GHIAHistory.json"
-      - "!src/global/zh/GHWHistory.json"
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
@@ -44,7 +43,6 @@ on:
       - src/**/*.css
       - src/**/*.json
       - "!src/global/zh/GHIAHistory.json"
-      - "!src/global/zh/GHWHistory.json"
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
