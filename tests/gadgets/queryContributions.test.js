@@ -16,15 +16,17 @@ const expectedRequests = ["usercontribs", "MediaWiki:GHIAHistory.json"];
 /**
  * 在 JSDOM 里加载小工具并点击「确认」。
  * @param { string | undefined } historyContent MediaWiki:GHIAHistory.json 的页面内容，undefined 表示页面不存在
+ * @param { boolean } traditional 是否使用繁體介面
  * @returns { Promise<{ window: Window, warn: Mock, requests: string[] }> }
  */
-const load = async (historyContent) => {
+const load = async (historyContent, traditional = false) => {
     const { window } = new JSDOM('<form class="mw-htmlform-ooui-wrapper"><input name="target" value="AnnAngela"></form><div id="mw-content-text"></div>', { url: "https://zh.moegirl.org.cn/Special:Contributions", runScripts: "outside-only" });
     const $ = jQueryFactory(window);
     const warn = vi.fn();
     const requests = [];
     Object.assign(window, {
         $,
+        wgULS: (hans, hant) => traditional ? hant : hans,
         mw: {
             config: { get: (keys) => {
                 // 传键名数组时返回键值对象，传单个键名时返回该键的值
@@ -74,6 +76,17 @@ test("按类型显示三个时间范围的计数，表头写明统计时间", as
         expect([...githubTable(window).querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["类型", "总数", "过去365日内", "过去180日内"]);
         expect(githubTableRows(window)).toEqual([["界面代码", "2849", "397", "205"], ["Widget", "2", "2", "2"]]);
         expect(warn).not.toHaveBeenCalled();
+    } finally {
+        window.close();
+    }
+});
+
+test("繁體介面顯示繁體的 GitHub 貢獻表", async () => {
+    const { window } = await load(history({ "U:AnnAngela": { "interface": counts(7, 1, 0), widget: counts(2, 2, 2) } }), true);
+    try {
+        expect(githubTable(window).querySelector("caption").textContent).toBe("來自 GitHub 儲存庫的編輯（統計於 2026-12-02 08:00）");
+        expect([...githubTable(window).querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["類型", "總數", "過去365日內", "過去180日內"]);
+        expect(githubTableRows(window)).toEqual([["介面程式碼", "7", "1", "0"], ["Widget", "2", "2", "2"]]);
     } finally {
         window.close();
     }

@@ -92,7 +92,7 @@ $(() => (async () => {
                     }
                     githubEdits = {
                         generatedAt: typeof history?.generatedAt === "string" ? history.generatedAt : undefined,
-                        rows: [["界面代码", interfaceCounts], ["Widget", widgetCounts]].filter(([, counts]) => counts && Object.values(counts).some((count) => count > 0)),
+                        rows: [[wgULS("界面代码", "介面程式碼"), interfaceCounts], ["Widget", widgetCounts]].filter(([, counts]) => counts && Object.values(counts).some((count) => count > 0)),
                     };
                 } catch (error) {
                     mw.log.warn("Failed to parse MediaWiki:GHIAHistory.json", error);
@@ -116,8 +116,16 @@ $(() => (async () => {
             const generatedAt = new Date(githubEdits.generatedAt);
             const validGeneratedAt = !Number.isNaN(generatedAt.getTime());
             const parts = validGeneratedAt ? Object.fromEntries(new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(generatedAt).filter(({ type }) => type !== "literal").map(({ type, value }) => [type, value])) : {};
-            const githubTable = $('<table class="wikitable"><caption></caption><thead><tr><th>类型</th><th>总数</th><th>过去365日内</th><th>过去180日内</th></tr></thead><tbody></tbody></table>');
-            githubTable.find("caption").text(`来自 GitHub 仓库的编辑${validGeneratedAt ? `（统计于 ${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}）` : ""}`);
+            const githubTable = $('<table class="wikitable"><caption></caption><thead><tr></tr></thead><tbody></tbody></table>');
+            githubTable.find("thead tr").append([
+                wgULS("类型", "類型"),
+                wgULS("总数", "總數"),
+                wgULS("过去365日内", "過去365日內"),
+                wgULS("过去180日内", "過去180日內"),
+            ].map((label) => $("<th>").text(label)));
+            const title = wgULS("来自 GitHub 仓库的编辑", "來自 GitHub 儲存庫的編輯");
+            const timeNote = validGeneratedAt ? `（${wgULS("统计于", "統計於")} ${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}）` : "";
+            githubTable.find("caption").text(`${title}${timeNote}`);
             const githubTableBody = githubTable.find("tbody");
             for (const [type, counts] of githubEdits.rows) {
                 githubTableBody.append($("<tr>").append([type, counts.all, counts["365d"], counts["180d"]].map((text) => $("<td>").text(text))));
