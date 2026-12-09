@@ -61,8 +61,6 @@ $(() => (async () => {
             nslist[item.ns].distinct.add(item.title);
             globalInfo.distinct.add(item.title);
         });
-        let GHIAEditCount;
-        let GHWEditCount;
         let githubEdits = { generatedAt: undefined, rows: [] };
         if (["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname)) {
             const { query: { pages } } = await api.post({
@@ -87,12 +85,10 @@ $(() => (async () => {
                     const readCounts = (counts) => ["all", "365d", "180d"].every((range) => typeof counts?.[range] === "number") ? counts : undefined;
                     const interfaceCounts = readCounts(entry?.interface);
                     const widgetCounts = readCounts(entry?.widget);
-                    GHIAEditCount = interfaceCounts?.all ?? 0;
-                    nslist[8].count += GHIAEditCount;
-                    GHWEditCount = widgetCounts?.all ?? 0;
+                    nslist[8].count += interfaceCounts?.all ?? 0;
                     const widgetNamespace = mw.config.get("wgNamespaceIds")?.widget;
                     if (typeof widgetNamespace === "number" && Reflect.has(nslist, widgetNamespace)) {
-                        nslist[widgetNamespace].count += GHWEditCount;
+                        nslist[widgetNamespace].count += widgetCounts?.all ?? 0;
                     }
                     githubEdits = {
                         generatedAt: typeof history?.generatedAt === "string" ? history.generatedAt : undefined,
