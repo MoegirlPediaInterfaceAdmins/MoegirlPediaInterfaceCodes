@@ -240,6 +240,13 @@
 - **用户可见性**：界面行为不变。可察觉处只有性能表现：长时间浏览不再持续升温与掉帧、连续悬停不再重复整块重渲染。超过 100 个悬停链接后重新悬停旧链接会重建弹窗（视觉结果相同）；缓存超过 100 条后旧条目重新请求；缺槽结构的重试 6 秒后放弃（此前静默无限重试，槽内容不会因此出现差异）。
 - **论据**：以上各项都是无界增长点，与 legacy 的行为基准（弹窗时机、内容、DOM0 绑定、菜单与快捷键）无关；有界化只影响资源生命周期。修改前各项均单测覆盖并保持 100% 覆盖率门禁；`tests/unit/core/popup.test.ts`、`tests/unit/core/events.test.ts`、`tests/unit/core/htmlout.test.ts`、`tests/unit/core/mousetracker.test.ts`、`tests/unit/net/downloader.test.ts`、`tests/unit/net/cache.test.ts`、`tests/unit/boot.test.ts`、`tests/unit/api/queries.test.ts`、`tests/unit/preview/diffpreview.test.ts`、`tests/unit/preview/images.test.ts`、`tests/unit/preview/pipeline.test.ts`、`tests/unit/navlinks/links2.test.ts` 与 `tests/integration/article-preview.test.ts` 已同步更新。
 
+### A19. `boxpreview` 选区预览在 `wiki2html` 前转义 HTML 元字符（**安全修复**，2026-12-09 由 CodeQL 告警引入）
+
+- **legacy 行为**：`doSeparateSelectionPopup` 将编辑框选区原文直接传给 `wiki2html(str)` 并赋值给 `#selectionPreview` 的 `innerHTML`（单文件版 `selpop` 路径），绕过了主预览链路的 `Previewmaker.killHTML()`。而 `wiki2html`（InstaView）不对普通段落、列表、表格单元格及标题尾文中的原始 HTML 做清洗或转义，导致页面源码中由他人写入的 `[[Foo]]<img src=x onerror=…>` 等内容在用户启用 `popupOnEditSelection = "boxpreview"` 并划选时直接触发 DOM/Stored XSS。
+- **重写版行为**：`src/core/selection.ts` 的 `doSeparateSelectionPopup` 在调用 `wiki2html` 前先经 `core/tools.ts` 的 `escapeQuotesHTML(str)` 转义 `&`、`"`、`<`、`>`（不转义 `'`，保留 `''`/`'''` 粗斜体语法，链接属性内单引号仍由 `insta.ts` 的 `htmlescape_attr` 转义）。
+- **用户可见性**：默认 `cursor` 模式不受影响。`boxpreview` 模式下，常规内链、外链、粗斜体、标题、列表与表格渲染不变；选区中的原始 HTML 标签（含 `<nowiki>`/`<math>`）改为按纯文本字面展示而非被浏览器作为 HTML 解析执行。
+- **论据**：编辑框 `wpTextbox1` 的内容在维基站点上属于不可信输入（任意编辑者可修改页面源码），`boxpreview` 的用途是快速预览选区中的维基链接与基础格式，不应执行原始 HTML；复用现有 `escapeQuotesHTML` 无需引入新依赖、不扩大 `rollup.config.js` 的循环依赖白名单，同时关闭 CodeQL `js/xss-through-dom` 告警。测试覆盖见 `tests/unit/core/selection.test.ts`（原始 HTML / 标题尾文 XSS 载荷转义，以及粗斜体与含 `&`/`"`/`'` 链接的回归用例）。
+
 ## B. 明知故留的 legacy 死分支（`istanbul ignore` 清单）
 
 重写版在以下位置**保留** legacy 结构性不可达的防御分支，逐条配 `// istanbul ignore …`

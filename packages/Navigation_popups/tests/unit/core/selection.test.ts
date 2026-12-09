@@ -103,6 +103,7 @@ describe("doSelectionPopup（cursor 模式）", () => {
         vi.advanceTimersByTime(2000);
         vi.useRealTimers();
         Reflect.deleteProperty(document, "editform");
+        Reflect.deleteProperty(document, "selection");
         document.body.innerHTML = "";
         for (const key of windowOptionKeys) {
             Reflect.deleteProperty(window, key);
@@ -207,6 +208,7 @@ describe("doSelectionPopup（boxpreview 模式）", () => {
         vi.advanceTimersByTime(2000);
         vi.useRealTimers();
         Reflect.deleteProperty(document, "editform");
+        Reflect.deleteProperty(document, "selection");
         document.body.innerHTML = "";
         for (const key of windowOptionKeys) {
             Reflect.deleteProperty(window, key);
@@ -262,6 +264,32 @@ describe("doSelectionPopup（boxpreview 模式）", () => {
         };
         mod.selection.doSelectionPopup();
         expect(document.getElementById("selectionPreview")).toBeNull();
+    });
+
+    it("原始 HTML 与标题尾文中的 XSS 载荷在 boxpreview 中按纯文本转义（不生成恶意节点）", async () => {
+        const mod = await fresh({ popupOnEditSelection: "boxpreview" });
+        installEditbox("[[Foo|bar]]<img src=x onerror=alert(1)>\n== [[Baz]] ==<svg onload=alert(1)>");
+        mod.selection.doSelectionPopup();
+        const div = document.getElementById("selectionPreview");
+        expect(div).toBeTruthy();
+        expect(div?.querySelector("img, svg")).toBeNull();
+        const links = div?.querySelectorAll("a");
+        expect(links).toHaveLength(2);
+        expect(links?.[0]?.getAttribute("href")).toBe("/wiki/Foo");
+        expect(links?.[0]?.textContent).toBe("bar");
+        expect(links?.[1]?.getAttribute("href")).toBe("/wiki/Baz");
+        expect(div?.textContent).toContain("<img src=x onerror=alert(1)>");
+        expect(div?.textContent).toContain("<svg onload=alert(1)>");
+    });
+
+    it("转义后保留粗斜体与含 & / \" / ' 的链接渲染语义", async () => {
+        const mod = await fresh({ popupOnEditSelection: "boxpreview" });
+        installEditbox("'''[[It's & \"A\"|''label'']]'''");
+        mod.selection.doSelectionPopup();
+        const div = document.getElementById("selectionPreview");
+        const link = div?.querySelector("b > a");
+        expect(link?.getAttribute("href")).toBe("/wiki/It's & \"A\"");
+        expect(link?.querySelector("i")?.textContent).toBe("label");
     });
 });
 
