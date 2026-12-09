@@ -62,24 +62,41 @@ $(() => (async () => {
             globalInfo.distinct.add(item.title);
         });
         let GHIAEditCount = 0;
+        let GHWEditCount = 0;
         if (["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname)) {
-            const { query: { pages: [{ revisions: [{ content }] }] } } = await api.post({
+            const { query: { pages } } = await api.post({
                 action: "query",
                 assertuser: wgUserName,
-                titles: "MediaWiki:GHIAHistory.json",
+                titles: "MediaWiki:GHIAHistory.json|MediaWiki:GHWHistory.json",
                 prop: "revisions",
                 rvprop: ["content"],
+                rvslots: "main",
                 rvlimit: 1,
                 rvdir: "older",
                 formatversion: 2,
             });
-            const GHIAHistory = JSON.parse(content);
-            // changedFiles 的计数口径由 scripts/generateCommitsHistory/index.js 定义并
-            // 与此处耦合：只计有实际行数变化（或 binary 变化）的文件，纯重命名提交以
-            // changedFiles: 0 入库（对求和与 > 0 判断均无影响），避免重命名密集提交
-            // 膨胀此处的编辑数。
-            GHIAEditCount = Reflect.has(GHIAHistory, `U:${target}`) ? GHIAHistory[`U:${target}`].reduce((p, { changedFiles }) => p + changedFiles, 0) : 0;
+            const countHistory = (filename) => {
+                const page = pages.find(({ title }) => title.slice(title.indexOf(":") + 1) === filename);
+                const content = page?.revisions?.[0]?.slots?.main?.content;
+                if (typeof content !== "string") {
+                    return 0;
+                }
+                try {
+                    const entries = JSON.parse(content)?.[`U:${target}`];
+                    return Array.isArray(entries) ? entries.reduce((sum, { changedFiles }) => sum + changedFiles, 0) : 0;
+                } catch (error) {
+                    mw.log.warn(`Failed to parse ${filename}`, error);
+                    return 0;
+                }
+            };
+            // generated changedFiles 的旧文件计数口径不变；GHW 则以 Widget 源目录计数。
+            GHIAEditCount = countHistory("GHIAHistory.json");
             nslist[8].count += GHIAEditCount;
+            const widgetNamespace = mw.config.get("wgNamespaceIds")?.widget;
+            if (typeof widgetNamespace === "number" && Reflect.has(nslist, widgetNamespace)) {
+                GHWEditCount = countHistory("GHWHistory.json");
+                nslist[widgetNamespace].count += GHWEditCount;
+            }
         }
         const table = $(`<table class="wikitable sortable"><thead><tr><th>命名空间</th><th>编辑次数</th>${isPatrolViewable ? "<th>被巡查次数</th><th>被手动巡查次数</th>" : ""}<th>不同页面数量</th>><th>创建页面数量</th></tr></thead><tbody></tbody></table>`).find("tbody");
         p.html(`该用户在本站未被删除的编辑共有 ${list.length} 次${isPatrolViewable ? `（其中有 ${globalInfo.patrolled} 次编辑被巡查，${globalInfo.patrolled - globalInfo.autopatrolled} 次编辑被手动巡查（注：通过api编辑不会自动巡查））` : ""}，共编辑 ${globalInfo.distinct.size} 个不同页面，创建了 ${globalInfo.new} 个页面。按命名空间划分如下：`);
@@ -97,6 +114,11 @@ $(() => (async () => {
             const GHIAInfo = $("<p>");
             GHIAInfo.text(`注：来自 GHIA 库的未被删除的编辑共有 ${GHIAEditCount} 笔，这些编辑均会被视为 MediaWiki 命名空间下的编辑，且不会被统计为“被巡查”“被手动巡查”“不同页面”和“创建页面”。在 GHIA 库里对已被删除文件的编辑无法统计。`);
             p.append(GHIAInfo);
+        }
+        if (GHWEditCount > 0) {
+            const GHWInfo = $("<p>");
+            GHWInfo.text(`注：另有 ${GHWEditCount} 笔来自 GitHub 的 Widget 贡献，计入 Widget 命名空间，不计入巡查、不同页面数或创建页面数。`);
+            p.append(GHWInfo);
         }
         p.append("<button id=\"toChartQueryContributions\" class=\"cdx-button cdx-button--action-progressive\">显示饼图</button>");
         p.find("#toChartQueryContributions").on("click", async (e) => {

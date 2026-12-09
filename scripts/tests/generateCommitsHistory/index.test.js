@@ -119,11 +119,7 @@ const importScript = async () => {
     }
 };
 
-const lastHistoryWrite = () => {
-    const [target, history] = jsonState.writeCalls.at(-1);
-    expect(target).toBe("src/global/zh/GHIAHistory.json");
-    return history;
-};
+const lastHistoryWrite = () => jsonState.writeCalls.find(([target]) => target === "src/global/zh/GHIAHistory.json")?.[1];
 
 describe("generateCommitsHistory 归属去重", () => {
     it("提交者与 co-author 解析为同一用户名时，同一提交只计一次", async () => {
@@ -172,4 +168,33 @@ describe("generateCommitsHistory 归属去重", () => {
         expect(history["GH:AnnAngela"]).toHaveLength(1);
         expect(history["GH:Bob"]).toBeUndefined();
     });
+});
+
+it("分别生成界面与 Widget 贡献；同目录多文件只计一次，部署链接和构建产物不计", async () => {
+    gitState.commits[0].diff.files.push(
+        { file: "widgets/zh/BatchEdit/readme.wiki", changes: 2 },
+        { file: "widgets/zh/BatchEdit/script.js", changes: 3 },
+        { file: "widgets/zh/BatchEdit/script.css", changes: 1 },
+        { file: "widgets/commons/BatchEdit", changes: 1 },
+        { file: "widgets/commons/Standalone/style.css", changes: 2 },
+        { file: "dist/widgets/zh/BatchEdit.wiki", changes: 4 },
+        { file: "src/global/zh/GHWHistory.json", changes: 10 },
+    );
+    expect(await importScript()).toBeNull();
+    const [, widgetHistory] = jsonState.writeCalls.find(([target]) => target === "src/global/zh/GHWHistory.json");
+    const [interfaceEntry] = lastHistoryWrite()["GH:AnnAngela"];
+    expect(interfaceEntry.changedFiles).toBe(1);
+    expect(widgetHistory["GH:AnnAngela"]).toEqual([{ ...interfaceEntry, changedFiles: 2 }]);
+});
+
+it("合并提交仅归属与所有父提交不同的 Widget 源码", async () => {
+    gitState.commits[0].parents = "first second";
+    gitState.commits[0].diff = null;
+    const { "default": git } = await import("../../modules/git.js");
+    git.raw.mockResolvedValueOnce("2\t1\twidgets/zh/BatchEdit/script.js\n2\t1\twidgets/zh/AlreadyCounted/readme.wiki\n")
+        .mockResolvedValueOnce("3\t2\twidgets/zh/BatchEdit/script.js\n");
+    expect(await importScript()).toBeNull();
+    const [, widgetHistory] = jsonState.writeCalls.find(([target]) => target === "src/global/zh/GHWHistory.json");
+    expect(lastHistoryWrite()).toEqual({});
+    expect(widgetHistory["GH:AnnAngela"]).toMatchObject([{ commit: selfCoAuthorCommit.hash, changedFiles: 1 }]);
 });

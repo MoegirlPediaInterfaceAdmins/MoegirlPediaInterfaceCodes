@@ -1,3 +1,7 @@
+import { isWidgetName, widgetSites } from "../modules/widgetEntries.js";
+
+export const widgetHistoryPath = "src/global/zh/GHWHistory.json";
+
 const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\.yaml$|rollup\.config\.js$)/;
 
 /**
@@ -5,7 +9,7 @@ const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\
  * @returns { boolean }
  */
 export const pathValidator = (file) =>
-    file.startsWith("src/") && !file.startsWith("src/@types/")
+    file.startsWith("src/") && !file.startsWith("src/@types/") && file !== widgetHistoryPath
     || PACKAGE_VALID_PATH_RE.test(file);
 
 /**
@@ -66,3 +70,15 @@ export const getChangeUnitKey = (raw) => {
  * @returns { string[] } 非空行对应的路径列表
  */
 export const parseNumstatPaths = (text) => text.split("\n").filter((line) => line.trim().length > 0).map((line) => line.split("\t").pop());
+
+// 根层共享站链接只是部署入口，不是第二份源码。真正独立的目录按站点和 Widget 名区分。
+export const getWidgetChangeUnitKey = (raw) => {
+    for (const file of expandRenamePaths(raw).reverse()) {
+        const [root, site, name, ...sourcePath] = file.split("/");
+        if (root === "widgets" && widgetSites.includes(site) && isWidgetName(name) && sourcePath.length > 0) {
+            return `widget:${site}/${name}`;
+        }
+    }
+    return undefined;
+};
+export const widgetPathValidator = (raw) => getWidgetChangeUnitKey(raw) !== undefined;

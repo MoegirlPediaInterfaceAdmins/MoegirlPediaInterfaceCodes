@@ -18,19 +18,19 @@ import { getChangeUnitKey, renamePathValidator } from "./pathValidators.js";
  * @param {Map<string, number>} mergeChangedFiles 合并提交「与所有父都不同」的变更单元数
  * @returns {{ changedFiles: number; touchedSrc: boolean; }}
  */
-export default (diff, hash, mergeChangedFiles) => {
+export default (diff, hash, mergeChangedFiles, { validate = renamePathValidator, getUnitKey = getChangeUnitKey } = {}) => {
     let changedFiles = 0;
     let touchedSrc = false;
     if (Array.isArray(diff?.files)) {
         debugConsole.log("\tdiff.files:", diff.files);
         const countedUnits = new Set();
         for (const { file, changes, binary } of diff.files) {
-            if (!renamePathValidator(file)) {
+            if (!validate(file)) {
                 continue;
             }
             touchedSrc = true;
             if (binary || changes > 0) {
-                countedUnits.add(getChangeUnitKey(file));
+                countedUnits.add(getUnitKey(file));
             }
         }
         changedFiles = countedUnits.size;
