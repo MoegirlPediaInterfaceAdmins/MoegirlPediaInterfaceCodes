@@ -1,60 +1,178 @@
 /* 统一 MoeSkin 与 Vector-2022 的常用语义变量，供站内样式与小工具跨皮肤复用。 */
+
+/*
+ * 共享 Codex 语义变量：自带 MediaWiki 1.43.3 浅色兜底值。
+ * - Vector-2022 在 :root / night / os / .notheme / .skin-invert 下均定义了原生 Codex 变量，兜底值不会覆盖原生值；
+ * - MoeSkin 仅在 html.dark 注入 62 个深色 Codex 覆盖值而浅色模式未定义，兜底值可补齐浅色缺失并在深色下自动继承 html.dark。
+ */
 body.skin-moeskin,
 body.skin-vector-2022,
-body.skin-vector-2022 .notheme {
-    /* 次要与强调文字 */
-    --moe-text-color-subtle: var(--color-subtle);
-    --moe-text-color-emphasized: var(--color-emphasized);
+body.skin-vector-2022 .notheme,
+body.skin-vector-2022 .skin-invert {
+    /* 文字前景色：次要、强调、反色 */
+    --moe-text-color-subtle: var(--color-subtle, #54595d);
+    --moe-text-color-emphasized: var(--color-emphasized, #101418);
+    --moe-text-color-inverted: var(--color-inverted, #fff);
 
-    /* 状态与已访问危险链接色 */
-    --moe-color-danger--visited: var(--color-destructive--visited);
-    --moe-color-warning: var(--color-warning);
-    --moe-color-success: var(--color-success);
+    /* 交互进行色（Codex 蓝系语义） */
+    --moe-color-progressive: var(--color-progressive, #36c);
+    --moe-color-progressive--hover: var(--color-progressive--hover, #4b77d6);
+    --moe-color-progressive--active: var(--color-progressive--active, #233566);
 
-    /* 中性与语义辅助底色 */
-    --moe-background-color-subtle: var(--background-color-neutral-subtle);
-    --moe-background-color-interactive-subtle: var(--background-color-interactive-subtle);
-    --moe-background-color-progressive-subtle: var(--background-color-progressive-subtle);
-    --moe-background-color-error-subtle: var(--background-color-error-subtle);
+    /* 语义状态色与危险交互/已访问态 */
+    --moe-color-danger--hover: var(--color-destructive--hover, #fc493b);
+    --moe-color-danger--active: var(--color-destructive--active, #9f3526);
+    --moe-color-danger--visited: var(--color-destructive--visited, #9f5555);
+    --moe-color-warning: var(--color-warning, #eeb533);
+    --moe-color-success: var(--color-success, #177860);
 
-    /* 边框色 */
-    --moe-border-color: var(--border-color-base);
-    --moe-border-color-subtle: var(--border-color-subtle);
-    --moe-border-color-interactive: var(--border-color-interactive);
-    --moe-border-color-error: var(--border-color-error);
+    /* 中性、交互、禁用、反色与遮罩背景色 */
+    --moe-background-color-subtle: var(--background-color-neutral-subtle, #f8f9fa);
+    --moe-background-color-neutral: var(--background-color-neutral, #eaecf0);
+    --moe-background-color-interactive: var(--background-color-interactive, #eaecf0);
+    --moe-background-color-interactive-subtle: var(--background-color-interactive-subtle, #f8f9fa);
+    --moe-background-color-disabled: var(--background-color-disabled, #c8ccd1);
+    --moe-background-color-disabled-subtle: var(--background-color-disabled-subtle, #eaecf0);
+    --moe-background-color-inverted: var(--background-color-inverted, #101418);
+    --moe-background-color-backdrop: var(--background-color-backdrop-light, rgb(255 255 255 / 65%));
+
+    /* 语义操作底色与语义柔和提示底色 */
+    --moe-background-color-progressive: var(--background-color-progressive, #36c);
+    --moe-background-color-progressive--hover: var(--background-color-progressive--hover, #4b77d6);
+    --moe-background-color-progressive--active: var(--background-color-progressive--active, #233566);
+    --moe-background-color-progressive-subtle: var(--background-color-progressive-subtle, #f1f4fd);
+    --moe-background-color-danger: var(--background-color-destructive, #d73333);
+    --moe-background-color-danger--hover: var(--background-color-destructive--hover, #fc493b);
+    --moe-background-color-danger--active: var(--background-color-destructive--active, #9f3526);
+    --moe-background-color-error-subtle: var(--background-color-error-subtle, #ffe9e5);
+    --moe-background-color-warning-subtle: var(--background-color-warning-subtle, #fdf2d5);
+    --moe-background-color-success-subtle: var(--background-color-success-subtle, #dff2eb);
+    --moe-background-color-notice-subtle: var(--background-color-notice-subtle, #eaecf0);
+
+    /* 边框色与焦点环 */
+    --moe-border-color: var(--border-color-base, #a2a9b1);
+    --moe-border-color-subtle: var(--border-color-subtle, #c8ccd1);
+    --moe-border-color-muted: var(--border-color-muted, #dadde3);
+    --moe-border-color-interactive: var(--border-color-interactive, #72777d);
+    --moe-border-color-disabled: var(--border-color-disabled, #c8ccd1);
+    --moe-border-color-progressive: var(--border-color-progressive, #36c);
+    --moe-border-color-progressive--focus: var(--border-color-progressive--focus, #36c);
+    --moe-border-color-error: var(--border-color-error, #9f3526);
+    --moe-border-color-warning: var(--border-color-warning, #987027);
+    --moe-border-color-success: var(--border-color-success, #196551);
+    --moe-border-color-notice: var(--border-color-notice, #54595d);
+    --moe-outline-color-focus: var(--border-color-progressive--focus, #36c);
+
+    /* 基础圆角与浮层阴影 */
+    --moe-border-radius-base: var(--border-radius-base, 2px);
+    --moe-box-shadow-floating: 0 4px 18px rgb(0 0 0 / 14%);
 }
 
+/* MoeSkin 专属映射：表面、控件、卡片、链接、强调与危险/信息色优先走 --theme-* 保持原生观感 */
 body.skin-moeskin {
     /* 文字前景色 */
-    --moe-text-color: var(--theme-text-color);
-    --moe-text-color-disabled: var(--theme-empty-color, var(--color-disabled));
+    --moe-text-color: var(--theme-text-color, var(--color-base, #202122));
+    --moe-text-color-disabled: var(--theme-empty-color, var(--color-disabled, #72777d));
+    --moe-text-color-placeholder: var(--theme-empty-color, var(--color-placeholder, #72777d));
+    --moe-text-color-on-accent: var(--theme-accent-link-color, var(--color-inverted-fixed, #fff));
 
-    /* 链接与强调色 */
-    --moe-link-color: var(--theme-link-color, var(--color-progressive));
-    --moe-link-color--visited: var(--theme-link-color--visited, var(--color-visited));
-    --moe-link-color-accent: var(--theme-accent-link-color, var(--color-progressive));
-    --moe-color-danger: var(--theme-danger-color, var(--color-destructive));
+    /* 链接色 */
+    --moe-link-color: var(--theme-link-color, var(--color-progressive, #36c));
+    --moe-link-color--hover: var(--theme-link-color--hover, var(--color-progressive--hover, #4b77d6));
+    --moe-link-color--visited: var(--theme-link-color--visited, var(--color-visited, #6a60b0));
 
-    /* 背景与阴影 */
-    --moe-background-color: var(--theme-background-color, var(--background-color-base));
-    --moe-background-color-card: var(--theme-card-background-color, var(--background-color-base));
-    --moe-box-shadow-card: var(--theme-card-box-shadow);
+    /* 皮肤品牌强调色与危险/信息色 */
+    --moe-color-accent: var(--theme-accent-color, var(--color-progressive, #36c));
+    --moe-color-accent--hover: var(--theme-button-color--hover, var(--color-progressive--hover, #4b77d6));
+    --moe-color-accent--active: var(--theme-button-color--active, var(--color-progressive--active, #233566));
+    --moe-color-danger: var(--theme-danger-color, var(--color-destructive, #d73333));
+    --moe-color-info: var(--theme-info-color, var(--color-progressive, #36c));
+
+    /* 皮肤表面、控件与强调按钮背景色 */
+    --moe-background-color: var(--theme-background-color, var(--background-color-base, #fff));
+    --moe-background-color-card: var(--theme-card-background-color, var(--background-color-base, #fff));
+    --moe-background-color-input: var(--theme-input-background-color, var(--background-color-base, #fff));
+    --moe-background-color-list-item: var(--theme-list-item-background-color, var(--background-color-base, #fff));
+    --moe-background-color-list-item--hover: var(--theme-list-item-background-color--hover, var(--background-color-interactive-subtle, #f8f9fa));
+    --moe-background-color-toolbar: var(--theme-toolbar-background-color, var(--background-color-neutral-subtle, #f8f9fa));
+    --moe-background-color-accent: var(--theme-button-color, var(--background-color-progressive, #36c));
+    --moe-background-color-accent--hover: var(--theme-button-color--hover, var(--background-color-progressive--hover, #4b77d6));
+    --moe-background-color-accent--active: var(--theme-button-color--active, var(--background-color-progressive--active, #233566));
+
+    /* 皮肤分割线、卡片与输入框边框色 */
+    --moe-border-color-divider: var(--theme-border-color, var(--border-color-divider, #a2a9b1));
+    --moe-border-color-card: var(--theme-card-border-color, var(--border-color-subtle, #c8ccd1));
+    --moe-border-color-input: var(--theme-input-border-color, var(--border-color-base, #a2a9b1));
+    --moe-border-color-input--hover: var(--theme-input-border-color--hover, var(--border-color-interactive, #72777d));
+
+    /* 卡片圆角与卡片阴影 */
+    --moe-border-radius-card: var(--theme-card-border-radius, 0.5rem);
+    --moe-box-shadow-card: var(--theme-card-box-shadow, 0 0 0.5rem rgb(220 220 231 / 10%));
+    --moe-box-shadow-card--hover: var(--theme-card-box-shadow--hover, 0 0 0.85rem rgb(220 220 231 / 20%));
 }
 
+/* Vector-2022 专属映射：对齐 Codex 语义并在 .notheme / .skin-invert 下重算 */
 body.skin-vector-2022,
-body.skin-vector-2022 .notheme {
+body.skin-vector-2022 .notheme,
+body.skin-vector-2022 .skin-invert {
     /* 文字前景色 */
     --moe-text-color: var(--color-base);
     --moe-text-color-disabled: var(--color-disabled);
+    --moe-text-color-placeholder: var(--color-placeholder);
+    --moe-text-color-on-accent: var(--color-inverted-fixed, #fff);
 
-    /* 链接与强调色 */
+    /* 链接色 */
     --moe-link-color: var(--color-progressive);
+    --moe-link-color--hover: var(--color-progressive--hover);
     --moe-link-color--visited: var(--color-visited);
-    --moe-link-color-accent: var(--color-progressive);
-    --moe-color-danger: var(--color-destructive);
 
-    /* 背景与阴影 */
+    /* 皮肤品牌强调色与危险/信息色 */
+    --moe-color-accent: var(--color-progressive);
+    --moe-color-accent--hover: var(--color-progressive--hover);
+    --moe-color-accent--active: var(--color-progressive--active);
+    --moe-color-danger: var(--color-destructive);
+    --moe-color-info: var(--color-progressive);
+
+    /* 皮肤表面、控件与强调按钮背景色 */
     --moe-background-color: var(--background-color-base);
     --moe-background-color-card: var(--background-color-base);
+    --moe-background-color-input: var(--background-color-base);
+    --moe-background-color-list-item: var(--background-color-base);
+    --moe-background-color-list-item--hover: var(--background-color-interactive-subtle);
+    --moe-background-color-toolbar: var(--background-color-neutral-subtle);
+    --moe-background-color-accent: var(--background-color-progressive);
+    --moe-background-color-accent--hover: var(--background-color-progressive--hover);
+    --moe-background-color-accent--active: var(--background-color-progressive--active);
+
+    /* 皮肤分割线、卡片与输入框边框色 */
+    --moe-border-color-divider: var(--border-color-divider);
+    --moe-border-color-card: var(--border-color-subtle);
+    --moe-border-color-input: var(--border-color-base);
+    --moe-border-color-input--hover: var(--border-color-input--hover, var(--border-color-interactive));
+
+    /* 卡片圆角与卡片阴影 */
+    --moe-border-radius-card: var(--border-radius-base, 2px);
     --moe-box-shadow-card: var(--box-shadow-drop-medium, 0 2px 6px rgb(0 0 0 / 10%));
+    --moe-box-shadow-card--hover: 0 4px 12px rgb(0 0 0 / 16%);
+}
+
+/* 复合阴影深色适配：仅作用于 body，后代 .notheme / .skin-invert 由上方规则直接重算恢复浅色 */
+@media screen {
+    html.dark body.skin-moeskin {
+        --moe-box-shadow-floating: 0 6px 24px rgb(0 0 0 / 55%);
+    }
+
+    html.skin-theme-clientpref-night body.skin-vector-2022 {
+        --moe-box-shadow-card: 0 2px 8px rgb(0 0 0 / 45%);
+        --moe-box-shadow-card--hover: 0 4px 16px rgb(0 0 0 / 55%);
+        --moe-box-shadow-floating: 0 6px 24px rgb(0 0 0 / 55%);
+    }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os body.skin-vector-2022 {
+        --moe-box-shadow-card: 0 2px 8px rgb(0 0 0 / 45%);
+        --moe-box-shadow-card--hover: 0 4px 16px rgb(0 0 0 / 55%);
+        --moe-box-shadow-floating: 0 6px 24px rgb(0 0 0 / 55%);
+    }
 }
