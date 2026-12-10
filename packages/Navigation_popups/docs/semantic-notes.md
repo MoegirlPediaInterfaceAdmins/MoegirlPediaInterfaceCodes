@@ -247,6 +247,13 @@
 - **用户可见性**：默认 `cursor` 模式不受影响。`boxpreview` 模式下，常规内链、外链、粗斜体、标题、列表与表格渲染不变；选区中的原始 HTML 标签（含 `<nowiki>`/`<math>`）改为按纯文本字面展示而非被浏览器作为 HTML 解析执行。
 - **论据**：编辑框 `wpTextbox1` 的内容在维基站点上属于不可信输入（任意编辑者可修改页面源码），`boxpreview` 的用途是快速预览选区中的维基链接与基础格式，不应执行原始 HTML；复用现有 `escapeQuotesHTML` 无需引入新依赖、不扩大 `rollup.config.js` 的循环依赖白名单，同时关闭 CodeQL `js/xss-through-dom` 告警。测试覆盖见 `tests/unit/core/selection.test.ts`（原始 HTML / 标题尾文 XSS 载荷转义，以及粗斜体与含 `&`/`"`/`'` 链接的回归用例）。
 
+### A20. `Previewmaker` 清洗并按当前语言变体展开 MediaWiki 语言转换标签 `-{...}-`（**站点修复**）
+
+- **legacy 行为**：`Previewmaker.makePreview()` 未处理 MediaWiki LanguageConverter 的 `-{...}-` 语法（如 `-{zh-cn:奥特曼;zh-tw:超人力霸王;zh-hk:超人吉田}-`、`-{}-`、`-{H|...}-`、`-{T|...}-`），导致中文站点的预览摘要直接把原始转换标签渲染给用户，并计入 `firstBit` 的字符数预算。
+- **重写版行为**：`src/preview/previewmaker.ts` 新增 `Previewmaker.killLanguageConverter()`（于 `makePreview()` 中在 `killHTML()` 之后、`killChunks()` 与 `firstBit()` 之前调用）：移除空标签 `-{}-` 与 `H`/`T`/`-`/`+` 等非显示全局规则，按原文输出 `R`/`N` 或无规则保护短语，其余规则按 `mw.config.get("wgUserVariant")` 及其回退链提取对应变体文本（未命中时兜底取首条值），并支持内层嵌套展开。
+- **用户可见性**：页面预览摘要不再出现 `-{...}-` 原始标记，能按用户当前简繁变体显示对应词条用语，且隐藏转换规则不再占用首段摘要字符预算；`Template:`/`File:` 名字空间仍只走 `killHTML()` 保留源码原貌。
+- **论据**：萌百条目正文广泛使用手动语言转换与断词标签 `-{}-`；放在 `Previewmaker` 清洗管线而非 `insta.ts` 中，既可保持 `wiki2html` 与上游/legacy 的逐字节一致，也能让 `firstBit()` 基于展开后的真实可见文本计算句数与字符数上限。测试覆盖见 `tests/unit/preview/previewmaker.test.ts`。
+
 ## B. 明知故留的 legacy 死分支（`istanbul ignore` 清单）
 
 重写版在以下位置**保留** legacy 结构性不可达的防御分支，逐条配 `// istanbul ignore …`

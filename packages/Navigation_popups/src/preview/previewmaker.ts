@@ -33,6 +33,77 @@ export interface PreviewOwner extends Navpopup {
     article?: Title;
 }
 
+// 中文语言变体回退链（仅保留站内实际使用的 hans/hant/tw/hk/cn）
+const VARIANT_FALLBACKS: Record<string, readonly string[]> = {
+    "zh-cn": ["zh-cn", "zh-hans", "zh"],
+    "zh-tw": ["zh-tw", "zh-hant", "zh-hk", "zh"],
+    "zh-hk": ["zh-hk", "zh-hant", "zh-tw", "zh"],
+    "zh-hans": ["zh-hans", "zh-cn", "zh"],
+    "zh-hant": ["zh-hant", "zh-hk", "zh-tw", "zh"],
+};
+
+const DEFAULT_VARIANT_ORDER: readonly string[] = [
+    "zh",
+    "zh-cn",
+    "zh-hans",
+    "zh-tw",
+    "zh-hant",
+    "zh-hk",
+];
+
+const resolveConverterRule = (rawInner: string, userVariant: string): string => {
+    if (rawInner === "") {
+        return "";
+    }
+    let flags = "";
+    let body = rawInner;
+    const pipeIdx = rawInner.indexOf("|");
+    if (pipeIdx !== -1) {
+        const maybeFlags = rawInner.slice(0, pipeIdx);
+        // 仅当 | 左侧符合语言转换标志形态（字母/+-/;/空白）时视为标志，
+        // 避免误把 [[目标|显示文本]] 中的管道符当成标志分隔符
+        if (/^[A-Za-z+\-;\s]*$/.test(maybeFlags)) {
+            flags = maybeFlags.toUpperCase();
+            body = rawInner.slice(pipeIdx + 1);
+        }
+    }
+    // H / T / - / + 为隐藏或全局规则标志（未显式附带 S 时不产生行内输出）
+    if (/[HT\-+]/.test(flags) && !flags.includes("S")) {
+        return "";
+    }
+    // R / N 标志按原文直出，不拆解冒号规则
+    if (flags.includes("R") || flags.includes("N")) {
+        return body;
+    }
+    // 仅在分号后紧跟新一条转换规则（[原词=>]zh[-xxx]:）时切分，保留值内的 HTML 实体与普通分号
+    const parts = body.split(/;(?=\s*(?:[^:;=>]+=>)?zh(?:-[a-z]+)?\s*:)/i);
+    const map = new Map<string, string>();
+    let firstValue: string | undefined;
+    for (let i = 0; i < parts.length; i++) {
+        const part = i === parts.length - 1 ? parts[i].replace(/;\s*$/, "") : parts[i];
+        const m = /^\s*(?:[^:;=>]+=>)?(zh(?:-[a-z]+)?)\s*:\s*([\s\S]*)$/i.exec(part);
+        if (m) {
+            const variant = m[1].toLowerCase();
+            const value = m[2];
+            if (!map.has(variant)) {
+                map.set(variant, value);
+            }
+            firstValue ??= value;
+        }
+    }
+    if (firstValue === undefined) {
+        return body;
+    }
+    const order = VARIANT_FALLBACKS[userVariant] ?? DEFAULT_VARIANT_ORDER;
+    for (const v of order) {
+        const hit = map.get(v);
+        if (hit !== undefined) {
+            return hit;
+        }
+    }
+    return firstValue;
+};
+
 export class Previewmaker {
     maxCharacters = +(getValueOf("popupMaxPreviewCharacters") as string | number);
     maxSentences = +(getValueOf("popupMaxPreviewSentences") as string | number);
@@ -206,6 +277,16 @@ export class Previewmaker {
         this.data = splitted.join("");
     }
 
+    killLanguageConverter(): void {
+        const userVariant = (mw.config.get("wgUserVariant") ?? "").toLowerCase();
+        // 从最内层 -{...}- 逐轮展开（上限 10 轮防异常输入死循环）
+        const innerRuleRe = /-\{((?:(?!-\{|\}-)[\s\S])*)\}-/g;
+        for (let i = 0; i < 10 && innerRuleRe.test(this.data); i++) {
+            innerRuleRe.lastIndex = 0;
+            this.data = this.data.replace(innerRuleRe, (_match, inner: string) => resolveConverterRule(inner, userVariant));
+        }
+    }
+
     killChunks(): void {
         // 斜体引语块：行首（可带冒号缩进）的 ''…'' 且内文 ≥20 个非引号单元，
         // 整块（可多行连续）替换为换行——quote 堆砌的劝退文风清理
@@ -304,6 +385,7 @@ export class Previewmaker {
             this.killTables();
             this.killImages();
             this.killHTML();
+            this.killLanguageConverter();
             this.killChunks();
             this.mopup();
             this.firstBit();
