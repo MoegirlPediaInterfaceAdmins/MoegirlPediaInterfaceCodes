@@ -60,11 +60,12 @@ const resolveConverterRule = (rawInner: string, userVariant: string): string => 
     const pipeIdx = rawInner.indexOf("|");
     if (pipeIdx !== -1) {
         const maybeFlags = rawInner.slice(0, pipeIdx);
-        // 仅当 | 左侧符合语言转换标志形态（字母/+-/;/空白）时视为标志，
-        // 避免误把 [[目标|显示文本]] 中的管道符当成标志分隔符
-        if (/^[A-Za-z+\-;\s]*$/.test(maybeFlags)) {
+        // 只有已知标志或中文变体列表才占用第一个管道符；普通文字与内链原样保留。
+        if (/^\s*[ADHNRST+-](?:\s*;\s*[ADHNRST+-])*\s*;?\s*$/i.test(maybeFlags)) {
             flags = maybeFlags.toUpperCase();
             body = rawInner.slice(pipeIdx + 1);
+        } else if (/^\s*zh(?:-(?:cn|tw|hk|hans|hant|sg|mo|my))?(?:\s*;\s*zh(?:-(?:cn|tw|hk|hans|hant|sg|mo|my))?)*\s*$/i.test(maybeFlags)) {
+            return rawInner.slice(pipeIdx + 1);
         }
     }
     // H / T / - / + 为隐藏或全局规则标志（未显式附带 S 时不产生行内输出）
@@ -94,6 +95,10 @@ const resolveConverterRule = (rawInner: string, userVariant: string): string => 
     if (firstValue === undefined) {
         return body;
     }
+    const exact = map.get(userVariant);
+    if (exact !== undefined) {
+        return exact;
+    }
     const order = VARIANT_FALLBACKS[userVariant] ?? DEFAULT_VARIANT_ORDER;
     for (const v of order) {
         const hit = map.get(v);
@@ -116,6 +121,7 @@ export class Previewmaker {
     data!: string;
     html?: string;
     fullLength = 0;
+    private dataTruncated = false;
 
     constructor(wikiText: string, baseUrl: string | Title, owner?: PreviewOwner) {
         this.originalData = wikiText;
@@ -129,6 +135,7 @@ export class Previewmaker {
         // more... 扩容重算（legacy 同款取 max）
         const maxSize = Math.max(1e4, 2 * this.maxCharacters);
         this.data = this.originalData.substring(0, maxSize);
+        this.dataTruncated = this.data.length < this.originalData.length;
     }
 
     killComments(): void {
@@ -257,16 +264,18 @@ export class Previewmaker {
         this.kill(/<ref\b[^/>]*?>/i, /<\/ref>/i);
         // 行首（可带空格）的标签行整行折叠为换行：该行余文一并丢弃（legacy
         // 原样）；自闭合 <ref .../> 不匹配上方 kill 的开标记（[^/>] 排除 /），
-        // 由下方标签清空兜住
-        this.data = this.data.replace(/(^|\n) *<.*/g, "\n");
+        // 由下方标签清空兜住；nowiki 边界须保留给转换清洗和 wiki2html。
+        this.data = this.data.replace(/(^|\n) *<(?!\/?nowiki\s*>).*/gi, "\n");
         // 捕获组切出 <...> 形态的片段（|$/|(?=<) 让未闭合标签也成段）；白名单
         // 外的标签清空、内容保留
         const splitted = parenSplit(this.data, /(<[\w\W]*?(?:>|$|(?=<)))/);
         const len = splitted.length;
         for (let i = 1; i < len; i = i + 2) {
+            if (/^<\/?nowiki\s*>$/i.test(splitted[i])) {
+                splitted[i] = splitted[i].toLowerCase().replace(/\s+>$/, ">");
+                continue;
+            }
             switch (splitted[i]) {
-                case "<nowiki>":
-                case "</nowiki>":
                 case "<blockquote>":
                 case "</blockquote>":
                     break;
@@ -279,12 +288,73 @@ export class Previewmaker {
 
     killLanguageConverter(): void {
         const userVariant = (mw.config.get("wgUserVariant") ?? "").toLowerCase();
-        // 从最内层 -{...}- 逐轮展开（上限 10 轮防异常输入死循环）
-        const innerRuleRe = /-\{((?:(?!-\{|\}-)[\s\S])*)\}-/g;
-        for (let i = 0; i < 10 && innerRuleRe.test(this.data); i++) {
-            innerRuleRe.lastIndex = 0;
-            this.data = this.data.replace(innerRuleRe, (_match, inner: string) => resolveConverterRule(inner, userVariant));
+        const source = this.data;
+        const output: string[] = [];
+        const parents: string[][] = [];
+        let parts = output;
+        let offset = 0;
+        let nowikiDepth = 0;
+        let nowikiStart = 0;
+        const protectedSpans: string[] = [];
+        // 用原文中不存在的分隔符遮蔽 nowiki，避免内部管道符或分号影响外层规则。
+        let separator = "\0";
+        while (source.includes(separator)) {
+            separator += "\0";
         }
+        const appendNowiki = (end: number): void => {
+            const span = source.slice(nowikiStart, end);
+            if (parents.length === 0) {
+                parts.push(span);
+            } else {
+                parts.push(`${separator}${String(protectedSpans.push(span) - 1)}${separator}`);
+            }
+        };
+        // 只扫一遍原文；闭合内层时立即交回父层，不限制嵌套轮数。
+        for (const match of source.matchAll(/<\/?nowiki\s*>|-\{|\}-/gi)) {
+            const token = match[0];
+            const end = match.index + token.length;
+            if (nowikiDepth > 0) {
+                if (/^<nowiki/i.test(token)) {
+                    nowikiDepth++;
+                } else if (/^<\/nowiki/i.test(token) && --nowikiDepth === 0) {
+                    appendNowiki(end);
+                    offset = end;
+                }
+                continue;
+            }
+            parts.push(source.slice(offset, match.index));
+            offset = end;
+            if (/^<nowiki/i.test(token)) {
+                nowikiStart = match.index;
+                nowikiDepth = 1;
+            } else if (token === "-{") {
+                parents.push(parts);
+                parts = [];
+            } else if (token === "}-" && parents.length > 0) {
+                const value = resolveConverterRule(parts.join(""), userVariant);
+                parts = assume(parents.pop());
+                parts.push(value);
+            } else {
+                parts.push(token);
+            }
+        }
+        if (nowikiDepth > 0) {
+            appendNowiki(source.length);
+        } else {
+            parts.push(source.slice(offset));
+        }
+        // 数据截断发生在规则中间时，丢掉尚未闭合的规则，留给“更多”扩容后重算。
+        // 未截断的原文如果本来就不闭合，则保留字面开标记。
+        if (!this.dataTruncated && parents.length > 0) {
+            for (const parent of parents.slice(1)) {
+                output.push("-{", ...parent);
+            }
+            output.push("-{", ...parts);
+        }
+        this.data = output.join("").replace(
+            new RegExp(`${separator}(\\d+)${separator}`, "g"),
+            (_match, index: string) => protectedSpans[+index],
+        );
     }
 
     killChunks(): void {

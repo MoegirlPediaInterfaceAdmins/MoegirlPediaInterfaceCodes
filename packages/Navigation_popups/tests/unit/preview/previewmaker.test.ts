@@ -713,6 +713,69 @@ describe("killLanguageConverter", () => {
         expect(pm.data).toBe("甲&nbsp;乙 丁 保留:冒号 zh-cn [[奥特曼|初代]] 未转换短语 12:30 内层");
     });
 
+    it.each(["zh-sg", "zh-mo", "zh-my"])("优先选择精确变体 %s，而不是默认回退项", async (variant) => {
+        const f = await fresh({}, { wgUserVariant: variant });
+        const pm = make(f, `-{zh-cn:回退;${variant}:精确}-`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("精确");
+    });
+
+    it("保留未知标志、普通管道符和内链，同时识别有效标志", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, "-{foo|bar}- -{AH|原文}- -{[[词条|链接]]}- -{zh;zh-hans|固定}- -{R|甲|乙}-");
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("foo|bar AH|原文 [[词条|链接]] 固定 甲|乙");
+    });
+
+    it("展开超过十层的完整规则，不把未截断的畸形开标记当成截断", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, `${"-{zh-cn:".repeat(25)}最内层${"}-".repeat(25)} -{未闭合`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("最内层 -{未闭合");
+    });
+
+    it("nowiki 内的转换标记和规则分隔符均按字面保留", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const literal = "<nowiki>-{A|zh-cn:不转换}-;zh-cn:不拆分</nowiki>";
+        const pm = make(f, `-{zh-cn:${literal};zh-tw:回退}- -{zh-cn:普通规则}-`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(`${literal} 普通规则`);
+    });
+
+    it("保留嵌套或未闭合的 nowiki、未配对的转换闭标记和原有空字符", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const source = "\0}- <nowiki>外<nowiki>-{zh-cn:内}-</nowiki>-{zh-cn:外}-</nowiki> <nowiki>-{zh-cn:未闭合}-";
+        const pm = make(f, source);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(source);
+    });
+
+    it("未截断时保留多层未闭合开标记，仍展开其中已闭合的规则", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, "前-{外-{内-{zh-cn:已闭合}-");
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("前-{外-{内已闭合");
+    });
+
+    it("完整预览保留行首 nowiki 内的标记，并转换外部规则", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, "<NOWIKI>-{zh-cn:字面;zh-tw:字面異體}-</NOWIKI> -{zh-cn:外部;zh-tw:外部異體}-。");
+        pm.makePreview();
+        expect(pm.html).toBe("<p>-{zh-cn:字面;zh-tw:字面異體}- 外部。 ");
+    });
+
+    it("截断跨越外层规则时不显示残余；扩容后可以完整展开", async () => {
+        const f = await fresh({ popupMaxPreviewCharacters: 5000 }, { wgUserVariant: "zh-cn" });
+        const prefix = "甲".repeat(9980);
+        const pm = make(f, `${prefix}-{zh-cn:-{zh-cn:内层}-${"乙".repeat(30)}}-末尾`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(prefix);
+        pm.maxCharacters = 6000;
+        pm.setData();
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(`${prefix}内层${"乙".repeat(30)}末尾`);
+    });
+
     it("makePreview 全流程清除语言转换标签且不在摘要中显示 -{...}-", async () => {
         const f = await fresh({}, { wgUserVariant: "zh-cn" });
         const pm = new f.previewmaker.Previewmaker(
