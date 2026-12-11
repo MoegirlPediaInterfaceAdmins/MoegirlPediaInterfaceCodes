@@ -81,7 +81,11 @@ const resolveConverterRule = (rawInner: string, userVariant: string): string => 
     const map = new Map<string, string>();
     let firstValue: string | undefined;
     for (let i = 0; i < parts.length; i++) {
-        const part = i === parts.length - 1 ? parts[i].replace(/;\s*$/, "") : parts[i];
+        let part = parts[i];
+        // 末尾可选分号不是 HTML 实体的结束分号。
+        if (i === parts.length - 1 && !/&(?:[a-z][a-z0-9]*|#(?:\d+|x[\da-f]+));\s*$/i.test(part)) {
+            part = part.replace(/;\s*$/, "");
+        }
         const m = /^\s*(?:[^:;=>]+=>)?(zh(?:-[a-z]+)?)\s*:\s*([\s\S]*)$/i.exec(part);
         if (m) {
             const variant = m[1].toLowerCase();
@@ -121,7 +125,9 @@ export class Previewmaker {
     data!: string;
     html?: string;
     fullLength = 0;
+    private minInputSize = 1e4;
     private dataTruncated = false;
+    private truncatedConverter = false;
 
     constructor(wikiText: string, baseUrl: string | Title, owner?: PreviewOwner) {
         this.originalData = wikiText;
@@ -133,9 +139,10 @@ export class Previewmaker {
     setData(): void {
         // 截断下限 1e4：短上限时也要保留足够上下文给 anchorize 定位与
         // more... 扩容重算（legacy 同款取 max）
-        const maxSize = Math.max(1e4, 2 * this.maxCharacters);
+        const maxSize = Math.max(this.minInputSize, 2 * this.maxCharacters);
         this.data = this.originalData.substring(0, maxSize);
         this.dataTruncated = this.data.length < this.originalData.length;
+        this.truncatedConverter = false;
     }
 
     killComments(): void {
@@ -345,11 +352,15 @@ export class Previewmaker {
         }
         // 数据截断发生在规则中间时，丢掉尚未闭合的规则，留给“更多”扩容后重算。
         // 未截断的原文如果本来就不闭合，则保留字面开标记。
-        if (!this.dataTruncated && parents.length > 0) {
-            for (const parent of parents.slice(1)) {
-                output.push("-{", ...parent);
+        if (parents.length > 0) {
+            if (this.dataTruncated) {
+                this.truncatedConverter = true;
+            } else {
+                for (const parent of parents.slice(1)) {
+                    output.push("-{", ...parent);
+                }
+                output.push("-{", ...parts);
             }
-            output.push("-{", ...parts);
         }
         this.data = output.join("").replace(
             new RegExp(`${separator}(\\d+)${separator}`, "g"),
@@ -529,15 +540,15 @@ export class Previewmaker {
         this.makePreview();
         // legacy 此处曾有 `typeof html !== typeof ""` 提前返回：makePreview 后
         // html 恒为 string（唯一赋值点是 wiki2html 的返回值），该分支不可达，
-        // 按「不过度防御」删除；空串由下方空白正则同等拦截
-        if (RegExp("^\\s*$").test(assume(this.html))) {
+        // 按「不过度防御」删除；只有还有截断的转换规则可展开时才保留空预览。
+        if (RegExp("^\\s*$").test(assume(this.html)) && !this.truncatedConverter) {
             return;
         }
         setPopupHTML("<hr />", "popupPrePreviewSep", this.owner?.idNumber);
         // exactOptionalPropertyTypes 下显式 undefined 不能进可选属性：
         // owner 缺省时传 undefined（消费方读 popData?.owner，两形态等价）
         setPopupTipsAndHTML(this.html, "popupPreview", this.owner?.idNumber, this.owner ? ({ owner: this.owner } as PopData) : undefined);
-        const more = this.fullLength > this.data.length ? this.moreLink() : "";
+        const more = this.truncatedConverter || this.fullLength > this.data.length ? this.moreLink() : "";
         setPopupHTML(more, "popupPreviewMore", this.owner?.idNumber);
     }
 
@@ -546,7 +557,11 @@ export class Previewmaker {
         a.className = "popupMoreLink";
         a.innerHTML = popupString("more...");
         a.onclick = () => {
-            // more...：扩容 +2000 字符 / +20 句后从头重算重渲
+            // more...：扩容 +2000 字符 / +20 句后从头重算重渲。
+            // 转换规则跨过输入上限时，即使仍低于默认下限，点击也要增加读取范围。
+            if (this.truncatedConverter) {
+                this.minInputSize = Math.max(this.minInputSize, 2 * this.maxCharacters) + 2e3;
+            }
             this.maxCharacters += 2e3;
             this.maxSentences += 20;
             this.setData();

@@ -637,6 +637,24 @@ describe("showPreview", () => {
         expect(document.getElementById("popupPreviewMore1")?.innerHTML).toBe("");
     });
 
+    it.each(["", "Intro. "])("规则在输入上限被截断时可点击更多立即补全（前缀 %j）", async (prefix) => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        slotDivs(1, ["popupPrePreviewSep", "popupPreview", "popupPreviewMore"]);
+        const pm = new f.previewmaker.Previewmaker(
+            `${prefix}-{zh-tw:${"甲".repeat(10100)};zh-cn:可见内容}-。`,
+            BASE_URL,
+            ownerWith(f, "Foo"),
+        );
+        pm.showPreview();
+        const slot = document.getElementById("popupPreview1");
+        expect(slot?.textContent.trim()).toBe(prefix.trim());
+        const more = document.querySelector<HTMLAnchorElement>("#popupPreviewMore1 .popupMoreLink");
+        expect(more).not.toBeNull();
+        more?.click();
+        expect(slot?.textContent.trim()).toBe(`${prefix}可见内容。`);
+        expect(document.getElementById("popupPreviewMore1")?.innerHTML).toBe("");
+    });
+
     it("目标槽不存在时 600ms 轮询重试（fake timers 推进后写入）", async () => {
         const f = await fresh();
         slotDivs(1, ["popupPrePreviewSep", "popupPreviewMore"]);
@@ -774,6 +792,15 @@ describe("killLanguageConverter", () => {
         pm.setData();
         pm.killLanguageConverter();
         expect(pm.data).toBe(`${prefix}内层${"乙".repeat(30)}末尾`);
+    });
+
+    it.each(["&rarr;", "&#8594;", "&#x2192;", "&rarr;;"])("保留末条规则的实体结束分号（%s）", async (ending) => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, `箭头-{zh-tw:備用;zh-cn:${ending}}-`);
+        pm.makePreview();
+        const preview = document.createElement("div");
+        preview.innerHTML = pm.html ?? "";
+        expect(preview.textContent.trim()).toBe("箭头→");
     });
 
     it("makePreview 全流程清除语言转换标签且不在摘要中显示 -{...}-", async () => {

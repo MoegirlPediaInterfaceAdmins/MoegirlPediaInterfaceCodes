@@ -250,7 +250,7 @@
 ### A20. `Previewmaker` 清洗并按当前语言变体展开 MediaWiki 语言转换标签 `-{...}-`（**站点修复**）
 
 - **legacy 行为**：`Previewmaker.makePreview()` 未处理 MediaWiki LanguageConverter 的 `-{...}-` 语法（如 `-{zh-cn:奥特曼;zh-tw:超人力霸王;zh-hk:超人吉田}-`、`-{}-`、`-{H|...}-`、`-{T|...}-`），导致中文站点的预览摘要直接把原始转换标签渲染给用户，并计入 `firstBit` 的字符数预算。
-- **重写版行为**：`src/preview/previewmaker.ts` 新增 `Previewmaker.killLanguageConverter()`（于 `makePreview()` 中在 `killHTML()` 之后、`killChunks()` 与 `firstBit()` 之前调用）：移除空标签 `-{}-` 与 `H`/`T`/`-`/`+` 等非显示全局规则，按原文输出 `R`/`N` 或无规则保护短语，其余规则优先匹配 `mw.config.get("wgUserVariant")` 的完整变体，再走回退链（未命中时兜底取首条值）。只识别有效的标志前缀，不吞掉普通管道符；由内至外展开完整规则，保留 `<nowiki>` 内的字面标记，并在预览输入被截断时丢弃末尾未闭合的规则。
+- **重写版行为**：`src/preview/previewmaker.ts` 新增 `Previewmaker.killLanguageConverter()`（于 `makePreview()` 中在 `killHTML()` 之后、`killChunks()` 与 `firstBit()` 之前调用）：移除空标签 `-{}-` 与 `H`/`T`/`-`/`+` 等非显示全局规则，按原文输出 `R`/`N` 或无规则保护短语，其余规则优先匹配 `mw.config.get("wgUserVariant")` 的完整变体，再走回退链（未命中时兜底取首条值）。只识别有效的标志前缀，不吞掉普通管道符；由内至外展开完整规则，保留 `<nowiki>` 内的字面标记，保留末条规则的 HTML 实体分号；预览输入截断时暂不显示末尾未闭合的规则，但保留“更多”入口，点击后会继续读取后文。
 - **用户可见性**：页面预览摘要不再出现 `-{...}-` 原始标记，能按用户当前简繁变体显示对应词条用语，且隐藏转换规则不再占用首段摘要字符预算；`Template:`/`File:` 名字空间仍只走 `killHTML()` 保留源码原貌。
 - **论据**：萌百条目正文广泛使用手动语言转换与断词标签 `-{}-`；放在 `Previewmaker` 清洗管线而非 `insta.ts` 中，既可保持 `wiki2html` 与上游/legacy 的逐字节一致，也能让 `firstBit()` 基于展开后的真实可见文本计算句数与字符数上限。测试覆盖见 `tests/unit/preview/previewmaker.test.ts`。
 
