@@ -52,9 +52,9 @@ const BASE_URL = "https://zh.moegirl.org.cn/wiki/Foo";
 // 不同选项组合经 resetModules 各自重载 + 各自覆盖）
 let windowOptionKeys: string[] = [];
 
-const fresh = async (overrides: Record<string, unknown> = {}): Promise<Fresh> => {
+const fresh = async (overrides: Record<string, unknown> = {}, configOverrides: Record<string, unknown> = {}): Promise<Fresh> => {
     vi.resetModules();
-    const installed = installMw({ config: { wgArticlePath: "/wiki/$1" } });
+    const installed = installMw({ config: { wgArticlePath: "/wiki/$1", ...configOverrides } });
     const [previewmaker, insta, namespaces, options, htmlout, popup, strings, title] = await Promise.all([
         import("../../../src/preview/previewmaker.ts"),
         import("../../../src/preview/insta.ts"),
@@ -637,6 +637,24 @@ describe("showPreview", () => {
         expect(document.getElementById("popupPreviewMore1")?.innerHTML).toBe("");
     });
 
+    it.each(["", "Intro. "])("规则在输入上限被截断时可点击更多立即补全（前缀 %j）", async (prefix) => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        slotDivs(1, ["popupPrePreviewSep", "popupPreview", "popupPreviewMore"]);
+        const pm = new f.previewmaker.Previewmaker(
+            `${prefix}-{zh-tw:${"甲".repeat(10100)};zh-cn:可见内容}-。`,
+            BASE_URL,
+            ownerWith(f, "Foo"),
+        );
+        pm.showPreview();
+        const slot = document.getElementById("popupPreview1");
+        expect(slot?.textContent.trim()).toBe(prefix.trim());
+        const more = document.querySelector<HTMLAnchorElement>("#popupPreviewMore1 .popupMoreLink");
+        expect(more).not.toBeNull();
+        more?.click();
+        expect(slot?.textContent.trim()).toBe(`${prefix}可见内容。`);
+        expect(document.getElementById("popupPreviewMore1")?.innerHTML).toBe("");
+    });
+
     it("目标槽不存在时 600ms 轮询重试（fake timers 推进后写入）", async () => {
         const f = await fresh();
         slotDivs(1, ["popupPrePreviewSep", "popupPreviewMore"]);
@@ -647,5 +665,153 @@ describe("showPreview", () => {
         expect(document.getElementById("popupPreview1")?.innerHTML).toBe("");
         vi.advanceTimersByTime(600);
         expect(document.getElementById("popupPreview1")?.innerHTML).toBe("<p>Hello world. </p>");
+    });
+});
+
+describe("killLanguageConverter", () => {
+    it("移除空转换标签 -{}- 与隐藏/标题/增删全局规则（H/T/-/+）", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(
+            f,
+            "-{T|奥特曼}-"
+            + "-{H|zh-cn:奥特曼;zh-tw:超人力霸王;}-"
+            + "-{-|zh-cn:A;zh-tw:B}-"
+            + "-{+|zh-cn:C;zh-tw:D}-"
+            + "初代-{}-奥特曼",
+        );
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("初代奥特曼");
+    });
+
+    it("按 wgUserVariant 与回退链提取对应变体文本，并处理嵌套与尾随分号", async () => {
+        const wikitext = "-{zh-cn:奥特曼;zh-tw:超人力霸王;zh-hk:超人吉田;}-";
+        const fCn = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pmCn = make(fCn, wikitext);
+        pmCn.killLanguageConverter();
+        expect(pmCn.data).toBe("奥特曼");
+
+        const fTw = await fresh({}, { wgUserVariant: "zh-tw" });
+        const pmTw = make(fTw, wikitext);
+        pmTw.killLanguageConverter();
+        expect(pmTw.data).toBe("超人力霸王");
+
+        // zh-hant 回退链命中 zh-hk
+        const fHant = await fresh({}, { wgUserVariant: "zh-hant" });
+        const pmHant = make(fHant, wikitext);
+        pmHant.killLanguageConverter();
+        expect(pmHant.data).toBe("超人吉田");
+
+        // wgUserVariant 缺省时走默认回退序
+        const fDefault = await fresh();
+        const pmDefault = make(fDefault, wikitext);
+        pmDefault.killLanguageConverter();
+        expect(pmDefault.data).toBe("奥特曼");
+
+        // 规则中未命中用户变体及其回退链时兜底取首条值
+        const fFallbackFirst = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pmFallbackFirst = make(fFallbackFirst, "-{zh-tw:超人力霸王;zh-hk:超人吉田}-");
+        pmFallbackFirst.killLanguageConverter();
+        expect(pmFallbackFirst.data).toBe("超人力霸王");
+    });
+
+    it("正确处理 A/S/H;S/R/N 标志、单向转换、重复变体及含管道符内链/HTML 实体/无规则保护", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(
+            f,
+            "-{A|zh-cn:甲&nbsp;乙;zh-cn:重复忽略;zh-tw:丙}- "
+            + "-{H;S|原文=>zh-cn:丁;原文=>zh-tw:戊}- "
+            + "-{R|保留:冒号}- "
+            + "-{N|zh-cn}- "
+            + "-{zh-cn:[[奥特曼|初代]];zh-tw:[[超人力霸王|初代]]}- "
+            + "-{未转换短语}- "
+            + "-{12:30}- "
+            + "-{zh-cn:-{zh-cn:内层;zh-tw:內層}-;zh-tw:外层}-",
+        );
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("甲&nbsp;乙 丁 保留:冒号 zh-cn [[奥特曼|初代]] 未转换短语 12:30 内层");
+    });
+
+    it.each(["zh", "zh-hans", "zh-hant"])("优先选择精确变体 %s，而不是默认回退项", async (variant) => {
+        const f = await fresh({}, { wgUserVariant: variant });
+        const pm = make(f, `-{zh-cn:回退;${variant}:精确}-`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("精确");
+    });
+
+    it("保留未知标志、普通管道符和内链，同时识别有效标志", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, "-{foo|bar}- -{AH|原文}- -{[[词条|链接]]}- -{zh;zh-hans|固定}- -{R|甲|乙}-");
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("foo|bar AH|原文 [[词条|链接]] 固定 甲|乙");
+    });
+
+    it("展开超过十层的完整规则，不把未截断的畸形开标记当成截断", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, `${"-{zh-cn:".repeat(25)}最内层${"}-".repeat(25)} -{未闭合`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("最内层 -{未闭合");
+    });
+
+    it("nowiki 内的转换标记和规则分隔符均按字面保留", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const literal = "<nowiki>-{A|zh-cn:不转换}-;zh-cn:不拆分</nowiki>";
+        const pm = make(f, `-{zh-cn:${literal};zh-tw:回退}- -{zh-cn:普通规则}-`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(`${literal} 普通规则`);
+    });
+
+    it("保留嵌套或未闭合的 nowiki、未配对的转换闭标记和原有空字符", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const source = "\0}- <nowiki>外<nowiki>-{zh-cn:内}-</nowiki>-{zh-cn:外}-</nowiki> <nowiki>-{zh-cn:未闭合}-";
+        const pm = make(f, source);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(source);
+    });
+
+    it("未截断时保留多层未闭合开标记，仍展开其中已闭合的规则", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, "前-{外-{内-{zh-cn:已闭合}-");
+        pm.killLanguageConverter();
+        expect(pm.data).toBe("前-{外-{内已闭合");
+    });
+
+    it("完整预览保留行首 nowiki 内的标记，并转换外部规则", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, "<NOWIKI>-{zh-cn:字面;zh-tw:字面異體}-</NOWIKI> -{zh-cn:外部;zh-tw:外部異體}-。");
+        pm.makePreview();
+        expect(pm.html).toBe("<p>-{zh-cn:字面;zh-tw:字面異體}- 外部。 ");
+    });
+
+    it("截断跨越外层规则时不显示残余；扩容后可以完整展开", async () => {
+        const f = await fresh({ popupMaxPreviewCharacters: 5000 }, { wgUserVariant: "zh-cn" });
+        const prefix = "甲".repeat(9980);
+        const pm = make(f, `${prefix}-{zh-cn:-{zh-cn:内层}-${"乙".repeat(30)}}-末尾`);
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(prefix);
+        pm.maxCharacters = 6000;
+        pm.setData();
+        pm.killLanguageConverter();
+        expect(pm.data).toBe(`${prefix}内层${"乙".repeat(30)}末尾`);
+    });
+
+    it.each(["&rarr;", "&#8594;", "&#x2192;", "&rarr;;"])("保留末条规则的实体结束分号（%s）", async (ending) => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = make(f, `箭头-{zh-tw:備用;zh-cn:${ending}}-`);
+        pm.makePreview();
+        const preview = document.createElement("div");
+        preview.innerHTML = pm.html ?? "";
+        expect(preview.textContent.trim()).toBe("箭头→");
+    });
+
+    it("makePreview 全流程清除语言转换标签且不在摘要中显示 -{...}-", async () => {
+        const f = await fresh({}, { wgUserVariant: "zh-cn" });
+        const pm = new f.previewmaker.Previewmaker(
+            "-{H|zh-cn:圆谷;zh-tw:圓谷}-"
+            + "-{zh-cn:奥特曼;zh-tw:超人力霸王;zh-hk:超人吉田}-，又被称为初代-{}-奥特曼，是[[圆谷株式会社]]推出的角色。",
+            BASE_URL,
+            ownerWith(f, "奥特曼(初代)"),
+        );
+        pm.makePreview();
+        expect(pm.html).toBe("<p>奥特曼，又被称为初代奥特曼，是<a href='/wiki/圆谷株式会社'>圆谷株式会社</a>推出的角色。 ");
     });
 });
