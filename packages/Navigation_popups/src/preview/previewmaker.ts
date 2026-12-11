@@ -64,7 +64,7 @@ const resolveConverterRule = (rawInner: string, userVariant: string): string => 
         if (/^\s*[ADHNRST+-](?:\s*;\s*[ADHNRST+-])*\s*;?\s*$/i.test(maybeFlags)) {
             flags = maybeFlags.toUpperCase();
             body = rawInner.slice(pipeIdx + 1);
-        } else if (/^\s*zh(?:-(?:cn|tw|hk|hans|hant|sg|mo|my))?(?:\s*;\s*zh(?:-(?:cn|tw|hk|hans|hant|sg|mo|my))?)*\s*$/i.test(maybeFlags)) {
+        } else if (/^\s*zh(?:-(?:cn|tw|hk|hans|hant))?(?:\s*;\s*zh(?:-(?:cn|tw|hk|hans|hant))?)*\s*$/i.test(maybeFlags)) {
             return rawInner.slice(pipeIdx + 1);
         }
     }

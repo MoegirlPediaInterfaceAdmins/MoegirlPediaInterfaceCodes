@@ -713,7 +713,7 @@ describe("killLanguageConverter", () => {
         expect(pm.data).toBe("甲&nbsp;乙 丁 保留:冒号 zh-cn [[奥特曼|初代]] 未转换短语 12:30 内层");
     });
 
-    it.each(["zh-sg", "zh-mo", "zh-my"])("优先选择精确变体 %s，而不是默认回退项", async (variant) => {
+    it.each(["zh", "zh-hans", "zh-hant"])("优先选择精确变体 %s，而不是默认回退项", async (variant) => {
         const f = await fresh({}, { wgUserVariant: variant });
         const pm = make(f, `-{zh-cn:回退;${variant}:精确}-`);
         pm.killLanguageConverter();
