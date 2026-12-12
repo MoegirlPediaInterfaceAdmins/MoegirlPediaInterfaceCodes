@@ -1,27 +1,34 @@
 /* 统一 MoeSkin 与 Vector-2022 的常用语义变量，供站内样式与小工具跨皮肤复用。 */
+
+/*
+ * 共享 Codex 语义变量：
+ * - Vector-2022 在 :root / night / os / .notheme 下均定义了原生 Codex 变量，兜底值不会覆盖原生值；
+ * - MoeSkin 仅在 html.dark 注入 62 个深色 Codex 覆盖值而浅色模式未定义，兜底值可避免缺值失效并在深色下自动继承 html.dark；
+ * - --moe-text-color-subtle 与 --moe-border-color-subtle 已有调用方自行兜底（#777 / #ddd），保留原声明以维持既有浅色显示。
+ */
 body.skin-moeskin,
 body.skin-vector-2022,
 body.skin-vector-2022 .notheme {
     /* 次要与强调文字 */
     --moe-text-color-subtle: var(--color-subtle);
-    --moe-text-color-emphasized: var(--color-emphasized);
+    --moe-text-color-emphasized: var(--color-emphasized, #101418);
 
-    /* 状态与已访问危险链接色 */
-    --moe-color-danger--visited: var(--color-destructive--visited);
-    --moe-color-warning: var(--color-warning);
-    --moe-color-success: var(--color-success);
+    /* 状态与已访问危险链接色（浅色警告回退使用 #ac6600 以保证白底可读对比度） */
+    --moe-color-danger--visited: var(--color-destructive--visited, #9f5555);
+    --moe-color-warning: var(--color-warning, #ac6600);
+    --moe-color-success: var(--color-success, #177860);
 
     /* 中性与语义辅助底色 */
-    --moe-background-color-subtle: var(--background-color-neutral-subtle);
-    --moe-background-color-interactive-subtle: var(--background-color-interactive-subtle);
-    --moe-background-color-progressive-subtle: var(--background-color-progressive-subtle);
-    --moe-background-color-error-subtle: var(--background-color-error-subtle);
+    --moe-background-color-subtle: var(--background-color-neutral-subtle, #f8f9fa);
+    --moe-background-color-interactive-subtle: var(--background-color-interactive-subtle, #f8f9fa);
+    --moe-background-color-progressive-subtle: var(--background-color-progressive-subtle, #f1f4fd);
+    --moe-background-color-error-subtle: var(--background-color-error-subtle, #ffe9e5);
 
     /* 边框色 */
-    --moe-border-color: var(--border-color-base);
+    --moe-border-color: var(--border-color-base, #a2a9b1);
     --moe-border-color-subtle: var(--border-color-subtle);
-    --moe-border-color-interactive: var(--border-color-interactive);
-    --moe-border-color-error: var(--border-color-error);
+    --moe-border-color-interactive: var(--border-color-interactive, #72777d);
+    --moe-border-color-error: var(--border-color-error, #9f3526);
 }
 
 body.skin-moeskin {
