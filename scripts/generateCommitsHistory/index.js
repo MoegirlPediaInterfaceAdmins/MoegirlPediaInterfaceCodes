@@ -15,11 +15,13 @@ import { debugConsole, debugLoggingEnabled, isInGithubActions, isInMasterBranch,
 import yamlModule from "../modules/yamlModule.js";
 import { isFromGithubWebInterface, parseCoAuthor, removeSplitter } from "./attribution.js";
 import countCommitChanges from "./countCommitChanges.js";
-import { getChangeUnitKey, parseNumstatPaths, renamePathValidator } from "./pathValidators.js";
+import { getChangeUnitKey, getWidgetChangeUnitKey, parseNumstatPaths, renamePathValidator, widgetPathValidator } from "./pathValidators.js";
+import summarizeHistory from "./summarizeHistory.js";
 
 const execFile = promisify(execFileCallback);
 
-exportVariable("linguist-generated-generateCommitsHistory", JSON.stringify(["src/global/zh/GHIAHistory.json"]));
+const historyPath = "src/global/zh/GHIAHistory.json";
+exportVariable("linguist-generated-generateCommitsHistory", JSON.stringify([historyPath]));
 
 exitIf(!isInMoegirlPediaInterfaceCodes, "Not running in MoegirlPediaInterfaceAdmins/MoegirlPediaInterfaceCodes, exit.");
 exitIf(!isInMasterBranch, "Not running in master branch, exit.");
@@ -80,7 +82,7 @@ console.info("Signature status distribution:", signatureStatuses);
 /**
  * git log --numstat 对合并提交默认不输出任何改动（diff 为 null），因此合并提交的
  * 「冲突解决产物」会被整体漏掉。这里对每个合并提交单独求「与所有父提交都不同」的
- * src/ 文件集合——只有这些文件才是合并提交自身的贡献。
+ * 源码文件集合——只有这些文件才是合并提交自身的贡献。
  *
  * 不能用 --cc/-c：实测二者输出等于「相对第一父的 diff」，会把被并入分支的改动
  * 重复计入合并提交（本仓库实测多算 1160 个文件条目，而真正独有的仅 69 个）。
@@ -88,29 +90,39 @@ console.info("Signature status distribution:", signatureStatuses);
  */
 const numstatFiles = async (from, to) => parseNumstatPaths(await git.raw(["diff", "--numstat", "-M", from, to]));
 const mergeChangedFiles = new Map();
+const mergeChangedWidgets = new Map();
+const isHistorySourcePath = (file) => renamePathValidator(file) || widgetPathValidator(file);
 let mergeCandidates = 0;
 for (const { hash, parents } of rawHistory) {
     const parentList = parents.trim().split(/\s+/).filter(Boolean);
     if (parentList.length < 2) {
         continue;
     }
-    // 预筛：相对第一父没有 src/ 或 packages/ 改动就直接跳过，避免对全部合并提交都发起 git 调用
-    const firstParentSrcFiles = (await numstatFiles(parentList[0], hash)).filter(renamePathValidator);
-    if (firstParentSrcFiles.length === 0) {
+    // 预筛：相对第一父没有相关源码改动就直接跳过，避免对全部合并提交都发起 git 调用
+    const firstParentSourceFiles = (await numstatFiles(parentList[0], hash)).filter(isHistorySourcePath);
+    if (firstParentSourceFiles.length === 0) {
         continue;
     }
     mergeCandidates++;
-    let intersection = new Set(firstParentSrcFiles);
+    let intersection = new Set(firstParentSourceFiles);
     for (const parent of parentList.slice(1)) {
-        const parentFiles = new Set((await numstatFiles(parent, hash)).filter(renamePathValidator));
+        const parentFiles = new Set((await numstatFiles(parent, hash)).filter(isHistorySourcePath));
         intersection = new Set([...intersection].filter((file) => parentFiles.has(file)));
     }
     if (intersection.size > 0) {
-        mergeChangedFiles.set(hash, new Set([...intersection].map(getChangeUnitKey)).size);
+        const files = [...intersection];
+        const interfaceFiles = files.filter(renamePathValidator);
+        const widgetFiles = files.filter(widgetPathValidator);
+        if (interfaceFiles.length > 0) {
+            mergeChangedFiles.set(hash, new Set(interfaceFiles.map(getChangeUnitKey)).size);
+        }
+        if (widgetFiles.length > 0) {
+            mergeChangedWidgets.set(hash, new Set(widgetFiles.map(getWidgetChangeUnitKey)).size);
+        }
         console.info(`Merge commit ${hash.slice(0, 8)} has ${intersection.size} file(s) differing from all parents:`, [...intersection]);
     }
 }
-console.info("Merge commits with src/ or packages/ first-parent changes:", mergeCandidates, "| with unique resolution changes:", mergeChangedFiles.size);
+console.info("Merge commits with src/, packages/ or widgets/ first-parent changes:", mergeCandidates, "| with unique resolution changes:", new Set([...mergeChangedFiles.keys(), ...mergeChangedWidgets.keys()]).size);
 await jsonModule.writeFile(rawHistoryPath, rawHistory);
 console.info("Successfully saved to", rawHistoryPath);
 console.info(await fs.promises.stat(rawHistoryPath));
@@ -125,22 +137,23 @@ if (debugLoggingEnabled) {
 }
 const bots = await yamlModule.readFile("scripts/generateCommitsHistory/bots.yaml");
 const history = {};
-const parser = ({ username, changedFiles, hash, date, indent }) => {
+const widgetHistory = {};
+const parser = (targetHistory, { username, changedFiles, hash, date, indent }) => {
     if (username.endsWith("[bot]") || bots.includes(username)) {
         debugConsole.info(`${"\t".repeat(indent + 1)}This commit came from a bot (${username}), skip.`);
         return;
     }
     // 主作者与 co-author 可能把同一人解析到同一用户名（别名邮箱都命中 mailmap，
     // 或同名且均未入 mailmap），按 username+hash 去重，同一提交对同一人只计一次
-    if (Array.isArray(history[username]) && history[username].some(({ commit }) => commit === hash)) {
+    if (Array.isArray(targetHistory[username]) && targetHistory[username].some(({ commit }) => commit === hash)) {
         debugConsole.info(`${"\t".repeat(indent + 1)}${username} already attributed for commit ${hash}, skip.`);
         return;
     }
     debugConsole.info(`${"\t".repeat(indent + 1)}${username} changed ${changedFiles} file(s) in commit ${hash} at ${date}.`);
-    if (!Array.isArray(history[username])) {
-        history[username] = [];
+    if (!Array.isArray(targetHistory[username])) {
+        targetHistory[username] = [];
     }
-    history[username].push({
+    targetHistory[username].push({
         commit: hash,
         datetime: date,
         changedFiles,
@@ -156,8 +169,13 @@ for (const { hash, _date, authorName, _authorEmail, _signatureKey, _signatureSta
     const signatureKey = removeSplitter(_signatureKey);
     debugConsole.log("Parsing:", { date, hash, authorName, authorEmail, committerName, committerEmail, signatureKey, signatureStatus: _signatureStatus, signatureSigner: _signatureSigner, coAuthors, diff });
     const { changedFiles, touchedSrc } = countCommitChanges(diff, hash, mergeChangedFiles);
-    if (!touchedSrc) {
-        debugConsole.log("\tNothing in src/ or packages/ has been changed, skip.");
+    const widgets = countCommitChanges(diff, hash, mergeChangedWidgets, { validate: widgetPathValidator, getUnitKey: getWidgetChangeUnitKey });
+    const histories = [
+        ...touchedSrc ? [[history, changedFiles]] : [],
+        ...widgets.touchedSrc ? [[widgetHistory, widgets.changedFiles]] : [],
+    ];
+    if (histories.length === 0) {
+        debugConsole.log("\tNothing in src/, packages/ or widgets/ has been changed, skip.");
         continue;
     }
     const fromGithubWebInterface = isFromGithubWebInterface({ signatureStatus: _signatureStatus, signatureSigner: _signatureSigner, committerName, committerEmail });
@@ -170,27 +188,31 @@ for (const { hash, _date, authorName, _authorEmail, _signatureKey, _signatureSta
     // 避免 GitHub 显示名与萌百名不一致时同一用户分裂成 U:规范名 / U:GitHub名 两个条目
     const username = Reflect.has(mailmap, email) ? `U:${mailmap[email]}` : `GH:${name}`;
     debugConsole.log("\tusername:", username);
-    parser({ username, changedFiles, hash, date, indent: 1 });
+    for (const [targetHistory, count] of histories) {
+        parser(targetHistory, { username, changedFiles: count, hash, date, indent: 1 });
+    }
     for (const coAuthorInfo of coAuthors.split(/\r*\n/).filter(({ length }) => length > 0)) {
         debugConsole.log("\tFound co-author:", coAuthorInfo);
         const { name: coAuthorName, email: coAuthorEmail, username: coAuthorUsername } = parseCoAuthor(coAuthorInfo);
         debugConsole.log("\t\tcoAuthorName:", coAuthorName);
         debugConsole.log("\t\tcoAuthorEmail:", coAuthorEmail);
         debugConsole.log("\t\tcoAuthorUsername:", coAuthorUsername);
-        parser({ username: coAuthorUsername, changedFiles, hash, date, indent: 2 });
+        for (const [targetHistory, count] of histories) {
+            parser(targetHistory, { username: coAuthorUsername, changedFiles: count, hash, date, indent: 2 });
+        }
     }
 }
 if (debugLoggingEnabled) {
     endGroup();
 }
-const usernames = Object.keys(history).sort();
-const sortedHistory = Object.fromEntries(Object.entries(history).sort(([a], [b]) => usernames.indexOf(a) - usernames.indexOf(b)));
+// 逐提交记录只在内存里保留，写出的文件是三个时间范围的计数
+const summarizedHistory = summarizeHistory(history, widgetHistory, Date.now());
 if (debugLoggingEnabled) {
     startGroup("Parsed history:");
-    debugConsole.info(sortedHistory);
+    debugConsole.info(summarizedHistory);
     endGroup();
 }
 console.info("Parsed done.");
-await jsonModule.writeFile("src/global/zh/GHIAHistory.json", sortedHistory);
+await jsonModule.writeFile(historyPath, summarizedHistory);
 await createCommit("auto: commit history generated by generateCommitsHistory");
 console.info("Done.");

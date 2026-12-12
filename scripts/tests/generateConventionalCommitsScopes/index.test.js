@@ -34,7 +34,7 @@ vi.mock("../../modules/jsonModule.js", () => {
 
 vi.mock("../../modules/createCommit.js", () => ({ "default": vi.fn() }));
 
-const dirent = (name, isDirectory = true) => ({ name, isDirectory: () => isDirectory });
+const dirent = (name, isDirectory = true) => ({ name, isDirectory: () => isDirectory, isSymbolicLink: () => false, isFile: () => !isDirectory });
 
 const importScript = async () => {
     try {
@@ -61,6 +61,8 @@ describe("generateConventionalCommitsScopes", () => {
             src: [dirent("alpha")],
             "src/alpha": [dirent("alpha-site"), dirent("README.md", false)],
             "src/alpha/alpha-site": ["Item1.js"],
+            "widgets/zh": [],
+            "widgets/commons": [],
             packages: [],
         };
         const rejection = await importScript();
@@ -76,10 +78,23 @@ describe("generateConventionalCommitsScopes", () => {
             "src/zeta/zeta-site": ["Item2.js"],
             "src/alpha": [dirent("alpha-site")],
             "src/alpha/alpha-site": ["Item1.js"],
+            "widgets/zh": [dirent("Shared"), dirent("Alpha"), dirent(".gitkeep", false)],
+            "widgets/commons": [dirent("Shared", false)],
             packages: [dirent("pkg-b"), dirent("pkg-a")],
         };
         const rejection = await importScript();
         expect(rejection).toBeNull();
-        expect(getScopes()).toEqual(["Alpha/Item1", "Zeta/Item2", "Package/pkg-a", "Package/pkg-b"]);
+        expect(getScopes()).toEqual(["Alpha/Item1", "Widget/Alpha", "Widget/Shared", "Zeta/Item2", "Package/pkg-a", "Package/pkg-b"]);
+    });
+
+    it("非法 Widget 名称不会加入 scopes", async () => {
+        fsState.dirs = {
+            src: [],
+            "widgets/zh": [dirent("Invalid Widget")],
+            "widgets/commons": [],
+            packages: [],
+        };
+        expect(await importScript()).toEqual(expect.objectContaining({ message: expect.stringContaining("invalid Widget name") }));
+        expect(jsonModuleMock.writeFile).not.toHaveBeenCalled();
     });
 });

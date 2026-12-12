@@ -3,8 +3,8 @@ import { getChangeUnitKey, renamePathValidator } from "./pathValidators.js";
 
 /**
  * 统计单个提交的 src/ 与 packages/ 改动量（其中 packages/ 同一提交内按包名去重计数）。
- * 计数与入选必须解耦：changedFiles 会被 Gadget-queryContributions 直接求和成
- * GHIA 编辑数，须保持修复前口径——纯重命名（`0 0 路径`）不计权，否则重命名
+ * 计数与入选必须解耦：changedFiles 经 summarizeHistory 汇总成各时间范围的
+ * 编辑数后由 Gadget-queryContributions 读取，须保持修复前口径——纯重命名（`0 0 路径`）不计权，否则重命名
  * 密集提交会显著膨胀该统计；但入选判定用 touchedSrc（含纯重命名），否则纯
  * 重命名提交会重新被整体丢弃（#1065 实测漏掉 6 个此类提交），以
  * changedFiles: 0 入库即可两全。
@@ -18,19 +18,19 @@ import { getChangeUnitKey, renamePathValidator } from "./pathValidators.js";
  * @param {Map<string, number>} mergeChangedFiles 合并提交「与所有父都不同」的变更单元数
  * @returns {{ changedFiles: number; touchedSrc: boolean; }}
  */
-export default (diff, hash, mergeChangedFiles) => {
+export default (diff, hash, mergeChangedFiles, { validate = renamePathValidator, getUnitKey = getChangeUnitKey } = {}) => {
     let changedFiles = 0;
     let touchedSrc = false;
     if (Array.isArray(diff?.files)) {
         debugConsole.log("\tdiff.files:", diff.files);
         const countedUnits = new Set();
         for (const { file, changes, binary } of diff.files) {
-            if (!renamePathValidator(file)) {
+            if (!validate(file)) {
                 continue;
             }
             touchedSrc = true;
             if (binary || changes > 0) {
-                countedUnits.add(getChangeUnitKey(file));
+                countedUnits.add(getUnitKey(file));
             }
         }
         changedFiles = countedUnits.size;
