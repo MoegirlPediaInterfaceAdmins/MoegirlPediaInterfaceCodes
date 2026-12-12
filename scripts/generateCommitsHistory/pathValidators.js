@@ -80,3 +80,11 @@ export const getWidgetChangeUnitKey = (raw) => {
     return undefined;
 };
 export const widgetPathValidator = (raw) => getWidgetChangeUnitKey(raw) !== undefined;
+
+// 只统计部署到 MediaWiki 的脚本与样式，以及源码包中用于生成这些产物的代码。
+export const interfaceAdminPathValidator = (raw) => expandRenamePaths(raw).some((file) => {
+    const direct = /^src\/(?:gadgets|global|groups)\/.+\.(?:js|css)$/.test(file);
+    const packageSource = /^packages\/[^/]+\/src\/.+\.(?:[cm]?[jt]sx?|vue|css|s[ac]ss|less)$/.test(file);
+    const testOrDeclaration = /(?:^|\/)(?:tests?|__tests__|__mocks__)(?:\/|\.)|\.(?:test|spec)\.|\.d\.ts$/.test(file);
+    return direct || packageSource && !testOrDeclaration;
+});

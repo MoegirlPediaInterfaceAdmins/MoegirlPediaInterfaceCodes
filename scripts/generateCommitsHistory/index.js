@@ -15,7 +15,7 @@ import { debugConsole, debugLoggingEnabled, isInGithubActions, isInMasterBranch,
 import yamlModule from "../modules/yamlModule.js";
 import { isFromGithubWebInterface, parseCoAuthor, removeSplitter } from "./attribution.js";
 import countCommitChanges from "./countCommitChanges.js";
-import { getChangeUnitKey, getWidgetChangeUnitKey, parseNumstatPaths, renamePathValidator, widgetPathValidator } from "./pathValidators.js";
+import { getChangeUnitKey, getWidgetChangeUnitKey, interfaceAdminPathValidator, parseNumstatPaths, renamePathValidator, widgetPathValidator } from "./pathValidators.js";
 import summarizeHistory from "./summarizeHistory.js";
 
 const execFile = promisify(execFileCallback);
@@ -91,6 +91,7 @@ console.info("Signature status distribution:", signatureStatuses);
 const numstatFiles = async (from, to) => parseNumstatPaths(await git.raw(["diff", "--numstat", "-M", from, to]));
 const mergeChangedFiles = new Map();
 const mergeChangedWidgets = new Map();
+const mergeInterfaceAdminChanges = new Map();
 const isHistorySourcePath = (file) => renamePathValidator(file) || widgetPathValidator(file);
 let mergeCandidates = 0;
 for (const { hash, parents } of rawHistory) {
@@ -113,6 +114,9 @@ for (const { hash, parents } of rawHistory) {
         const files = [...intersection];
         const interfaceFiles = files.filter(renamePathValidator);
         const widgetFiles = files.filter(widgetPathValidator);
+        if (interfaceFiles.some(interfaceAdminPathValidator)) {
+            mergeInterfaceAdminChanges.set(hash, 1);
+        }
         if (interfaceFiles.length > 0) {
             mergeChangedFiles.set(hash, new Set(interfaceFiles.map(getChangeUnitKey)).size);
         }
@@ -138,6 +142,7 @@ if (debugLoggingEnabled) {
 const bots = await yamlModule.readFile("scripts/generateCommitsHistory/bots.yaml");
 const history = {};
 const widgetHistory = {};
+const interfaceAdminHistory = {};
 const parser = (targetHistory, { username, changedFiles, hash, date, indent }) => {
     if (username.endsWith("[bot]") || bots.includes(username)) {
         debugConsole.info(`${"\t".repeat(indent + 1)}This commit came from a bot (${username}), skip.`);
@@ -170,9 +175,11 @@ for (const { hash, _date, authorName, _authorEmail, _signatureKey, _signatureSta
     debugConsole.log("Parsing:", { date, hash, authorName, authorEmail, committerName, committerEmail, signatureKey, signatureStatus: _signatureStatus, signatureSigner: _signatureSigner, coAuthors, diff });
     const { changedFiles, touchedSrc } = countCommitChanges(diff, hash, mergeChangedFiles);
     const widgets = countCommitChanges(diff, hash, mergeChangedWidgets, { validate: widgetPathValidator, getUnitKey: getWidgetChangeUnitKey });
+    const interfaceAdmin = countCommitChanges(diff, hash, mergeInterfaceAdminChanges, { validate: interfaceAdminPathValidator });
     const histories = [
         ...touchedSrc ? [[history, changedFiles]] : [],
         ...widgets.touchedSrc ? [[widgetHistory, widgets.changedFiles]] : [],
+        ...interfaceAdmin.changedFiles ? [[interfaceAdminHistory, interfaceAdmin.changedFiles]] : [],
     ];
     if (histories.length === 0) {
         debugConsole.log("\tNothing in src/, packages/ or widgets/ has been changed, skip.");
@@ -205,8 +212,8 @@ for (const { hash, _date, authorName, _authorEmail, _signatureKey, _signatureSta
 if (debugLoggingEnabled) {
     endGroup();
 }
-// 逐提交记录只在内存里保留，写出的文件是三个时间范围的计数
-const summarizedHistory = summarizeHistory(history, widgetHistory, Date.now());
+// 逐提交记录只在内存里保留，只公开计数及最近一次符合界面管理员活跃度口径的贡献时间
+const summarizedHistory = summarizeHistory(history, widgetHistory, Date.now(), interfaceAdminHistory);
 if (debugLoggingEnabled) {
     startGroup("Parsed history:");
     debugConsole.info(summarizedHistory);

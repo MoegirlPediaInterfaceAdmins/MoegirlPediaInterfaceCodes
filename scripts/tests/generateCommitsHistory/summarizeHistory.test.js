@@ -41,13 +41,13 @@ describe("summarizeHistory", () => {
 
     it("用户只出现在一份记录里时，另一组三个值为 0", () => {
         const { users } = summarizeHistory({}, { "U:A": [commit("2026-11-01T00:00:00.000Z", 2)] }, now);
-        expect(users["U:A"]).toEqual({ "interface": zeros, widget: { all: 2, "365d": 2, "180d": 2 } });
+        expect(users["U:A"]).toEqual({ "interface": zeros, widget: { all: 2, "365d": 2, "180d": 2 }, lastInterfaceAdminEdit: "2026-11-01T00:00:00.000Z" });
     });
 
     it("按用户名排序，同一用户在两份记录里的计数各自汇总", () => {
         const { users } = summarizeHistory({ "U:B": [commit("2026-11-01T00:00:00.000Z")], "U:A": [commit("2026-11-01T00:00:00.000Z")] }, { "U:A": [commit("2026-11-02T00:00:00.000Z", 6)] }, now);
         expect(Object.keys(users)).toEqual(["U:A", "U:B"]);
-        expect(users["U:A"]).toEqual({ "interface": { all: 1, "365d": 1, "180d": 1 }, widget: { all: 6, "365d": 6, "180d": 6 } });
+        expect(users["U:A"]).toEqual({ "interface": { all: 1, "365d": 1, "180d": 1 }, widget: { all: 6, "365d": 6, "180d": 6 }, lastInterfaceAdminEdit: "2026-11-02T00:00:00.000Z" });
         expect(users["U:B"].widget).toEqual(zeros);
     });
 });

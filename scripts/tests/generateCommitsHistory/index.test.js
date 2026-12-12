@@ -196,6 +196,7 @@ it("界面与 Widget 贡献分别计数；同目录多文件只计一次，部�
     expect(entryOf(lastHistoryWrite(), "GH:AnnAngela")).toEqual({
         "interface": countedOnce,
         widget: { all: 2, "365d": 2, "180d": 0 },
+        lastInterfaceAdminEdit: "2026-01-02T03:04:05.000Z",
     });
 });
 
@@ -208,5 +209,25 @@ it("合并提交仅归属与所有父提交不同的 Widget 源码", async () =>
     expect(await importScript()).toBeNull();
     const history = lastHistoryWrite();
     expect(Object.keys(history.users)).toEqual(["GH:AnnAngela"]);
-    expect(entryOf(history, "GH:AnnAngela")).toEqual({ "interface": notCounted, widget: countedOnce });
+    expect(entryOf(history, "GH:AnnAngela")).toEqual({ "interface": notCounted, widget: countedOnce, lastInterfaceAdminEdit: "2026-01-02T03:04:05.000Z" });
+});
+
+it("专项活跃度归属个人，不把更新 JSON 或构建脚本当作界面编辑", async () => {
+    gitState.commits = [{
+        ...structuredClone(selfCoAuthorCommit),
+        coAuthors: "Co-authored-by: Bob <bob@example.com>\n",
+    }, {
+        ...structuredClone(selfCoAuthorCommit),
+        hash: "ffffffffffffffffffffffffffffffffffffffff",
+        _date: "2026-11-02T00:00:00+00:00",
+        diff: { files: [
+            { file: "src/global/zh/Example.json", changes: 1 },
+            { file: "packages/QuickRequest/scripts/build.js", changes: 2 },
+        ] },
+    }];
+    expect(await importScript()).toBeNull();
+    const { users } = lastHistoryWrite();
+    expect(users["GH:AnnAngela"].interface["180d"]).toBe(2);
+    expect(users["GH:AnnAngela"].lastInterfaceAdminEdit).toBe("2026-01-02T03:04:05.000Z");
+    expect(users["GH:Bob"].lastInterfaceAdminEdit).toBe("2026-01-02T03:04:05.000Z");
 });

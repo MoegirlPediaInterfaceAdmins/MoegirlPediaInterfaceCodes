@@ -33,10 +33,11 @@ const startOfDay = (time) => {
  * @param { Record<string, { datetime: string, changedFiles: number }[]> } interfaceCommits 界面代码（src/、packages/）的逐提交记录
  * @param { Record<string, { datetime: string, changedFiles: number }[]> } widgetCommits Widget 源目录的逐提交记录
  * @param { number } now 生成时刻（毫秒时间戳），两个起点由它推算
- * @returns { { generatedAt: string, since: { "365d": string, "180d": string }, users: Record<string, { interface: Counts, widget: Counts }> } }
+ * @param { Record<string, { datetime: string, changedFiles: number }[]> } interfaceAdminCommits 只含会计入界面管理员专项活跃度的界面代码记录
+ * @returns { { generatedAt: string, since: { "365d": string, "180d": string }, users: Record<string, { interface: Counts, widget: Counts, lastInterfaceAdminEdit: string | null }> } }
  * @typedef { { all: number, "365d": number, "180d": number } } Counts
  */
-export default (interfaceCommits, widgetCommits, now) => {
+export default (interfaceCommits, widgetCommits, now, interfaceAdminCommits = {}) => {
     const today = startOfDay(now);
     const since = { "365d": today - 365 * DAY, "180d": today - 180 * DAY };
     const count = (commits = []) => {
@@ -54,9 +55,17 @@ export default (interfaceCommits, widgetCommits, now) => {
     };
     const users = {};
     for (const username of [...new Set([...Object.keys(interfaceCommits), ...Object.keys(widgetCommits)])].sort()) {
+        let latest = -Infinity;
+        for (const { datetime, changedFiles } of [...interfaceAdminCommits[username] || [], ...widgetCommits[username] || []]) {
+            const timestamp = Date.parse(datetime);
+            if (changedFiles > 0 && timestamp >= since["365d"] && timestamp <= now && timestamp > latest) {
+                latest = timestamp;
+            }
+        }
         users[username] = {
             "interface": count(interfaceCommits[username]),
             widget: count(widgetCommits[username]),
+            lastInterfaceAdminEdit: Number.isFinite(latest) ? new Date(latest).toISOString() : null,
         };
     }
     return {
