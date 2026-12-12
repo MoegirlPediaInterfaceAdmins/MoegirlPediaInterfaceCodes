@@ -111,8 +111,9 @@ class MainDialog extends OO.ui.ProcessDialog {
         );
 
         this.formPanel = new OO.ui.PanelLayout({ padded: true, expanded: false, scrollable: true });
-        // 观察自然高度不受窗口高度上限影响的内容面板。校验提示、动态字段和核对区
-        // 完成布局后再统一测量，避免逐键重算或在错误提示显隐前读到旧高度。
+        // getBodyHeight 只限制窗口正文的高度。保持 expanded: false，让面板随内容自然伸缩，
+        // 即使正文已经滚动，校验提示、动态字段和核对区的高度变化也能触发重算。
+        // 程序化类型异步填入核对区后才确定内容高度，统一在布局完成后测量，关框后不再重算。
         this.formObserver = new ResizeObserver(() => {
             if (this.isOpened()) {
                 this.updateSize();

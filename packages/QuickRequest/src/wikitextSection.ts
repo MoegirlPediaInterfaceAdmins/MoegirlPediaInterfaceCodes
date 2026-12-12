@@ -24,6 +24,8 @@ const createWikitextSection = (onToggle: (expanded: boolean) => void): WikitextS
     });
     const showLabel = wgULS("查看待提交的 wikitext", "查看待提交的 wikitext");
     const toggle = new OO.ui.ToggleButtonWidget({ label: showLabel, value: false });
+    // 初始收起时显式隐藏正文。用户切换时，按钮标签与折叠区一起更新，
+    // 再通知主框或预览框，保证两个对话框的展开状态与文案一致。
     layout.toggle(false);
     toggle.on("change", () => {
         const expanded = toggle.getValue();

@@ -40,6 +40,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
 
         this.htmlPanel = new OO.ui.PanelLayout({ padded: false, expanded: false });
         this.wikitext = createWikitextSection(() => {
+            // 折叠区展开或收起会改变内容高度。setup 阶段由框架统一测量，开框后才手动重算。
             if (this.isOpened()) {
                 this.updateSize();
             }
@@ -77,6 +78,8 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                 rewriteAttr("img", "src");
             }
             this.wikitext.input.setValue(payload.submittedText);
+            // 每次预览都从收起状态开始。新实例的值已是 false，不触发 change，
+            // 初始标签与正文显隐由 createWikitextSection 设置。
             this.wikitext.toggle.setValue(false);
             this.getActions().setAbilities({ send: true });
             this.payload = payload;
