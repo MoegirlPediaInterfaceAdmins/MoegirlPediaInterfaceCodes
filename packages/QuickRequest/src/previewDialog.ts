@@ -1,6 +1,8 @@
 import { DIALOG_SIZE, MAX_PREVIEW_BODY_HEIGHT } from "./constants.ts";
 import { submitRequest } from "./send.ts";
 import type { PreviewDialogData } from "./types.ts";
+import { createWikitextSection } from "./wikitextSection.ts";
+import type { WikitextSection } from "./wikitextSection.ts";
 
 /**
  * 预览对话框：展示 action=parse 渲染出的 HTML，可折叠查看待提交正文，并执行提交。
@@ -27,10 +29,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
     private sending = false;
 
     private htmlPanel!: OO.ui.PanelLayout;
-    private contentPanel!: OO.ui.PanelLayout;
-    private wikitextToggle!: OO.ui.ToggleButtonWidget;
-    private wikitextInput!: OO.ui.MultilineTextInputWidget;
-    private wikitextLayout!: OO.ui.FieldLayout<OO.ui.MultilineTextInputWidget>;
+    private wikitext!: WikitextSection;
 
     /**
      * 搭出预览区与可折叠的 wikitext 区。
@@ -39,36 +38,17 @@ class PreviewDialog extends OO.ui.ProcessDialog {
     public override initialize(): this {
         super.initialize();
 
-        this.htmlPanel = new OO.ui.PanelLayout({ padded: true, expanded: false });
-
-        this.wikitextInput = new OO.ui.MultilineTextInputWidget({
-            value: "",
-            readOnly: true,
-            rows: 8,
-            autosize: true,
-            maxRows: 16,
-        });
-        this.wikitextLayout = new OO.ui.FieldLayout(this.wikitextInput, {
-            label: wgULS("待提交的 wikitext", "待提交的 wikitext"),
-            align: "top",
-        });
-        this.wikitextToggle = new OO.ui.ToggleButtonWidget({ label: wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"), value: false });
-        this.wikitextToggle.on("change", () => {
-            this.setWikitextExpanded(this.wikitextToggle.getValue());
-            // 折叠区展开会改变内容高度，需要重算框架尺寸；
-            // setup 阶段的自动展开不在此刻重算（对话框尚未就绪），就绪后框架自会测量
+        this.htmlPanel = new OO.ui.PanelLayout({ padded: false, expanded: false });
+        this.wikitext = createWikitextSection(() => {
             if (this.isOpened()) {
                 this.updateSize();
             }
         });
 
-        this.contentPanel = new OO.ui.PanelLayout({ padded: false, expanded: false, scrollable: true });
-        this.contentPanel.$element.append(
-            this.htmlPanel.$element,
-            this.wikitextToggle.$element,
-            this.wikitextLayout.$element,
-        );
-        this.$body.append(this.contentPanel.$element);
+        // 正文与核对区共用面板内边距，预览 HTML 和内容钩子仍只作用于正文。
+        const contentPanel = new OO.ui.PanelLayout({ padded: true, expanded: false, scrollable: true });
+        contentPanel.$element.append(this.htmlPanel.$element, this.wikitext.$element);
+        this.$body.append(contentPanel.$element);
         return this;
     }
 
@@ -96,11 +76,8 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                 rewriteAttr("a", "href");
                 rewriteAttr("img", "src");
             }
-            this.wikitextInput.setValue(payload.submittedText);
-            // 折叠区初始收起：新实例的 toggle 本就是 false（setValue 不触发 change），
-            // setWikitextExpanded 负责隐藏折叠区并置收起标签，与 change 处理器共用同一路径
-            this.wikitextToggle.setValue(false);
-            this.setWikitextExpanded(false);
+            this.wikitext.input.setValue(payload.submittedText);
+            this.wikitext.toggle.setValue(false);
             this.getActions().setAbilities({ send: true });
             this.payload = payload;
         }, this);
@@ -172,18 +149,6 @@ class PreviewDialog extends OO.ui.ProcessDialog {
             }) as unknown as OO.ui.Process.Step<this>,
             this,
         );
-    }
-
-    /**
-     * 统一施加 wikitext 折叠区的展开状态（标签与折叠区一起切换）；
-     * setup 阶段的自动展开与用户手动切换共用，保证两条路径表现一致。
-     * @param expanded 是否展开
-     */
-    private setWikitextExpanded(expanded: boolean): void {
-        this.wikitextToggle.setLabel(expanded
-            ? wgULS("收起待提交的 wikitext", "收起待提交的 wikitext")
-            : wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"));
-        this.wikitextLayout.toggle(expanded);
     }
 
     /**
