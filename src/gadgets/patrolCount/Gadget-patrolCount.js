@@ -64,7 +64,7 @@ $(() => {
     }).append($("<a>", {
         text: wgULS("更多……", "更多……"),
         href: "#patrollListShowAll",
-        title: wgULS("显示所有未巡查页面", "顯示所有未巡查的頁面"),
+        title: wgULS(`展开列表（最多显示 ${newPageMax} 条）`, `展開清單（最多顯示 ${newPageMax} 筆）`),
     }));
     const renderList = () => {
         $list.empty();
@@ -126,7 +126,13 @@ $(() => {
 
     let lastRequest = 0;
     let requestSeq = 0;
-    const applyPages = (pages) => {
+    let appliedSeq = 0;
+    const applyPages = (pages, seq) => {
+        // 仅忽略已被更新结果取代的响应，后发请求失败时仍可使用先前的成功结果。
+        if (seq <= appliedSeq) {
+            return;
+        }
+        appliedSeq = seq;
         currentPages = pages;
         $link.attr("href", `/Special:最新页面?hidepatrolled=${pages.length ? 1 : 0}`);
         if (popup?.isVisible()) {
@@ -141,7 +147,15 @@ $(() => {
         }
     };
 
-    // 首次加载后，仅当鼠标移入巡查列表且距上次抓取至少 10 秒时才刷新。
+    const handleRefreshError = (error, seq) => {
+        // 仅最新请求失败时允许下次悬停立即重试。
+        if (seq === requestSeq) {
+            lastRequest = 0;
+        }
+        console.error("[patrolCount]", error);
+    };
+
+    // 首次加载后，鼠标移入时刷新，正常情况下两次请求至少间隔 10 秒。
     const updateUnpatrolled = async () => {
         const now = Date.now();
         if (now - lastRequest < 10000) {
@@ -151,12 +165,9 @@ $(() => {
         const seq = ++requestSeq;
         try {
             const pages = await getUnpatrolled();
-            // 忽略过时请求，包括较晚返回的删除状态查询。
-            if (seq === requestSeq) {
-                applyPages(pages);
-            }
+            applyPages(pages, seq);
         } catch (error) {
-            console.error("[patrolCount]", error);
+            handleRefreshError(error, seq);
         }
     };
     $trigger.on("mouseenter", () => {
