@@ -77,7 +77,7 @@
 | zh | [MMDPreviewer](https://zh.moegirl.org.cn/index.php?oldid=5919222) | 原样保留 | `zh/MMDPreviewer` 脚本需要单独处理 ESLint。 |
 | zh | [Moe-hover](https://zh.moegirl.org.cn/index.php?oldid=1432849) | 原样保留 | `zh/Moe-hover`  |
 | zh | [Moegirlstats](https://zh.moegirl.org.cn/index.php?oldid=4249568) | 原样保留 | `zh/Moegirlstats`  |
-| zh | [Moving words](https://zh.moegirl.org.cn/index.php?oldid=5407877) | 迁存，待确认部署映射 | `legacy/zh/196245.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
+| zh | [MovingWords](https://zh.moegirl.org.cn/index.php?title=Widget:MovingWords&oldid=8808363) | 原样保留 | `zh/MovingWords`。站内更名后符合目录命名规则。 |
 | zh | [Music163](https://zh.moegirl.org.cn/index.php?oldid=8075197) | 原样保留 | `zh/Music163`  |
 | zh | [MWFilter](https://zh.moegirl.org.cn/index.php?oldid=8577093) | 原样保留 | `zh/MWFilter`  |
 | zh | [Nico](https://zh.moegirl.org.cn/index.php?oldid=1708008) | 原样保留 | `zh/Nico`  |
@@ -96,7 +96,7 @@
 | zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 迁存，待确认部署映射 | `legacy/zh/503921.wiki` 与另一标题大小写冲突。 |
 | zh | [Qqvideo](https://zh.moegirl.org.cn/index.php?oldid=5687827) | 迁存，待确认部署映射 | `legacy/zh/15489.wiki` 与另一标题大小写冲突。 |
 | zh | [Sina](https://zh.moegirl.org.cn/index.php?oldid=4223863) | 原样保留 | `zh/Sina`  |
-| zh | [Sliding Doors](https://zh.moegirl.org.cn/index.php?oldid=5407876) | 迁存，待确认部署映射 | `legacy/zh/195135.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
+| zh | [SlidingDoors](https://zh.moegirl.org.cn/index.php?title=Widget:SlidingDoors&oldid=8808364) | 原样保留 | `zh/SlidingDoors`。站内更名后符合目录命名规则。 |
 | zh | [SortSubpageList](https://zh.moegirl.org.cn/index.php?oldid=2089812) | 原样保留 | `zh/SortSubpageList`  |
 | zh | [Soundcloud](https://zh.moegirl.org.cn/index.php?oldid=8396226) | 原样保留 | `zh/Soundcloud`  |
 | zh | [Spotify](https://zh.moegirl.org.cn/index.php?oldid=8075315) | 原样保留 | `zh/Spotify`  |
@@ -124,7 +124,6 @@
 | zh | [WarshipGirls](https://zh.moegirl.org.cn/index.php?oldid=8435000) | 原样保留 | `zh/WarshipGirls`  |
 | zh | [WatchTalkPages](https://zh.moegirl.org.cn/index.php?oldid=8372890) | 拆分 | `zh/WatchTalkPages`  |
 | zh | [Wglogo](https://zh.moegirl.org.cn/index.php?oldid=8075284) | 原样保留 | `zh/Wglogo`  |
-| zh | [Youku](https://zh.moegirl.org.cn/index.php?oldid=4306436) | 原样保留 | `zh/Youku`  |
 | zh | [YoukuVideo](https://zh.moegirl.org.cn/index.php?oldid=8080295) | 原样保留 | `zh/YoukuVideo`  |
 | zh | [YouTube](https://zh.moegirl.org.cn/index.php?oldid=1402545) | 原样保留 | `zh/YouTube`  |
 | zh | [YoutubeChannel](https://zh.moegirl.org.cn/index.php?oldid=5853034) | 原样保留 | `zh/YoutubeChannel` 脚本需要单独处理 ESLint。 |
