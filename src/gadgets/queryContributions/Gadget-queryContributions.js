@@ -106,7 +106,7 @@ $(() => (async () => {
             try {
                 await libCachedCode.loadFirst([
                     "https://registry.npmmirror.com/echarts/6.1.0/files/dist/echarts.min.js",
-                    "https://testingcf.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js",
+                    ...libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"),
                 ], (url) => libCachedCode.injectCachedCode(url, "script"));
             } catch (error) {
                 container.textContent = "图表加载失败。";
