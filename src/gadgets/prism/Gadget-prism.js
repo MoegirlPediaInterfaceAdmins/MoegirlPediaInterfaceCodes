@@ -133,6 +133,7 @@ $(() => {
     /**
      * @param { JQuery<HTMLElement> } $content
      */
+    let wikiParserPromise;
     const parser = async ($content) => {
         const wgPageContentModel = mw.config.get("wgPageContentModel", "").toLowerCase();
         const langSet = new Set();
@@ -174,9 +175,27 @@ $(() => {
             $ele[0].dataset.lang = lang;
             $ele.addClass(`prism-prettyprint language-${lang}`);
         }
-        if (langSet.has("wiki") && !Reflect.has(window, "Parser")) {
-            await libCachedCode.injectCachedCode("//testingcf.jsdelivr.net/npm/wikiparser-node@browser", "script");
-            Parser.config = await (await fetch("/MediaWiki:Gadget-prism-language-wiki.json?action=raw&ctype=application/json")).json();
+        if (langSet.has("wiki")) {
+            if (!Reflect.has(window, "Parser")) {
+                wikiParserPromise ??= (async () => {
+                    try {
+                        await libCachedCode.loadFirst(
+                            libCachedCode.jsDelivrURLs("https://testingcf.jsdelivr.net/npm/wikiparser-node@1.48.1/bundle/bundle-lsp.min.js"),
+                            (url) => libCachedCode.injectCachedCode(url, "script"),
+                        );
+                        Parser.config = await (await fetch("/MediaWiki:Gadget-prism-language-wiki.json?action=raw&ctype=application/json")).json();
+                    } catch (error) {
+                        wikiParserPromise = undefined;
+                        throw error;
+                    }
+                })();
+            }
+            try {
+                await wikiParserPromise;
+            } catch (error) {
+                console.error("[Prism] 加载 Wiki 语法解析器失败", error);
+                langSet.delete("wiki");
+            }
         }
         await mw.loader.using([
             ...[...langSet].map((lang) => `ext.gadget.prism-language-${lang}`),
@@ -184,7 +203,7 @@ $(() => {
         ]);
         for (const ele of $content.find("code.prism-prettyprint")) {
             const lang = ele.dataset.lang;
-            if (!acceptsLangNames.includes(lang)) {
+            if (!acceptsLangNames.includes(lang) || lang === "wiki" && !langSet.has("wiki")) {
                 continue;
             }
             const parent = ele.parentElement;

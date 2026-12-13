@@ -102,8 +102,18 @@ $(() => (async () => {
         p.find("#toChartQueryContributions").on("click", async (e) => {
             $(e.target).remove();
             p.append('<div id="contributionChart" style="width:100%;height:400px;">加载中……</div>');
-            await libCachedCode.injectCachedCode("https://testingcf.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js", "script");
-            const chart = echarts.init(document.getElementById("contributionChart"));
+            const container = document.getElementById("contributionChart");
+            try {
+                await libCachedCode.loadFirst([
+                    "https://registry.npmmirror.com/echarts/6.1.0/files/dist/echarts.min.js",
+                    "https://testingcf.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js",
+                ], (url) => libCachedCode.injectCachedCode(url, "script"));
+            } catch (error) {
+                container.textContent = "图表加载失败。";
+                console.error("[QueryContributions] 加载 ECharts 失败", error);
+                return;
+            }
+            const chart = echarts.init(container);
             chart.setOption({
                 tooltip: {
                     trigger: "item",

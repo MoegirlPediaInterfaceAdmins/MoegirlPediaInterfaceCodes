@@ -66,7 +66,11 @@
     };
 
     try {
-        await mw.loader.getScript("https://fastly.jsdelivr.net/npm/diff@9.0.0/dist/diff.min.js");
+        await mw.loader.using("ext.gadget.libCachedCode");
+        await libCachedCode.loadFirst([
+            "https://registry.npmmirror.com/diff/9.0.0/files/dist/diff.min.js",
+            "https://fastly.jsdelivr.net/npm/diff@9.0.0/dist/diff.min.js",
+        ], (url) => mw.loader.getScript(url));
         applyDiff(window.Diff);
         console.log("wikidiff2 loaded.");
     } catch (error) {
