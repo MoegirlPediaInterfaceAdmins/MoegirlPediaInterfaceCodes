@@ -1,4 +1,4 @@
-<noinclude>YOU KNOW WHY</noinclude><includeonly><!--{if !isset($wg2019FoolishDay) || !$wg2019FoolishDay}--><!--{assign var="wg2019FoolishDay" value=true scope="global"}--><script>
+<noinclude>YOU KNOW WHY</noinclude><includeonly><!--{if !isset($wgAprilFoolsDay2019) || !$wgAprilFoolsDay2019}--><!--{assign var="wgAprilFoolsDay2019" value=true scope="global"}--><script>
 window.addEventListener("load", function () {
     if (new Date().getTime() - 1554086400000 > 1000 * 60 * 60 * 24) return;
     if (!$("body").is(".skin-vector.page-Mainpage.rootpage-Mainpage.action-view")) return;

@@ -9,7 +9,6 @@
 
 | 站点 | Widget | 处理 | 仓库路径 / 说明 |
 | --- | --- | --- | --- |
-| zh | [2019FoolishDay](https://zh.moegirl.org.cn/index.php?oldid=8434988) | 迁存，待确认部署映射 | `legacy/zh/320228.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [404search](https://zh.moegirl.org.cn/index.php?oldid=5498335) | 迁存，待确认部署映射 | `legacy/zh/206755.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [AcfunVideo](https://zh.moegirl.org.cn/index.php?oldid=8075125) | 原样保留 | `zh/AcfunVideo`  |
 | zh | [Akalin](https://zh.moegirl.org.cn/index.php?oldid=8175614) | 原样保留 | `zh/Akalin`  |
@@ -17,6 +16,7 @@
 | zh | [Aktext](https://zh.moegirl.org.cn/index.php?oldid=8764436) | 原样保留 | `zh/Aktext` 脚本需要单独处理 ESLint。 |
 | zh | [AppleMusic](https://zh.moegirl.org.cn/index.php?oldid=8396770) | 原样保留 | `zh/AppleMusic`  |
 | zh | [Applybutton](https://zh.moegirl.org.cn/index.php?oldid=8792260) | 原样保留 | `zh/Applybutton` 脚本需要单独处理 ESLint。 |
+| zh | [AprilFoolsDay2019](https://zh.moegirl.org.cn/index.php?title=Widget:AprilFoolsDay2019&oldid=8808337) | 原样保留 | `zh/AprilFoolsDay2019`。沿用站内更名后的微件标题和 `wgAprilFoolsDay2019` 去重标记。 |
 | zh | [AprilFoolsDay2020](https://zh.moegirl.org.cn/index.php?oldid=8435021) | 原样保留 | `zh/AprilFoolsDay2020`  |
 | zh | [AprilFoolsDay2021](https://zh.moegirl.org.cn/index.php?oldid=8435022) | 原样保留 | `zh/AprilFoolsDay2021`  |
 | zh | [ArchiveLink](https://zh.moegirl.org.cn/index.php?oldid=8682179) | 原样保留 | `zh/ArchiveLink` 脚本需要单独处理 ESLint。 |
