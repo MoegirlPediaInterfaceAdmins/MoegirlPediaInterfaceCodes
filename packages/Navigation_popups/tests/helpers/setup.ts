@@ -31,6 +31,17 @@ globalThis.setTimeout = Object.assign((...args: Parameters<typeof setTimeout>): 
     return id;
 }, originalSetTimeout);
 
+// 悬停稳定检测等轮询也可能跨过文件收尾（没有鼠标坐标时不会自行结束）。
+// 和 timeout 一样，只记录真实计时器，不影响 vi.useFakeTimers。
+const pendingIntervals = new Set<ReturnType<typeof setInterval>>();
+const originalSetInterval = globalThis.setInterval;
+const realSetInterval = originalSetInterval.bind(globalThis);
+globalThis.setInterval = Object.assign((...args: Parameters<typeof setInterval>): ReturnType<typeof setInterval> => {
+    const id = realSetInterval(...args);
+    pendingIntervals.add(id);
+    return id;
+}, originalSetInterval);
+
 // 文件级收尾：排空 src 侧火后不理的真定时器（popTipsSoonFn 250ms、
 // setPopupHTML 的位置检查 100ms 与槽缺失重试 600ms）。jsdom 环境随测试
 // 文件拆除，晚到的回调会访问已被撤销的 document 全局，被 vitest 计为
@@ -51,4 +62,8 @@ afterAll(async () => {
         clearTimeout(id);
     }
     pendingTimeouts.clear();
+    for (const id of pendingIntervals) {
+        clearInterval(id);
+    }
+    pendingIntervals.clear();
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseNumstatPaths, pathValidator, renamePathValidator } from "../../generateCommitsHistory/pathValidators.js";
+import { interfaceAdminPathValidator, parseNumstatPaths, pathValidator, renamePathValidator } from "../../generateCommitsHistory/pathValidators.js";
 
 describe("pathValidator", () => {
     it("src/ 下的路径通过校验", () => {
@@ -76,5 +76,40 @@ describe("parseNumstatPaths", () => {
 
     it("空字符串返回空数组", () => {
         expect(parseNumstatPaths("")).toEqual([]);
+    });
+});
+
+describe("interfaceAdminPathValidator", () => {
+    it.each([
+        "packages/Example/src/entry.ts",
+        "packages/Example/src/typing.d.ts-helper.ts",
+        "packages/Example/src/test-utils/entry.ts",
+        "src/gadgets/Example/Gadget-Example.css",
+        "src/groups/commons/x.js",
+        "packages/Example/src/a.scss",
+        "packages/Example/src/a.vue",
+        "packages/Example/src/a.less",
+    ])("统计可部署的源码路径 %s", (file) => {
+        expect(interfaceAdminPathValidator(file)).toBe(true);
+    });
+
+    it.each([
+        "packages/Example/src/test/entry.ts",
+        "packages/Example/src/tests/entry.ts",
+        "packages/Example/src/__tests__/entry.ts",
+        "packages/Example/src/__mocks__/entry.ts",
+        "packages/Example/src/test.ts",
+        "packages/Example/src/entry.test.ts",
+        "packages/Example/src/entry.spec.tsx",
+        "packages/Example/src/entry.d.ts",
+        "packages/Example/src/a.json",
+        "packages/Example/src/a.md",
+    ])("不统计源码包中的非发布路径 %s", (file) => {
+        expect(interfaceAdminPathValidator(file)).toBe(false);
+    });
+
+    it("重命名任一侧是可部署源码时统计", () => {
+        expect(interfaceAdminPathValidator("packages/Example/src/{entry.test.ts => entry.ts}")).toBe(true);
+        expect(interfaceAdminPathValidator("packages/Example/src/{entry.test.ts => entry.spec.ts}")).toBe(false);
     });
 });
