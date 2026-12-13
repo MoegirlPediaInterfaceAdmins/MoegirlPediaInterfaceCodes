@@ -196,7 +196,7 @@ it("界面与 Widget 贡献分别计数；同目录多文件只计一次，部�
     expect(entryOf(lastHistoryWrite(), "GH:AnnAngela")).toEqual({
         "interface": countedOnce,
         widget: { all: 2, "365d": 2, "180d": 0 },
-        lastInterfaceAdminEdit: "2026-01-02T03:04:05.000Z",
+        lastInterfaceAdminEdit: "2026-01-02T11:04:05+08:00",
     });
 });
 
@@ -209,7 +209,28 @@ it("合并提交仅归属与所有父提交不同的 Widget 源码", async () =>
     expect(await importScript()).toBeNull();
     const history = lastHistoryWrite();
     expect(Object.keys(history.users)).toEqual(["GH:AnnAngela"]);
-    expect(entryOf(history, "GH:AnnAngela")).toEqual({ "interface": notCounted, widget: countedOnce, lastInterfaceAdminEdit: "2026-01-02T03:04:05.000Z" });
+    expect(entryOf(history, "GH:AnnAngela")).toEqual({ "interface": notCounted, widget: countedOnce, lastInterfaceAdminEdit: "2026-01-02T11:04:05+08:00" });
+});
+
+it.each([
+    ["src/gadgets/Example/Gadget-Example.js", "2026-11-02T08:00:00+08:00"],
+    ["src/global/zh/Example.json", "2026-01-02T11:04:05+08:00"],
+])("合并提交中独有路径 %s 按专项规则决定是否更新时间", async (file, expected) => {
+    gitState.commits.push({
+        ...structuredClone(selfCoAuthorCommit),
+        hash: "ffffffffffffffffffffffffffffffffffffffff",
+        _date: "2026-11-02T00:00:00+00:00",
+        parents: "first second",
+        diff: null,
+    });
+    const { "default": git } = await import("../../modules/git.js");
+    // 只相对第一父有差异的 JS，也不能让 JSON 合并提交计入专项。
+    git.raw.mockResolvedValueOnce(`2\t1\t${file}\n2\t1\tsrc/global/zh/AlreadyCounted.js\n`)
+        .mockResolvedValueOnce(`3\t2\t${file}\n`);
+    expect(await importScript()).toBeNull();
+    const { "GH:AnnAngela": author } = lastHistoryWrite().users;
+    expect(author.interface["180d"]).toBe(1);
+    expect(author.lastInterfaceAdminEdit).toBe(expected);
 });
 
 it("专项活跃度归属个人，不把更新 JSON 或构建脚本当作界面编辑", async () => {
@@ -228,6 +249,6 @@ it("专项活跃度归属个人，不把更新 JSON 或构建脚本当作界面�
     expect(await importScript()).toBeNull();
     const { users } = lastHistoryWrite();
     expect(users["GH:AnnAngela"].interface["180d"]).toBe(2);
-    expect(users["GH:AnnAngela"].lastInterfaceAdminEdit).toBe("2026-01-02T03:04:05.000Z");
-    expect(users["GH:Bob"].lastInterfaceAdminEdit).toBe("2026-01-02T03:04:05.000Z");
+    expect(users["GH:AnnAngela"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
+    expect(users["GH:Bob"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
 });

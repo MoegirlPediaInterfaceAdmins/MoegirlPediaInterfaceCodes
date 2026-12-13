@@ -85,6 +85,10 @@ describe("interfaceAdminPathValidator", () => {
         "packages/Example/src/typing.d.ts-helper.ts",
         "packages/Example/src/test-utils/entry.ts",
         "src/gadgets/Example/Gadget-Example.css",
+        "src/groups/commons/x.js",
+        "packages/Example/src/a.scss",
+        "packages/Example/src/a.vue",
+        "packages/Example/src/a.less",
     ])("统计可部署的源码路径 %s", (file) => {
         expect(interfaceAdminPathValidator(file)).toBe(true);
     });
@@ -98,7 +102,9 @@ describe("interfaceAdminPathValidator", () => {
         "packages/Example/src/entry.test.ts",
         "packages/Example/src/entry.spec.tsx",
         "packages/Example/src/entry.d.ts",
-    ])("不统计源码包中的测试、模拟或类型声明路径 %s", (file) => {
+        "packages/Example/src/a.json",
+        "packages/Example/src/a.md",
+    ])("不统计源码包中的非发布路径 %s", (file) => {
         expect(interfaceAdminPathValidator(file)).toBe(false);
     });
 

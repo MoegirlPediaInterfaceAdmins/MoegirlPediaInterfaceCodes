@@ -53,19 +53,20 @@ export default (interfaceCommits, widgetCommits, now, interfaceAdminCommits = {}
         }
         return counts;
     };
+    // WikiBots 的 tasks/moegirl/lib/maintainer-helper.ts 读取 lastInterfaceAdminEdit；字段或格式变更须同步。
     const users = {};
     for (const username of [...new Set([...Object.keys(interfaceCommits), ...Object.keys(widgetCommits)])].sort()) {
         let latest = -Infinity;
         for (const { datetime, changedFiles } of [...interfaceAdminCommits[username] || [], ...widgetCommits[username] || []]) {
             const timestamp = Date.parse(datetime);
-            if (changedFiles > 0 && timestamp >= since["365d"] && timestamp <= now && timestamp > latest) {
+            if (changedFiles > 0 && timestamp >= since["365d"] && timestamp > latest) {
                 latest = timestamp;
             }
         }
         users[username] = {
             "interface": count(interfaceCommits[username]),
             widget: count(widgetCommits[username]),
-            lastInterfaceAdminEdit: Number.isFinite(latest) ? new Date(latest).toISOString() : null,
+            lastInterfaceAdminEdit: Number.isFinite(latest) ? formatBeijingTime(latest) : null,
         };
     }
     return {

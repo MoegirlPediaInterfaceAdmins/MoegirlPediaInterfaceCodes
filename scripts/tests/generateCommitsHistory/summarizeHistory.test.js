@@ -41,13 +41,35 @@ describe("summarizeHistory", () => {
 
     it("用户只出现在一份记录里时，另一组三个值为 0", () => {
         const { users } = summarizeHistory({}, { "U:A": [commit("2026-11-01T00:00:00.000Z", 2)] }, now);
-        expect(users["U:A"]).toEqual({ "interface": zeros, widget: { all: 2, "365d": 2, "180d": 2 }, lastInterfaceAdminEdit: "2026-11-01T00:00:00.000Z" });
+        expect(users["U:A"]).toEqual({ "interface": zeros, widget: { all: 2, "365d": 2, "180d": 2 }, lastInterfaceAdminEdit: "2026-11-01T08:00:00+08:00" });
     });
 
     it("按用户名排序，同一用户在两份记录里的计数各自汇总", () => {
         const { users } = summarizeHistory({ "U:B": [commit("2026-11-01T00:00:00.000Z")], "U:A": [commit("2026-11-01T00:00:00.000Z")] }, { "U:A": [commit("2026-11-02T00:00:00.000Z", 6)] }, now);
         expect(Object.keys(users)).toEqual(["U:A", "U:B"]);
-        expect(users["U:A"]).toEqual({ "interface": { all: 1, "365d": 1, "180d": 1 }, widget: { all: 6, "365d": 6, "180d": 6 }, lastInterfaceAdminEdit: "2026-11-02T00:00:00.000Z" });
+        expect(users["U:A"]).toEqual({ "interface": { all: 1, "365d": 1, "180d": 1 }, widget: { all: 6, "365d": 6, "180d": 6 }, lastInterfaceAdminEdit: "2026-11-02T08:00:00+08:00" });
         expect(users["U:B"].widget).toEqual(zeros);
+    });
+
+    it("专项活跃度排除早于 365 日起点和无改动的记录", () => {
+        const previous = commit("2025-12-01T23:59:59+08:00");
+        const atStart = commit("2025-12-02T00:00:00+08:00");
+        const unchanged = commit("2026-11-02T00:00:00+08:00", 0);
+        const { users } = summarizeHistory({ "U:A": [previous], "U:B": [atStart] }, { "U:A": [unchanged], "U:B": [unchanged] }, now, {
+            "U:A": [previous],
+            "U:B": [atStart],
+        });
+        expect(users["U:A"].lastInterfaceAdminEdit).toBeNull();
+        expect(users["U:B"].lastInterfaceAdminEdit).toBe("2025-12-02T00:00:00+08:00");
+    });
+
+    it.each([
+        ["2026-11-01T08:00:00+08:00", "2026-11-02T08:00:00+08:00", "2026-11-02T08:00:00+08:00"],
+        ["2026-12-02T08:01:00+08:00", "2026-11-02T08:00:00+08:00", "2026-12-02T08:01:00+08:00"],
+    ])("专项时间取界面和 Widget 的较新一次，与计数一样不限制生成时间上限", (interfaceTime, widgetTime, expected) => {
+        const interfaceCommits = { "U:A": [commit(interfaceTime)] };
+        const { users } = summarizeHistory(interfaceCommits, { "U:A": [commit(widgetTime)] }, now, interfaceCommits);
+        expect(users["U:A"].interface["365d"]).toBe(1);
+        expect(users["U:A"].lastInterfaceAdminEdit).toBe(expected);
     });
 });

@@ -82,6 +82,7 @@ export const getWidgetChangeUnitKey = (raw) => {
 export const widgetPathValidator = (raw) => getWidgetChangeUnitKey(raw) !== undefined;
 
 // 只统计部署到 MediaWiki 的脚本与样式，以及源码包中用于生成这些产物的代码。
+// 站内对应规则见 WikiBots 的 tasks/moegirl/lib/maintainer-helper.ts 中的 isInterfaceAdminEdit。
 export const interfaceAdminPathValidator = (raw) => expandRenamePaths(raw).some((file) => {
     const direct = /^src\/(?:gadgets|global|groups)\/.+\.(?:js|css)$/.test(file);
     const packageSource = /^packages\/[^/]+\/src\/.+\.(?:[cm]?[jt]sx?|vue|css|s[ac]ss|less)$/.test(file);
