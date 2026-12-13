@@ -41,7 +41,6 @@
 | zh | [Choose](https://zh.moegirl.org.cn/index.php?oldid=8062514) | 原样保留 | `zh/Choose`  |
 | zh | [CloserButton](https://zh.moegirl.org.cn/index.php?oldid=1406493) | 原样保留 | `zh/CloserButton` 脚本需要单独处理 ESLint。 |
 | zh | [ColorToggle](https://zh.moegirl.org.cn/index.php?oldid=588645) | 原样保留 | `zh/ColorToggle`  |
-| zh | [CommonTalkBox](https://zh.moegirl.org.cn/index.php?oldid=2290346) | 原样保留 | `zh/CommonTalkBox` 样式需要单独处理 Stylelint。 |
 | zh | [ContributionGraph/doc](https://zh.moegirl.org.cn/index.php?oldid=2805692) | 迁存，待确认部署映射 | `legacy/zh/342242.wiki` 子页面；保留原始重定向或源码。 |
 | zh | [Countdown](https://zh.moegirl.org.cn/index.php?oldid=8075270) | 原样保留 | `zh/Countdown` 脚本需要单独处理 ESLint。 |
 | zh | [DeceasedPerson](https://zh.moegirl.org.cn/index.php?oldid=8075268) | 原样保留 | `zh/DeceasedPerson` 样式需要单独处理 Stylelint。 |
@@ -50,7 +49,6 @@
 | zh | [FateCalculator](https://zh.moegirl.org.cn/index.php?oldid=8075278) | 原样保留 | `zh/FateCalculator`  |
 | zh | [GadgetsPreferencesToc](https://zh.moegirl.org.cn/index.php?oldid=8375433) | 原样保留 | `zh/GadgetsPreferencesToc`  |
 | zh | [GadgetsToc](https://zh.moegirl.org.cn/index.php?oldid=8375431) | 原样保留 | `zh/GadgetsToc`  |
-| zh | [GenshinFont](https://zh.moegirl.org.cn/index.php?oldid=8434974) | 原样保留 | `zh/GenshinFont`  |
 | zh | [GHIACodeBody](https://zh.moegirl.org.cn/index.php?oldid=8075283) | 原样保留 | `zh/GHIACodeBody` 脚本需要单独处理 ESLint。 |
 | zh | [GirlsFrontline](https://zh.moegirl.org.cn/index.php?oldid=8434992) | 原样保留 | `zh/GirlsFrontline`  |
 | zh | [Heading](https://zh.moegirl.org.cn/index.php?oldid=4122958) | 原样保留 | `zh/Heading`  |
@@ -62,41 +60,34 @@
 | zh | [Html5mediaAudio](https://zh.moegirl.org.cn/index.php?oldid=910024) | 原样保留 | `zh/Html5mediaAudio`  |
 | zh | [IfUserGroup](https://zh.moegirl.org.cn/index.php?oldid=8076405) | 原样保留 | `zh/IfUserGroup` 脚本需要单独处理 ESLint。 |
 | zh | [InterfaceScriptActivities](https://zh.moegirl.org.cn/index.php?oldid=8076417) | 原样保留 | `zh/InterfaceScriptActivities` 脚本需要单独处理 ESLint。 |
-| zh | [JuliamoFont](https://zh.moegirl.org.cn/index.php?oldid=8434993) | 原样保留 | `zh/JuliamoFont`  |
 | zh | [KancolleFloatingMap](https://zh.moegirl.org.cn/index.php?oldid=8076419) | 原样保留 | `zh/KancolleFloatingMap`  |
 | zh | [KizunaAIFace](https://zh.moegirl.org.cn/index.php?oldid=8434994) | 原样保留 | `zh/KizunaAIFace` 脚本需要单独处理 ESLint。 |
 | zh | [LargeNavbox](https://zh.moegirl.org.cn/index.php?oldid=8075343) | 原样保留 | `zh/LargeNavbox`  |
 | zh | [LinkBox](https://zh.moegirl.org.cn/index.php?oldid=8076459) | 原样保留 | `zh/LinkBox`  |
 | zh | [LrcPlayer](https://zh.moegirl.org.cn/index.php?oldid=8076436) | 原样保留 | `zh/LrcPlayer`  |
 | zh | [MagicWordsForNonSysop](https://zh.moegirl.org.cn/index.php?oldid=8076462) | 原样保留 | `zh/MagicWordsForNonSysop`  |
-| zh | [MahjongFont](https://zh.moegirl.org.cn/index.php?oldid=8434995) | 拆分 | `zh/MahjongFont`  |
 | zh | [Mainpage](https://zh.moegirl.org.cn/index.php?oldid=8785270) | 原样保留 | `zh/Mainpage`  |
 | zh | [Mask](https://zh.moegirl.org.cn/index.php?oldid=8396769) | 原样保留 | `zh/Mask` 脚本需要单独处理 ESLint。 |
 | zh | [Mermaid](https://zh.moegirl.org.cn/index.php?oldid=8763294) | 原样保留 | `zh/Mermaid`  |
 | zh | [MGP10An](https://zh.moegirl.org.cn/index.php?oldid=8420311) | 原样保留 | `zh/MGP10An`  |
 | zh | [MMDPreviewer](https://zh.moegirl.org.cn/index.php?oldid=5919222) | 原样保留 | `zh/MMDPreviewer` 脚本需要单独处理 ESLint。 |
-| zh | [Moe-hover](https://zh.moegirl.org.cn/index.php?oldid=1432849) | 原样保留 | `zh/Moe-hover`  |
 | zh | [Moegirlstats](https://zh.moegirl.org.cn/index.php?oldid=4249568) | 原样保留 | `zh/Moegirlstats`  |
-| zh | [MovingWords](https://zh.moegirl.org.cn/index.php?title=Widget:MovingWords&oldid=8808363) | 原样保留 | `zh/MovingWords`。站内更名后符合目录命名规则。 |
 | zh | [Music163](https://zh.moegirl.org.cn/index.php?oldid=8075197) | 原样保留 | `zh/Music163`  |
 | zh | [MWFilter](https://zh.moegirl.org.cn/index.php?oldid=8577093) | 原样保留 | `zh/MWFilter`  |
 | zh | [Nico](https://zh.moegirl.org.cn/index.php?oldid=1708008) | 原样保留 | `zh/Nico`  |
 | zh | [NiconicoCount](https://zh.moegirl.org.cn/index.php?oldid=8076484) | 原样保留 | `zh/NiconicoCount` 脚本需要单独处理 ESLint。 |
-| zh | [NintendoFont](https://zh.moegirl.org.cn/index.php?oldid=8434997) | 保留现有库内源码 | `zh/NintendoFont`  |
 | zh | [NoReferer](https://zh.moegirl.org.cn/index.php?oldid=8396218) | 原样保留 | `zh/NoReferer` 脚本需要单独处理 ESLint。 |
 | zh | [NospzGothicMoe](https://zh.moegirl.org.cn/index.php?oldid=4904801) | 原样保留 | `zh/NospzGothicMoe`  |
 | zh | [NoSubpage](https://zh.moegirl.org.cn/index.php?oldid=8080215) | 原样保留 | `zh/NoSubpage` 脚本需要单独处理 ESLint。 |
 | zh | [PageLang](https://zh.moegirl.org.cn/index.php?oldid=8080223) | 原样保留 | `zh/PageLang` 脚本需要单独处理 ESLint。 |
 | zh | [PhotransButton](https://zh.moegirl.org.cn/index.php?oldid=8080225) | 原样保留 | `zh/PhotransButton`  |
 | zh | [PhotransButton2](https://zh.moegirl.org.cn/index.php?oldid=8668574) | 原样保留 | `zh/PhotransButton2`  |
-| zh | [PNCicons](https://zh.moegirl.org.cn/index.php?oldid=8434998) | 原样保留 | `zh/PNCicons` 样式需要单独处理 Stylelint。 |
 | zh | [PrefixindexListTable](https://zh.moegirl.org.cn/index.php?oldid=8080228) | 原样保留 | `zh/PrefixindexListTable`  |
 | zh | [QQHashRegister](https://zh.moegirl.org.cn/index.php?oldid=8420275) | 原样保留 | `zh/QQHashRegister` 脚本需要单独处理 ESLint。 |
 | zh | [QQVerify](https://zh.moegirl.org.cn/index.php?oldid=8765976) | 原样保留 | `zh/QQVerify` 脚本需要单独处理 ESLint、样式需要单独处理 Stylelint。 |
 | zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 迁存，待确认部署映射 | `legacy/zh/503921.wiki` 与另一标题大小写冲突。 |
 | zh | [Qqvideo](https://zh.moegirl.org.cn/index.php?oldid=5687827) | 迁存，待确认部署映射 | `legacy/zh/15489.wiki` 与另一标题大小写冲突。 |
 | zh | [Sina](https://zh.moegirl.org.cn/index.php?oldid=4223863) | 原样保留 | `zh/Sina`  |
-| zh | [SlidingDoors](https://zh.moegirl.org.cn/index.php?title=Widget:SlidingDoors&oldid=8808364) | 原样保留 | `zh/SlidingDoors`。站内更名后符合目录命名规则。 |
 | zh | [SortSubpageList](https://zh.moegirl.org.cn/index.php?oldid=2089812) | 原样保留 | `zh/SortSubpageList`  |
 | zh | [Soundcloud](https://zh.moegirl.org.cn/index.php?oldid=8396226) | 原样保留 | `zh/Soundcloud`  |
 | zh | [Spotify](https://zh.moegirl.org.cn/index.php?oldid=8075315) | 原样保留 | `zh/Spotify`  |
@@ -130,7 +121,6 @@
 | zh | [YoutubeCount](https://zh.moegirl.org.cn/index.php?oldid=8122577) | 原样保留 | `zh/YoutubeCount` 脚本需要单独处理 ESLint。 |
 | zh | [强迫症](https://zh.moegirl.org.cn/index.php?oldid=3539402) | 迁存，待确认部署映射 | `legacy/zh/273268.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [折叠标签](https://zh.moegirl.org.cn/index.php?oldid=8668578) | 迁存，待确认部署映射 | `legacy/zh/640508.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
-| zh | [活动2022元宵节](https://zh.moegirl.org.cn/index.php?oldid=8435002) | 迁存，待确认部署映射 | `legacy/zh/502429.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [视觉模糊](https://zh.moegirl.org.cn/index.php?oldid=8080247) | 迁存，待确认部署映射 | `legacy/zh/152183.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | commons | [BatchDelete](https://commons.moegirl.org.cn/index.php?oldid=2806477) | 复用 zh | `commons/BatchDelete` 按迁移要求采用 zh 最新版。 |
 | commons | [BatchEdit](https://commons.moegirl.org.cn/index.php?oldid=2819424) | 保留现有库内源码 | `commons/BatchEdit`  |
@@ -138,3 +128,19 @@
 | commons | [BatchUpload](https://commons.moegirl.org.cn/index.php?oldid=2808410) | 复用 zh | `commons/BatchUpload` 按迁移要求采用 zh 最新版。 |
 | commons | [PrefixindexListTable](https://commons.moegirl.org.cn/index.php?oldid=904896) | 复用 zh | `commons/PrefixindexListTable` 按迁移要求采用 zh 最新版。 |
 | commons | [Upload](https://commons.moegirl.org.cn/index.php?oldid=2824388) | 原样保留 | `commons/Upload` 脚本需要单独处理 ESLint。 |
+
+### 已在中文站迁至 TemplateStyles（不再构建 Widget）
+
+| 站内样式 | 对应原 Widget |
+| --- | --- |
+| [Mj/font.css](https://zh.moegirl.org.cn/Template:Mj/font.css) | `MahjongFont` |
+| [NintendoIcon/font.css](https://zh.moegirl.org.cn/Template:NintendoIcon/font.css) | `NintendoFont` |
+| [JuliamoFont/font.css](https://zh.moegirl.org.cn/Template:JuliamoFont/font.css) | `JuliamoFont` |
+| [云图计划图标/font.css](https://zh.moegirl.org.cn/Template:云图计划图标/font.css) | `PNCicons` |
+| [GenshinFont/font.css](https://zh.moegirl.org.cn/Template:GenshinFont/font.css) | `GenshinFont` |
+| [Moving words/styles.css](https://zh.moegirl.org.cn/Template:Moving_words/styles.css) | `MovingWords` |
+| [Sliding Doors/styles.css](https://zh.moegirl.org.cn/Template:Sliding_Doors/styles.css) | `SlidingDoors` |
+| [Moe-hover/style.css](https://zh.moegirl.org.cn/Template:Moe-hover/style.css) | `Moe-hover` |
+| [元宵活动页的 styles.css 子页](https://zh.moegirl.org.cn/%E8%90%8C%E5%A8%98%E7%99%BE%E7%A7%91:%E8%BF%87%E6%9C%9F%E6%B4%BB%E5%8A%A8/%E5%85%83%E5%AE%B5%E7%81%AF%E8%B0%9C%E7%8C%9C%E7%8C%9C%E7%8C%9C%282022.02%29/styles.css) | `活动2022元宵节` |
+
+五份 `font.css` 沿用原字体文件，并按 TemplateStyles 要求使用带 `TemplateStyles ` 前缀的字体名。元宵活动的 `pointer-events: none` 通过站内解析验证后保留在原背景元素上。暂不迁移 `404search`、`GirlsFrontline`、`WarshipGirls`：它们影响的缺页消息或皮肤外框不在 TemplateStyles 的正文作用域内。

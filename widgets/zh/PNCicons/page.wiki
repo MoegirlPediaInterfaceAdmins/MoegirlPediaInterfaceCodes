@@ -1,6 +1,0 @@
-<noinclude>Only for {{tl|云图计划图标}} </noinclude><includeonly><!--{if !isset($wgPNCicons) || !$wgPNCicons}--><!--{assign var="wgPNCicons" value=true scope="global"}--><style>
-@font-face {
-    font-family: "PNCicons";
-    src: url("https://storage.moegirl.org.cn/moegirl/commons/f/fc/PNCicons.ttf") format("truetype");
-}
-</style><!--{/if}--></includeonly>

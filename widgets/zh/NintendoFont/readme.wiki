@@ -1,1 +1,0 @@
-本页面是为模板{{tl|NintendoIcon}}编写的CSS。

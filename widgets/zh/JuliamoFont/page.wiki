@@ -1,6 +1,0 @@
-<noinclude>本页面是为模板{{tl|JuliamoFont}}编写的CSS。</noinclude><includeonly><!--{if !isset($wgJuliamoFont) || !$wgJuliamoFont}--><!--{assign var="wgJuliamoFont" value=true scope="global"}--><style>
-@font-face {
-    font-family: "Juliamo";
-    src: url("https://storage.moegirl.org.cn/moegirl/commons/a/af/Juliamo-print.ttf");
-}
-</style><!--{/if}--><includeonly>
