@@ -22,7 +22,7 @@
     // InPageEdit NEXT
     document.body.append(
         Object.assign(document.createElement("script"), {
-            src: "https://cdn.jsdelivr.net/npm/@inpageedit/core@1.0.1/dist/index.js",
+            src: "https://cdn.jsdelivr.net/npm/@inpageedit/core/dist/index.js",
             type: "module",
         }),
     );
