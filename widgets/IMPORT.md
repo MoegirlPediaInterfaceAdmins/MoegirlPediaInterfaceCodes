@@ -86,7 +86,6 @@
 | zh | [NoReferer](https://zh.moegirl.org.cn/index.php?oldid=8396218) | 原样保留 | `zh/NoReferer` 脚本需要单独处理 ESLint。 |
 | zh | [NospzGothicMoe](https://zh.moegirl.org.cn/index.php?oldid=4904801) | 原样保留 | `zh/NospzGothicMoe`  |
 | zh | [NoSubpage](https://zh.moegirl.org.cn/index.php?oldid=8080215) | 原样保留 | `zh/NoSubpage` 脚本需要单独处理 ESLint。 |
-| zh | [OhMyNeck](https://zh.moegirl.org.cn/index.php?oldid=8080220) | 原样保留 | `zh/OhMyNeck`  |
 | zh | [PageLang](https://zh.moegirl.org.cn/index.php?oldid=8080223) | 原样保留 | `zh/PageLang` 脚本需要单独处理 ESLint。 |
 | zh | [PhotransButton](https://zh.moegirl.org.cn/index.php?oldid=8080225) | 原样保留 | `zh/PhotransButton`  |
 | zh | [PhotransButton2](https://zh.moegirl.org.cn/index.php?oldid=8668574) | 原样保留 | `zh/PhotransButton2`  |
@@ -134,7 +133,6 @@
 | zh | [折叠标签](https://zh.moegirl.org.cn/index.php?oldid=8668578) | 迁存，待确认部署映射 | `legacy/zh/640508.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [活动2022元宵节](https://zh.moegirl.org.cn/index.php?oldid=8435002) | 迁存，待确认部署映射 | `legacy/zh/502429.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [视觉模糊](https://zh.moegirl.org.cn/index.php?oldid=8080247) | 迁存，待确认部署映射 | `legacy/zh/152183.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
-| zh | [颜表立](https://zh.moegirl.org.cn/index.php?oldid=717665) | 迁存，待确认部署映射 | `legacy/zh/158572.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | commons | [BatchDelete](https://commons.moegirl.org.cn/index.php?oldid=2806477) | 复用 zh | `commons/BatchDelete` 按迁移要求采用 zh 最新版。 |
 | commons | [BatchEdit](https://commons.moegirl.org.cn/index.php?oldid=2819424) | 保留现有库内源码 | `commons/BatchEdit`  |
 | commons | [BatchUndelete](https://commons.moegirl.org.cn/index.php?oldid=2811506) | 复用 zh | `commons/BatchUndelete`  |
