@@ -85,6 +85,8 @@ export const widgetPathValidator = (raw) => getWidgetChangeUnitKey(raw) !== unde
 export const interfaceAdminPathValidator = (raw) => expandRenamePaths(raw).some((file) => {
     const direct = /^src\/(?:gadgets|global|groups)\/.+\.(?:js|css)$/.test(file);
     const packageSource = /^packages\/[^/]+\/src\/.+\.(?:[cm]?[jt]sx?|vue|css|s[ac]ss|less)$/.test(file);
-    const testOrDeclaration = /(?:^|\/)(?:tests?|__tests__|__mocks__)(?:\/|\.)|\.(?:test|spec)\.|\.d\.ts$/.test(file);
-    return direct || packageSource && !testOrDeclaration;
+    const testDirectory = /(?:^|\/)(?:tests?|__tests__|__mocks__)(?:\/|\.)/.test(file);
+    const testFile = /\.(?:test|spec)\./.test(file);
+    const declaration = file.endsWith(".d.ts");
+    return direct || packageSource && !(testDirectory || testFile || declaration);
 });
