@@ -169,7 +169,8 @@
         // 匿名用户不出请求链接（无 edit 权，QuickRequest 不会为其加载）；
         // 登录用户出链接，点击时经 mw.loader.using 按需加载后打开
         if (wgUserName) {
-            if (actions.edit === false && talkPage && $editRequestList) {
+            const editLinked = actions.edit === false && !!talkPage && !!$editRequestList;
+            if (editLinked) {
                 appendRequestLink($editRequestList, {
                     type: "edit",
                     text: wgULS("提出编辑请求", "提出編輯請求"),
@@ -180,24 +181,29 @@
                         text: wgULS("提出技术编辑请求", "提出技術編輯請求"),
                     });
                 }
-            } else {
-                $editRequestList?.remove();
             }
-            if (actions.move === false && $moveRequestList) {
-                appendRequestLink($moveRequestList, {
+            // 页面没有单独的移动限制时，MediaWiki 按编辑限制处理移动（且账号须持
+            // 有 move 权限），因此仅上编辑保护的页面移动同样被拒；此时移动请求
+            // 列表不存在，移动链接改挂到编辑请求列表下，避免该类页面缺少移动入口
+            const moveRequestList = $moveRequestList ?? (editLinked ? $editRequestList : null);
+            if (actions.move === false && moveRequestList) {
+                appendRequestLink(moveRequestList, {
                     type: "move",
                     text: wgULS("提出移动请求", "提出移動請求"),
                 });
-            } else {
-                $moveRequestList?.remove();
             }
             if (actions.create === false && $createRequestList) {
                 appendRequestLink($createRequestList, {
                     type: "create",
                     text: wgULS("提出创建请求", "提出建立請求"),
                 });
-            } else {
-                $createRequestList?.remove();
+            }
+            // 统一清理未追加任何链接的列表：不能按动作逐个删除，移动链接可能
+            // 挂载在编辑请求列表下，逐个删除会把承载它的列表一并删掉
+            for (const $requestList of [$editRequestList, $moveRequestList, $createRequestList]) {
+                if ($requestList?.children().length === 0) {
+                    $requestList.remove();
+                }
             }
         }
     } else {
