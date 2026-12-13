@@ -46,7 +46,7 @@
 | zh | [ContributionGraph/doc](https://zh.moegirl.org.cn/index.php?oldid=2805692) | 迁存，待确认部署映射 | `legacy/zh/342242.wiki` 子页面；保留原始重定向或源码。 |
 | zh | [Countdown](https://zh.moegirl.org.cn/index.php?oldid=8075270) | 原样保留 | `zh/Countdown` 脚本需要单独处理 ESLint。 |
 | zh | [DeceasedPerson](https://zh.moegirl.org.cn/index.php?oldid=8075268) | 原样保留 | `zh/DeceasedPerson` 样式需要单独处理 Stylelint。 |
-| zh | [Donate-alipay](https://zh.moegirl.org.cn/index.php?oldid=345628) | 原样保留 | `zh/Donate-alipay`  |
+| zh | Donate-alipay | 不迁入 | 已按要求在中文站删除旧捐款微件。 |
 | zh | [DuoshuoComment](https://zh.moegirl.org.cn/index.php?oldid=5601859) | 拆分 | `zh/DuoshuoComment`  |
 | zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8075276) | 原样保留 | `zh/Echart`  |
 | zh | [EditWarWarning](https://zh.moegirl.org.cn/index.php?oldid=8700653) | 原样保留 | `zh/EditWarWarning` 脚本需要单独处理 ESLint。 |
