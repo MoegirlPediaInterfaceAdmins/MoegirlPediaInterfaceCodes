@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { expect, onTestFinished, test, vi } from "vitest";
 
@@ -43,7 +44,7 @@ test("HTTP errors are never cached or dispatched as scripts, and success is cach
     await vi.waitFor(() => expect(window.document.scripts.length).toBe(1));
     window.document.scripts[0].dispatchEvent(new window.Event("load"));
     await loaded;
-    expect(request.mock.calls).toEqual([[urls[0]], [urls[1]]]);
+    expect(request.mock.calls.map(([url]) => url)).toEqual(urls);
     expect(storage.size).toBe(1);
     expect(await library.getCachedCode(urls[1])).toBe("/* library */");
     expect(request).toHaveBeenCalledTimes(2);
@@ -88,7 +89,7 @@ test.each(["healthy", "offline", "custom"])("gadget configures market mirror onl
         scope: { isActive: true },
         inject: vi.fn(),
     };
-    window.__IPE_MODULES__[0].apply(ctx);
+    Reflect.apply(window.__IPE_MODULES__[0].apply, undefined, [ctx]);
     const [services, configureMarket] = ctx.inject.mock.calls[0];
     expect(services).toEqual(["market"]);
     await configureMarket(ctx);
@@ -96,8 +97,85 @@ test.each(["healthy", "offline", "custom"])("gadget configures market mirror onl
     expect(getRegistry).toHaveBeenCalledTimes(mode === "custom" ? 0 : 1);
     expect(reconcile).toHaveBeenCalledTimes(mode === "offline" ? 1 : 0);
     const overrides = setDefaults.mock.calls.filter(([namespace]) => namespace === "market");
-    expect(overrides).toEqual(mode === "offline" ? [["market", {
-        registryMirror: "https://cdn.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json",
-    }]] : []);
+    expect(overrides).toEqual(mode === "offline"
+        ? [["market", { registryMirror: "https://cdn.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json" }]]
+        : []);
     window.document.scripts[0].dispatchEvent(new window.Event("load"));
+});
+
+test("a stalled download aborts before the next source starts", async () => {
+    const { window, library } = await setup();
+    const urls = ["https://cdn.jsdelivr.net/primary", "https://fastly.jsdelivr.net/fallback"];
+    const timers = [];
+    window.setTimeout = vi.fn((onTimeout) => timers.push(onTimeout));
+    window.clearTimeout = vi.fn();
+    const request = vi.fn()
+        .mockImplementationOnce((_url, { signal }) => new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }))
+        .mockImplementationOnce(() => {
+            expect(request.mock.calls[0][1].signal.aborted).toBe(true);
+            return Promise.resolve({ ok: true, text: () => Promise.resolve("success") });
+        });
+    window.fetch = request;
+    const loading = library.loadFirst(urls, (url) => library.getCachedCode(url));
+    expect(request).toHaveBeenCalledTimes(1);
+    timers[0]();
+    await expect(loading).resolves.toBe("success");
+    expect(request.mock.calls.map(([url]) => url)).toEqual(urls);
+});
+
+test("concurrent cache misses share one download", async () => {
+    const { window, library, storage } = await setup();
+    const { promise, resolve } = Promise.withResolvers();
+    const request = vi.fn(() => promise);
+    window.fetch = request;
+    const url = "https://cdn.jsdelivr.net/example";
+    const first = library.getCachedCode(url);
+    const second = library.getCachedCode(url);
+    expect(request).toHaveBeenCalledTimes(1);
+    resolve({ ok: true, text: () => Promise.resolve("success") });
+    await expect(Promise.all([first, second])).resolves.toEqual(["success", "success"]);
+    expect(storage.size).toBe(1);
+});
+
+test("Prism retries a failed configuration without executing Wikiparser again", async () => {
+    const { window, library } = await setup();
+    const $ = jQueryFactory(window);
+    let parse;
+    const highlightElement = vi.fn();
+    Object.assign(window, {
+        $: (v) => typeof v === "function" ? v() : $(v),
+        Prism: { hooks: { add: vi.fn() }, highlightElement },
+        mw: {
+            config: { get: () => "" },
+            hook: () => ({ add: (fn) => {
+                parse = fn;
+            } }),
+            loader: { using: vi.fn().mockResolvedValue(undefined) },
+        },
+    });
+    const log = vi.spyOn(window.console, "error").mockImplementation(() => {});
+    const { promise, resolve } = Promise.withResolvers();
+    const fetchConfig = vi.fn().mockReturnValueOnce(promise)
+        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ site: "test wiki" }) });
+    window.fetch = fetchConfig;
+    library.injectCachedCode = vi.fn(() => {
+        window.Parser = {};
+        return Promise.resolve();
+    });
+    window.eval(await gadget("prism"));
+    const content = $("<div><pre lang='wiki'>[[Test]]</pre></div>");
+    const first = parse(content);
+    await vi.waitFor(() => expect(fetchConfig).toHaveBeenCalledTimes(1));
+    const second = parse($("<div><pre lang='wiki'>[[Another]]</pre></div>"));
+    expect(highlightElement).not.toHaveBeenCalled();
+    resolve({ ok: false, status: 503 });
+    await Promise.all([first, second]);
+    expect(highlightElement).not.toHaveBeenCalled();
+    await parse(content);
+    expect(window.Parser.config).toEqual({ site: "test wiki" });
+    expect(library.injectCachedCode).toHaveBeenCalledTimes(1);
+    expect(highlightElement).toHaveBeenCalledOnce();
+    log.mockRestore();
 });

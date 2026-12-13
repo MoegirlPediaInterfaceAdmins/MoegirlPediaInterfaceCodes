@@ -130,10 +130,11 @@ $(() => {
                 });
         }
     });
+    let wikiParserPromise;
+    let configureWikiParser = false;
     /**
      * @param { JQuery<HTMLElement> } $content
      */
-    let wikiParserPromise;
     const parser = async ($content) => {
         const wgPageContentModel = mw.config.get("wgPageContentModel", "").toLowerCase();
         const langSet = new Set();
@@ -175,15 +176,26 @@ $(() => {
             $ele[0].dataset.lang = lang;
             $ele.addClass(`prism-prettyprint language-${lang}`);
         }
+        if ($content.find('code.prism-prettyprint[data-lang="wiki"]').length) {
+            langSet.add("wiki");
+        }
         if (langSet.has("wiki")) {
-            if (!Reflect.has(window, "Parser")) {
+            // 本小工具启动的初始化必须配置成功；失败后保留已加载的脚本，只重试配置。
+            configureWikiParser ||= !Reflect.has(window, "Parser");
+            if (configureWikiParser) {
                 wikiParserPromise ??= (async () => {
                     try {
-                        await libCachedCode.loadFirst(
-                            libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/wikiparser-node@1.48.1/bundle/bundle-lsp.min.js"),
-                            (url) => libCachedCode.injectCachedCode(url, "script"),
-                        );
-                        Parser.config = await (await fetch("/MediaWiki:Gadget-prism-language-wiki.json?action=raw&ctype=application/json")).json();
+                        if (!Reflect.has(window, "Parser")) {
+                            await libCachedCode.loadFirst(
+                                libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/wikiparser-node@1.48.1/bundle/bundle-lsp.min.js"),
+                                (url) => libCachedCode.injectCachedCode(url, "script"),
+                            );
+                        }
+                        const response = await fetch("/MediaWiki:Gadget-prism-language-wiki.json?action=raw&ctype=application/json");
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}: Wiki 语法解析器配置`);
+                        }
+                        Parser.config = await response.json();
                     } catch (error) {
                         wikiParserPromise = undefined;
                         throw error;

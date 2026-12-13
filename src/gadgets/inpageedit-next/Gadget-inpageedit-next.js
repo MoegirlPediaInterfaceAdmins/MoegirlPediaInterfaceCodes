@@ -29,6 +29,7 @@
                     }
                 }
             });
+            // 预装页面操作插件，在原生编辑按钮旁提供快速编辑入口。
             // 保持官方索引作为插件身份；镜像只影响实际取文件的地址。
             ctx.preferences.setDefaults("marketPlugins", {
                 [`${officialRegistry}#page-action-quick-edit`]: {},

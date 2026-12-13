@@ -10,21 +10,43 @@
         const blob = new Blob([code], { type: "text/plain" });
         return URL.createObjectURL(blob);
     };
+    const pending = new Map();
+    const fetchCode = async (url, key) => {
+        // 只取消还未注入的下载，不能对已经插入页面的脚本强行切源。
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${url}`);
+            }
+            const code = await response.text();
+            localObjectStorage.setItem(key, { code });
+            return code;
+        } finally {
+            clearTimeout(timeout);
+        }
+    };
     const getCachedCode = async (url) => {
         // 读写必须使用同一个键，否则缓存永不命中（此前读 getItem(url)、写 setItem(前缀 + url)，
         // 键名不一致导致 30 天缓存实际从未生效，每次都重新从 CDN 拉取）
         // 不读取旧版可能把 HTTP 错误响应写进去的缓存。
         const key = `AnnTools-libCachedCode:v2:${url}`;
-        let { code } = localObjectStorage.getItem(key) || {}; // 读取缓存
-        if (typeof code !== "string") { // 如无则获取数据
-            const response = await fetch(url);
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${url}`);
-            }
-            code = await response.text();
+        const { code } = localObjectStorage.getItem(key) || {};
+        if (typeof code === "string") {
+            localObjectStorage.setItem(key, { code });
+            return code;
         }
-        localObjectStorage.setItem(key, { code }); // 设置缓存
-        return code;
+        if (pending.has(key)) {
+            return pending.get(key);
+        }
+        const request = fetchCode(url, key);
+        pending.set(key, request);
+        try {
+            return await request;
+        } finally {
+            pending.delete(key);
+        }
     };
     const getCachedCodeUrl = async (url) => codeToUrl(await getCachedCode(url));
     const loadScript = (url, type = "text/javascript") => new Promise((resolve, reject) => {
