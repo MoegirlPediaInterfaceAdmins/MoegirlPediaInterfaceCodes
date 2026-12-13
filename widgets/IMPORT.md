@@ -78,7 +78,6 @@
 | zh | [MGP10An](https://zh.moegirl.org.cn/index.php?oldid=8420311) | 原样保留 | `zh/MGP10An`  |
 | zh | [MMDPreviewer](https://zh.moegirl.org.cn/index.php?oldid=5919222) | 原样保留 | `zh/MMDPreviewer` 脚本需要单独处理 ESLint。 |
 | zh | [Moe-hover](https://zh.moegirl.org.cn/index.php?oldid=1432849) | 原样保留 | `zh/Moe-hover`  |
-| zh | [MoegirlSound-mid](https://zh.moegirl.org.cn/index.php?oldid=703474) | 原样保留 | `zh/MoegirlSound-mid`  |
 | zh | [Moegirlstats](https://zh.moegirl.org.cn/index.php?oldid=4249568) | 原样保留 | `zh/Moegirlstats`  |
 | zh | [Moving words](https://zh.moegirl.org.cn/index.php?oldid=5407877) | 迁存，待确认部署映射 | `legacy/zh/196245.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [Music163](https://zh.moegirl.org.cn/index.php?oldid=8075197) | 原样保留 | `zh/Music163`  |
