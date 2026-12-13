@@ -1,6 +1,6 @@
 # Widget 迁移清单
 
-本清单对应 2026-12-13 中文站和共享站 Widget 命名空间所列的最新修订。原页与修订历史保留作者归属及许可；本次迁入不变更其许可。
+本清单对应 2026-12-13 中文站和共享站 Widget 命名空间本次迁入页面的最新修订。原页与修订历史保留作者归属及许可；本次迁入不变更其许可。
 
 - 能在现有构建和检查下安全拆分的微件保留独立的 JS／CSS 与说明。
 - `page.wiki` 作为既有站内页面源码原样构建，不重包 Smarty、不拆内嵌 HTML，也不自动修旧脚本或调整权限。无说明的原样条目要么含非标准包裹／HTML／Smarty，要么不宜自动重编。
@@ -46,7 +46,6 @@
 | zh | [ContributionGraph/doc](https://zh.moegirl.org.cn/index.php?oldid=2805692) | 迁存，待确认部署映射 | `legacy/zh/342242.wiki` 子页面；保留原始重定向或源码。 |
 | zh | [Countdown](https://zh.moegirl.org.cn/index.php?oldid=8075270) | 原样保留 | `zh/Countdown` 脚本需要单独处理 ESLint。 |
 | zh | [DeceasedPerson](https://zh.moegirl.org.cn/index.php?oldid=8075268) | 原样保留 | `zh/DeceasedPerson` 样式需要单独处理 Stylelint。 |
-| zh | Donate-alipay | 不迁入 | 已按要求在中文站删除旧捐款微件。 |
 | zh | [DuoshuoComment](https://zh.moegirl.org.cn/index.php?oldid=5601859) | 拆分 | `zh/DuoshuoComment`  |
 | zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8075276) | 原样保留 | `zh/Echart`  |
 | zh | [EditWarWarning](https://zh.moegirl.org.cn/index.php?oldid=8700653) | 原样保留 | `zh/EditWarWarning` 脚本需要单独处理 ESLint。 |
@@ -100,7 +99,6 @@
 | zh | [QQVerify](https://zh.moegirl.org.cn/index.php?oldid=8765976) | 原样保留 | `zh/QQVerify` 脚本需要单独处理 ESLint、样式需要单独处理 Stylelint。 |
 | zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 迁存，待确认部署映射 | `legacy/zh/503921.wiki` 与另一标题大小写冲突。 |
 | zh | [Qqvideo](https://zh.moegirl.org.cn/index.php?oldid=5687827) | 迁存，待确认部署映射 | `legacy/zh/15489.wiki` 与另一标题大小写冲突。 |
-| zh | [RandomPants](https://zh.moegirl.org.cn/index.php?oldid=8434999) | 不迁入 |  未查到站内调用，已按要求删除；原源码内嵌第三方 API 密钥。 |
 | zh | [Sina](https://zh.moegirl.org.cn/index.php?oldid=4223863) | 原样保留 | `zh/Sina`  |
 | zh | [Sliding Doors](https://zh.moegirl.org.cn/index.php?oldid=5407876) | 迁存，待确认部署映射 | `legacy/zh/195135.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [SortSubpageList](https://zh.moegirl.org.cn/index.php?oldid=2089812) | 原样保留 | `zh/SortSubpageList`  |
@@ -121,7 +119,6 @@
 | zh | [Toggle](https://zh.moegirl.org.cn/index.php?oldid=8668577) | 原样保留 | `zh/Toggle`  |
 | zh | [TopicNavBar](https://zh.moegirl.org.cn/index.php?oldid=8667905) | 原样保留 | `zh/TopicNavBar`  |
 | zh | [TracklistSongLengthCalc](https://zh.moegirl.org.cn/index.php?oldid=8167354) | 原样保留 | `zh/TracklistSongLengthCalc` 脚本需要单独处理 ESLint。 |
-| zh | [TrueRandom](https://zh.moegirl.org.cn/index.php?oldid=4219760) | 待授权与清理 |  内嵌第三方 API 密钥，正文不入库。 |
 | zh | [UserGender](https://zh.moegirl.org.cn/index.php?oldid=8080248) | 原样保留 | `zh/UserGender` 脚本需要单独处理 ESLint。 |
 | zh | [UserName](https://zh.moegirl.org.cn/index.php?oldid=8429431) | 拆分 | `zh/UserName`  |
 | zh | [UserStatus](https://zh.moegirl.org.cn/index.php?oldid=8080252) | 原样保留 | `zh/UserStatus` 脚本需要单独处理 ESLint。 |
@@ -147,5 +144,4 @@
 | commons | [BatchUndelete](https://commons.moegirl.org.cn/index.php?oldid=2811506) | 复用 zh | `commons/BatchUndelete`  |
 | commons | [BatchUpload](https://commons.moegirl.org.cn/index.php?oldid=2808410) | 复用 zh | `commons/BatchUpload` 按迁移要求采用 zh 最新版。 |
 | commons | [PrefixindexListTable](https://commons.moegirl.org.cn/index.php?oldid=904896) | 复用 zh | `commons/PrefixindexListTable` 按迁移要求采用 zh 最新版。 |
-| commons | [Test](https://commons.moegirl.org.cn/index.php?oldid=1009454) | 不迁入 |  已按要求在 Commons 删除未使用的测试页。 |
 | commons | [Upload](https://commons.moegirl.org.cn/index.php?oldid=2824388) | 原样保留 | `commons/Upload` 脚本需要单独处理 ESLint。 |
