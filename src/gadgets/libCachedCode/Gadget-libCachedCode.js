@@ -61,10 +61,10 @@
         document.head.append(script);
     });
     const jsDelivrURLs = (primary) => {
-        const { host, pathname } = new URL(primary);
+        const { host, pathname, search, hash } = new URL(primary);
         return [primary, ...["cdn.jsdelivr.net", "fastly.jsdelivr.net", "testingcf.jsdelivr.net"]
             .filter((mirror) => mirror !== host)
-            .map((mirror) => `https://${mirror}${pathname}`)];
+            .map((mirror) => `https://${mirror}${pathname}${search}${hash}`)];
     };
     // 只在一次加载明确失败后试下一源，不并行注入同一脚本。
     const loadFirst = async (urls, load) => {

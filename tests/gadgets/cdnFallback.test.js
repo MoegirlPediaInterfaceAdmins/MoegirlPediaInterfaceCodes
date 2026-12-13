@@ -20,15 +20,15 @@ const setup = async () => {
 
 test("fixed paths on the jsDelivr chain try one source at a time and stop on success", async () => {
     const { library } = await setup();
-    const urls = library.jsDelivrURLs("https://testingcf.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js");
+    const urls = library.jsDelivrURLs("https://testingcf.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js?rev=1%2B2#entry");
     const load = vi.fn()
         .mockRejectedValueOnce(new Error("offline"))
         .mockResolvedValueOnce("loaded");
     expect(await library.loadFirst(urls, load)).toBe("loaded");
     expect(urls).toEqual([
-        "https://testingcf.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js",
-        "https://cdn.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js",
-        "https://fastly.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js",
+        "https://testingcf.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js?rev=1%2B2#entry",
+        "https://cdn.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js?rev=1%2B2#entry",
+        "https://fastly.jsdelivr.net/npm/@scope/pkg@1.2.3/dist/index.js?rev=1%2B2#entry",
     ]);
     expect(load.mock.calls).toEqual([[urls[0]], [urls[1]]]);
 });
@@ -69,7 +69,13 @@ test("IPE-N uses module script errors for fallback and preserves site defaults",
     expect(window.__IPE_MODULES__).toHaveLength(1);
 });
 
-test.each(["healthy", "offline", "custom"])("gadget configures market mirror only when the official index is offline: %s", async (mode) => {
+test.each([
+    ["healthy", "cdn"],
+    ["custom", "fastly"],
+    ["offline", "cdn"],
+    ["offline", "fastly"],
+    ["offline", "testingcf"],
+])("gadget configures the market mirror only for an offline official index (index: %s, core: %s)", async (mode, coreHost) => {
     const { window } = await setup();
     window.mw = { loader: { getState: () => null } };
     window.eval(await gadget("inpageedit-next"));
@@ -92,15 +98,24 @@ test.each(["healthy", "offline", "custom"])("gadget configures market mirror onl
     Reflect.apply(window.__IPE_MODULES__[0].apply, undefined, [ctx]);
     const [services, configureMarket] = ctx.inject.mock.calls[0];
     expect(services).toEqual(["market"]);
-    await configureMarket(ctx);
+    const configuring = configureMarket(ctx);
+    for (const host of ["cdn", "fastly", "testingcf"]) {
+        await vi.waitFor(() => expect(new URL(window.document.scripts[0].src).host).toBe(`${host}.jsdelivr.net`));
+        expect(reconcile).not.toHaveBeenCalled();
+        if (host === coreHost) {
+            window.document.scripts[0].dispatchEvent(new window.Event("load"));
+            break;
+        }
+        window.document.scripts[0].dispatchEvent(new window.Event("error"));
+    }
+    await configuring;
     expect(setDefaults).toHaveBeenCalledWith("marketPlugins", { [`${official}#page-action-quick-edit`]: {} });
     expect(getRegistry).toHaveBeenCalledTimes(mode === "custom" ? 0 : 1);
     expect(reconcile).toHaveBeenCalledTimes(mode === "offline" ? 1 : 0);
     const overrides = setDefaults.mock.calls.filter(([namespace]) => namespace === "market");
     expect(overrides).toEqual(mode === "offline"
-        ? [["market", { registryMirror: "https://cdn.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json" }]]
+        ? [["market", { registryMirror: `https://${coreHost}.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json` }]]
         : []);
-    window.document.scripts[0].dispatchEvent(new window.Event("load"));
 });
 
 test("a stalled download aborts before the next source starts", async () => {
