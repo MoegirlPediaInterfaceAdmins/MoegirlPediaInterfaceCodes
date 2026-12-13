@@ -1,0 +1,13 @@
+<noinclude>
+This widget allows you to add [https://developers.google.com/youtube/player_parameters YouTube video player] to your wiki page.
+
+It was created by [http://www.mediawikiwidgets.org/User:Yaron_Koren Yaron Koren].
+
+*注：以防万一有人不知道，YouTube在大陆被墙，请不要使用YouTube视频。
+
+== Using this widget ==
+For information on how to use this widget, see [http://www.mediawikiwidgets.org/YouTube widget description page on MediaWikiWidgets.org].
+
+== Copy to your site ==
+To use this widget on your site, just install [http://www.mediawiki.org/wiki/Extension:Widgets MediaWiki Widgets extension] and copy [{{fullurl:{{FULLPAGENAME}}|action=edit}} full source code] of this page to your wiki as '''{{FULLPAGENAME}}''' article.
+</noinclude><includeonly><iframe width="<!--{$width|escape:'html'|validate:int|default:'425'}-->" height="<!--{$height|escape:'html'|validate:int|default:355}-->" src="https://www.youtube.com/embed/<!--{if isset($playlist)}-->?listType=playlist&list=<!--{$playlist|escape:'urlpathinfo'}--><!--{else}--><!--{$id|escape:'urlpathinfo'}--><!--{/if}-->" frameborder="0" allowfullscreen></iframe></includeonly>

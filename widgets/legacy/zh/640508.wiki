@@ -1,0 +1,15 @@
+<noinclude>for {{tl|折叠标签}}</noinclude><includeonly><!--{if !isset($wgCollapsibleTag) || !$wgCollapsibleTag}--><!--{assign var="wgCollapsibleTag" value=true scope="global"}--><script>
+window.RLQ = window.RLQ || [];
+window.RLQ.push([["jquery", "mediawiki.base"], async () => {
+	await $.ready;
+	$(".collapsible-tag").each(function() {
+		const $this = $(this);
+		const id = $this.data("customName") || crypto.randomUUID();
+		$this.children(".mw-collapsible").addClass(`mw-customtoggle-${id}`).attr("id", `mw-customcollapsible-${id}`);
+	});
+}]);
+</script><style>
+html.client-js .mw-customcollapsible-body {
+	display: none;
+}
+</style><!--{/if}--></includeonly>

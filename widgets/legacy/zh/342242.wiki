@@ -1,0 +1,16 @@
+实验性萌娘百科贡献图表，基于 [[User:Imbushuo/Substrate]] 内容管线系统。在预览期间，这个 Widget 只会提供'''有限的数据'''（约 14-21 天），并将在正式可用后扩展至 180-365 天。数据约有数小时的延迟，在正式可用后会改善。
+
+Experimental contribution graph for Moegirlpedia based on the Substrate Content Pipeline. During preview, this widget only provides '''limited data''' (14-21 days). Once it reaches general availability, more data will be provided. The data is delayed due to time series ingestion and AzureFD caching. E2E latency will be improved after general availability.
+
+[[File:Contrib Widget.png|thumb|效果图]]
+
+== 用法 / Usage ==
+<code><nowiki>{{#widget:ContributionGraph|username=用户名}}</nowiki></code>
+
+== 已知问题 / Known caveats ==
+
+* 目前仅支持在同页面上放置一个这样的 Widget。
+* 用户名需要精确匹配（大小写敏感）。
+
+* Only one widget is supported per page currently.
+* Username requires precise match (case-sensitive).

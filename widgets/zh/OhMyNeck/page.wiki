@@ -1,0 +1,68 @@
+<noinclude>[[为什么要伤害我们的脖子]]，作者[[User:AnnAngela]]，遵循CC BY-NC-SA 3.0</noinclude><includeonly><!--{if !isset($wgOhMyNeck) || !$wgOhMyNeck}--><!--{assign var="wgOhMyNeck" value=true scope="global"}--><script>
+window.RLQ = window.RLQ || [];
+window.RLQ.push(["jquery", () => {
+    $(function () {
+        function getScrollBarWidth() {
+            var $outer = $('<div>').css({ visibility: 'hidden', width: 100, overflow: 'scroll' }).appendTo('body'),
+                widthWithScroll = $('<div>').css({ width: '100%' }).appendTo($outer).outerWidth();
+            $outer.remove();
+            return 100 - widthWithScroll;
+        };
+        if (window.navigator.userAgent.toLowerCase().indexOf('mobile') !== -1) return;
+        var self = $('#OhMyNeck'),
+            h = self.height(),
+            button = $('#HelpMyNeck'),
+            calc = Math.min($(window).height(), $("#mw-content-text").width()) - 52,
+            container = $('#OhMyNeckOuter');
+        if (!self[0]) return;
+        if (!button[0]) {
+            button = $('<div/>');
+            self.after(button);
+        }
+        button.show().prepend('<span>点此拯救你的脖子：</span><input id="HelpMyNeckButton"/>');
+        $(window).on('resize', function () {
+            if (self.is('.on')) {
+                h = self.height(), calc = Math.min($(window).height(), $("#mw-content-text").width()) - 52;
+                var w = Math.sqrt(Math.pow(calc - getScrollBarWidth(), 2) / 2);
+                self.width(w).height(w);
+                container.height(calc);
+            }
+        });
+        $('#HelpMyNeckButton').attr('type', 'button').val('0°头顶青天').on('click', function () {
+            if (self.is('.on')) {
+                self.removeClass('on').height(h).delay(400).css('height', 'unset').css('width', 'unset').css('overflow', 'auto');
+                container.css('height', 'unset');
+                $(this).val('45°新房视角');
+                container.find('span:first').text('点此锻炼你的脖子：');
+            } else {
+                self.addClass('on').css('overflow', 'auto');
+                $(window).resize();
+                $(this).val('0°头顶青天');
+                container.find('span:first').text('点此拯救你的脖子：');
+            }
+            $(window).resize();
+        }).click();
+        $('#MobileNotice').hide();
+        setTimeout(function () {
+            $(window).resize();
+        }, 100);
+        $("html, body").animate({
+            scrollTop: container.offset().top
+        }, 120);
+    });
+}]);</script><style>
+#OhMyNeckOuter {
+    overflow: hidden;
+    position: relative;
+}
+#OhMyNeck {
+    /* margin:1em; */
+    transition: all 0.37s ease-in-out;
+    transform-origin: top left;
+}
+#OhMyNeck.on {
+    transform: rotate(-45deg) translate(-100%, 0);
+    position: absolute;
+    left: 50%;
+}
+</style><!--{/if}--></includeonly>

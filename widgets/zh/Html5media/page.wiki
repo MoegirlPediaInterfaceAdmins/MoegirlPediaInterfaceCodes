@@ -1,0 +1,11 @@
+<noinclude>__NOTOC__
+This widget allows you to embed '''[https://github.com/etianen/html5media HTML5 Media]''' on your wiki page.
+
+Created by [https://www.mediawikiwidgets.org/User:Taipan taipan]
+
+== Using this widget ==
+For information on how to use this widget, see [https://www.mediawikiwidgets.org/Html5media widget description page on MediaWikiWidgets.org].
+
+== Copy to your site ==
+To use this widget on your site, just install [https://www.mediawiki.org/wiki/Extension:Widgets MediaWiki Widgets extension] and copy [{{fullurl:{{FULLPAGENAME}}|action=edit}} full source code] of this page to your wiki as '''{{FULLPAGENAME}}''' article.
+</noinclude><includeonly><!--{if !isset($wgHtml5media) || !$wgHtml5media}--><!--{assign var="wgHtml5media" value=true scope="global"}--><!--{/if}--><video src="<!--{$url|validate:url|escape:'html'}-->" width="<!--{$width|default:425|validate:int|escape:'html'}-->" height="<!--{$height|default:355|validate:int|escape:'html'}-->" controls preload="metadata" loading="lazy"></video></includeonly>

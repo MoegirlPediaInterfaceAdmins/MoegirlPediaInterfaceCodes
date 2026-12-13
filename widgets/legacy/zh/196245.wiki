@@ -1,0 +1,104 @@
+<noinclude>參見{{tl|Moving words}}。</noinclude><includeonly><!--{if !isset($wgMovingword) || !$wgMovingword}--><!--{assign var="wgMovingword" value=true scope="global"}--><style type="text/css">
+@-moz-keyframes loading {
+  0%, 100% {
+    -moz-transform: scale(1) rotateZ(0deg);
+    transform: scale(1) rotateZ(0deg);
+    opacity: 1;
+  }
+
+  26% {
+    -moz-transform: scale(1.1) rotateZ(12deg);
+    transform: scale(1.1) rotateZ(12deg);
+    opacity: .2;
+  }
+
+  76% {
+    -moz-transform: scale(0.8) rotateZ(-8deg);
+    transform: scale(0.8) rotateZ(-8deg);
+    opacity: .6;
+  }
+}
+@-webkit-keyframes loading {
+  0%, 100% {
+    -webkit-transform: scale(1) rotateZ(0deg);
+    transform: scale(1) rotateZ(0deg);
+    opacity: 1;
+  }
+
+  26% {
+    -webkit-transform: scale(1.1) rotateZ(12deg);
+    transform: scale(1.1) rotateZ(12deg);
+    opacity: .2;
+  }
+
+  76% {
+    -webkit-transform: scale(0.8) rotateZ(-8deg);
+    transform: scale(0.8) rotateZ(-8deg);
+    opacity: .6;
+  }
+}
+@keyframes loading {
+  0%, 100% {
+    -moz-transform: scale(1) rotateZ(0deg);
+    -ms-transform: scale(1) rotateZ(0deg);
+    -webkit-transform: scale(1) rotateZ(0deg);
+    transform: scale(1) rotateZ(0deg);
+    opacity: 1;
+  }
+
+  26% {
+    -moz-transform: scale(1.1) rotateZ(12deg);
+    -ms-transform: scale(1.1) rotateZ(12deg);
+    -webkit-transform: scale(1.1) rotateZ(12deg);
+    transform: scale(1.1) rotateZ(12deg);
+    opacity: .2;
+  }
+
+  76% {
+    -moz-transform: scale(0.8) rotateZ(-8deg);
+    -ms-transform: scale(0.8) rotateZ(-8deg);
+    -webkit-transform: scale(0.8) rotateZ(-8deg);
+    transform: scale(0.8) rotateZ(-8deg);
+    opacity: .6;
+  }
+}
+.loader {
+  overflow: hidden;
+  font-size: 45px;
+}
+.loader span {
+  -moz-animation: loading 1s linear infinite -0.8s;
+  -webkit-animation: loading 1s linear infinite -0.8s;
+  animation: loading 1s linear infinite -0.8s;
+  display:inline-block;
+}
+.loader .span2 {
+  -moz-animation: loading 1s linear infinite -0.2s;
+  -webkit-animation: loading 1s linear infinite -0.2s;
+  animation: loading 1s linear infinite -0.2s;
+}
+.loader .span3 {
+  -moz-animation: loading 1s linear infinite -0.5s;
+  -webkit-animation: loading 1s linear infinite -0.5s;
+  animation: loading 1s linear infinite -0.5s;
+}
+.loader .span4 {
+  -moz-animation: loading 1s linear infinite -1.1s;
+  -webkit-animation: loading 1s linear infinite -1.1s;
+  animation: loading 1s linear infinite -1.1s;
+}
+.loader .span5 {
+  -moz-animation: loading 1s linear infinite -0.36s;
+  -webkit-animation: loading 1s linear infinite -0.36s;
+  animation: loading 1s linear infinite -0.36s;
+}
+.loader .span6 {
+  -moz-animation: loading 1s linear infinite -0.65s;
+  -webkit-animation: loading 1s linear infinite -0.65s;
+  animation: loading 1s linear infinite -0.65s;
+}
+.loader .span7 {
+  -moz-animation: loading 1s linear infinite -0.93s;
+  -webkit-animation: loading 1s linear infinite -0.93s;
+  animation: loading 1s linear infinite -0.93s;
+}</style><!--{/if}--></includeonly>

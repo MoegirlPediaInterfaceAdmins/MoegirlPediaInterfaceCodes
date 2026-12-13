@@ -1,0 +1,37 @@
+<noinclude>本页面是为模板{{tl|GenshinFont}}编写的CSS。</noinclude><includeonly><!--{if !isset($wgGenshinFont) || !$wgGenshinFont}--><!--{assign var="wgGenshinFont" value=true scope="global"}--><style>
+@font-face {
+    font-family: "Tevyat";
+    src: url("https://storage.moegirl.org.cn/moegirl/commons/f/ff/Tevyat.ttf");
+}
+
+@font-face {
+    font-family: "Khaenriah";
+    src: url("https://storage.moegirl.org.cn/moegirl/commons/5/5b/Khaenriah.ttf");
+}
+
+@font-face {
+    font-family: "Inazuma";
+    src: url("https://storage.moegirl.org.cn/moegirl/commons/1/1e/Inazuma.ttf");
+}
+
+@font-face {
+    font-family: "KhaenriahChasm";
+    src: url("https://storage.moegirl.org.cn/moegirl/commons/d/dd/KhaenriahChasm.ttf");
+}
+
+@font-face {
+    font-family: "Sumeru";
+    src: url("https://storage.moegirl.org.cn/moegirl/commons/4/4b/Sumeru.ttf");
+}
+
+@font-face {
+    font-family: "Deshret";
+    src: url("https://storage.moegirl.org.cn/moegirl/commons/b/bd/Deshret.ttf");
+}
+
+@font-face {
+    font-family: "Fonte";
+    src: url("https://storage.moegirl.org.cn/moegirl/commons/d/dd/Fonte.ttf");
+}
+
+</style><!--{/if}--><includeonly>

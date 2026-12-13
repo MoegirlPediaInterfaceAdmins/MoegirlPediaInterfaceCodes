@@ -1,0 +1,1 @@
+<noinclude>需要改写。</noinclude><includeonly><iframe width="480" height="176" src="https://upload.thwiki.cc/nico/<!--{$id|escape:'html'}-->" scrolling="no" style="border:solid 1px #CCC;" frameborder="0"><a href="http://www.nicovideo.jp/watch/<!--{$id|escape:'html'}-->">,</a></iframe></includeonly>

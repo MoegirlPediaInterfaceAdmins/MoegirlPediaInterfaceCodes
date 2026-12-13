@@ -1,0 +1,5 @@
+<noinclude>仅用于站内找不到页面时的提示信息（[[MediaWiki:Noarticletext-nopermission/zh-hans]]、[[MediaWiki:Noarticletext/zh-hans]]）</noinclude><includeonly><!--{if !isset($wg404search) || !$wg404search}--><!--{assign var="wg404search" value=true scope="global"}--><style>
+.bodySearchWrap.mw-inputbox-inline {
+    display: inline-flex;
+}
+</style><!--{/if}--></includeonly>

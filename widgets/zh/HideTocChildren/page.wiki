@@ -1,0 +1,5 @@
+<noinclude>用于隐藏非二级目录，[[模板:新番专题目录]]专用。 </noinclude><includeonly><!--{if !isset($wgHideTocChildren) || !$wgHideTocChildren}--><!--{assign var="wgHideTocChildren" value=true scope="global"}--><script></script><style>
+body.skin-moeskin .moe-toc-tree.children {
+    display: none;
+}
+</style><!--{/if}--></includeonly>

@@ -1,0 +1,258 @@
+<noinclude>only for [[Help:沙盒/首页]]</noinclude><includeonly><style type="text/css">
+@media (min-width: 1280px) {
+    .mainpage {
+        width: 1004px;
+        margin: 0 auto;
+    }
+    .mainpage-container,
+    .mainpage-column {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: space-around;
+        align-content: stretch;
+        align-items: stretch;
+    }
+    .mainpage-column {
+        flex-direction: column;
+    }
+}
+@media (min-width: 1440px) {
+    .mainpage {
+        width: 1280px;
+    }
+}
+@media (max-width: 1280px) {
+    .mainpage,
+    .mainpage-column-left,
+    .mainpage-column-right {
+        max-width: 960px;
+    }
+}
+.mainpage,
+.mainpage * {
+    box-sizing: border-box;
+    transition: all .37s;
+}
+.mainpage {
+    /*background: url(./zhMoegirl15.2.png) no-repeat center center;*/
+    background-size: contain;
+}
+.mainpage-order-one {
+    order: 1;
+}
+.mainpage-order-two {
+    order: 2;
+}
+.mainpage-order-three {
+    order: 3;
+}
+.mainpage-order-four {
+    order: 4;
+}
+.mainpage-order-five {
+    order: 5;
+}
+.mainpage-order-six {
+    order: 6;
+}
+.mainpage-order-seven {
+    order: 7;
+}
+.mainpage-order-eight {
+    order: 8;
+}
+.mainpage-order-nine {
+    order: 9;
+}
+.mainpage-flex-one {
+    flex: 1;
+}
+.mainpage-flex-two {
+    flex: 2;
+}
+.mainpage-flex-three {
+    flex: 3;
+}
+.mainpage-flex-four {
+    flex: 4;
+}
+.mainpage-flex-five {
+    flex: 5;
+}
+.mainpage-flex-six {
+    flex: 6;
+}
+.mainpage-flex-seven {
+    flex: 7;
+}
+.mainpage-flex-eight {
+    flex: 8;
+}
+.mainpage-flex-nine {
+    flex: 9;
+}
+.mainpage-text-align-center {
+    text-align: center;
+}
+.mainpage-headtitle,
+.mainpage-column>* {
+    margin: .5em;
+    padding: .5em;
+    box-shadow: 1px 1px 1px 1px #DEEDE0;
+}
+.mainpage-headtitle:hover, .mainpage-column>*:hover {
+    box-shadow: 1px 1px 6px 3px #DEEDE0;
+    margin: .5em .4em;
+}
+.mainpage-column>*:hover {
+    background-color: #FFF;
+}
+.mainpage-headtitle {
+    font-size: 1.8em;
+    text-align: center;
+}
+.mainpage .mainpage-column h2 {
+    margin-top: 0;
+    border-width: 0;
+    padding-left: .5em;
+    color: #228b22;
+    font-family: EasonPro, "黑体", serif;
+    font-size-adjust: .43;
+    font-weight: 400;
+    border-left: 1em #deede0 solid;
+}
+.mainpage .mainpage-column h3 {
+    padding-left: .5em;
+}
+.mainpage .mw-headline-number {
+    display: none;
+}
+.mainpage .mainpage-column p {
+    padding-left: .5em;
+}
+.mainpage .mainpage-column p {
+    text-indent: 2em;
+}
+.mainpage-banner-page,
+.mainpage-page {
+    position: relative;
+}
+.mainpage-banner-page .mainpage-page-img {
+    height: 200px;
+    width: auto;
+}
+.mainpage-banner {
+    position: relative;
+    overflow: hidden;
+}
+.mainpage-banner-control {
+    position: absolute;
+    bottom: 1em;
+    right: 1em;
+    z-index: 7;
+}
+.mainpage-banner-control-triggle {
+    width: 18px;
+    height: 18px;
+    border-radius: 18px;
+    background-color: white;
+    display: inline-block;
+    cursor: pointer;
+    border: 3px rgba(34, 139, 34, .5) solid;
+    margin-left: 8px;
+}
+.mainpage-banner-control-triggle.on {
+    border-color: white;
+    background-color: rgba(34, 139, 34, .5);
+}
+.mainpage-banner-page {
+    text-align: center;
+    float: left;
+}
+.mainpage-counter {
+    background: url(https://storage.moegirl.org.cn/moegirl/commons/8/84/%E8%90%8C%E7%99%BE%E5%A8%98.png) top right;
+    background-repeat: no-repeat;
+    background-size: 331px 350px;
+    min-height: 250px;
+    padding: 0!important;
+    display: flex;
+}
+.mainpage-counter-container {
+    background: rgba(255, 255, 255, .73);
+    padding: .5em;
+    flex: 1;
+}
+.mainpage-ads {
+    height: 250px;
+}
+.mainpage-page-img {
+    width: 100%;
+}
+.mainpage-page-intro {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    margin: 0!important;
+    padding: .5em;
+    background-color: rgba(255, 255, 255, 0.73);
+    width: 100%;
+}
+.mainpage-flex {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    align-content: stretch;
+}
+.mainpage-flex-no {
+    flex: none;
+}
+.mainpage-mgsisters {
+    color: #777;
+    font-size: 115%;
+}
+.mainpage-mgsisters-container {
+    margin: 1em 0;
+}
+.mainpage-mgsisters-img {
+    width: 50px;
+}
+.mainpage-mgsisters-img img {
+    height: 50px;
+    width: auto;
+}
+.mainpage-mgsisters-text {
+    font-size: 85%;
+}
+</style>
+<script>
+window.RLQ.push(function() {
+    window.RLQ = window.RLQ || [];
+    $(function() {
+        $(window).on('resize', function() {
+            $('.mainpage-banner-page').width($('.mainpage-banner').width());
+        }).resize();
+        var marginLeft = $('.mainpage').offset().left - $('.mainpage').parent().offset().left;
+        $('.mainpage').css('margin-left', marginLeft - (marginLeft - (($(window).width() - $('.mainpage').width()) / 2 - $('.mainpage').parent().offset().left)) / 2 + 'px'); // 计算合理的偏差，其中【($(window).width() - $('.mainpage').width()) / 2】用以计算主体居中时的实际offsetLeft值，减去父元素offset即是主体margin-left值，再用【marginLeft - (marginLeft - 主体margin-left值 / 2】来计算缓和后的margin-left值
+        var length = $('.mainpage-banner-page').length;
+        if (!length) return;
+        $('.mainpage-banner-container').width(length + '00%');
+        while (length--) $('.mainpage-banner-control').append('<span class="mainpage-banner-control-triggle"></span>');
+        var bannerCount = 25;
+        $('.mainpage-banner-control-triggle').on('click', function() {
+            bannerCount = 25;
+            $(this).addClass('on').siblings().removeClass('on');
+            var index = $(this).parent().children().index(this);
+            var target = $('.mainpage-banner-page').eq(index);
+            var left = target.prevAll().length || 0;
+            if (left) $('.mainpage-banner-container').css('margin-left', '-' + left + '00%');
+            else $('.mainpage-banner-container').css('margin-left', '0');
+        }).first().click();
+        setInterval(function() {
+            if (bannerCount-- > 0) return;
+            var next = $('.mainpage-banner-control-triggle.on').next();
+            if (!next.length) next = $('.mainpage-banner-control-triggle:first');
+            next.click();
+        }, 200);
+    });
+});
+</script></includeonly>

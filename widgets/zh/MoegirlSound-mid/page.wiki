@@ -1,0 +1,1 @@
+<embed src="https://img.acg.moe/moegirl-mid.mp3" autostart="true" loop="flase" hidden="true" palette="transparent"></embed>

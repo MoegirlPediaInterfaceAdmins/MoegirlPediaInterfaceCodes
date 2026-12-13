@@ -1,0 +1,71 @@
+<noinclude>仅供[[:Category:含有受损文件链接的页面]]使用</noinclude><includeonly><!--{if !isset($wgBrokenPageLink) || !$wgBrokenPageLink}--><!--{assign var="wgBrokenPageLink" value=true scope="global"}--><script>
+"use strict";
+window.RLQ = window.RLQ || [];
+window.RLQ.push(["jquery", function() {
+    if (window.navigator.userAgent.toLowerCase().indexOf('mobile') !== -1) console.debug('移动版不适用分类重整');
+    else if (!mw.config.get("widgetBrokenPageLink")) {
+        mw.config.set('widgetBrokenPageLink', 'on');
+        $(function() {
+            var $catctx = $(".mw-category-generated"),
+                $catpages = $('#mw-pages'),
+                $imppages = $('<div/>', {
+                    class: 'mw-category-important mw-category-group'
+                }).append('<h3 style="font-weight: normal;">（主）名字空间页面</h3><ul></ul>'),
+                catpageLen = $catpages.find('li').length;
+            if (!catpageLen) return;
+            if ($catpages.find('.mw-category-group')[0]) $catpages.find('.mw-category-group').each(function() {
+                $(this).attr('data-index', $(this).find('h3').text());
+            });
+            else {
+                $('<div/>', { class: 'mw-category' }).append($catpages.find('.mw-content-ltr').children()).appendTo($catpages.find('.mw-content-ltr')).find('h3').each(function() {
+                    var group = $('<div/>', { class: 'mw-category-group' });
+                    $(this).before(group);
+                    group.prepend($(this).next()).prepend($(this)).attr('data-index', $(this).text());
+                });
+                $catpages = $('#mw-subcategories');
+            }
+            var namespaces = mw.config.get("wgFormattedNamespaces");
+            var namespaceIds = mw.config.get("wgNamespaceIds");
+            var namespaceIdsKeys = Object.keys(namespaceIds);
+            $catpages.find('li').each(function() {
+                var pagename = $(this).find('a:first').text();
+                var key = (pagename.match(/^[^:]+:/) || [""])[0].replace(/:$/, '').replace(/ /g, '_').toLowerCase();
+                var hasKey = namespaceIdsKeys.includes(key);
+                var namespace = hasKey ? namespaces[namespaceIds[key]] || "（主）" : "（主）";
+                $(this).attr('data-namespace', namespace);
+                $(this).attr('data-title', pagename);
+            });
+            $catpages.find('.mw-category-group').sort(function(a, b) {
+                return a.dataset.index.localeCompare(b.dataset.index);
+            }).appendTo($catpages.find('.mw-category'));
+            $catpages.find('li[data-namespace="（主）"]').appendTo($imppages.find('ul'));
+            $catpages.find('.mw-category-group').each(function() {
+                if (!$(this).find('li')[0]) $(this).remove();
+            });
+            if ($imppages.find('li')[0]) $catpages.find('.mw-content-ltr').before($imppages).before('<hr>');
+            $imppages.find('li').sort(function(a, b) {
+                return a.dataset.title.localeCompare(b.dataset.title);
+            }).appendTo($imppages.find('ul'));
+            $catctx.addClass('BrokenPageLink');
+        });
+    }
+}]);</script><style>
+.BrokenPageLink .mw-category-group > ul {
+    list-style: none none;
+    margin-left: 0.25em;
+}
+.mw-category-group > ul > li > a {
+    margin-left: 18px;
+}
+.mw-category-important ul {
+    -webkit-column-count: 3;
+    -moz-column-count: 3;
+    column-count: 3;
+    -webkit-column-width: 24em;
+    -moz-column-width: 24em;
+    column-width: 24em;
+}
+.mw-category-group {
+    clear: both;
+}
+</style><!--{/if}--></includeonly>

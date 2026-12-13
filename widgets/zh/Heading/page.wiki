@@ -1,0 +1,39 @@
+<noinclude> </noinclude><includeonly><!--{if !isset($wgHeading) || !$wgHeading}--><!--{assign var="wgHeading" value=true scope="global"}--><div id="heading"></div><script>
+window.RLQ = window.RLQ || [];
+window.RLQ.push(function() {
+    $(function() {
+        var heading = $(".heading");
+        if (!heading[0]) return $("#heading").remove();
+        $("#heading").addClass("toc").append(decodeURIComponent("%3Cdiv%20class%3D%22toctitle%22%3E%3Ch2%3E%E7%9B%AE%E5%BD%95%3C%2Fh2%3E%3Cspan%20class%3D%22toctoggle%22%3E%20%5B%3Ca%20href%3D%22javascript%3Avoid(0)%3B%22%3E%E9%9A%90%E8%97%8F%3C%2Fa%3E%5D%20%3C%2Fspan%3E%3C%2Fdiv%3E")).append($(decodeURIComponent("%3Col%2F%3E"), {
+            id: "toccontent"
+        }));
+        $(heading.map(function(index, element) {
+            var title = $(element).html().split(/<[^>]*>|（|）/)[0].trim(),
+                li = $(decodeURIComponent("%3Cli%2F%3E"));
+            $(decodeURIComponent("%3Ca%2F%3E"), {
+                href: "javascript:void(0);"
+            }).append($(decodeURIComponent("%3Cspan%2F%3E"), {
+                text: title
+            })).on("click", function() {
+                $("html, body").animate({
+                    scrollTop: $(element).offset().top + 1
+                }, 370);
+            }).appendTo(li);
+            return li[0];
+        })).appendTo("#toccontent");
+        $(".toctoggle a").on("click", function() {
+            if ($("#toccontent").is(":hidden")) {
+                $("#toccontent").slideDown(370);
+                $(this).text("隐藏");
+            } else {
+                $("#toccontent").slideUp(370);
+                $(this).text("显示");
+            }
+            return false;
+        });
+    });
+});
+</script><style>
+#toccontent {
+    margin-left: 1.3em;
+}</style><!--{/if}--></includeonly>

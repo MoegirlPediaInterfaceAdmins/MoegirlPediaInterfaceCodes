@@ -1,0 +1,28 @@
+<noinclude>{{doc|content=仅用于[[视觉模糊]]。}}</noinclude><includeonly><!--{if !isset($wgSJMH) || !$wgSJMH}--><!--{assign var="wgSJMH" value=true scope="global"}--><script>
+"use strict";
+window.RLQ = window.RLQ || [];
+window.RLQ.push([["ext.gadget.libBottomRightCorner", "jquery"], () => {
+    const target = $("#content, #mw-head, #mw-panel, #footer, #moe-article, #moe-global-header, #moe-global-sidenav, #moe-global-footer").addClass("blur");
+    insertToBottomRightCorner("切换模糊").on("click", () => {
+        target.toggleClass("blur-disable");
+    });
+}]);
+</script><style>
+.blur {
+    transition: all linear 1s;
+    -webkit-filter: blur(.7px);
+    -moz-filter: blur(.7px);
+    -o-filter: blur(.7px);
+    -ms-filter: blur(.7px);
+    filter: blur(.7px);
+    transform: translate3d(0, 0, 0);
+    /* Force Hardware Acceleration*/
+}
+.blur.blur-disable {
+    -webkit-filter: blur(0);
+    -moz-filter: blur(0);
+    -o-filter: blur(0);
+    -ms-filter: blur(0);
+    filter: blur(0);
+}
+</style><!--{/if}--></includeonly>

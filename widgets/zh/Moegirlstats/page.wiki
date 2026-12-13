@@ -1,0 +1,6 @@
+<noinclude>
+Moegirlstats是用于 '''[[萌娘百科:关于]]''' 页上，用于展现部分Google Analytics数据的widget。暂时替换为wikiapiary
+</noinclude>
+<includeonly><!--<iframe src="https://www.seethestats.com/stats/10899/Pageviews_b09342a33_ifr.html" style="width:700px;height:300px;border:none;" scrolling="no" frameborder="0"></iframe>
+<iframe src="https://www.seethestats.com/stats/10899/Visits_7710861c8_ifr.html" style="width:700px;height:300px;border:none;" scrolling="no" frameborder="0"></iframe>
+<iframe src="https://www.seethestats.com/stats/10899/VisitsByBrowser_0478ec77a_ifr.html" style="width:700px;height:300px;border:none;" scrolling="no" frameborder="0"></iframe>--><iframe src="https://wikiapiary.com/apiary/graph/?id=25020" style="width:100%;max-width:900px;height:384px;border:none;" scrolling="no" frameborder="0"></iframe></includeonly>

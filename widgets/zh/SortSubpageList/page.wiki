@@ -1,0 +1,121 @@
+<includeonly><script>
+window.RLQ = window.RLQ || [];
+window.RLQ.push(function() {
+    var sort = (function() {
+        var chinesenumSort = (function() {
+            var normalizationList = {
+                "一": '1',
+                "二": '2',
+                "三": '3',
+                "四": '4',
+                "五": '5',
+                "六": '6',
+                "七": '7',
+                "八": '8',
+                "九": '9'
+            };
+
+            function alphanum(a, b) {
+                function chunkify(t) {
+                    var tz = new Array();
+                    var x = 0,
+                        y = -1,
+                        n = 0,
+                        i, j;
+
+                    while (i = (j = t.charAt(x++)).charCodeAt(0)) {
+                        var m = (i == 46 || (i >= 48 && i <= 57));
+                        if (m !== n) {
+                            tz[++y] = "";
+                            n = m;
+                        }
+                        tz[y] += j;
+                    }
+                    return tz;
+                }
+
+                var aa = chunkify(a);
+                var bb = chunkify(b);
+
+                for (x = 0; aa[x] && bb[x]; x++) {
+                    if (aa[x] !== bb[x]) {
+                        var c = Number(aa[x]),
+                            d = Number(bb[x]);
+                        if (c == aa[x] && d == bb[x]) {
+                            return c - d;
+                        } else return (aa[x] > bb[x]) ? 1 : -1;
+                    }
+                }
+                return aa.length - bb.length;
+            }
+
+            function chineseNorm(title) {
+                title = title.replace(/([一二三四五六七八九])十([一二三四五六七八九])/g, '$1$2').replace(/十(?=[一二三四五六七八九])/g, '1').replace(/十/g, '10');
+                title = title.replace(/[一二三四五六七八九]/g, function(c) {
+                    return normalizationList[c];
+                });
+                return title;
+            }
+
+            return function chinesenumSort(a, b) {
+                var na = chineseNorm(a);
+                var nb = chineseNorm(b);
+                return alphanum(na, nb);
+            }
+        })();
+        var proposalSort = (function() {
+            var methods = ['setFullYear', 'setMonth', 'setDate'];
+
+            function parse(text) {
+                var date = new Date(0);
+                if (!text) {
+                    return -1;
+                }
+                var match = Array.from(text.match(/\((\d{4}\.\d{2}\.\d{2})\)/));
+                if (!match[1]) {
+                    return -1
+                }
+                match[1].split('.').forEach(function(v, i) {
+                    date[methods[i]](v);
+                });
+                return date.getTime();
+            }
+            return function proposalSort(a, b) {
+                return parse(a) - parse(b);
+            }
+        })();
+
+        return function sort(a, b, t) {
+            switch (t) {
+                case "chinesenum":
+                    return chinesenumSort(a, b);
+                case "proposal":
+                    return proposalSort(a, b);
+                default:
+                    throw new ReferenceError('Widget:SortSubpageList: Type is not defined');
+            }
+        };
+    })();
+
+    $('.subpagelist').each(function(_, table) {
+        var $table = $(table);
+        var config = $table.find('.subpagelistConfig')[0];
+        if (!config || !config.dataset || !config.dataset.sort) return;
+        var $list = $table.find('.mw-prefixindex-list');
+        var list = $list.find('li').toArray();
+        list.sort(function(a, b) {
+            return sort($(a).text(), $(b).text(), config.dataset.sort);
+        });
+        list.forEach(function(li) {
+            $list.append(li);
+        });
+    });
+});
+</script></includeonly><noinclude>
+用自定义方式排序Subpagelist。应蓝酱的请求而添加。这个Widget应当放在[[Widget:PrefixindexListTable]]之前。
+
+支持的排序方式
+* chinesenum (默认) 该方式将中文数字替换成阿拉伯数字以后进行排序。
+
+作者：[[User:Nbdd0121|XYZ指示物]]
+</noinclude>
