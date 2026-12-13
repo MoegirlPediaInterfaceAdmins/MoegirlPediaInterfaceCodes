@@ -15,7 +15,6 @@
 | zh | [Akalin](https://zh.moegirl.org.cn/index.php?oldid=8175614) | 原样保留 | `zh/Akalin`  |
 | zh | [AkIndexSupplement](https://zh.moegirl.org.cn/index.php?oldid=8075148) | 原样保留 | `zh/AkIndexSupplement` 脚本需要单独处理 ESLint。 |
 | zh | [Aktext](https://zh.moegirl.org.cn/index.php?oldid=8764436) | 原样保留 | `zh/Aktext` 脚本需要单独处理 ESLint。 |
-| zh | [Alipay](https://zh.moegirl.org.cn/index.php?oldid=207641) | 原样保留 | `zh/Alipay`  |
 | zh | [AppleMusic](https://zh.moegirl.org.cn/index.php?oldid=8396770) | 原样保留 | `zh/AppleMusic`  |
 | zh | [Applybutton](https://zh.moegirl.org.cn/index.php?oldid=8792260) | 原样保留 | `zh/Applybutton` 脚本需要单独处理 ESLint。 |
 | zh | [AprilFoolsDay2020](https://zh.moegirl.org.cn/index.php?oldid=8435021) | 原样保留 | `zh/AprilFoolsDay2020`  |
@@ -46,7 +45,6 @@
 | zh | [ContributionGraph/doc](https://zh.moegirl.org.cn/index.php?oldid=2805692) | 迁存，待确认部署映射 | `legacy/zh/342242.wiki` 子页面；保留原始重定向或源码。 |
 | zh | [Countdown](https://zh.moegirl.org.cn/index.php?oldid=8075270) | 原样保留 | `zh/Countdown` 脚本需要单独处理 ESLint。 |
 | zh | [DeceasedPerson](https://zh.moegirl.org.cn/index.php?oldid=8075268) | 原样保留 | `zh/DeceasedPerson` 样式需要单独处理 Stylelint。 |
-| zh | [DuoshuoComment](https://zh.moegirl.org.cn/index.php?oldid=5601859) | 拆分 | `zh/DuoshuoComment`  |
 | zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8075276) | 原样保留 | `zh/Echart`  |
 | zh | [EditWarWarning](https://zh.moegirl.org.cn/index.php?oldid=8700653) | 原样保留 | `zh/EditWarWarning` 脚本需要单独处理 ESLint。 |
 | zh | [FateCalculator](https://zh.moegirl.org.cn/index.php?oldid=8075278) | 原样保留 | `zh/FateCalculator`  |
