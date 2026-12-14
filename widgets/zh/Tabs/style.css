@@ -400,6 +400,10 @@
     width: auto;
 }
 
+.moe-tabs.is-auto-width:is(.moe-tabs--left, .moe-tabs--right) {
+    display: inline-flex;
+}
+
 .moe-tabs.moe-tabs--left > .moe-tabs-divider,
 .moe-tabs.moe-tabs--right > .moe-tabs-divider {
     height: 100%;

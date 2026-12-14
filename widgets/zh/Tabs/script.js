@@ -238,7 +238,10 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
             if (!target.isConnected) {
                 return;
             }
-            $("html, body").scrollTop($(target).offset().top - window.innerHeight / 8);
+            const offset = $(target).offset();
+            if (offset) {
+                $("html, body").scrollTop(offset.top - window.innerHeight / 8);
+            }
         }, 50);
     };
 
