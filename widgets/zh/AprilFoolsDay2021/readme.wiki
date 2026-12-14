@@ -1,1 +1,6 @@
+Purpose:
+运行 2021 年愚人节的首页效果，并支持在活动存档体验。
 
+Only for:
+* [[Mainpage]] <!-- guard: pageid=29745 -->
+* [[萌娘百科:愚人节/AprilFoolsDay2021]] <!-- guard: pageid=457082 -->

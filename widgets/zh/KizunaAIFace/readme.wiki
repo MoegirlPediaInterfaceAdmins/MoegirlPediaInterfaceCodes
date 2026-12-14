@@ -1,3 +1,9 @@
+Purpose:
+为绊爱脸模板提供表情显示。
+
+For:
+* [[Template:KizunaAIFace]]
+
 绊爱脸
 
 only for {{tl|KizunaAIFace}}

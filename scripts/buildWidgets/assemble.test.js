@@ -8,6 +8,8 @@ import { JSDOM } from "jsdom";
 import { assembleWidget, isWidgetAsset } from "./assemble.js";
 import { buildWidgets } from "./index.js";
 
+const documentation = (purpose) => `Purpose:\n${purpose}\n\nFor:\n* [[Template:Widget]]\n`;
+
 const css = ".example { color: red; }";
 const getScript = (markup, selector = "script") => {
     const script = JSDOM.fragment(markup).querySelector(selector);
@@ -16,7 +18,7 @@ const getScript = (markup, selector = "script") => {
 };
 const assemble = (sources, overrides = {}) => assembleWidget({
     name: "NintendoFont",
-    readme: "本页面是为模板{{tl|NintendoIcon}}编写的CSS。\n",
+    readme: documentation("本页面是为模板{{tl|NintendoIcon}}编写的CSS。"),
     sources,
     directory: process.cwd(),
     ...overrides,
@@ -24,7 +26,7 @@ const assemble = (sources, overrides = {}) => assembleWidget({
 
 test("keeps documentation separate from guarded asset tags", async () => {
     const result = await assemble([["script.js", "globalThis.result = '$&';"], ["style.css", css]]);
-    assert.match(result, /^<noinclude>本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。<\/noinclude><includeonly><!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}--><style>\.example \{ color: red; \}<\/style><script>/);
+    assert.match(result, /^<noinclude>Purpose:\n本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。\n\nFor:\n\* \[\[Template:Widget\]\]<\/noinclude><includeonly><!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}--><style>\.example \{ color: red; \}<\/style><script>/);
     assert.match(result, /<\/script><!--\{\/if\}--><\/includeonly>\n$/);
     const context = {};
     runInNewContext(getScript(result), context);
@@ -133,14 +135,14 @@ test("builds the same page through a directory link and Git for Windows' text ch
     const output = join(fixture.path, "dist");
     await mkdir(zh, { recursive: true });
     await mkdir(join(commons, "Local"), { recursive: true });
-    await writeFile(join(commons, "Local", "readme.wiki"), "Commons documentation\n");
-    await writeFile(join(zh, "readme.wiki"), "Shared documentation\n");
+    await writeFile(join(commons, "Local", "readme.wiki"), documentation("Commons documentation"));
+    await writeFile(join(zh, "readme.wiki"), documentation("Shared documentation"));
     await writeFile(join(zh, "style.css"), css);
     await mkdir(join(fixture.path, "zh", "Custom"));
     await mkdir(join(commons, "Custom"));
-    await writeFile(join(fixture.path, "zh", "Custom", "readme.wiki"), "zh documentation\n");
+    await writeFile(join(fixture.path, "zh", "Custom", "readme.wiki"), documentation("zh documentation"));
     await writeFile(join(fixture.path, "zh", "Custom", "style.css"), css);
-    await writeFile(join(commons, "Custom", "readme.wiki"), "Custom documentation\n");
+    await writeFile(join(commons, "Custom", "readme.wiki"), documentation("Custom documentation"));
     await writeFile(join(commons, "GitCheckout"), "../zh/Shared");
     await symlink("../zh/Shared", join(commons, "Shared"), "dir").catch(async (error) => {
         if (process.platform !== "win32" || error.code !== "EPERM") {
@@ -157,8 +159,8 @@ test("builds the same page through a directory link and Git for Windows' text ch
     const zhOutput = await readFile(join(output, "zh", "Shared.wiki"), "utf8");
     assert.equal(await readFile(join(output, "commons", "Shared.wiki"), "utf8"), zhOutput);
     assert.equal(await readFile(join(output, "commons", "GitCheckout.wiki"), "utf8"), zhOutput.replaceAll("wgShared", "wgGitCheckout"));
-    assert.match(await readFile(join(output, "commons", "Custom.wiki"), "utf8"), /<noinclude>Custom documentation<\/noinclude><includeonly><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
-    assert.equal(await readFile(join(output, "commons", "Local.wiki"), "utf8"), "<noinclude>Commons documentation</noinclude><includeonly></includeonly>\n");
+    assert.match(await readFile(join(output, "commons", "Custom.wiki"), "utf8"), /<noinclude>Purpose:\nCustom documentation\n\nFor:\n\* \[\[Template:Widget\]\]<\/noinclude><includeonly><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
+    assert.equal(await readFile(join(output, "commons", "Local.wiki"), "utf8"), `<noinclude>${documentation("Commons documentation").trimEnd()}</noinclude><includeonly></includeonly>\n`);
 
     await unlink(join(commons, "GitCheckout"));
     await buildWidgets(fixture.path, output);
@@ -171,4 +173,56 @@ test("builds the same page through a directory link and Git for Windows' text ch
 
     await writeFile(join(commons, "Broken"), "../zh/DoesNotExist");
     await assert.rejects(buildWidgets(fixture.path, output), /Broken: expected a directory link/);
+});
+
+test("validates multiline purpose, caller type, and an explicit guard for restricted pages", async () => {
+    const valid = "Purpose:\n第一行\n第二行\n\nFor:\n* [[Template:Example]]\n* [[MediaWiki:Example]]\n";
+    assert.match(await assemble([], { readme: valid }), /第一行\n第二行/);
+    for (const invalid of [
+        valid.replace("Purpose:\n第一行\n第二行", "Purpose:"),
+        valid.replace("For:", "Only for:"),
+        valid.replace("* [[Template:Example]]", "* [[Example]]"),
+        `${valid}\nOnly for:\n* [[Example]] <!-- guard: title -->\n`,
+        "Purpose:\n测试\n\nOnly for:\n",
+    ]) {
+        await assert.rejects(assemble([], { readme: invalid }));
+    }
+});
+
+test("scopes scripts and CSS by wiki and page before any side effect", async () => {
+    const readme = [
+        "Purpose:",
+        "限定页面的交互与样式。",
+        "",
+        "Only for:",
+        "* [[Example]] <!-- guard: pageid=42 -->",
+        "* [[Example page]] <!-- guard: title -->",
+        "* [[Template:首页]] <!-- guard: subpages -->",
+    ].join("\n");
+    const result = await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme });
+    assert.equal(JSDOM.fragment(result).querySelector("style"), null);
+    const script = getScript(result);
+    for (const [hostname, pageId, pageName, allowed, lateConfig] of [
+        ["zh.moegirl.org.cn", 42, "Renamed", true, false],
+        ["mzh.moegirl.org.cn", 0, "Example_page", true, true],
+        ["zh.moegirl.org.cn", 99, "Template:首页/示例", true, false],
+        ["zh.moegirl.org.cn", 99, "Template:首页2/示例", false, false],
+        ["zh.moegirl.org.cn", 99, "Unrelated", false, false],
+        ["commons.moegirl.org.cn", 42, "Example_page", false, false],
+    ]) {
+        const { window } = new JSDOM("", { url: `https://${hostname}`, runScripts: "outside-only" });
+        const mw = { config: { get: (key) => ({ wgArticleId: pageId, wgPageName: pageName })[key] } };
+        if (!lateConfig) {
+            window.mw = mw;
+        }
+        window.eval(script);
+        if (lateConfig) {
+            assert.equal(window.started, undefined);
+            window.mw = mw;
+            window.RLQ[0][1]();
+        }
+        assert.equal(window.started, allowed ? true : undefined);
+        assert.equal(window.document.querySelector("style")?.textContent, allowed ? css : undefined);
+        window.close();
+    }
 });

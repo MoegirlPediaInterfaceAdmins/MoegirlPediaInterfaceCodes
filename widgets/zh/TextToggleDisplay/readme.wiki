@@ -1,1 +1,8 @@
-only for {{tl|切换显示按钮}}
+Purpose:
+通过按钮切换带有对应标记的文字或内容块。
+
+For:
+* [[Template:FGO 持有技能]]
+* [[Template:MomoTalkPro]]
+* [[Template:切换显示按钮]]
+* [[Template:赛马娘支援卡小故事]]

@@ -1,3 +1,9 @@
+Purpose:
+加载模板配置的 HTML5 媒体播放器。
+
+For:
+* [[Template:Html5Media]]
+
 Html5media 播放器资源，由模板提供参数及显示位置。
 
 原微件作者：Taipan。

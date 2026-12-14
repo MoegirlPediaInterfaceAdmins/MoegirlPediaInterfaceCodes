@@ -1,1 +1,7 @@
-Only for [[Special:Upload]]
+Purpose:
+为共享站上传表单增加文件分类、说明和常用上传选项。
+
+For:
+* [[MediaWiki:Edittools-upload]]
+
+该系统消息由[[Special:Upload]]使用。

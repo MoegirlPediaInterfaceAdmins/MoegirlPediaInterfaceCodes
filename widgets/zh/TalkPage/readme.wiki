@@ -1,1 +1,5 @@
-only for [[萌娘百科_talk:讨论版]]
+Purpose:
+为讨论版根页面调整编辑入口和管理员视图。
+
+Only for:
+* [[萌娘百科 talk:讨论版]] <!-- guard: pageid=392624 -->

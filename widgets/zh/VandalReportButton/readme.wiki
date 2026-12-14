@@ -1,4 +1,8 @@
-用于配合反破坏举报申请按钮调用 <code>Gadget-QuickRequest</code> 的 <code>vandalReport</code> 类型。
+Purpose:
+为反破坏举报按钮接入 <code>Gadget-QuickRequest</code>。
+
+For:
+* 未确认现有模板；新增调用应通过模板封装。
 
 == 用法 ==
 * 在页面或模板中提供带有 <code>vandal-report-button</code> 类名的容器，并在其内放置链接按钮（<code>&lt;a&gt;</code>），建议保留传统预载链接作为加载失败时的回退。

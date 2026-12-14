@@ -1,1 +1,7 @@
+Purpose:
+显示实时更新的倒计时。
+
+For:
+* [[Template:Countdown]]
+
 仅供{{tl|Countdown}}使用。

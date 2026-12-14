@@ -1,1 +1,7 @@
-only for {{tl|aktext}}, refactored by [[U:鬼影233]]
+Purpose:
+为明日方舟样式文本添加交互。
+
+For:
+* [[Template:Aktext]]
+
+重构：[[User:鬼影233]]。

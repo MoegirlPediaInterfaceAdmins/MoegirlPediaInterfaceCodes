@@ -1,1 +1,5 @@
-only for {{tl|Photrans/button}}
+Purpose:
+切换 Photrans 注音或转写的显示。
+
+For:
+* [[Template:Photrans/button]]

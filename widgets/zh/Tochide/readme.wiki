@@ -1,1 +1,7 @@
+Purpose:
+调整使用隐藏目录模板时的目录显示。
+
+For:
+* [[Template:TocHide]]
+
 这个Widget的功能是优化使用了{{tl|隐藏目录}}的页面的目录。

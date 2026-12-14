@@ -1,1 +1,5 @@
-Only for [[MediaWiki:BatchEdit]]
+Purpose:
+为批量编辑页面提供操作界面。
+
+For:
+* [[MediaWiki:BatchEdit]]

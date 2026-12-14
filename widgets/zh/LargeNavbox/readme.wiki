@@ -1,1 +1,7 @@
+Purpose:
+为大型 Navbox 添加全隐和全显按钮。
+
+For:
+* [[Template:Navbox]]
+
 用来给{{tl|Navbox}}模板增添全隐全显按钮，作者[[User:AnnAngela]]。

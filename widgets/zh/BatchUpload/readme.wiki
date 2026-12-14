@@ -1,1 +1,6 @@
-Only for [[MediaWiki:BatchUpload]]
+Purpose:
+为批量上传文件提供操作界面。
+
+For:
+* [[MediaWiki:BatchUpload]]
+* [[MediaWiki:Uploader]]

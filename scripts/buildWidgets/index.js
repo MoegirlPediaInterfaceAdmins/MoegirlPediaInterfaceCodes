@@ -14,14 +14,18 @@ const readAssets = async (directory) => {
         .map(async ({ name }) => [name, await readFile(join(directory, name), "utf8")]));
 };
 
-const compileWidget = async (name, directory, fallback) => {
+const compileWidget = async (site, name, directory, fallback) => {
     const [readme, assets] = await Promise.all([
         readFile(join(directory, "readme.wiki"), "utf8"),
         readAssets(directory),
     ]);
     const assetDirectory = assets.length === 0 && fallback ? fallback : directory;
     const sources = assetDirectory === directory ? assets : await readAssets(assetDirectory);
-    return assembleWidget({ name, readme, sources, directory: assetDirectory });
+    try {
+        return await assembleWidget({ site, name, readme, sources, directory: assetDirectory });
+    } catch (error) {
+        throw new Error(`${site}:Widget:${name}: ${error.message}`, { cause: error });
+    }
 };
 
 const getCommonsSource = async (entry, commonsRoot, zhRoot, zhWidgets) => {
@@ -69,9 +73,9 @@ export const buildWidgets = async (sourceRoot, outputRoot) => {
     }
     const builds = new Map();
     const outputs = await Promise.all(widgets.map(async ({ site, name, directory, fallback }) => {
-        const cacheKey = `${name}\0${directory}`;
+        const cacheKey = `${site}\0${name}\0${directory}`;
         if (!builds.has(cacheKey)) {
-            builds.set(cacheKey, compileWidget(name, directory, fallback));
+            builds.set(cacheKey, compileWidget(site, name, directory, fallback));
         }
         return { site, name, text: await builds.get(cacheKey) };
     }));

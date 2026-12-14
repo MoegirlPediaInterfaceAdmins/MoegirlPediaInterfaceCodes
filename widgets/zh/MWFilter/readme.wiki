@@ -1,1 +1,5 @@
-Only for {{tl|筛选功能}}
+Purpose:
+为模板提供内容筛选交互。
+
+For:
+* [[Template:筛选功能]]

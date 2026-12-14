@@ -1,1 +1,7 @@
+Purpose:
+读取 ColoredTable 模板提供的深浅色配置并应用表格配色。
+
+For:
+* [[Template:ColoredTable]]
+
 Only for {{tl|ColoredTable}}. The template supplies a hidden <code>.widget-table-color</code> marker with <code>data-table-color-name</code> and the six light/dark color attributes.

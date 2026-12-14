@@ -1,1 +1,6 @@
-供经典首页使用，负责推荐条目显示和管理员视角切换。
+Purpose:
+为经典首页提供推荐条目、页面排版和管理员编辑入口；保留首页子模板的预览。
+
+Only for:
+* [[Mainpage]] <!-- guard: pageid=29745 -->
+* [[Template:首页]] <!-- guard: subpages -->

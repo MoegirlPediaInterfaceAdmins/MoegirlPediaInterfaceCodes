@@ -1,3 +1,10 @@
+Purpose:
+切换阿卡林效果的显示样式。
+
+For:
+* [[Template:端脑TOP]]
+* [[Template:阿卡林]]
+
 本插件用来引入控制样式的选项按钮，仅用于{{tl|阿卡林}}模板
 
 作者：[[User:AnnAngela|AnnAngela]], [[User:Nbdd0121|XYZ指示物 (Nbdd0121)]]

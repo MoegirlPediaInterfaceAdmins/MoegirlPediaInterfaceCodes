@@ -1,1 +1,7 @@
+Purpose:
+为投票模板提供投票交互。
+
+For:
+* [[Template:投票/safety]]
+
 仅供{{tl|投票}}使用。

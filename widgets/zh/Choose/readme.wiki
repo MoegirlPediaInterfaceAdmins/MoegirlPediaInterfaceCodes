@@ -1,1 +1,8 @@
+Purpose:
+从候选文本中选取并显示一项。
+
+For:
+* [[Template:Choose]]
+* [[Template:随机标题]]
+
 参见{{Tl|Choose}}以及{{Tl|随机标题}}。

@@ -1,1 +1,5 @@
-Only for {{tl|LrcPlayer}}.
+Purpose:
+加载音频播放器，并按播放进度显示歌词。
+
+For:
+* [[Template:LrcPlayer]]

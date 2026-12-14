@@ -1,1 +1,7 @@
+Purpose:
+加载 AcFun 视频播放器。
+
+For:
+* [[Template:AcfunVideo]]
+
 '''本Widget不能单独使用'''，请使用{{tl|AcfunVideo}}！
