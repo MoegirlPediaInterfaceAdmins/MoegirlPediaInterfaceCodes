@@ -1,6 +1,6 @@
 "use strict";
 
-(() => {
+(async () => {
     const isLoadedV2 = mw.loader.getState("ext.gadget.InPageEdit-v2") === "ready" || window.InPageEdit?.__loaded === true;
     if (isLoadedV2) {
         mw.notify("无法同时安装 InPageEdit v2 和 InPageEdit NEXT，请卸载其中之一。", {
@@ -42,7 +42,7 @@
         return reachable;
     };
 
-    (async () => {
+    try {
         const reachable = await probeOfficialRegistry();
         let coreOrigin;
         // 核心启动前就登记默认值。用户保存的镜像优先于站点默认值。
@@ -69,5 +69,7 @@
                 return libCachedCode.loadScript(url, "module");
             },
         );
-    })().catch((error) => console.error("[InPageEdit NEXT] 加载失败", error));
+    } catch (error) {
+        console.error("[InPageEdit NEXT] 加载失败", error);
+    }
 })();
