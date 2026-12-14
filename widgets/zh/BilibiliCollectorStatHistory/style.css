@@ -1,0 +1,28 @@
+#wgBilibiliCountStatHistoryCollector {
+    display: flex;
+    flex-wrap: wrap;
+    place-content: space-around space-around;
+    align-items: stretch;
+}
+
+#wgBilibiliCountStatHistoryCollector .canvasContainer {
+    padding: 4px;
+    width: calc(50% - 10px);
+    height: calc(100vh / 2);
+    box-sizing: border-box;
+}
+
+#wgBilibiliCountStatHistoryCollector .canvasContainer.fullscreen {
+    position: fixed;
+    padding: 5vh 5vw;
+    inset: 0;
+    background-color: #fff;
+    width: unset;
+    height: unset;
+    z-index: 99999;
+}
+
+#wgBilibiliCountStatHistoryCollector .canvas {
+    width: 100%;
+    height: 100%;
+}

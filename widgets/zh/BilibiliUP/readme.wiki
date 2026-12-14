@@ -1,0 +1,3 @@
+仅供{{tl|BilibiliUP}}使用。
+{{Template:BilibiliCollectorSetting}}
+{{Template:BilibiliCollectorStat}}

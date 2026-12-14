@@ -81,7 +81,11 @@ test.each([
     ["offline-cached", "fastly"],
 ])("sets the effective market source before Core finishes loading (index: %s, core: %s)", async (mode, coreHost) => {
     const { window } = await setup();
-    window.mw = { loader: { getState: () => null } };
+    const userVariant = mode === "healthy" ? "zh-hans" : "zh-hant";
+    window.mw = {
+        config: { get: (key) => ({ wgUserLanguage: "zh", wgUserVariant: userVariant })[key] },
+        loader: { getState: () => null },
+    };
     const official = "https://registry.ipe.wiki/registry.v2.json";
     const custom = "https://custom.example/registry.json";
     const probeKey = "AnnTools-ipeNext:registry-reachability:v1";
@@ -116,6 +120,7 @@ test.each([
     expect(new URL("example/index.mjs", base).href).toBe(new URL("./plugins/example/index.mjs", expectedIndex).href);
     expect(new URL("example/style.css", base).href).toBe(new URL("./plugins/example/style.css", expectedIndex).href);
     expect(defaults.get("marketPlugins")).toEqual({ [`${official}#page-action-quick-edit`]: {} });
+    expect(defaults.get("i18n")).toEqual({ language: userVariant });
     expect(request).toHaveBeenCalledTimes(mode === "offline-cached" ? 0 : 1);
     if (mode !== "offline-cached") {
         expect(request).toHaveBeenCalledWith(official, { cache: "no-store", signal: expect.any(window.AbortSignal) });

@@ -1,0 +1,14 @@
+body.page-强迫症,
+body.page-强迫症 *,
+body.page-Template_首页_专题_愚人节_2018,
+body.page-Template_首页_专题_愚人节_2018 *,
+body.mainpage.foolish,
+body.mainpage.foolish * {
+    cursor: wait !important;
+}
+
+body.page-强迫症,
+body.page-Template_首页_专题_愚人节_2018,
+body.mainpage.foolish {
+    overflow-x: hidden;
+}

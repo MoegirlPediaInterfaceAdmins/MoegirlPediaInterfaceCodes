@@ -1,3 +1,5 @@
+import { isWidgetName, widgetSites } from "../modules/widgetEntries.js";
+
 const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\.yaml$|rollup\.config\.js$)/;
 
 /**
@@ -66,3 +68,26 @@ export const getChangeUnitKey = (raw) => {
  * @returns { string[] } 非空行对应的路径列表
  */
 export const parseNumstatPaths = (text) => text.split("\n").filter((line) => line.trim().length > 0).map((line) => line.split("\t").pop());
+
+// 根层共享站链接只是部署入口，不是第二份源码。真正独立的目录按站点和 Widget 名区分。
+export const getWidgetChangeUnitKey = (raw) => {
+    for (const file of expandRenamePaths(raw).reverse()) {
+        const [root, site, name, ...sourcePath] = file.split("/");
+        if (root === "widgets" && widgetSites.includes(site) && isWidgetName(name) && sourcePath.length > 0) {
+            return `widget:${site}/${name}`;
+        }
+    }
+    return undefined;
+};
+export const widgetPathValidator = (raw) => getWidgetChangeUnitKey(raw) !== undefined;
+
+// 只统计部署到 MediaWiki 的脚本与样式，以及源码包中用于生成这些产物的代码。
+// 站内对应规则见 WikiBots 的 tasks/moegirl/lib/maintainer-helper.ts 中的 isInterfaceAdminEdit。
+export const interfaceAdminPathValidator = (raw) => expandRenamePaths(raw).some((file) => {
+    const direct = /^src\/(?:gadgets|global|groups)\/.+\.(?:js|css)$/.test(file);
+    const packageSource = /^packages\/[^/]+\/src\/.+\.(?:[cm]?[jt]sx?|vue|css|s[ac]ss|less)$/.test(file);
+    const testDirectory = /(?:^|\/)(?:tests?|__tests__|__mocks__)(?:\/|\.)/.test(file);
+    const testFile = /\.(?:test|spec)\./.test(file);
+    const declaration = file.endsWith(".d.ts");
+    return direct || packageSource && !(testDirectory || testFile || declaration);
+});

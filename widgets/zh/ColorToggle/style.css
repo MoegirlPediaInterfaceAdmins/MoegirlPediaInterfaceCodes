@@ -1,0 +1,7 @@
+.colorToggleBlock {
+    transition: 0.37s all linear;
+}
+
+.colorToggleButton input{
+    display:block;
+}

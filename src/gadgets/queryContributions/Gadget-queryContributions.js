@@ -61,25 +61,43 @@ $(() => (async () => {
             nslist[item.ns].distinct.add(item.title);
             globalInfo.distinct.add(item.title);
         });
-        let GHIAEditCount = 0;
+        let githubEdits = { generatedAt: undefined, rows: [] };
         if (["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname)) {
-            const { query: { pages: [{ revisions: [{ content }] }] } } = await api.post({
+            const { query: { pages } } = await api.post({
                 action: "query",
                 assertuser: wgUserName,
                 titles: "MediaWiki:GHIAHistory.json",
                 prop: "revisions",
                 rvprop: ["content"],
+                rvslots: "main",
                 rvlimit: 1,
                 rvdir: "older",
                 formatversion: 2,
             });
-            const GHIAHistory = JSON.parse(content);
-            // changedFiles 的计数口径由 scripts/generateCommitsHistory/index.js 定义并
-            // 与此处耦合：只计有实际行数变化（或 binary 变化）的文件，纯重命名提交以
-            // changedFiles: 0 入库（对求和与 > 0 判断均无影响），避免重命名密集提交
-            // 膨胀此处的编辑数。
-            GHIAEditCount = Reflect.has(GHIAHistory, `U:${target}`) ? GHIAHistory[`U:${target}`].reduce((p, { changedFiles }) => p + changedFiles, 0) : 0;
-            nslist[8].count += GHIAEditCount;
+            const content = pages[0]?.revisions?.[0]?.slots?.main?.content;
+            if (typeof content === "string") {
+                try {
+                    // 文件结构由 scripts/generateCommitsHistory/summarizeHistory.js 定义并与此处耦合：
+                    // 三个时间范围的计数在生成时算好，这里只读取，不重新计算。
+                    // 页面可能仍是旧的逐提交数组（新文件尚未部署），那时没有 users，按没有记录处理。
+                    const history = JSON.parse(content);
+                    const entry = history?.users?.[`U:${target}`];
+                    const readCounts = (counts) => ["all", "365d", "180d"].every((range) => typeof counts?.[range] === "number") ? counts : undefined;
+                    const interfaceCounts = readCounts(entry?.interface);
+                    const widgetCounts = readCounts(entry?.widget);
+                    nslist[8].count += interfaceCounts?.all ?? 0;
+                    const widgetNamespace = mw.config.get("wgNamespaceIds")?.widget;
+                    if (typeof widgetNamespace === "number" && Reflect.has(nslist, widgetNamespace)) {
+                        nslist[widgetNamespace].count += widgetCounts?.all ?? 0;
+                    }
+                    githubEdits = {
+                        generatedAt: typeof history?.generatedAt === "string" ? history.generatedAt : undefined,
+                        rows: [[wgULS("界面代码", "介面程式碼"), interfaceCounts], ["Widget", widgetCounts]].filter(([, counts]) => counts && Object.values(counts).some((count) => count > 0)),
+                    };
+                } catch (error) {
+                    mw.log.warn("Failed to parse MediaWiki:GHIAHistory.json", error);
+                }
+            }
         }
         const table = $(`<table class="wikitable sortable"><thead><tr><th>命名空间</th><th>编辑次数</th>${isPatrolViewable ? "<th>被巡查次数</th><th>被手动巡查次数</th>" : ""}<th>不同页面数量</th>><th>创建页面数量</th></tr></thead><tbody></tbody></table>`).find("tbody");
         p.html(`该用户在本站未被删除的编辑共有 ${list.length} 次${isPatrolViewable ? `（其中有 ${globalInfo.patrolled} 次编辑被巡查，${globalInfo.patrolled - globalInfo.autopatrolled} 次编辑被手动巡查（注：通过api编辑不会自动巡查））` : ""}，共编辑 ${globalInfo.distinct.size} 个不同页面，创建了 ${globalInfo.new} 个页面。按命名空间划分如下：`);
@@ -93,10 +111,26 @@ $(() => (async () => {
         if (typeof table.closest("table").tablesorter === "function") {
             table.closest("table").tablesorter();
         }
-        if (GHIAEditCount > 0) {
-            const GHIAInfo = $("<p>");
-            GHIAInfo.text(`注：来自 GHIA 库的未被删除的编辑共有 ${GHIAEditCount} 笔，这些编辑均会被视为 MediaWiki 命名空间下的编辑，且不会被统计为“被巡查”“被手动巡查”“不同页面”和“创建页面”。在 GHIA 库里对已被删除文件的编辑无法统计。`);
-            p.append(GHIAInfo);
+        if (githubEdits.rows.length > 0) {
+            // 统计时间按北京时间显示，不随访问者所在时区变化；generatedAt 缺失或无法解析时标题不写统计时间
+            const generatedAt = new Date(githubEdits.generatedAt);
+            const validGeneratedAt = !Number.isNaN(generatedAt.getTime());
+            const parts = validGeneratedAt ? Object.fromEntries(new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(generatedAt).filter(({ type }) => type !== "literal").map(({ type, value }) => [type, value])) : {};
+            const githubTable = $('<table class="wikitable"><caption></caption><thead><tr></tr></thead><tbody></tbody></table>');
+            githubTable.find("thead tr").append([
+                wgULS("类型", "類型"),
+                wgULS("总数", "總數"),
+                wgULS("过去365日内", "過去365日內"),
+                wgULS("过去180日内", "過去180日內"),
+            ].map((label) => $("<th>").text(label)));
+            const title = wgULS("来自 GitHub 仓库的编辑", "來自 GitHub 儲存庫的編輯");
+            const timeNote = validGeneratedAt ? `（${wgULS("统计于", "統計於")} ${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}）` : "";
+            githubTable.find("caption").text(`${title}${timeNote}`);
+            const githubTableBody = githubTable.find("tbody");
+            for (const [type, counts] of githubEdits.rows) {
+                githubTableBody.append($("<tr>").append([type, counts.all, counts["365d"], counts["180d"]].map((text) => $("<td>").text(text))));
+            }
+            p.append(githubTable);
         }
         p.append("<button id=\"toChartQueryContributions\" class=\"cdx-button cdx-button--action-progressive\">显示饼图</button>");
         p.find("#toChartQueryContributions").on("click", async (e) => {

@@ -1,0 +1,199 @@
+import { readFile } from "node:fs/promises";
+import { jQueryFactory } from "jquery/factory";
+import { JSDOM } from "jsdom";
+import { afterEach, expect, it, vi } from "vitest";
+
+let window;
+afterEach(() => window?.close());
+
+const mount = async (name, html, extra = {}) => {
+    ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
+    const $ = jQueryFactory(window);
+    $.client = { profile: () => ({ name: "chrome", versionNumber: 100 }) };
+    Object.assign(window, { $, mw: { hook: () => ({ add: (run) => run() }) }, ...extra });
+    window.eval(await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8"));
+    const entry = window.RLQ?.[0];
+    await (Array.isArray(entry) ? entry[1] : entry)?.();
+    await new Promise((resolve) => $(resolve));
+    return $;
+};
+
+it("AppleMusic creates matched track links and isolates invalid storefronts", async () => {
+    const $ = await mount("AppleMusic", `
+        <div class="appleMusic" data-area="unknown" data-id="1"></div>
+        <div class="appleMusic" data-area="jp" data-id="2" data-song="3" data-title="One &amp; Two"></div>
+    `);
+    expect($("iframe")).toHaveLength(1);
+    expect($("iframe").attr("src")).toBe("https://embed.music.apple.com/jp/album/2?i=3");
+    expect($("a.external").attr("href")).toBe("https://music.apple.com/jp/album/2?i=3");
+    expect($(".appleMusic").last().attr("title")).toBe("One & Two - Apple Music");
+});
+
+it("Choose uses exact IDs for both initial copies and rerolls", async () => {
+    const $ = await mount("Choose", `
+        <div class="mgp-choose" data-choose-id='Series "A"'><b class="mgp-choose-option">First</b></div>
+        <div class="mgp-choose-copy-result" data-choose-id='Series "A"'></div>
+        <div class="mgp-choose-copy-result" data-choose-id="B">Second</div>
+        <button class="mgp-choose-reroll" data-choose-id='Series "A"'></button>
+    `);
+    expect($(".mgp-choose-copy-result b").text()).toBe("First");
+    $(".mgp-choose b").text("Again");
+    $("button")[0].click();
+    expect($(".mgp-choose-copy-result b").text()).toBe("Again");
+    expect($(".mgp-choose-copy-result").last().text()).toBe("Second");
+});
+
+it("Mask and Wglogo keep shared file names intact in CSS", async () => {
+    const url = "//storage.moegirl.org.cn/moegirl/commons/a/ab/A (1).png";
+    const logo = await mount("Wglogo", `
+        <div id="wglogo" data-background-image="${url}" data-background-position="2px -4px"></div>
+        <div id="p-logo"><a class="mw-wiki-logo"></a></div>
+    `);
+    expect(logo("a")[0].style.backgroundImage).toContain("https://storage.moegirl.org.cn/moegirl/commons/a/ab/A%20(1).png");
+    expect(logo("a")[0].style.backgroundPosition).toBe("2px -4px");
+    window.close();
+    const mask = await mount("Mask", `
+        <div id="mw-content-text"><div id="item"></div><span class="applyMask" data-target="#item" data-url="${url}"></span></div>
+    `);
+    expect(mask("#item")[0].style.maskImage).toContain("https://storage.moegirl.org.cn/moegirl/commons/a/ab/A%20(1).png");
+});
+
+it("Heading retains decoded text and labels beginning with an inline link", async () => {
+    const $ = await mount("Heading", '<div id="heading"></div><div class="heading">A &amp; B（描述）</div><div class="heading"><a>Title</a></div>');
+    expect($("#toccontent li").toArray().map((row) => row.textContent)).toEqual(["A & B", "Title"]);
+});
+
+it("LrcPlayer supports relative audio paths and displays text metadata", async () => {
+    const $ = await mount("LrcPlayer", '<div class="lrcPlayer" data-audiosrc="/demo.ogg" data-title="One &amp; Two"></div>');
+    expect($("audio")[0].src).toBe("https://zh.moegirl.org.cn/demo.ogg");
+    expect($(".title").text()).toBe("One & Two");
+});
+
+it("BAChar renders multiple cache misses using the refreshed character data", async () => {
+    const character = { MaxHP1: 100, MaxHP100: 200, Rate: 1 };
+    const post = vi.fn().mockResolvedValue({ parse: { wikitext: { "*": JSON.stringify({ A: character, B: character }) } } });
+    const $ = await mount("BAChar", ["A", "B"].map((id) => `
+        <div class="bachar-container" data-ba-name="${id}"><div class="bachar-stats-MaxHP"><span class="bachar-stats-value"></span></div></div>
+    `).join(""), {
+        mw: { Api: class { post = post; }, loader: { using: vi.fn() }, util: { addCSS: vi.fn() } },
+        LocalObjectStorage: class {
+            getItem = (key) => key === "data" ? {} : Date.now();
+            setItem = vi.fn();
+        },
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect($(".bachar-stats-value").toArray().map((row) => row.textContent)).toEqual(["100", "100"]);
+});
+
+it("BilibiliUP isolates incomplete entries and uses the collector timestamp", async () => {
+    // eslint-disable-next-line camelcase -- API field name
+    const row = { code: 0, time: "2026-02-02", data: { follower: 12345, face_url: "//i.example.org/a.jpg" } };
+    const response = { query: { code: 0, status: "ok", users: { mid: { 10: row } } } };
+    const $ = await mount("BilibiliUP", `
+        <span class="bilibiliUP" data-id="n/a"></span>
+        <span class="bilibiliUP" data-id="10" data-type="follower" data-decimal-length="101"></span>
+        <span class="bilibiliUP" data-id="10" data-only-time="1"></span>
+        <span class="bilibiliUP" data-id="10" data-type="face_url"></span>
+        <span class="bilibiliUP" data-id="11" data-type="name"></span>
+    `, {
+        fetch: vi.fn().mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(response) }),
+        mw: { config: { get: () => 0 } },
+        wgUVS: (text) => text,
+        moment: (time) => ({ format: () => time }),
+    });
+    expect($(".bilibiliUP")[1].innerText).toBe("1.23万");
+    expect($(".bilibiliUP")[2].innerText).toBe("2026-02-02");
+    expect($("img")[0].src).toBe("https://i.example.org/a.jpg");
+    expect($(".bilibiliUP").last().text()).toContain("请求数据出错");
+});
+
+it("Echart keeps timeline and media configuration while using canvas tooltips", async () => {
+    const setOption = vi.fn();
+    const config = { baseOption: { tooltip: { show: true } }, options: [{ tooltip: [{ trigger: "axis" }] }], media: [{ option: { tooltip: {} } }] };
+    await mount("Echart", `<div class="echart-app"><div class="echart-data">${JSON.stringify(config)}</div><div class="echart-main"></div></div>`, {
+        echarts: { init: () => ({ setOption }) },
+    });
+    window.document.querySelector("script").dispatchEvent(new window.Event("load"));
+    expect(setOption).toHaveBeenCalledWith({
+        baseOption: { tooltip: { show: true, renderMode: "richText" } },
+        options: [{ tooltip: [{ trigger: "axis", renderMode: "richText" }] }],
+        media: [{ option: { tooltip: { renderMode: "richText" } } }],
+    });
+});
+
+it("Echart retains ordinary links, nested series and data-view controls with text labels", async () => {
+    const setOption = vi.fn();
+    const config = {
+        title: { text: "图表标题", link: "/图表说明", sublink: "https://example.org/ref" },
+        baseOption: { series: [{ type: "treemap", data: [{ name: "A", children: [{ name: "B", value: 3, link: "#details" }] }] }] },
+        options: [{ series: [{ data: [{ name: "C", value: 2, link: "file:///manual.pdf" }] }] }],
+        media: [{ option: { toolbox: [{ feature: { dataView: { readOnly: true, title: "A & B", lang: ["数值 < 10", "关闭", "刷新"] } } }] } }],
+    };
+    await mount("Echart", "<div class='echart-app'><div class='echart-data'></div><div class='echart-main'></div></div>", {
+        echarts: { init: () => ({ setOption }) },
+    });
+    window.document.querySelector(".echart-data").textContent = JSON.stringify(config);
+    window.document.querySelector("script").dispatchEvent(new window.Event("load"));
+    expect(setOption).toHaveBeenCalledOnce();
+    const actual = setOption.mock.calls[0][0];
+    expect(actual.title).toEqual({
+        text: "图表标题",
+        link: new URL("/图表说明", window.document.baseURI).href,
+        sublink: "https://example.org/ref",
+    });
+    expect(actual.baseOption.series[0].data[0].children[0]).toEqual({
+        name: "B",
+        value: 3,
+        link: new URL("#details", window.document.baseURI).href,
+    });
+    expect(actual.options[0].series[0].data[0]).toEqual({ name: "C", value: 2, link: "" });
+    expect(actual.media[0].option.toolbox[0].feature.dataView).toEqual({
+        readOnly: true,
+        title: "A &amp; B",
+        lang: ["数值 &lt; 10", "关闭", "刷新"],
+    });
+});
+
+it("BatchUndelete only restores the latest version if a target is available", async () => {
+    let newest = "";
+    const post = vi.fn(() => ({ query: { pages: [{ deletedrevisions: newest ? [{ timestamp: newest }] : [] }] } }));
+    const postWithToken = vi.fn(() => window.$.Deferred().resolve({ undelete: { revisions: 1 } }));
+    const createMwApp = vi.fn(() => ({ component: vi.fn(), mount: vi.fn() }));
+    const modules = { vue: { createMwApp }, "@wikimedia/codex": {} };
+    await mount("BatchUndelete", '<div id="mw-content-text"></div>', {
+        mw: {
+            config: { get: (key) => ({ wgPageName: "MediaWiki:BatchUndelete", wgUserGroups: ["sysop"] })[key] },
+            util: { addCSS: vi.fn(), getUrl: (page) => page },
+            Api: class { post = post; postWithToken = postWithToken; },
+            loader: {
+                getState: (name) => modules[name] ? "ready" : null,
+                using: (_, done) => done((name) => modules[name]),
+            },
+        },
+    });
+    const { methods } = createMwApp.mock.calls[0][0];
+    const app = { ...methods, restoreLatestOnly: true };
+    expect((await app.executeSinglePage("Sample", "test")).ok).toBe(false);
+    expect(postWithToken).not.toHaveBeenCalled();
+    newest = "2026-05-01T00:00:00Z";
+    await app.executeSinglePage("Sample", "test");
+    expect(postWithToken).toHaveBeenCalledWith("csrf", expect.objectContaining({ action: "undelete", timestamps: newest }));
+});
+
+it("QQVerify reports an invalid record date and restores the input after checking", async () => {
+    const get = vi.fn().mockResolvedValueOnce({ query: { users: [{ name: "Sample" }] } })
+        .mockResolvedValueOnce({ query: { pages: [{ revisions: [{ user: "Sample", slots: { main: { content: "unknown#unknown" } } }] }] } });
+    const $ = await mount("QQVerify", '<div id="QQVerify"></div><div id="QQVerifyPanel"></div>', {
+        mw: {
+            config: { get: (key) => ({ wgUserName: "Staff", wgUserGroups: ["sysop"] })[key] },
+            loader: { using: vi.fn() },
+            Api: class { get = get; },
+        },
+    });
+    $(".qqverify-link").trigger("click");
+    const input = $(".qqverify-admin input").val("12-ABCDEFGHJKMNPQRS");
+    $(".qqverify-admin button").trigger("click");
+    expect(input.prop("readOnly")).toBe(true);
+    await vi.waitFor(() => expect(input.prop("readOnly")).toBe(false));
+    expect($(".qqverify-verdict").text()).toContain("生成时间无效");
+});

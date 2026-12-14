@@ -1,0 +1,102 @@
+"use strict";
+(() => {
+    if (window.__mwWidgetMermaidInitialized) {
+        return;
+    }
+    window.__mwWidgetMermaidInitialized = true;
+
+    (window.RLQ ||= []).push([
+        ["jquery", "mediawiki.base", "ext.gadget.libCachedCode", "ext.gadget.site-lib"],
+        () => {
+            const MERMAID_LIB_URL = "https://testingcf.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js";
+            const CONTAINER_SELECTOR = "pre.mermaid";
+
+            const isDarkMode = () => {
+                const htmlClass = document.documentElement.classList;
+                if (htmlClass.contains("skin-theme-clientpref-night")) {
+                    return true;
+                }
+                if (htmlClass.contains("skin-theme-clientpref-os")) {
+                    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                }
+                return false;
+            };
+
+            let pendingRequest;
+            const requestMermaid = async () => {
+                await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script");
+
+                window.mermaid.initialize({
+                    startOnLoad: false,
+                    theme: isDarkMode() ? "dark" : "default",
+                    securityLevel: "strict",
+                });
+                return window.mermaid;
+            };
+
+            const loadMermaid = async () => {
+                const request = pendingRequest ??= { promise: requestMermaid() };
+                try {
+                    return await request.promise;
+                } catch (error) {
+                    if (pendingRequest === request) {
+                        pendingRequest = undefined;
+                    }
+                    throw error;
+                }
+            };
+
+            const render = async ($content) => {
+                const containers = $content.find(CONTAINER_SELECTOR).toArray()
+                    .filter((ele) => !ele.dataset.mermaidStatus);
+                if (containers.length === 0) {
+                    return;
+                }
+
+                for (const ele of containers) {
+                    ele.setAttribute("data-mermaid-status", "pending");
+                }
+
+                let mermaid;
+                try {
+                    mermaid = await loadMermaid();
+                } catch (e) {
+                    console.error("[Widget-Mermaid] Failed to load mermaid library", e);
+                    for (const ele of containers) {
+                        ele.setAttribute("data-mermaid-status", "error");
+                    }
+                    return;
+                }
+
+                await Promise.all(containers.map(async (ele) => {
+                    try {
+                        const { svg } = await mermaid.render(
+                            `mermaid-widget-${Math.random().toString(36).slice(2)}`,
+                            ele.textContent ?? "",
+                        );
+                        const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+                        const root = doc.documentElement;
+                        if (root.localName !== "svg" || root.namespaceURI !== "http://www.w3.org/2000/svg") {
+                            throw new Error("Mermaid did not return a valid SVG");
+                        }
+                        ele.replaceChildren(document.importNode(root, true));
+                        ele.setAttribute("data-mermaid-status", "done");
+                    } catch (e) {
+                        console.error("[Widget-Mermaid] Failed to render diagram", e);
+                        ele.setAttribute("data-mermaid-status", "error");
+                        const errorTip = document.createElement("div");
+                        errorTip.className = "mw-message-box mw-message-box-error";
+                        errorTip.setAttribute("role", "alert");
+                        errorTip.textContent = wgULS(
+                            "Mermaid 图表渲染失败，请检查图表定义语法。",
+                            "Mermaid 圖表渲染失敗，請檢查圖表定義語法。",
+                        );
+                        ele.after(errorTip);
+                    }
+                }));
+            };
+
+            mw.hook("wikipage.content").add(render);
+        },
+    ]);
+})();

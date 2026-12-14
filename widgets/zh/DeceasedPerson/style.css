@@ -1,0 +1,32 @@
+html,
+body {
+    position: relative;
+    height: unset !important;
+    min-height: 100vw;
+}
+
+html {
+    transition: .37s filter ease-in-out;
+    filter: none;
+    background: #f6f6f6;
+}
+
+html.gray {
+    filter: grayscale(100%);
+    -webkit-filter: grayscale(100%);
+    -moz-filter: grayscale(100%);
+    -o-filter: grayscale(100%)
+}
+
+html.gray::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.please-donate {
+    display: none !important;
+}

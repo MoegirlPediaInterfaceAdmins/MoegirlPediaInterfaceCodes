@@ -1,0 +1,1 @@
+Only for {{tl|QQVerify}}. Source: SILI-agent src/plugins/wiki-join-verify (must match its verify.ts).

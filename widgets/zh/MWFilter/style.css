@@ -1,0 +1,61 @@
+.AnnTools-MWFilter-filter,
+.AnnTools-MWFilter-result {
+    width: 100%;
+}
+
+.AnnTools-MWFilter-font-weight-normal {
+    font-weight: normal;
+}
+
+.AnnTools-MWFilter-label {
+    cursor: pointer;
+    margin: .25em;
+    border: 1px solid rgb(49 49 49);
+    border-radius: .25em;
+    padding: .125em .25em;
+    display: inline-block;
+    transition: .13s all ease-in-out;
+    min-width: 2em;
+    text-align: center;
+    text-decoration: none;
+}
+
+:checked+.AnnTools-MWFilter-label {
+    background-color: rgb(49 49 49);
+    color: #f2f2f2;
+}
+
+.AnnTools-MWFilter-filter-name {
+    white-space: pre;
+}
+
+.AnnTools-MWFilter-result-text-align-center {
+    text-align: center;
+}
+
+.AnnTools-MWFilter-result-font-style-italic {
+    font-style: italic;
+}
+
+.AnnTools-MWFilter-filter-option input {
+    display: none;
+}
+
+.AnnTools-MWFilter-filter-limiter-container {
+    display: flex;
+}
+
+.AnnTools-MWFilter-filter-limiter-split {
+    width: 1px;
+    color: #a2a9b1;
+    background-color: #a2a9b1;
+    border: 0;
+    margin: 0 7px;
+}
+
+.AnnTools-MWFilter-filter-pageNumContainer {
+    margin-right: 0.5em;
+    padding-top: 9px;
+    padding-bottom: 8px;
+    line-height: 1;
+}

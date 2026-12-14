@@ -1,0 +1,47 @@
+.widget-table-color-border {
+    background: var(--widget-table-color-border);
+}
+
+.widget-table-color-header th {
+    background: var(--widget-table-color-header);
+}
+
+.widget-table-color-body td {
+    background: var(--widget-table-color-body);
+}
+
+body.skin-moeskin .widget-table-color-target {
+    border-collapse: separate;
+    border-spacing: revert;
+}
+
+@media screen {
+    html.skin-theme-clientpref-night .widget-table-color-dborder,
+    html.dark .widget-table-color-dborder {
+        background: var(--widget-table-color-dborder);
+    }
+
+    html.skin-theme-clientpref-night .widget-table-color-dheader th,
+    html.dark .widget-table-color-dheader th {
+        background: var(--widget-table-color-dheader);
+    }
+
+    html.skin-theme-clientpref-night .widget-table-color-dbody td,
+    html.dark .widget-table-color-dbody td {
+        background: var(--widget-table-color-dbody);
+    }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .widget-table-color-dborder {
+        background: var(--widget-table-color-dborder);
+    }
+
+    html.skin-theme-clientpref-os .widget-table-color-dheader th {
+        background: var(--widget-table-color-dheader);
+    }
+
+    html.skin-theme-clientpref-os .widget-table-color-dbody td {
+        background: var(--widget-table-color-dbody);
+    }
+}

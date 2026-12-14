@@ -1,0 +1,5 @@
+.bilibiliCollectorSetting:empty::before,
+.niconicoCollectorSetting:empty::before,
+.youtubeCollectorSetting:empty::before {
+    content: "(loading...)";
+}
