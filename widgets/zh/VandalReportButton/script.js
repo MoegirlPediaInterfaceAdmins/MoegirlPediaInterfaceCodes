@@ -9,6 +9,9 @@ window.RLQ.push([["jquery", "mediawiki.user"], () => {
     });
 
     let busy = false;
+    const release = () => {
+        busy = false;
+    };
     $(document).on("click", ".vandal-report-button a", async (e) => {
         e.preventDefault();
         if (busy) {
@@ -26,7 +29,7 @@ window.RLQ.push([["jquery", "mediawiki.user"], () => {
                     windowManager = new OO.ui.WindowManager();
                     $("body").append(windowManager.$element);
                     windowManager.addWindows([messageDialog]);
-    
+
                     const info = mw.user.isNamed()
                         ? uls("成为自动确认用户", "成為自動確認使用者")
                         : uls("登录", "登入");
@@ -81,7 +84,7 @@ window.RLQ.push([["jquery", "mediawiki.user"], () => {
             console.warn("Widget:VandalReportButton", error);
             mw.notify("无法打开申请表单，请重试。", { type: "error" });
         } finally {
-            busy = false;
+            release();
         }
     });
 }]);
