@@ -9,6 +9,11 @@ window.RLQ.push(() => (async () => {
     const typelist = ["title", "privacyStatus", "hiddenSubscriberCount", "viewCount", "subscriberCount", "videoCount"];
     const formats = ["toFixed", "plain", "separate"];
     const map = {};
+    const textNode = (tag, text) => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        return node;
+    };
     const helper = {
         sendError: (error) => {
             console.error("widget:YoutubeChannel", error.type, "occurred:", error.information);
@@ -17,9 +22,22 @@ window.RLQ.push(() => (async () => {
                 t += `\n${i}: ${JSON.stringify(error[i], undefined, 4)}`;
             }
             if (error.type === "network" && error.information.status === 429) {
-                $(".youtubeChannel").html(`${wgULS("YoutubeChannel 运行错误：非常抱歉，但由于过多的请求，现已触发数据统计服务器的临时封禁措施。", "YoutubeChannel 執行錯誤：非常抱歉，但由於過多的請求，現已觸發資料統計伺服器的臨時封鎖措施。")}\n${$(".youtubeChannel").length > 300 ? `${wgULS("本页面")}（${mw.config.get("wgPageName")}）${wgULS("包含了超过300个Youtube视频统计模板，这超出了服务器的负荷，请复制本错误信息到", "包含了超過300個Youtube影片統計模板，這超出了伺服器的負荷，請複製本錯誤資訊到")}<a href="/index.php?title=%E8%90%8C%E5%A8%98%E7%99%BE%E7%A7%91_talk:%E8%AE%A8%E8%AE%BA%E7%89%88/%E6%8F%90%E9%97%AE%E6%B1%82%E5%8A%A9&action=edit&section=new" target="_blank" class="external">${wgULS("提问求助区", "提問求助區")}</a>${wgULS("报告，感谢您的合作！", "報告，感謝您的合作！")}` : wgULS("这可能是因为您短时间内打开了多个页面进而产生大量请求导致的，请等待1分钟后刷新本页面，并建议您打开相关数据统计页面时每次间隔1分钟，感谢您的合作！", "這可能是因為您短時間內打開了多個頁面進而產生大量請求導致的，請等待1分鐘後重新整理本頁面，並建議您開啟相關資料統計頁面時每次間隔1分鐘，感謝您的合作！")}`);
+                const outputs = $(".youtubeChannel");
+                const intro = wgULS("YoutubeChannel 运行错误：非常抱歉，但由于过多的请求，现已触发数据统计服务器的临时封禁措施。", "YoutubeChannel 執行錯誤：非常抱歉，但由於過多的請求，現已觸發資料統計伺服器的臨時封鎖措施。");
+                if (outputs.length > 300) {
+                    const link = textNode("a", wgULS("提问求助区", "提問求助區"));
+                    link.href = "/index.php?title=%E8%90%8C%E5%A8%98%E7%99%BE%E7%A7%91_talk:%E8%AE%A8%E8%AE%BA%E7%89%88/%E6%8F%90%E9%97%AE%E6%B1%82%E5%8A%A9&action=edit&section=new";
+                    link.target = "_blank";
+                    link.rel = "noopener";
+                    link.className = "external";
+                    const beforeLink = `${intro}\n${wgULS("本页面")}（${mw.config.get("wgPageName")}）${wgULS("包含了超过300个Youtube视频统计模板，这超出了服务器的负荷，请复制本错误信息到", "包含了超過300個Youtube影片統計模板，這超出了伺服器的負荷，請複製本錯誤資訊到")}`;
+                    const afterLink = wgULS("报告，感谢您的合作！", "報告，感謝您的合作！");
+                    outputs.empty().append(document.createTextNode(beforeLink), link, document.createTextNode(afterLink));
+                } else {
+                    outputs.text(`${intro}\n${wgULS("这可能是因为您短时间内打开了多个页面进而产生大量请求导致的，请等待1分钟后刷新本页面，并建议您打开相关数据统计页面时每次间隔1分钟，感谢您的合作！", "這可能是因為您短時間內打開了多個頁面進而產生大量請求導致的，請等待1分鐘後重新整理本頁面，並建議您開啟相關資料統計頁面時每次間隔1分鐘，感謝您的合作！")}`);
+                }
             } else {
-                $(".youtubeChannel").html(`${wgULS("YoutubeChannel 运行错误", "YoutubeChannel 執行錯誤")}：${t}`);
+                $(".youtubeChannel").text(`${wgULS("YoutubeChannel 运行错误", "YoutubeChannel 執行錯誤")}：${t}`);
             }
         },
         format: (__r, t, f, d) => {
@@ -81,7 +99,7 @@ window.RLQ.push(() => (async () => {
                             map[id][type].empty().text(`(${wgULS("请求数据出错", "請求數據出錯")}${d.requestId ? `，requestId ${d.requestId}` : ""})`).css("font-style", "italic");
                             continue;
                         } else if (!data.data) {
-                            map[id][type].empty().append(`<span>(${id} ${wgULS("无数据", "無數據")}${d.requestId ? `，requestId ${d.requestId}` : ""})<${"/"}span>`).css("font-style", "italic");
+                            map[id][type].empty().append(textNode("span", `(${id} ${wgULS("无数据", "無數據")}${d.requestId ? `，requestId ${d.requestId}` : ""})`)).css("font-style", "italic");
                             continue;
                         }
                         map[id][type].empty().each((_, ele) => {
@@ -91,10 +109,10 @@ window.RLQ.push(() => (async () => {
                                 format = "toFixed";
                             }
                             let decimalLength = parseInt(ele.dataset.decimalLength);
-                            if (!Number.isInteger(decimalLength) || decimalLength < 1) {
+                            if (!Number.isInteger(decimalLength) || decimalLength < 1 || decimalLength > 100) {
                                 decimalLength = 2;
                             }
-                            $(ele).append(`<span>${helper.format(data.data[type], type === "publishedAt" ? "date" : "value", type === "publishedAt" ? dateFormat : type.endsWith("Count") ? format : "plain", decimalLength)}<${"/"}span><sub><${"/"}sub>`).attr("data-time", data.time);
+                            $(ele).append(textNode("span", helper.format(data.data[type], type === "publishedAt" ? "date" : "value", type === "publishedAt" ? dateFormat : type.endsWith("Count") ? format : "plain", decimalLength)), document.createElement("sub")).attr("data-time", data.time);
                         });
                         map[id][type].addClass("done");
                         if (data.status !== "ok") {
@@ -148,7 +166,7 @@ window.RLQ.push(() => (async () => {
                 map[id][type] = $();
             }
             map[id][type].push(ele);
-            self.html(`<i>${wgULS("加载中", "載入中")}……<${"/"}i>`);
+            self.empty().append(textNode("i", `${wgULS("加载中", "載入中")}……`));
         });
         helper.clear();
         const targets = Object.keys(map).filter((key) => Object.entries(map[key]).filter(([, { length }]) => length > 0).length > 0);

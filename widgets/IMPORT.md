@@ -41,7 +41,7 @@
 | zh | [ColorToggle](https://zh.moegirl.org.cn/index.php?oldid=588645) | 拆分 | `zh/ColorToggle`；脚本不依赖旧资源顺序。 |
 | zh | [Countdown](https://zh.moegirl.org.cn/index.php?oldid=8075270) | 拆分 | `zh/Countdown` |
 | zh | [DeceasedPerson](https://zh.moegirl.org.cn/index.php?oldid=8075268) | 拆分 | `zh/DeceasedPerson` |
-| zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8075276) | 拆分 | `zh/Echart`；修正尺寸无效或过小时的回退，脚本和样式分别构建。 |
+| zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8809198) | 拆分 | `zh/Echart`；修正尺寸无效或过小时的回退，脚本和样式分别构建。 |
 | zh | [EditWarWarning](https://zh.moegirl.org.cn/index.php?oldid=8700653) | 拆分 | `zh/EditWarWarning` |
 | zh | [FateCalculator](https://zh.moegirl.org.cn/index.php?oldid=8075278) | 拆分 | `zh/FateCalculator`；脚本不依赖旧资源顺序。 |
 | zh | [GadgetsPreferencesToc](https://zh.moegirl.org.cn/index.php?oldid=8375433) | 拆分 | `zh/GadgetsPreferencesToc`；脚本不依赖旧资源顺序。 |
@@ -68,7 +68,7 @@
 | zh | [MMDPreviewer](https://zh.moegirl.org.cn/index.php?oldid=5919222) | 拆分 | `zh/MMDPreviewer` |
 | zh | [Music163](https://zh.moegirl.org.cn/index.php?oldid=8075197) | 拆分 | `zh/Music163`；脚本不依赖旧资源顺序。 |
 | zh | [MWFilter](https://zh.moegirl.org.cn/index.php?oldid=8577093) | 拆分 | `zh/MWFilter`；脚本不依赖旧资源顺序。 |
-| zh | [NiconicoCount](https://zh.moegirl.org.cn/index.php?oldid=8076484) | 拆分 | `zh/NiconicoCount` |
+| zh | [NiconicoCount](https://zh.moegirl.org.cn/index.php?oldid=8809202) | 拆分 | `zh/NiconicoCount` |
 | zh | [NospzGothicMoe](https://zh.moegirl.org.cn/index.php?oldid=4904801) | 拆分 | `zh/NospzGothicMoe` |
 | zh | [NoSubpage](https://zh.moegirl.org.cn/index.php?oldid=8080215) | 拆分 | `zh/NoSubpage` |
 | zh | [PageLang](https://zh.moegirl.org.cn/index.php?oldid=8080223) | 拆分 | `zh/PageLang` |
@@ -102,8 +102,8 @@
 | zh | [Wglogo](https://zh.moegirl.org.cn/index.php?oldid=8075284) | 拆分 | `zh/Wglogo` |
 | zh | [YoukuVideo](https://zh.moegirl.org.cn/index.php?oldid=8080295) | 拆分 | `zh/YoukuVideo` |
 | zh | [YouTube](https://zh.moegirl.org.cn/index.php?oldid=1402545) | 拆分 | `zh/YouTube`；拆出播放器脚本并由 YoutubeVideo 模板提供参数，保留单视频优先及播放列表行为。 |
-| zh | [YoutubeChannel](https://zh.moegirl.org.cn/index.php?oldid=5853034) | 拆分 | `zh/YoutubeChannel` |
-| zh | [YoutubeCount](https://zh.moegirl.org.cn/index.php?oldid=8122577) | 拆分 | `zh/YoutubeCount` |
+| zh | [YoutubeChannel](https://zh.moegirl.org.cn/index.php?oldid=8809200) | 拆分 | `zh/YoutubeChannel` |
+| zh | [YoutubeCount](https://zh.moegirl.org.cn/index.php?oldid=8809199) | 拆分 | `zh/YoutubeCount` |
 | zh | [PageTilt（原名：强迫症）](https://zh.moegirl.org.cn/index.php?oldid=8808752) | 拆分 | `zh/PageTilt` |
 | zh | [CollapsibleTag（原名：折叠标签）](https://zh.moegirl.org.cn/index.php?oldid=8808766) | 拆分 | `zh/CollapsibleTag` |
 | zh | [Blur（原名：视觉模糊）](https://zh.moegirl.org.cn/index.php?oldid=8808761) | 拆分 | `zh/Blur` |

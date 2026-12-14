@@ -16,15 +16,22 @@ window.RLQ.push(["jquery", () => {
         app.each((_, ele) => {
             const self = $(ele);
             try {
-                const data = JSON.parse(self.find(".echart-data").text());
+                const source = self.find(".echart-data").text();
+                if (source.length > 1048576) {
+                    throw new RangeError("ECharts configuration exceeds 1 Mi characters");
+                }
+                const data = JSON.parse(source);
+                if (!$.isPlainObject(data)) {
+                    throw new TypeError("ECharts configuration must be an object");
+                }
                 if ($.isPlainObject(data.tooltip)) {
                     data.tooltip.renderMode = "richText";
                 }
                 const chartNode = self.find(".echart-main");
                 const requestedWidth = Number.parseInt(ele.dataset.width, 10);
                 const requestedHeight = Number.parseInt(ele.dataset.height, 10);
-                const width = requestedWidth > 160 ? requestedWidth : 1200;
-                const height = requestedHeight > 90 ? requestedHeight : 675;
+                const width = requestedWidth > 160 ? Math.min(requestedWidth, 4096) : 1200;
+                const height = requestedHeight > 90 ? Math.min(requestedHeight, 4096) : 675;
                 chartNode.width(width).height(height);
                 echarts.init(chartNode[0]).setOption(data);
             } catch (e) {

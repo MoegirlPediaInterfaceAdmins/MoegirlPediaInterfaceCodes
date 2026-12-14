@@ -5,6 +5,11 @@ window.RLQ.push([["moment", "ext.gadget.site-lib", "jquery"], async () => {
     const typelist = [undefined, "view_counter", "comment_num", "mylist_counter", "title"]; // 首位undefined减少不必要的减法
     const formats = ["toFixed", "plain", "separate"];
     const map = {};
+    const textNode = (tag, text) => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        return node;
+    };
     const helper = {
         sendError: (error) => {
             console.error("widget:NiconicoCount", error.type, "occurred:", error.information);
@@ -13,9 +18,9 @@ window.RLQ.push([["moment", "ext.gadget.site-lib", "jquery"], async () => {
                 t += `\n${i}: ${JSON.stringify(error[i], undefined, 4)}`;
             }
             if (error.type === "network" && error.information.status === 429) {
-                $(".niconicoCount").html(`${wgUVS("NiconicoCount 运行错误：非常抱歉，但由于过多的请求，现已触发数据统计服务器的临时封禁措施。", "NiconicoCount 執行錯誤：非常抱歉，但由於過多的請求，現已觸發資料統計伺服器的臨時封鎖措施。")}\n${wgUVS("这可能是因为您短时间内打开了多个页面进而产生大量请求导致的，请等待1分钟后刷新本页面，并建议您打开相关数据统计页面时每次间隔1分钟，感谢您的合作！", "這可能是因為您短時間內打開了多個頁面進而產生大量請求導致的，請等待1分鐘後重新整理本頁面，並建議您開啟相關資料統計頁面時每次間隔1分鐘，感謝您的合作！")}`);
+                $(".niconicoCount").text(`${wgUVS("NiconicoCount 运行错误：非常抱歉，但由于过多的请求，现已触发数据统计服务器的临时封禁措施。", "NiconicoCount 執行錯誤：非常抱歉，但由於過多的請求，現已觸發資料統計伺服器的臨時封鎖措施。")}\n${wgUVS("这可能是因为您短时间内打开了多个页面进而产生大量请求导致的，请等待1分钟后刷新本页面，并建议您打开相关数据统计页面时每次间隔1分钟，感谢您的合作！", "這可能是因為您短時間內打開了多個頁面進而產生大量請求導致的，請等待1分鐘後重新整理本頁面，並建議您開啟相關資料統計頁面時每次間隔1分鐘，感謝您的合作！")}`);
             } else {
-                $(".niconicoCount").html(`NiconicoCount ${wgUVS("运行错误", "執行錯誤")}：${t}`);
+                $(".niconicoCount").text(`NiconicoCount ${wgUVS("运行错误", "執行錯誤")}：${t}`);
             }
         },
         format: (__r, t, f, d) => {
@@ -70,7 +75,7 @@ window.RLQ.push([["moment", "ext.gadget.site-lib", "jquery"], async () => {
                             map[id][type].empty().text(`(${wgUVS("请求数据出错", "請求資料出錯")}${d.requestId ? `，requestId ${d.requestId}` : ""})`).css("font-style", "italic");
                             continue;
                         } else if (!data.data) {
-                            map[id][type].empty().append(`<span>(${id} ${wgUVS("无数据", "無資料")}${d.requestId ? `，requestId ${d.requestId}` : ""})<${"/"}span>`).css("font-style", "italic");
+                            map[id][type].empty().append(textNode("span", `(${id} ${wgUVS("无数据", "無資料")}${d.requestId ? `，requestId ${d.requestId}` : ""})`)).css("font-style", "italic");
                             continue;
                         }
                         map[id][type].empty().each((_, ele) => {
@@ -79,10 +84,10 @@ window.RLQ.push([["moment", "ext.gadget.site-lib", "jquery"], async () => {
                                 format = "toFixed";
                             }
                             let decimalLength = parseInt(ele.dataset.decimalLength);
-                            if (!Number.isInteger(decimalLength) || decimalLength < 1) {
+                            if (!Number.isInteger(decimalLength) || decimalLength < 1 || decimalLength > 100) {
                                 decimalLength = 2;
                             }
-                            $(ele).append(`<span>${helper.format(data.data[type], "value", type === "title" ? "plain" : format, decimalLength)}<${"/"}span><sub><${"/"}sub>`).attr("data-time", data.time);
+                            $(ele).append(textNode("span", helper.format(data.data[type], "value", type === "title" ? "plain" : format, decimalLength)), document.createElement("sub")).attr("data-time", data.time);
                         });
                         map[id][type].addClass("done");
                         if (data.status !== "ok") {
@@ -139,7 +144,7 @@ window.RLQ.push([["moment", "ext.gadget.site-lib", "jquery"], async () => {
                 map[id][type] = $();
             }
             map[id][type].push(ele);
-            self.html(`<i>${wgUVS("加载中", "載入中")}……<${"/"}i>`);
+            self.empty().append(textNode("i", `${wgUVS("加载中", "載入中")}……`));
         });
         helper.clear();
         const targets = Object.keys(map).filter((key) => Object.entries(map[key]).filter(([, { length }]) => length > 0).length > 0);
