@@ -8,9 +8,11 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
         });
     });
     await $.ready;
+    const triggerSelector = ".toggle-template-container";
     const targetSelector = ".mw-collapsible.toggle-template-button";
+    const claimedTargets = new Set();
     const listToggles = [];
-    $(".toggle-template-container").each(function () {
+    $(triggerSelector).each(function () {
         const $ele = $(this);
         const isParent = $ele.data("customParent") === true; // for Template:Toggle 内联按钮
         const isLeft = $ele.data("customLeft") === true; // for Template:ToggleInline
@@ -20,61 +22,87 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
 
         const $startNode = isParent ? $ele.parent() : $ele;
         let $target = (isLeft ? $startNode.prevAll(targetSelector) : $startNode.nextAll(targetSelector)).first();
-        if (!$target.length && isParent && !isLeft && $startNode.is("li")) {
-            // MediaWiki 把 GHIACode 的触发器放在列表项里，块级折叠区则在列表外。
-            const $list = $startNode.parent("ul, ol");
-            if ($list.find(".toggle-template-container").length === 1) {
-                $target = $list.nextAll(`.toggle-template-container, ${targetSelector}`).first().filter(targetSelector);
-                if ($target.length && !$target.attr("id")) {
-                    listToggles.push({ $ele, $target });
-                } else {
-                    return;
-                }
+        if ($target.length) {
+            if (!claimedTargets.has($target[0])) {
+                $target.attr("id", `mw-customcollapsible-${id}`);
+                claimedTargets.add($target[0]);
             }
+            return;
         }
-        $target.attr("id", `mw-customcollapsible-${id}`);
+        if (!isParent || isLeft || !$startNode.is("li")) {
+            return;
+        }
+
+        // GHIACode 的触发器在列表项里，配套的块级折叠区在列表外。
+        const $list = $startNode.parent("ul, ol");
+        if ($list.find(triggerSelector).length !== 1) {
+            return;
+        }
+        $target = $list.nextAll().filter((_, element) => {
+            const $element = $(element);
+            return $element.is(targetSelector) || $element.is(triggerSelector) || $element.find(triggerSelector).length > 0;
+        }).first().filter(targetSelector);
+        if (!$target.length || claimedTargets.has($target[0])) {
+            return;
+        }
+        claimedTargets.add($target[0]);
+        if (!$target.attr("id")) {
+            $target.attr("id", `mw-customcollapsible-${id}`);
+        }
+        listToggles.push({ $ele, $target, id });
     });
 
     if (!listToggles.length) {
         return;
     }
     await mw.loader.using("jquery.makeCollapsible");
-    for (const { $ele, $target } of listToggles) {
-        $ele.attr({ role: "button", "aria-controls": $target.attr("id") });
-        if (!$target.data("mw-made-collapsible")) {
-            $target.makeCollapsible();
-            continue;
-        }
-        if ($ele.hasClass("mw-customtoggle")) {
-            continue; // 目标在模块加载期间已由 MediaWiki 绑定。
-        }
-        const collapsible = $target.data("mw-collapsible");
-        if (!collapsible) {
-            continue;
-        }
-
-        // 已初始化的折叠区不会重新绑定自定义按钮，复用原有展开/折叠接口。
+    for (const { $ele, $target, id } of listToggles) {
+        $ele.attr({ role: "button", tabindex: "0", "aria-controls": $target.attr("id") });
         const sync = () => {
             const expanded = !$target.hasClass("mw-collapsed");
             $target.toggle(expanded);
-            $ele.attr("aria-expanded", String(expanded));
+            $ele.attr("aria-expanded", expanded ? "true" : "false");
         };
-        $target.children(".mw-collapsible-toggle-default").hide();
-        $target.on("afterExpand.mw-collapsible afterCollapse.mw-collapsible", sync);
-        $ele.attr("tabindex", "0").on("click keydown", (event) => {
-            if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") {
-                return;
+        // 外层必须先可见，原生折叠模块才能显示其内容。只处理本面板，不响应嵌套面板冒泡。
+        $target.on("beforeExpand.mw-collapsible", (event) => {
+            if (event.target === $target[0]) {
+                $target.show();
             }
-            if ($(event.target).closest("a[href]").length) {
-                return;
-            }
-            event.preventDefault();
-            if ($target.hasClass("mw-collapsed")) {
-                collapsible.expand();
-            } else {
-                collapsible.collapse();
+        }).on("afterExpand.mw-collapsible afterCollapse.mw-collapsible", (event) => {
+            if (event.target === $target[0]) {
+                sync();
             }
         });
+
+        if (!$target.data("mw-made-collapsible")) {
+            if ($target.attr("id") === `mw-customcollapsible-${id}`) {
+                $target.makeCollapsible();
+            } else {
+                // 已有 ID 可能被锚点或其他代码引用，不改名。
+                $target.makeCollapsible({ $customTogglers: $ele.addClass("mw-customtoggle") });
+            }
+        } else if (!$ele.hasClass("mw-customtoggle")) {
+            const collapsible = $target.data("mw-collapsible");
+            if (!collapsible) {
+                continue;
+            }
+            // MediaWiki 已经初始化了面板而没有绑定本触发器，复用其 API。
+            $target.children(".mw-collapsible-toggle-default").hide();
+            $ele.addClass("mw-customtoggle").on("click keydown", (event) => {
+                if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") {
+                    return;
+                }
+                if ($(event.target).closest("a[href]").length) {
+                    return;
+                }
+                event.preventDefault();
+                if ($target.hasClass("mw-collapsed")) {
+                    collapsible.expand();
+                } else {
+                    collapsible.collapse();
+                }
+            });
+        }
         sync();
     }
 }]);
