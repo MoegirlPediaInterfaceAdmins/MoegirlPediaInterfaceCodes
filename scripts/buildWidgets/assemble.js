@@ -1,13 +1,13 @@
 import { parse } from "acorn";
-import { build } from "esbuild";
 import JSON5 from "json5";
 import { readFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
 import loadPostcssConfig from "postcss-load-config";
 import { minify } from "terser";
 import terserOptions from "../minification/options.js";
+import { browserBundleOptions, bundleWithRolldown } from "../modules/bundleWithRolldown.js";
 
 const scriptCssPattern = /^script(?:\.[A-Za-z][A-Za-z0-9_-]*)?\.css$/;
 const jsCssMarkerPattern = /\/\* WIDGET:JS-CSS(?::([A-Za-z][A-Za-z0-9_-]*))? \*\//;
@@ -35,16 +35,22 @@ if (!edition) {
 const ecmaVersion = edition[1] === "6" ? 2015 : Number(edition[1]);
 
 const compileScript = async (source, path, module) => {
-    const { outputFiles } = await build({
-        stdin: { contents: source, sourcefile: basename(path), resolveDir: dirname(path) },
-        bundle: true,
-        format: module ? "esm" : "iife",
+    // 使用实际路径作为内存入口，保留相对导入的解析及 CSS 占位符注入。
+    const entry = resolve(path).replaceAll("\\", "/");
+    const outputs = await bundleWithRolldown(browserBundleOptions({
+        input: { widget: entry },
         target: `es${ecmaVersion}`,
-        charset: "utf8",
-        minifySyntax: true,
-        write: false,
-    });
-    const { code } = await minify(outputFiles[0].text, {
+        plugins: [{
+            name: "widget-entry",
+            resolveId: (id, _importer, { isEntry }) => isEntry && id === entry ? entry : null,
+            load: (id) => id === entry ? source : null,
+        }],
+    }), { format: module ? "esm" : "iife" });
+    const script = outputs.get("widget.js");
+    if (outputs.size !== 1 || script === undefined) {
+        throw new Error(`Expected only Widget JavaScript in ${path}; got ${Array.from(outputs.keys()).join(", ")}`);
+    }
+    const { code } = await minify(script, {
         ...terserOptions,
         ecma: ecmaVersion,
         compress: { ...terserOptions.compress, ecma: ecmaVersion, module },

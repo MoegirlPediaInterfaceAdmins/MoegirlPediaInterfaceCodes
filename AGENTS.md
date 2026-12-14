@@ -34,7 +34,7 @@ npm run test:unit       # 单独运行 Vitest 单元测试
 npm run build           # 完整生产构建（clean -> build:artifacts -> build:css & build:js + 压缩注入与清理中间目录）
 ```
 
-* **本地与 CI 差异**：`npm test` 不等价于完整 CI——改动 `scripts/`、根目录配置、`.husky/` 或 `packages/*/scripts/`、`rollup.config.js`、`vitest.config.ts` 须补跑 `npm run lint:scripts`；改动 `packages/` 须先运行 `npm run package:build`（或 `npm run build:artifacts`）再运行 `npm run package:test`（不能在清除了 `dist/_generated` 的 `npm run build` 后直接跑 `package:test`）；改动 CSS 或构建链须补跑 `npm run build`（CI 还会额外运行 `node scripts/postcss/index.js` 检查 PostCSS 告警，且本地 `test:mailmap` 仅查 Git 配置邮箱而 CI 查每个提交的作者与提交者邮箱）；改动 `.github/workflows/` 须注意 `verifyLockfile.yaml` 对 `actions.lock` 的校验。`npm run lint:commit-message` 与 `npm run lint:pr-title` 依赖 GitHub Actions 事件载荷，本地不可直接运行。
+* **本地与 CI 差异**：`npm test` 不等价于完整 CI——改动 `scripts/`、根目录配置、`.husky/` 或 `packages/*/scripts/`、`rolldown.config.js`、`vitest.config.ts` 须补跑 `npm run lint:scripts`；改动 `packages/` 须先运行 `npm run package:build`（或 `npm run build:artifacts`）再运行 `npm run package:test`（不能在清除了 `dist/_generated` 的 `npm run build` 后直接跑 `package:test`）；改动 CSS 或构建链须补跑 `npm run build`（CI 还会额外运行 `node scripts/postcss/index.js` 检查 PostCSS 告警，且本地 `test:mailmap` 仅查 Git 配置邮箱而 CI 查每个提交的作者与提交者邮箱）；改动 `.github/workflows/` 须注意 `verifyLockfile.yaml` 对 `actions.lock` 的校验。`npm run lint:commit-message` 与 `npm run lint:pr-title` 依赖 GitHub Actions 事件载荷，本地不可直接运行。
 
 * **真实验证站点**：需要在真实页面验证脚本或界面效果时，优先使用 `mzh.moegirl.org.cn`。
 

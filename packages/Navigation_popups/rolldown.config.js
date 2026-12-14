@@ -1,4 +1,4 @@
-import esbuild from "rollup-plugin-esbuild";
+import { relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -14,10 +14,10 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 // No eslint directives ride in the artifact: the artifact is not linted
 // anywhere — the repo lint globally ignores dist/** where the artifact is
 // generated, and the build does not lint it either; it ships exactly
-// as rollup/esbuild print it, and nothing downstream lints it.
+// as Rolldown prints it, and nothing downstream lints it.
 
-// Modules allowed to participate in rollup-reported cycles (see onwarn).
-// Current cycle inventory (collected via a probe run against rollup's API):
+// Modules allowed to participate in Rolldown-reported cycles (see onLog).
+// Current cycle inventory (collected via a probe run against the bundler API):
 // options↔pageinfo; events↔selection; events↔shortcutkeys; queries↔pipeline;
 // pipeline↔images; events→dispatch→queries(+pipeline/images|dab/links)→events.
 // diffpreview sits in the same strongly connected component (SCC analysis)
@@ -39,27 +39,15 @@ const KNOWN_CYCLE_MODULES = new Set([
 
 export default {
     input: `${root}src/entry.ts`,
-    plugins: [
-        esbuild({
-            // es2020 matches the repo deploy side (tsc es2020 +
-            // terser ecma 2020). See docs/semantic-notes.md for the downgrade
-            // consequences (class fields become constructor assignments).
-            target: "es2020",
-            // 类字段语义必须与迁移前产物一致（编译为构造函数中的赋值语句）：
-            // 独立仓库时期的 tsconfig target es2020 使 useDefineForClassFields 默认 false；
-            // 迁入本仓库后最近的 tsconfig（仓库根）target 为 ESNext，该默认值变为 true，
-            // esbuild 会改用 __publicField 助手并改变运行时语义。在此显式指定，
-            // 构建不再依赖 tsconfig 的查找结果。
-            tsconfigRaw: {
-                compilerOptions: {
-                    useDefineForClassFields: false,
-                },
-            },
-            // Type checking is done by tsc --noEmit as its own gate.
-        }),
-    ],
+    platform: "browser",
+    transform: { target: "es2020" },
+    // 保留以前类字段编译为构造函数赋值的语义。
+    tsconfig: fileURLToPath(new URL("./tsconfig.build.json", import.meta.url)),
     // The rewrite has no dead code to preserve, so tree shaking is enabled.
     treeshake: true,
+    checks: { circularDependency: true },
+    // 保留 utfSpace 的运行时构造；站内压缩器会吞掉内联的纯空格字面量。
+    optimization: { inlineConst: false },
     // The rewrite's architecture constraint is "zero top-level side effects":
     // module bodies only define functions and constants, never evaluate a
     // cross-module binding at top level. Under that constraint function-level
@@ -71,25 +59,20 @@ export default {
     // runtime benefit. Instead, cycles confined to KNOWN_CYCLE_MODULES are
     // allowed; any cycle reaching outside the set stays fatal, so a future
     // cycle (e.g. a top-level-evaluation regression) cannot sneak in silently.
-    onwarn: (warning, warn) => {
-        if (warning.code === "CIRCULAR_DEPENDENCY") {
-            const cycleModules = warning.message.split("Circular dependency: ")[1]?.split(" -> ") ?? [];
-            // rollup 的模块 id 相对构建进程的 cwd：独立仓库时期是 "src/…"，迁入本仓库后
-            // 从仓库根构建则为 "packages/<name>/src/…"——归一化后再比对白名单，两种形态都匹配
-            const normalize = (id) => id.replace(/^packages\/[^/]+\//u, "");
-            if (cycleModules.length > 0 && cycleModules.every((m) => KNOWN_CYCLE_MODULES.has(normalize(m)))) {
-                return;
-            }
+    onLog: (level, log, handler) => {
+        if (log.code === "CIRCULAR_DEPENDENCY" && log.ids?.length
+            && log.ids.every((id) => KNOWN_CYCLE_MODULES.has(relative(root, id).split(sep).join("/")))) {
+            return;
         }
-        warn(warning);
-        throw new Error(`Unexpected rollup warning: ${warning.code ?? "UNKNOWN"}: ${warning.message}`);
+        handler(level === "warn" ? "error" : level, log);
     },
     output: {
         // Bare top-level statements: mw ResourceLoader wraps the script in
         // mw.loader.implement's function scope, which already isolates the
         // top-level names (see the note above). The entry module has
         // no imports/exports, so "es" emits a plain flat chunk.
-        format: "es",
+        format: "esm",
+        codeSplitting: false,
         // 产物写入构建链暂存区 dist/_generated/gadgets（gitignore 覆盖，不进入仓库），
         // 目录层级与 src/ 下一致，由 tsconfig.artifacts.json 编入 dist/_compiled。
         file: fileURLToPath(new URL("../../dist/_generated/gadgets/Navigation_popups/Gadget-popups.js", import.meta.url)),

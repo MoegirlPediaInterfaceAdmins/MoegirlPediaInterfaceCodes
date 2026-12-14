@@ -2,7 +2,7 @@
 
 [萌娘百科](https://zh.moegirl.org.cn/) 小工具 `Gadget-Watermark`：对非自动确认用户在历史版本页、显示标题与页名不符的用户（讨论）页、草稿页铺设全屏平铺水印。由迁移前 `Gadget-site-js` 内嵌的自建实现（SVG foreignObject 背景 + 每秒轮询防篡改）改为基于 [watermark-js-plus](https://github.com/zhensherlock/watermark-js-plus)（MIT）的独立 gadget，防篡改由库的 `mutationObserve`（MutationObserver）承担。
 
-源码为 TypeScript（`src/`），经 **esbuild** 打包为单文件产物（按需入口 `watermark-js-plus/es`），写入构建链暂存区 `dist/_generated/gadgets/Watermark/`（不进入仓库），产物文件名在 [`artifacts.yaml`](./artifacts.yaml) 登记，由部署链（`npm run build`）编入 `dist/`。
+源码为 TypeScript（`src/`），经 **Rolldown** 打包为单文件产物（按需入口 `watermark-js-plus/es`），写入构建链暂存区 `dist/_generated/gadgets/Watermark/`（不进入仓库），产物文件名在 [`artifacts.yaml`](./artifacts.yaml) 登记，由部署链（`npm run build`）编入 `dist/`。
 
 > [!WARNING]
 > **产物是编译生成的，不进入仓库。**

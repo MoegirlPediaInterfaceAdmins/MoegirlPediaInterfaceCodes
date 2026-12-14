@@ -1,4 +1,4 @@
-import { build as esbuildBuild } from "esbuild";
+import { buildGadget } from "#build/rolldown";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,32 +9,8 @@ const repoRoot = path.resolve(root, "..", "..");
 // 目录层级与 src/ 下一致，由 tsconfig.artifacts.json 编入 dist/_compiled
 const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "UserMessages");
 
-// esbuild 以入口文件名给产物命名（index.js），写入磁盘时再改成 on-wiki 需要的 gadget 名
 const ENTRY = "src/index.ts";
-const JS_OUTPUT = "index.js";
 const JS_NAME = "Gadget-UserMessages.js";
-
-/**
- * esbuild 构建选项。
- *
- * target es2020 与界面库部署侧一致（`tsconfig.production.json` 的 target 与 terser 的 ecma），
- * 类字段、`??=` 等在此就降到 es2020，产物不依赖部署侧的二次降级。
- * 产物保持未压缩（只开 minifySyntax）：唯一的压缩发生在界面库部署侧的 terser，
- * 避免同一份代码被压两次。format esm 输出裸顶层语句、不带 IIFE 包裹：
- * gadget 经 mw.loader.implement 下发，其函数作用域已经隔离顶层名。
- * charset utf8：界面文案是中文，别让 esbuild 转成 \uXXXX。
- * 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
- * 这里不再自带 banner。
- */
-const buildOptions = () => ({
-    entryPoints: [path.join(root, ENTRY)],
-    bundle: true,
-    format: "esm",
-    target: "es2020",
-    charset: "utf8",
-    outdir: path.join(root, "dist"),
-    minifySyntax: true,
-});
 
 /** 产物门禁：没有残留的模块语法、无 BOM/CR、以换行符结尾 */
 const assertArtifact = (name, text) => {
@@ -52,20 +28,11 @@ const assertArtifact = (name, text) => {
     }
 };
 
-/** 单次构建（write: false 在内存产出），执行产物门禁，返回产物字节内容 */
+/** 单次构建（在内存产出），执行产物门禁，返回产物字节内容 */
 const buildOnce = async () => {
-    const result = await esbuildBuild({ ...buildOptions(), write: false, metafile: true });
-    const outputs = Object.keys(result.metafile.outputs).map((file) => path.basename(file));
-    if (outputs.length !== 1 || outputs[0] !== JS_OUTPUT) {
-        throw new Error(`产物清单异常：期望 [${JS_OUTPUT}]，实际 [${outputs.join(", ")}]`);
-    }
-    const js = result.outputFiles.find((file) => file.path.endsWith(JS_OUTPUT));
-    if (!js) {
-        throw new Error("产物文件缺失：未在 outputFiles 中找到 JS");
-    }
-    const text = Buffer.from(js.contents).toString("utf8");
-    assertArtifact(JS_NAME, text);
-    return Buffer.from(text, "utf8");
+    const { js } = await buildGadget(path.join(root, ENTRY));
+    assertArtifact(JS_NAME, js);
+    return Buffer.from(js, "utf8");
 };
 
 /** 产物写入文件头部注释的构建链暂存区 dist/_generated/gadgets/UserMessages，交给部署链继续处理 */

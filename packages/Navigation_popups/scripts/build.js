@@ -1,24 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { rollup } from "rollup";
-import rollupOptions from "../rollup.config.js";
+import { bundleWithRolldown } from "#build/rolldown";
+import config from "../rolldown.config.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(root, "..", "..");
-// 产物落点由 rollup.config.js 的 output.file 声明（构建链暂存区 dist/_generated/gadgets）
-const distFile = rollupOptions.output.file;
-const { input, plugins, treeshake, onwarn, output } = rollupOptions;
-
-const bundle = await rollup({ input, plugins, treeshake, onwarn });
+const { output, ...input } = config;
+const distFile = output.file;
 
 export const build = async () => {
-    const generated = await bundle.generate(output);
-    if (generated.output.length !== 1 || generated.output[0].type !== "chunk") {
-        throw new Error(`expected a single output chunk, got ${generated.output.length}`);
+    const generated = await bundleWithRolldown(input, output);
+    const artifact = generated.get(path.basename(distFile));
+    if (generated.size !== 1 || artifact === undefined) {
+        throw new Error(`expected one JavaScript output, got ${Array.from(generated.keys()).join(", ")}`);
     }
-    const artifact = generated.output[0].code;
-    // 产物不做任何 lint，构建直接产出 esbuild 的原始输出；严格模式指令由部署链的 tsc
+    // 产物不做任何 lint，构建直接产出 Rolldown 的原始输出；严格模式指令由部署链的 tsc
     // （alwaysStrict）在编入 dist/ 时注入，这里不再剥离或注入 directive。
     // 下面只做完整性自检（BOM、CR、残留模块语法、末尾换行），不属于 lint。
     if (artifact.startsWith("﻿")) {

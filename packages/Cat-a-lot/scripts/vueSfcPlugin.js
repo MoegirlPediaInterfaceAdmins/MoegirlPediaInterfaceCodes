@@ -45,59 +45,59 @@ const rewriteVueImports = (code, runtimeImport) => {
 // 只支持无样式块的普通 <script>。
 const vueSfcPlugin = {
     name: "cat-a-lot-vue-sfc",
-    setup: (build) => {
-        build.onLoad({ filter: /\.vue$/ }, async (args) => {
-            const source = await fs.readFile(args.path, "utf8");
-            const { descriptor, errors } = parse(source, { filename: args.path });
-            if (errors.length > 0) {
-                throw new Error(`${args.path}: SFC 解析失败：${formatErrorMessage(errors)}`);
-            }
-            if (!descriptor.template) {
-                throw new Error(`${args.path}: 缺少 <template>`);
-            }
-            if (descriptor.styles.length > 0) {
-                throw new Error(`${args.path}: SFC 不承载 <style>，样式请放 src/index.css`);
-            }
-            if (!descriptor.script && !descriptor.scriptSetup) {
-                throw new Error(`${args.path}: 缺少 <script>`);
-            }
-            const id = deriveId(args.path);
-            const script = compileScript(descriptor, { id });
-            const template = compileTemplate({
-                source: descriptor.template.content,
-                filename: args.path,
-                id,
-                compilerOptions: {
-                    bindingMetadata: script.bindings,
-                },
-            });
-            if (template.errors.length > 0) {
-                throw new Error(`${args.path}: 模板编译失败：${formatErrorMessage(template.errors)}`);
-            }
-            const runtimePath = path.join(path.dirname(args.path), "runtime.ts");
-            let runtimeImport = path.relative(path.dirname(args.path), runtimePath).replace(/\\/gu, "/");
-            if (!runtimeImport.startsWith(".")) {
-                runtimeImport = `./${runtimeImport}`;
-            }
-            let scriptCode = script.content.replace(/export\s+default\s+/u, "const __sfc__ = ");
-            if (!/;\s*$/u.test(scriptCode)) {
-                scriptCode += ";";
-            }
-            const templateCode = rewriteVueImports(template.code, runtimeImport);
-            const contents = [
-                scriptCode,
-                "",
-                templateCode,
-                "__sfc__.render = render;",
-                "export default __sfc__;",
-                "",
-            ].join("\n");
-            return {
-                contents,
-                loader: "ts",
-                resolveDir: path.dirname(args.path),
-            };
+    load: async (file) => {
+        if (!file.endsWith(".vue")) {
+            return null;
+        }
+        const source = await fs.readFile(file, "utf8");
+        const { descriptor, errors } = parse(source, { filename: file });
+        if (errors.length > 0) {
+            throw new Error(`${file}: SFC 解析失败：${formatErrorMessage(errors)}`);
+        }
+        if (!descriptor.template) {
+            throw new Error(`${file}: 缺少 <template>`);
+        }
+        if (descriptor.styles.length > 0) {
+            throw new Error(`${file}: SFC 不承载 <style>，样式请放 src/index.css`);
+        }
+        if (!descriptor.script && !descriptor.scriptSetup) {
+            throw new Error(`${file}: 缺少 <script>`);
+        }
+        const id = deriveId(file);
+        const script = compileScript(descriptor, { id });
+        const template = compileTemplate({
+            source: descriptor.template.content,
+            filename: file,
+            id,
+            compilerOptions: {
+                bindingMetadata: script.bindings,
+            },
         });
+        if (template.errors.length > 0) {
+            throw new Error(`${file}: 模板编译失败：${formatErrorMessage(template.errors)}`);
+        }
+        const runtimePath = path.join(path.dirname(file), "runtime.ts");
+        let runtimeImport = path.relative(path.dirname(file), runtimePath).replace(/\\/gu, "/");
+        if (!runtimeImport.startsWith(".")) {
+            runtimeImport = `./${runtimeImport}`;
+        }
+        let scriptCode = script.content.replace(/export\s+default\s+/u, "const __sfc__ = ");
+        if (!/;\s*$/u.test(scriptCode)) {
+            scriptCode += ";";
+        }
+        const templateCode = rewriteVueImports(template.code, runtimeImport);
+        const code = [
+            scriptCode,
+            "",
+            templateCode,
+            "__sfc__.render = render;",
+            "export default __sfc__;",
+            "",
+        ].join("\n");
+        return {
+            code,
+            moduleType: "ts",
+        };
     },
 };
 
