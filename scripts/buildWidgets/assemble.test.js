@@ -145,23 +145,3 @@ test("builds the same page through a directory link and Git for Windows' text ch
     await writeFile(join(commons, "Broken"), "../zh/DoesNotExist");
     await assert.rejects(buildWidgets(fixture.path, output), /Broken: expected a directory link/);
 });
-
-test("copies a legacy page verbatim and does not mix it with split sources", async (context) => {
-    const fixture = await mkdtempDisposable(join(tmpdir(), "widget-page-"));
-    context.after(fixture.remove);
-    const zh = join(fixture.path, "zh", "Legacy");
-    const commons = join(fixture.path, "commons");
-    const output = join(fixture.path, "dist");
-    const source = '<noinclude>Doc</noinclude>\n<includeonly><!--{if $enabled}--><script type="text/plain"><!--{$code}--></script><p>Text</p><!--{/if}--></includeonly>';
-    await mkdir(zh, { recursive: true });
-    await mkdir(commons);
-    await writeFile(join(zh, "page.wiki"), source);
-    await writeFile(join(commons, "Legacy"), "../zh/Legacy");
-
-    await buildWidgets(fixture.path, output);
-    assert.equal(await readFile(join(output, "zh", "Legacy.wiki"), "utf8"), source);
-    assert.equal(await readFile(join(output, "commons", "Legacy.wiki"), "utf8"), source);
-
-    await writeFile(join(zh, "readme.wiki"), "Conflicting documentation");
-    await assert.rejects(buildWidgets(fixture.path, output), /page.wiki cannot be combined/);
-});

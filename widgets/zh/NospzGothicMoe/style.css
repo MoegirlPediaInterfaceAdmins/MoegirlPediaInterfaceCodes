@@ -1,0 +1,7 @@
+#toggleNospzGothicMoeFontFamily-target.toggleNospzGothicMoeFontFamily-suppress {
+    font-family: sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol" !important;
+}
+
+#toggleNospzGothicMoeFontFamily-controller .toggleNospzGothicMoeFontFamily-unselectable{
+    user-select: none!important;
+}

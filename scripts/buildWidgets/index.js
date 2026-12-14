@@ -15,24 +15,10 @@ const readAssets = async (directory) => {
 };
 
 const compileWidget = async (name, directory, fallback) => {
-    const readOptional = async (filename) => {
-        try {
-            return await readFile(join(directory, filename), "utf8");
-        } catch (error) {
-            if (error.code !== "ENOENT") {
-                throw error;
-            }
-        }
-    };
-    const [page, assets] = await Promise.all([readOptional("page.wiki"), readAssets(directory)]);
-    if (page !== undefined) {
-        // 旧微件的 Smarty、HTML 和标签顺序会影响调用结果，原样构建。
-        if (assets.length || await readOptional("readme.wiki") !== undefined) {
-            throw new Error(`${directory}: page.wiki cannot be combined with split Widget sources`);
-        }
-        return page;
-    }
-    const readme = await readFile(join(directory, "readme.wiki"), "utf8");
+    const [readme, assets] = await Promise.all([
+        readFile(join(directory, "readme.wiki"), "utf8"),
+        readAssets(directory),
+    ]);
     const assetDirectory = assets.length === 0 && fallback ? fallback : directory;
     const sources = assetDirectory === directory ? assets : await readAssets(assetDirectory);
     return assembleWidget({ name, readme, sources, directory: assetDirectory });

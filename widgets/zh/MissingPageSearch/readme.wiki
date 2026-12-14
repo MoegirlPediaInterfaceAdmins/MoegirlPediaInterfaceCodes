@@ -1,0 +1,1 @@
+仅用于站内找不到页面时的提示信息（[[MediaWiki:Noarticletext-nopermission/zh-hans]]、[[MediaWiki:Noarticletext/zh-hans]]）
