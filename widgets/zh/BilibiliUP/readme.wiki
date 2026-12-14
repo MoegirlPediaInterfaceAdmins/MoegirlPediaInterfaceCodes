@@ -1,8 +1,8 @@
 Purpose:
-显示哔哩哔哩 UP 主的统计数据。
+* 显示哔哩哔哩 UP 主的统计数据。
 
 For:
-* [[Template:BilibiliUP]]
+* {{tl|BilibiliUP}}
 
-{{Template:BilibiliCollectorSetting}}
-{{Template:BilibiliCollectorStat}}
+{{BilibiliCollectorSetting}}
+{{BilibiliCollectorStat}}

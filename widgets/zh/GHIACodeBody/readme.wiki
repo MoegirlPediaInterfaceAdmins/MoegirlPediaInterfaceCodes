@@ -1,6 +1,6 @@
 Purpose:
-把 GHIACode 模板提供的 Markdown 转换为受限的页面内容。
+* 把 GHIACode 模板提供的 Markdown 转换为受限的页面内容。
 
 For:
-* [[Template:GHIACode]]
-* [[Template:GHIAGadgetsDefinition]]
+* {{tl|GHIACode}}
+* {{tl|GHIAGadgetsDefinition}}

@@ -1,5 +1,5 @@
 Purpose:
-在页面内预览 MMD 模型。
+* 在页面内预览 MMD 模型。
 
 For:
-* [[Template:MMDPreviewer]]
+* {{tl|MMDPreviewer}}

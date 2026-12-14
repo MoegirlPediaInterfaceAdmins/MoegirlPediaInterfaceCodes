@@ -1,7 +1,7 @@
 Purpose:
-为 Toggle 系列模板提供内容显隐控制。
+* 为 Toggle 系列模板提供内容显隐控制。
 
 For:
-* [[Template:Toggle]]
-* [[Template:Toggle 内联按钮]]
-* [[Template:ToggleInline]]
+* {{tl|Toggle}}
+* {{tl|Toggle 内联按钮}}
+* {{tl|ToggleInline}}

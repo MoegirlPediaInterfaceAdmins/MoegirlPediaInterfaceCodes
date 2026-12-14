@@ -1,5 +1,5 @@
 Purpose:
-为 Subpagelist 生成的前缀索引改善表格布局与可读性。
+* 为 Subpagelist 生成的前缀索引改善表格布局与可读性。
 
 For:
-* [[Template:Subpagelist]]
+* {{tl|Subpagelist}}

@@ -1,5 +1,5 @@
 Purpose:
-调整使用隐藏目录模板时的目录显示。
+* 调整使用隐藏目录模板时的目录显示。
 
 For:
-* [[Template:TocHide]]
+* {{tl|TocHide}}

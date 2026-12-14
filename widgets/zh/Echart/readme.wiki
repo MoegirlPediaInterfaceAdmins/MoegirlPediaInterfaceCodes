@@ -1,5 +1,5 @@
 Purpose:
-将模板提供的图表配置渲染为 ECharts 图表。
+* 将模板提供的图表配置渲染为 ECharts 图表。
 
 For:
-* [[Template:Echart]]
+* {{tl|Echart}}

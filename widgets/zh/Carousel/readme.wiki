@@ -1,5 +1,5 @@
 Purpose:
-为活动横幅提供轮播交互。
+* 为活动横幅提供轮播交互。
 
 For:
-* [[Template:ActivityBanner]]
+* {{tl|ActivityBanner}}

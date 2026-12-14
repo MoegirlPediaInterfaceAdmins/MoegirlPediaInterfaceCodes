@@ -1,5 +1,5 @@
 Purpose:
-为 UserStatus 模板显示用户状态。
+* 为 UserStatus 模板显示用户状态。
 
 For:
-* [[Template:UserStatus]]
+* {{tl|UserStatus}}
