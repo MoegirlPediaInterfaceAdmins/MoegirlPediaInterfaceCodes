@@ -16,7 +16,7 @@ const setup = async (name, html) => {
     return { $, initialize };
 };
 
-it("keeps BatchCheckUser results private and performs external lookups only after opt-in", async () => {
+it("keeps BatchCheckUser results private and automatically looks up IPs only when a check is submitted with location enabled", async () => {
     const { $, initialize } = await setup("BatchCheckUser", '<div id="mw-content-text"></div>');
     const address = "1.1.1.1";
     const timestamp = "2025-01-01T00:00:00Z";
@@ -50,22 +50,20 @@ it("keeps BatchCheckUser results private and performs external lookups only afte
     };
     await initialize();
     const page = { ...options.data(), ...options.methods, normalizedUsersList: ["Example"], combinedReason: "Example" };
-    expect(page.usingGeo).toBe(false);
+    expect(page.usingGeo).toBe(true);
     expect(geo).not.toHaveBeenCalled();
     await page.submitCheck();
     expect(page.resultCards[0].ipCardsHtml).toContain("Example Browser");
-    expect(geo).not.toHaveBeenCalled();
+    expect(geo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ data: { ip: address }, dataType: "json", jsonp: false }));
+    expect(page.resultCards[0].ipCardsHtml).toContain("Example &amp; Co.");
     for (const name of ["checkedUsers", "checkedIPs", "checkedAbuselogs", "ipGeos"]) {
         expect(window[name]).toBeUndefined();
     }
-    page.usingGeo = true;
-    await page.submitCheck();
-    expect(geo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ data: { ip: address }, dataType: "json", jsonp: false }));
-    expect(page.resultCards[0].ipCardsHtml).toContain("Example &amp; Co.");
-    expect(window.document.querySelector("script")).toBeNull();
     page.usingGeo = false;
     await page.submitCheck();
     expect(page.resultCards[0].ipCardsHtml).not.toContain("Example &amp; Co.");
+    expect(geo).toHaveBeenCalledTimes(1);
+    expect(window.document.querySelector("script")).toBeNull();
     expect(post).toHaveBeenCalledTimes(3);
     page.usingAbuselog = false;
     await page.submitCheck();

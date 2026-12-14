@@ -946,7 +946,7 @@
                 extraReason: "",
                 timeCond: "-90 days",
                 usingAbuselog: true,
-                usingGeo: false,
+                usingGeo: true,
 
                 reasonMenuItems: batchCheckReasonOptions.map((opt) => ({ label: opt, value: opt })),
                 timeMenuItems: batchCheckTimeOptions.map(({ value, label }) => ({ label, value })),
@@ -1182,7 +1182,7 @@
                         const checkuserResults = await mapLimit(users, userConcurrency, async (user) => {
                             try {
                                 const { result } = await checkuser(user, ifUsingAbuselog, `${batchReasonPrefix}${reason}`, cutimecond);
-                                // 外部定位只在主动勾选后请求，不混入站内查核缓存。
+                                // 随本次查核请求定位，不混入站内查核缓存。
                                 const cards = usingGeo
                                     ? await mapLimit(result, ipConcurrency, async (item) => ({
                                         ...item,
