@@ -70,23 +70,18 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   ANNBOT_USER_AGENT: ${{ secrets.ANNBOT_USER_AGENT }}
 
+# 默认只读：写权限按作业分别授予（脚本用到的 API 见各作业下的注释），
+# 避免「拉取并执行 PR 代码」的步骤继承全量写权限
 permissions:
-  actions: write
-  checks: read
-  contents: write
-  deployments: read
-  issues: write
-  discussions: read
-  packages: read
-  pages: read
-  pull-requests: write
-  repository-projects: read
-  security-events: write
-  statuses: write
+  contents: read
 
 jobs:
   skipCI:
     runs-on: ubuntu-latest
+    # scripts/skip/index.js 需要读取排队中的工作流记录
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -106,9 +101,16 @@ jobs:
       skip: ${{ steps.skip.outputs.skip }}
   postCommit:
     runs-on: ubuntu-latest
+    # scripts/postCommit/push.js 需要回推自动生成的提交；同一脚本在
+    # DISPATCH_POST_COMMIT_WORKFLOW=true 时会派发本工作流，故一并保留 actions: write
+    permissions:
+      actions: write
+      contents: write
     needs:
       - skipCI
-    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true'
+    # 只在非 PR 事件运行：本作业持有 contents/actions 写权限并执行检出的代码，
+    # 而 PR 事件的代码来自提案分支，不应拿到写 token；PR 的校验由 linter_test 负责
+    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true' && github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v7.0.1
         name: Checkout main repo
@@ -205,10 +207,18 @@ jobs:
       - name: Run postcss test
         run: node scripts/postcss/index.js
       - name: Check .mailmap
-        if: needs.postCommit.result == 'success'
+        # postCommit 在 PR 上被跳过（避免 PR 代码拿到写权限），此时仍要校验提交邮箱
+        if: needs.postCommit.result == 'success' || needs.postCommit.result == 'skipped'
         run: node scripts/emailmapChecker/index.js
   notifyPrFailure:
     runs-on: ubuntu-latest
+    # scripts/postCommit/commentOnPrFailure.js 需要读取作业与日志、并在 PR 上评论
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      # listPullRequestsAssociatedWithCommit 属 pull requests 读取接口，缺失时推送运行的失败评论会静默失败
+      pull-requests: read
     needs:
       - skipCI
       - postCommit
