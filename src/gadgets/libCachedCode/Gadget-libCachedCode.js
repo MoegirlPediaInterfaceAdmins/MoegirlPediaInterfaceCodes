@@ -11,10 +11,10 @@
         return URL.createObjectURL(blob);
     };
     const pending = new Map();
-    const fetchCode = async (url, key) => {
+    const fetchCode = async (url, key, timeoutMs) => {
         // 只取消还未注入的下载，不能对已经插入页面的脚本强行切源。
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
+        const timeout = setTimeout(() => controller.abort(), timeoutMs);
         try {
             const response = await fetch(url, { signal: controller.signal });
             if (!response.ok) {
@@ -27,7 +27,7 @@
             clearTimeout(timeout);
         }
     };
-    const getCachedCode = async (url) => {
+    const getCachedCode = async (url, timeoutMs = 8000) => {
         // 读写必须使用同一个键，否则缓存永不命中（此前读 getItem(url)、写 setItem(前缀 + url)，
         // 键名不一致导致 30 天缓存实际从未生效，每次都重新从 CDN 拉取）
         // 不读取旧版可能把 HTTP 错误响应写进去的缓存。
@@ -40,7 +40,7 @@
         if (pending.has(key)) {
             return pending.get(key);
         }
-        const request = fetchCode(url, key);
+        const request = fetchCode(url, key, timeoutMs);
         pending.set(key, request);
         try {
             return await request;
@@ -48,7 +48,7 @@
             pending.delete(key);
         }
     };
-    const getCachedCodeUrl = async (url) => codeToUrl(await getCachedCode(url));
+    const getCachedCodeUrl = async (url, timeoutMs) => codeToUrl(await getCachedCode(url, timeoutMs));
     const loadScript = (url, type = "text/javascript") => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.type = type;
@@ -66,10 +66,10 @@
             .filter((mirror) => mirror !== host)
             .map((mirror) => `https://${mirror}${pathname}${search}${hash}`)];
     };
-    const injectCachedCode = async (url, _type) => {
+    const injectCachedCode = async (url, _type, timeoutMs) => {
         const type = _type.toLowerCase();
         if (["script", "javascript", "js"].includes(type)) {
-            const scriptUrl = await getCachedCodeUrl(url);
+            const scriptUrl = await getCachedCodeUrl(url, timeoutMs);
             try {
                 await loadScript(scriptUrl);
             } finally {
@@ -78,7 +78,7 @@
             return;
         }
         if (["css", "style"].includes(type)) {
-            mw.loader.addStyleTag(await getCachedCode(url));
+            mw.loader.addStyleTag(await getCachedCode(url, timeoutMs));
             return;
         }
     };

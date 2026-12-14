@@ -141,9 +141,23 @@ test("a stalled download aborts before the next source starts", async () => {
     window.fetch = request;
     const loading = library.loadFirst(urls, (url) => library.getCachedCode(url));
     expect(request).toHaveBeenCalledTimes(1);
+    expect(window.setTimeout).toHaveBeenLastCalledWith(expect.any(Function), 8000);
     timers[0]();
     await expect(loading).resolves.toBe("success");
     expect(request.mock.calls.map(([url]) => url)).toEqual(urls);
+});
+
+test("a cached script can use a longer download timeout", async () => {
+    const { window, library } = await setup();
+    window.setTimeout = vi.fn(() => 1);
+    window.clearTimeout = vi.fn();
+    window.fetch = vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve("/* ECharts */") });
+    const loaded = library.injectCachedCode("https://cdn.jsdelivr.net/echarts.js", "script", 15000);
+    await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
+    expect(window.setTimeout).toHaveBeenCalledWith(expect.any(Function), 15000);
+    expect(window.clearTimeout).toHaveBeenCalledWith(1);
+    window.document.scripts[0].dispatchEvent(new window.Event("load"));
+    await expect(loaded).resolves.toBeUndefined();
 });
 
 test("concurrent cache misses share one download", async () => {

@@ -104,10 +104,11 @@ $(() => (async () => {
             p.append('<div id="contributionChart" style="width:100%;height:400px;">加载中……</div>');
             const container = document.getElementById("contributionChart");
             try {
+                // ECharts 约 1.12 MB（未压缩），慢网给每个下载源稍多一点时间。
                 await libCachedCode.loadFirst([
                     "https://registry.npmmirror.com/echarts/6.1.0/files/dist/echarts.min.js",
                     ...libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"),
-                ]);
+                ], (url) => libCachedCode.injectCachedCode(url, "script", 15000));
             } catch (error) {
                 container.textContent = wgULS("图表加载失败。", "圖表載入失敗。");
                 console.error("[QueryContributions] 加载 ECharts 失败", error);
