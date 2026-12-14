@@ -1,0 +1,18 @@
+.BrokenPageLink .mw-category-group > ul {
+    list-style: none none;
+    margin-left: 0.25em;
+}
+
+.mw-category-group > ul > li > a {
+    margin-left: 18px;
+}
+
+.mw-category-important ul {
+    -webkit-columns: 24em 3;
+    -moz-columns: 24em 3;
+    columns: 24em 3;
+}
+
+.mw-category-group {
+    clear: both;
+}

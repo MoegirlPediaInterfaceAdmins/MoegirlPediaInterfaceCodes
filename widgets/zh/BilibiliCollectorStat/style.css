@@ -1,0 +1,35 @@
+#wgBilibiliCountStatCollector {
+    width: max-content;
+}
+
+#wgBilibiliCountStatCollector>table {
+    width: 100%;
+    margin: 0;
+}
+
+#wgBilibiliCountStatCollector>table:not(:first-child) {
+    margin-top: -1px;
+}
+
+#wgBilibiliCountStatCollector td:first-child {
+    word-break: keep-all;
+    white-space: pre;
+}
+
+#wgBilibiliCountStatCollector>table>tbody>tr>td {
+    vertical-align: top;
+}
+
+#wgBilibiliCountStatCollector .wgBilibiliCountStatCollectorEntriesTable {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+#wgBilibiliCountStatCollector .wgBilibiliCountStatCollectorEntriesTable td:first-child {
+    padding-right: .25em;
+    width: 6.5em;
+}
+
+#wgBilibiliCountStatCollector .wgBilibiliCountStatCollectorEntriesTable td:last-child {
+    text-align: right;
+}

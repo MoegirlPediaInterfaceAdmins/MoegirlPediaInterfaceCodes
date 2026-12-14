@@ -1,0 +1,36 @@
+.fcRoot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.fcLeftContainer {
+    margin-right: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+#fcInput {
+    width: 230px;
+}
+
+#fcInput tr:not(:first-child) th {
+    min-width: 4rem;
+}
+
+.fcNeedSelect .oo-ui-comboBoxInputWidget-dropdownButton.oo-ui-indicatorElement .oo-ui-buttonElement-button {
+    min-width: unset;
+    min-height: unset;
+    height: 32px;
+}
+
+#fcError {
+    color: orangered;
+    max-width: 230px;
+}
+
+#fcResult [id]:empty::before {
+    content: "（尚无结果）";
+    font-style: italic;
+}

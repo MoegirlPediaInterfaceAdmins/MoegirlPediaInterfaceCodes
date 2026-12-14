@@ -1,0 +1,3 @@
+仅供{{tl|BilibiliCount}}、{{tl|BilibiliUP}}、{{tl|BilibiliCollectorSetting}}，{{tl|NiconicoCount}}、{{tl|NiconicoCollectorSetting}}，{{tl|YoutubeCount}}、{{tl|YoutubeChannel}}、{{tl|YoutubeCollectorSetting}}使用。
+{{Template:BilibiliCollectorSetting}}
+{{Template:BilibiliCollectorStat}}
