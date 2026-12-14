@@ -3,5 +3,10 @@ Purpose:
 
 For:
 * [[MediaWiki:Edittools-upload]]
+* [[MediaWiki:Edittools-upload/zh-cn]]
+* [[MediaWiki:Edittools-upload/zh-hans]]
+* [[MediaWiki:Edittools-upload/zh-hant]]
+* [[MediaWiki:Edittools-upload/zh-hk]]
+* [[MediaWiki:Edittools-upload/zh-tw]]
 
-该系统消息由[[Special:Upload]]使用。
+这些系统消息由[[Special:Upload]]使用。
