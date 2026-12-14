@@ -175,7 +175,7 @@ test("Prism retries a failed configuration without executing Wikiparser again", 
     const fetchConfig = vi.fn().mockReturnValueOnce(promise)
         .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ site: "test wiki" }) });
     window.fetch = fetchConfig;
-    library.injectCachedCode = vi.fn(() => {
+    library.loadFirst = vi.fn(() => {
         window.Parser = {};
         return Promise.resolve();
     });
@@ -190,7 +190,7 @@ test("Prism retries a failed configuration without executing Wikiparser again", 
     expect(highlightElement).not.toHaveBeenCalled();
     await parse(content);
     expect(window.Parser.config).toEqual({ site: "test wiki" });
-    expect(library.injectCachedCode).toHaveBeenCalledTimes(1);
+    expect(library.loadFirst).toHaveBeenCalledTimes(1);
     expect(highlightElement).toHaveBeenCalledOnce();
     log.mockRestore();
 });
