@@ -2,47 +2,35 @@
 window.RLQ ||= [];
 window.RLQ.push([["jquery", "mediawiki.base"], () => {
     const $setting = $("#toc2TableSetting");
-    if (!$setting[0]) {
+    const source = $setting[0];
+    if (!source) {
         return;
     }
-    const setting = {
-        tableStyle: null,
-        listLength: 4,
-        title: "目录",
-        titleStyle: null,
-        tdStyle: null,
-        borderColor: undefined,
-        noNumber: null,
-        noIndex: null,
-    };
-
-    const dataset = $setting[0].dataset;
+    const { dataset } = source;
+    const defaultColumns = 4;
+    const maxColumns = 32;
+    const requestedColumns = /^\d+$/.test(dataset.listLength || "") ? Number(dataset.listLength) : 0;
+    const listLength = Number.isSafeInteger(requestedColumns) && requestedColumns > 0
+        ? Math.min(requestedColumns, maxColumns)
+        : defaultColumns;
     const level = /^[1-6]$/.test(dataset.level) ? dataset.level : "1";
-
-    for (const key in dataset) {
-        if (dataset[key]) {
-            setting[key] = dataset[key];
-        }
-    }
-    if ($setting.html()) {
-        setting.title = $setting.html();
-    }
-
-    const styleFun = (sS) => {
-        if (!sS) {
-            return {
-                none: "nothing", // anti jQuery.css check and make the chain call available
-            };
-        }
-        const o = {};
-        sS.split(";").forEach((p) => {
-            const t = p.split(":");
-            if (t.length === 2) {
-                o[t[0].trim()] = t[1];
+    const allowedStyle = /^(?:background(?:-color)?|color|font(?:-(?:family|size|style|variant|weight))?|line-height|vertical-align|text-(?:align|decoration|indent|transform)|(?:min-|max-)?(?:width|height)|padding(?:-(?:top|right|bottom|left))?|margin(?:-(?:top|right|bottom|left))?|border(?:-(?:top|right|bottom|left))?(?:-(?:color|style|width))?|border-spacing|border-radius|white-space|word-(?:break|wrap|spacing)|letter-spacing)$/;
+    const unsafeValue = /[<>\\&{}/]|(?:url|var|env|attr|image-set|image|element|paint|cross-fade)\s*\(/i;
+    const applyStyle = ($elements, declarations) => {
+        for (const declaration of (declarations || "").split(";")) {
+            const separator = declaration.indexOf(":");
+            if (separator < 0) {
+                continue;
             }
-        });
-        return o;
+            const property = declaration.slice(0, separator).trim().toLowerCase();
+            const value = declaration.slice(separator + 1).trim();
+            if (allowedStyle.test(property) && !unsafeValue.test(value) && CSS.supports(property, value)) {
+                $elements.each((_, node) => node.style.setProperty(property, value));
+            }
+        }
     };
+    const borderColor = (dataset.borderColor || "").trim();
+    const safeBorderColor = !unsafeValue.test(borderColor) && CSS.supports("color", borderColor) ? borderColor : "#a7d7f9";
 
     const isV22 = mw.config.get("skin") === "vector-2022";
 
@@ -58,20 +46,28 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
 
     const $tocTable = $("<table/>", { id: "toc2Table" });
 
-    if (setting.noIndex) {
-        setting.noIndex.split(",").reverse().forEach((v) => {
+    if (dataset.noIndex) {
+        dataset.noIndex.split(",").reverse().forEach((v) => {
             $tocLine.splice(v, 1);
         });
     }
 
-    $tocTable.append(`<caption>${setting.title}</caption>`);
+    const caption = document.createElement("caption");
+    // These are already rendered and sanitized by MediaWiki, so preserve the original
+    // wikitext links and layout without reparsing serialized HTML.
+    if (source.textContent.trim()) {
+        caption.append(...source.childNodes);
+    } else {
+        caption.textContent = dataset.title || "目录";
+    }
+    $tocTable.append(caption);
 
     const linkSel = isV22 ? "a.vector-toc-link" : "a.anchor-link";
     const numSel = isV22 ? ".vector-toc-numb" : ".prefix";
     const numCls = isV22 ? "vector-toc-numb" : "prefix";
 
     $tocLine.each((idx) => {
-        if (idx % setting.listLength === 0) {
+        if (idx % listLength === 0) {
             $tocTable.append("<tr></tr>");
         }
         const $link = $tocLine.eq(idx).children(linkSel).first().clone();
@@ -88,24 +84,24 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
     $setting.after($tocTable);
 
     $tocTable.css("width", "100%");
-    $tocTable.css(styleFun(setting.tableStyle));
-    $tocTable.find("caption").css(styleFun(setting.titleStyle));
-    $tocTable.find("td").css(styleFun(setting.tdStyle));
+    applyStyle($tocTable, dataset.tableStyle);
+    applyStyle($tocTable.find("caption"), dataset.titleStyle);
+    applyStyle($tocTable.find("td"), dataset.tdStyle);
     $tocTable.css("border-collapse", "collapse");
     $tocTable.find("tr:last-child").each((_, ele) => {
         const $ele = $(ele);
-        let i = setting.listLength - $ele.find("td").length;
+        let i = listLength - $ele.find("td").length;
         while (i-- > 0) {
             $ele.append("<td>&#32;</td>");
         }
     });
     $tocTable.find("td").css({
-        border: `1px solid ${setting.borderColor || "#a7d7f9"}`,
-        width: `${100 / setting.listLength}%`,
+        border: `1px solid ${safeBorderColor}`,
+        width: `${100 / listLength}%`,
     });
 
     const $tocNumbers = $tocTable.find(".tocnumber");
-    if (setting.noNumber === "true") {
+    if (dataset.noNumber === "true") {
         $tocNumbers.remove();
     } else {
         const lengths = $tocNumbers.toArray().map((number) => number.textContent.length);

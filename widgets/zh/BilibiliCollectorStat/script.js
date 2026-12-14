@@ -25,6 +25,11 @@ window.RLQ.push([["moment", "jquery"], async () => {
             }
             alert(`BilibiliCount 运行错误：${t}`);
         },
+        createStatsCell: (total) => $("<td>").append(
+            $("<dl>").append($("<dt>").text("Total:"), $("<dd>").text(`${total}`)),
+            $("<hr>"),
+            $("<b>").text("top20:"),
+        ),
         entriesToTable: (json) => {
             const table = $("<table>").addClass("wgBilibiliCountStatCollectorEntriesTable");
             const tbody = $("<tbody>").appendTo(table);
@@ -129,8 +134,7 @@ window.RLQ.push([["moment", "jquery"], async () => {
                             if (Reflect.has(stat, "UP")) {
                                 colspan++;
                                 headRowBottom.append($("<th>").text("UP"));
-                                const td = $("<td>");
-                                td.html(`<dl><dt>Total:</dt><dd>${stat.UP.total}</dl><hr><b>top20:</b>`);
+                                const td = helper.createStatsCell(stat.UP.total);
                                 const needUPInfo = stat.UP.top20.filter(([, , name]) => !name).map(([mid]) => mid);
                                 const UPInfo = needUPInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/${i}Collector/UP?mid=${encodeURIComponent(needUPInfo.join("|"))}`);
                                 td.append(helper.entriesToTable(stat.UP.top20.map(([mid, count, name]) => [$("<a>").attr({
@@ -143,8 +147,7 @@ window.RLQ.push([["moment", "jquery"], async () => {
                             if (Reflect.has(stat, "Channel")) {
                                 colspan++;
                                 headRowBottom.append($("<th>").text("Channel"));
-                                const td = $("<td>");
-                                td.html(`<dl><dt>Total:</dt><dd>${stat.Channel.total}</dl><hr><b>top20:</b>`);
+                                const td = helper.createStatsCell(stat.Channel.total);
                                 const needChannelInfo = stat.Channel.top20.filter(([, , name]) => !name).map(([target]) => target);
                                 const ChannelInfo = needChannelInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/${i}Collector/channel?target=${encodeURIComponent(needChannelInfo.join("|"))}`);
                                 td.append(helper.entriesToTable(stat.Channel.top20.map(([target, count, name]) => [$("<a>").attr({
@@ -157,8 +160,7 @@ window.RLQ.push([["moment", "jquery"], async () => {
                             if (Reflect.has(stat, "Video")) {
                                 colspan++;
                                 headRowBottom.append($("<th>").text("Video"));
-                                const td = $("<td>");
-                                td.html(`<dl><dt>Total:</dt><dd>${stat.Video.total}</dl><hr><b>top20:</b>`);
+                                const td = helper.createStatsCell(stat.Video.total);
                                 if (i === "youtube") {
                                     const needVideoInfo = stat.Video.top20.filter(([, , name]) => !name).map(([entry]) => entry);
                                     const VideoInfo = needVideoInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/youtubeCollector/video?target=${encodeURIComponent(needVideoInfo.join("|"))}`);

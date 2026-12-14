@@ -12,7 +12,7 @@
 | zh | [AcfunVideo](https://zh.moegirl.org.cn/index.php?oldid=8075125) | 拆分 | `zh/AcfunVideo` |
 | zh | [Akalin](https://zh.moegirl.org.cn/index.php?oldid=8175614) | 拆分 | `zh/Akalin` |
 | zh | [AkIndexSupplement](https://zh.moegirl.org.cn/index.php?oldid=8075148) | 拆分 | `zh/AkIndexSupplement` |
-| zh | [Aktext](https://zh.moegirl.org.cn/index.php?oldid=8764436) | 拆分 | `zh/Aktext` |
+| zh | [Aktext](https://zh.moegirl.org.cn/index.php?oldid=8809179) | 拆分 | `zh/Aktext` |
 | zh | [AppleMusic](https://zh.moegirl.org.cn/index.php?oldid=8396770) | 拆分 | `zh/AppleMusic`；脚本不依赖旧资源顺序。 |
 | zh | [Applybutton](https://zh.moegirl.org.cn/index.php?oldid=8792260) | 拆分 | `zh/Applybutton` |
 | zh | [AprilFoolsDay2019](https://zh.moegirl.org.cn/index.php?title=Widget:AprilFoolsDay2019&oldid=8808337) | 拆分 | `zh/AprilFoolsDay2019` |
@@ -28,10 +28,10 @@
 | zh | [BatchUndelete](https://zh.moegirl.org.cn/index.php?oldid=8766163) | 拆分 | `zh/BatchUndelete` |
 | zh | [BatchUpload](https://zh.moegirl.org.cn/index.php?oldid=8784624) | 拆分 | `zh/BatchUpload` |
 | zh | [BilibiliCollectorSetting](https://zh.moegirl.org.cn/index.php?oldid=8372128) | 拆分 | `zh/BilibiliCollectorSetting`；脚本不依赖旧资源顺序。 |
-| zh | [BilibiliCollectorStat](https://zh.moegirl.org.cn/index.php?oldid=8075252) | 拆分 | `zh/BilibiliCollectorStat`；脚本不依赖旧资源顺序。 |
+| zh | [BilibiliCollectorStat](https://zh.moegirl.org.cn/index.php?oldid=8809166) | 拆分 | `zh/BilibiliCollectorStat`；脚本不依赖旧资源顺序。 |
 | zh | [BilibiliCollectorStatHistory](https://zh.moegirl.org.cn/index.php?oldid=8075255) | 拆分 | `zh/BilibiliCollectorStatHistory` |
-| zh | [BilibiliCount](https://zh.moegirl.org.cn/index.php?oldid=8668571) | 拆分 | `zh/BilibiliCount` |
-| zh | [BilibiliUP](https://zh.moegirl.org.cn/index.php?oldid=8668572) | 拆分 | `zh/BilibiliUP` |
+| zh | [BilibiliCount](https://zh.moegirl.org.cn/index.php?oldid=8809167) | 拆分 | `zh/BilibiliCount` |
+| zh | [BilibiliUP](https://zh.moegirl.org.cn/index.php?oldid=8809168) | 拆分 | `zh/BilibiliUP` |
 | zh | [BilibiliVideo](https://zh.moegirl.org.cn/index.php?oldid=8727651) | 拆分 | `zh/BilibiliVideo` |
 | zh | [BrokenPageLink](https://zh.moegirl.org.cn/index.php?oldid=8075259) | 拆分 | `zh/BrokenPageLink`；脚本不依赖旧资源顺序。 |
 | zh | [Carousel](https://zh.moegirl.org.cn/index.php?oldid=8668573) | 拆分 | `zh/Carousel` |
@@ -46,7 +46,7 @@
 | zh | [FateCalculator](https://zh.moegirl.org.cn/index.php?oldid=8075278) | 拆分 | `zh/FateCalculator`；脚本不依赖旧资源顺序。 |
 | zh | [GadgetsPreferencesToc](https://zh.moegirl.org.cn/index.php?oldid=8375433) | 拆分 | `zh/GadgetsPreferencesToc`；脚本不依赖旧资源顺序。 |
 | zh | [GadgetsToc](https://zh.moegirl.org.cn/index.php?oldid=8375431) | 拆分 | `zh/GadgetsToc`；脚本不依赖旧资源顺序。 |
-| zh | [GHIACodeBody](https://zh.moegirl.org.cn/index.php?oldid=8075283) | 拆分 | `zh/GHIACodeBody` |
+| zh | [GHIACodeBody](https://zh.moegirl.org.cn/index.php?oldid=8809174) | 拆分 | `zh/GHIACodeBody` |
 | zh | [Heading](https://zh.moegirl.org.cn/index.php?oldid=4122958) | 拆分 | `zh/Heading`；调用处容器由 Template:HeadingTOC 提供，兼容旧容器。 |
 | zh | [HelpBox](https://zh.moegirl.org.cn/index.php?oldid=3875040) | 拆分 | `zh/HelpBox`；由构建器统一处理页面内去重。 |
 | zh | [HideTocChildren](https://zh.moegirl.org.cn/index.php?oldid=6569512) | 拆分 | `zh/HideTocChildren` |
@@ -89,7 +89,7 @@
 | zh | [TemplateAsyncLoad](https://zh.moegirl.org.cn/index.php?oldid=8668575) | 拆分 | `zh/TemplateAsyncLoad` |
 | zh | [TextToggleDisplay](https://zh.moegirl.org.cn/index.php?oldid=8075141) | 拆分 | `zh/TextToggleDisplay`；沿用模板的数据属性；脚本与 CSS 分开，行内样式限制为已复核的常用外观属性。 |
 | zh | [TimeSinceLastEdit](https://zh.moegirl.org.cn/index.php?oldid=8080263) | 拆分 | `zh/TimeSinceLastEdit` |
-| zh | [Toc2Table](https://zh.moegirl.org.cn/index.php?oldid=8799428) | 保留现有库内源码 | `zh/Toc2Table`  |
+| zh | [Toc2Table](https://zh.moegirl.org.cn/index.php?oldid=8809180) | 保留现有库内源码 | `zh/Toc2Table`  |
 | zh | [Tochide](https://zh.moegirl.org.cn/index.php?oldid=5910246) | 拆分 | `zh/Tochide`；脚本不依赖旧资源顺序。 |
 | zh | [Toggle](https://zh.moegirl.org.cn/index.php?oldid=8668577) | 拆分 | `zh/Toggle`；脚本不依赖旧资源顺序。 |
 | zh | [TopicNavBar](https://zh.moegirl.org.cn/index.php?oldid=8667905) | 拆分 | `zh/TopicNavBar` |

@@ -35,10 +35,10 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
         console.error("widget:BilibiliUP", error.type, "occurred:", error.information);
         const nodes = getNodes();
         for (const node of nodes) {
-            node.innerHTML = `BilibiliUP ${wgUVS("运行错误", "執行錯誤")}`;
+            node.textContent = `BilibiliUP ${wgUVS("运行错误", "執行錯誤")}`;
         }
         if (error.type === "network" && error.information.status === 429) {
-            nodes[0].innerHTML += [
+            nodes[0].textContent += [
                 wgUVS(
                     /* BilibiliUP 运行错误 */"：非常抱歉，但由于过多的请求，现已触发数据统计服务器的临时封禁措施。",
                     /* BilibiliUP 執行錯誤 */"：非常抱歉，但由於過多的請求，現已觸發資料統計伺服器的臨時封鎖措施。",
@@ -50,20 +50,20 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
             ].join("\n");
             return;
         }
-        nodes[0].innerHTML += "：";
+        nodes[0].textContent += "：";
         if (error.type === "networkException") {
             switch (error.information.name) {
                 case "NetworkError": {
-                    nodes[0].innerHTML += wgUVS("发生网络错误，请检查你的网络。");
+                    nodes[0].textContent += wgUVS("发生网络错误，请检查你的网络。");
                     return;
                 }
                 case "AbortError":
                 case "TimeoutError": {
-                    nodes[0].innerHTML += wgUVS("请求超时，请检查你的网络，或等待一段时间后再试。");
+                    nodes[0].textContent += wgUVS("请求超时，请检查你的网络，或等待一段时间后再试。");
                     return;
                 }
                 default: {
-                    nodes[0].innerHTML += `发生网络错误：${error.information.name} - ${error.information.message}`;
+                    nodes[0].textContent += `发生网络错误：${error.information.name} - ${error.information.message}`;
                     return;
                 }
             }
@@ -86,7 +86,7 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
             }
         }
         for (const [k, v] of Object.entries(reason)) {
-            nodes[0].innerHTML += `\n${k}: ${JSON.stringify(v, undefined, 4)}`;
+            nodes[0].textContent += `\n${k}: ${JSON.stringify(v, undefined, 4)}`;
         }
     };
     /**
