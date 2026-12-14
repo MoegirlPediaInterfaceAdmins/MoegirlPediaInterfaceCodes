@@ -34,6 +34,31 @@ test("keeps documentation separate from guarded asset tags", async () => {
     await assert.rejects(assemble([], { readme: "<style>.example { color: red; }</style>" }), /documentation cannot contain Smarty or inline assets/);
 });
 
+test("protects HTML-like strings from the Widget parser after minification", async () => {
+    const dollar = "$";
+    const code = [
+        `globalThis.fixed = \`<${dollar}{"span"}>标签</${dollar}{"span"}>\`;`,
+        `globalThis.dynamic = \`<a href="${dollar}{target}">链</a>\`;`,
+        'globalThis.escape = "\\\\<strong>";',
+        `globalThis.raw = String.raw\`${dollar}{"<b>"}\\n\`;`,
+        "globalThis.comparison = left < right;",
+    ].join("\n");
+    const result = await assemble([["script.js", code]]);
+    const compiled = getScript(result);
+    assert.doesNotMatch(compiled, /<\/?(?:span|a|strong|b)\b/);
+    const context = { target: "/example", left: 1, right: 2 };
+    runInNewContext(compiled, context);
+    assert.equal(context.fixed, "<span>标签</span>");
+    assert.equal(context.dynamic, '<a href="/example">链</a>');
+    assert.equal(context.escape, "\\<strong>");
+    assert.equal(context.raw, "<b>\\n");
+    assert.equal(context.comparison, true);
+    await assert.rejects(
+        assemble([["script.js", "globalThis.result = externalTag`<b>`;"]]),
+        /raw tagged-template segments/,
+    );
+});
+
 test("bundles ES modules at the production JavaScript target", async (context) => {
     const fixture = await mkdtempDisposable(join(tmpdir(), "widget-bundle-"));
     context.after(fixture.remove);
