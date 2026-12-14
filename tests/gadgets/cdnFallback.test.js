@@ -3,6 +3,7 @@ import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { expect, onTestFinished, test, vi } from "vitest";
 
+const registryManifest = () => JSON.parse('{"manifest_version":2}');
 const gadget = (name) => readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8");
 const setup = async () => {
     const { window } = new JSDOM("", { url: "https://example.test/", runScripts: "outside-only" });
@@ -54,7 +55,7 @@ test("HTTP errors are never cached or dispatched as scripts, and success is cach
 test("IPE-N uses module script errors for fallback and preserves site defaults", async () => {
     const { window } = await setup();
     window.mw = { loader: { getState: () => null } };
-    window.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ manifest_version: 2 }) });
+    window.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(registryManifest()) });
     window.eval(await gadget("inpageedit-next"));
     await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
     const first = window.document.scripts[0];
@@ -85,7 +86,7 @@ test.each([
     const custom = "https://custom.example/registry.json";
     const probeKey = "AnnTools-ipeNext:registry-reachability:v1";
     const request = vi.fn().mockResolvedValue(mode === "healthy"
-        ? { ok: true, json: () => Promise.resolve({ manifest_version: 2 }) }
+        ? { ok: true, json: () => Promise.resolve(registryManifest()) }
         : { ok: false, status: 503 });
     window.fetch = request;
     if (mode === "offline-cached") {
@@ -106,13 +107,12 @@ test.each([
     const preferences = { setDefaults: vi.fn((key, value) => defaults.set(key, value)) };
     // Core 执行模块时（script load 事件之前）就会初始化市场。即使缓存索引可读，文件仍取实际镜像。
     Reflect.apply(window.__IPE_MODULES__[0].apply, undefined, [{ preferences }]);
-    const cachedRegistry = { base_url: "./plugins/" };
-    const effectiveIndex = mode === "custom" ? custom : (defaults.get("market")?.registryMirror ?? official);
-    const expectedIndex = mode === "healthy" ? official : (mode === "custom"
-        ? custom
-        : `https://${coreHost}.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json`);
+    const userMirror = mode === "custom" ? custom : undefined;
+    const effectiveIndex = userMirror ?? defaults.get("market")?.registryMirror ?? official;
+    const expectedMirror = `https://${coreHost}.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json`;
+    const expectedIndex = userMirror ?? (mode === "healthy" ? official : expectedMirror);
     expect(effectiveIndex).toBe(expectedIndex);
-    const base = new URL(cachedRegistry.base_url, effectiveIndex);
+    const base = new URL("./plugins/", effectiveIndex);
     expect(new URL("example/index.mjs", base).href).toBe(new URL("./plugins/example/index.mjs", expectedIndex).href);
     expect(new URL("example/style.css", base).href).toBe(new URL("./plugins/example/style.css", expectedIndex).href);
     expect(defaults.get("marketPlugins")).toEqual({ [`${official}#page-action-quick-edit`]: {} });
