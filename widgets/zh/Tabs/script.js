@@ -118,11 +118,14 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
     };
 
     let hashScrollTimer = null;
+    let pendingHashScrollTarget = null;
+    const handledHashTargets = new WeakSet();
     const clearPendingHashScroll = () => {
         if (hashScrollTimer !== null) {
             clearTimeout(hashScrollTimer);
             hashScrollTimer = null;
         }
+        pendingHashScrollTarget = null;
     };
 
     const activateTab = (tabsEl, tabIndex, { notifyScroll = true, keepHashScroll = false } = {}) => {
@@ -187,16 +190,27 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         }
     };
 
-    const activateHashTab = () => {
-        clearPendingHashScroll();
+    const activateHashTab = ({ scopeRoot = null, force = false } = {}) => {
         const hash = decodeHash(location.hash.replace(/^#/, ""));
         if (!hash) {
+            clearPendingHashScroll();
             return;
         }
         const target = document.getElementById(hash);
         if (!target) {
+            if (!scopeRoot) {
+                clearPendingHashScroll();
+            }
             return;
         }
+        if (scopeRoot && (!scopeRoot.contains(target) || !force && handledHashTargets.has(target))) {
+            return;
+        }
+        if (pendingHashScrollTarget === target && hashScrollTimer !== null) {
+            return;
+        }
+        clearPendingHashScroll();
+        handledHashTargets.add(target);
         let tabLookup = target;
         const unselectedPanels = [];
         while (tabLookup) {
@@ -217,8 +231,10 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
                 activateTab(tabsEl, getTabIndex(panel), { keepHashScroll: true });
             }
         }
+        pendingHashScrollTarget = target;
         hashScrollTimer = setTimeout(() => {
             hashScrollTimer = null;
+            pendingHashScrollTarget = null;
             if (!target.isConnected) {
                 return;
             }
@@ -235,7 +251,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
             initTabsContainer(root);
         }
         root.querySelectorAll(".moe-tabs").forEach(initTabsContainer);
-        activateHashTab();
+        activateHashTab({ scopeRoot: root });
     };
 
     const resolveTabLabel = (target) => {
@@ -305,7 +321,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         bindTabDelegation();
         document.querySelectorAll(".mw-parser-output").forEach(initTabsInContent);
         mw.hook("wikipage.content").add(initTabsInContent);
-        $(window).on("hashchange.tabsWidget", activateHashTab);
+        $(window).on("hashchange.tabsWidget", () => activateHashTab({ force: true }));
         activateHashTab();
     });
 }]);
