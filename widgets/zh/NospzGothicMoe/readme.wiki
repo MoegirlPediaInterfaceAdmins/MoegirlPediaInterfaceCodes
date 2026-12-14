@@ -2,4 +2,4 @@ Purpose:
 在字体演示页切换 GothicMoe 字体以便比较效果。
 
 Only for:
-* [[User:Honoka55/NospzGothicMoe]] <!-- guard: title -->
+* [[User:Honoka55/NospzGothicMoe]] <!-- guard: pageid=365556 -->

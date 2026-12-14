@@ -4,4 +4,6 @@ Purpose:
 For:
 * [[Template:背景图片]]
 
+由模板调用的[[Module:背景图片]]实际嵌入本 Widget。
+
 用来给{{tl|背景图片}}使用的插件，[[User:AnnAngela]]重制。

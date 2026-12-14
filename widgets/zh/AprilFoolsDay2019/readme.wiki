@@ -3,3 +3,5 @@ Purpose:
 
 Only for:
 * [[Mainpage]] <!-- guard: pageid=29745 -->
+
+这是历史活动的预定生效页；当前首页源码没有嵌入本 Widget。
