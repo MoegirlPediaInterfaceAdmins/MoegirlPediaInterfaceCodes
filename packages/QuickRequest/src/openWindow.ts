@@ -19,7 +19,7 @@ const openWindow = <R extends WindowCloseResult = WindowCloseResult>(
     dialog: OO.ui.Dialog,
     data: object,
     onClosed?: (result: R | undefined) => void,
-): void => {
+): JQuery.Promise<R | undefined> => {
     const manager = new OO.ui.WindowManager();
     $(document.body).append(manager.$element);
     manager.addWindows([dialog]);
@@ -36,6 +36,7 @@ const openWindow = <R extends WindowCloseResult = WindowCloseResult>(
         .catch((error: unknown) => {
             console.error("[QuickRequest] 关闭回调异常", error);
         });
+    return closed;
 };
 
 export { type WindowCloseResult, openWindow };

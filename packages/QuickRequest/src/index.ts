@@ -64,7 +64,7 @@ const openPreview = (data: PreviewDialogData, mainDialog: MainDialog): void => {
  * @param type 请求类型 id；edit 在转换表页面上自动落到 editConversiontable
  * @param preset 预填值
  */
-const open = (type: RequestTypeId, preset?: Record<string, string>): void => {
+const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Promise<MainDialogCloseResult | undefined> | undefined => {
     const definition = resolveRequestType(type, mw.config.get("wgPageName"));
     if (!definition) {
         console.warn("[QuickRequest] 未知的请求类型", type);
@@ -106,7 +106,7 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): void => {
             openPreview(previewData, mainDialog);
         },
     };
-    openWindow<MainDialogCloseResult>(mainDialog, data, (result) => {
+    return openWindow<MainDialogCloseResult>(mainDialog, data, (result) => {
         // 主框直发成功：与预览框提交共用同一收尾（通知＋延迟跳转），跳转在关框之后进行
         if (result?.action === "sent") {
             finishSubmission(result.page, result.anchor, data.targetBase);
@@ -125,4 +125,4 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): void => {
 // 全局入口：edit / pageInfo 等调用方（与 site-lib 暴露 window.libGetPageNames 的做法一致）
 // 经此发起请求；加载方式见 README「全局入口」——受众相同的入口可用静态依赖，
 // 全站加载的入口（pageInfo）应经 mw.loader.using 按需加载，避免把本包拉给匿名用户
-window.libQuickRequest = { open };
+window.libQuickRequest = { open, openTracked: open };
