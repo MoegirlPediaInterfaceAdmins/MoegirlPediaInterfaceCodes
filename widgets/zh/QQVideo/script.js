@@ -39,7 +39,7 @@ window.RLQ.push(() => $(() => {
                         iframe.css("height", ele.dataset.height);
                     }
                 } else {
-                    iframe.css("width", 400);
+                    iframe.css("height", 400);
                 }
                 iframe.appendTo(ele);
             }

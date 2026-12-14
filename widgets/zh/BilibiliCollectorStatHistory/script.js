@@ -74,6 +74,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
                 text: title,
             },
             tooltip: {
+                renderMode: "richText",
                 trigger: "axis",
             },
             legend: !needLegend
@@ -156,8 +157,8 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
         map.set(canvasContainer, echartsInstance);
         return echartsInstance;
     };
-    const data = (await $.get("https://moegirlpedia.annangela.cn/bilibiliCollector/statsHistory")).query.statsHistory;
-    const UPCache = {};
+    const data = (await $.getJSON("https://moegirlpedia.annangela.cn/bilibiliCollector/statsHistory")).query.statsHistory;
+    const UPCache = Object.create(null);
     const bilibiliUPTotalFlow = Object.fromEntries(data.map(({ time, stats }) => [time, stats.bilibili?.UP?.total]).filter(([, value]) => typeof value === "number"));
     const bilibiliVideoTotalFlow = Object.fromEntries(data.map(({ time, stats }) => [time, stats.bilibili?.Video?.total]).filter(([, value]) => typeof value === "number"));
     const niconicoVideoTotalFlow = Object.fromEntries(data.map(({ time, stats }) => [time, stats.niconico?.Video?.total]).filter(([, value]) => typeof value === "number"));
@@ -171,90 +172,50 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
         youtubeChannel: {},
     };
     for (const { time, stats } of data) {
-        if (Array.isArray(stats.bilibili?.UP?.top10)) {
-            const needGetUpInfo = stats.bilibili.UP.top10.map(([UP]) => UP).filter((UP) => typeof UPCache[UP] !== "string");
-            if (needGetUpInfo.length > 0) {
-                const UPInfo = await $.get(`https://moegirlpedia.annangela.cn/bilibiliCollector/UP?mid=${encodeURIComponent(needGetUpInfo.join("|"))}`);
-                Object.entries(UPInfo.query.users.mid).forEach(([UP, info]) => {
-                    UPCache[UP] = info.data.name;
-                });
+        for (const ranking of [stats.bilibili?.UP?.top10, stats.bilibili?.UP?.top20]) {
+            if (!Array.isArray(ranking)) {
+                continue;
             }
-            for (const [UP, value] of stats.bilibili.UP.top10) {
-                const key = `B站UP - ${UPCache[UP]}`;
-                if (!Reflect.has(nodeFlow.bilibiliUP, key)) {
-                    nodeFlow.bilibiliUP[key] = {
-                        time: value,
-                    };
-                } else {
-                    nodeFlow.bilibiliUP[key][time] = value;
+            const needGetUpInfo = ranking.map(([UP]) => UP).filter((UP) => typeof UPCache[UP] !== "string");
+            if (needGetUpInfo.length > 0) {
+                const UPInfo = await $.getJSON(`https://moegirlpedia.annangela.cn/bilibiliCollector/UP?mid=${encodeURIComponent(needGetUpInfo.join("|"))}`);
+                for (const UP of needGetUpInfo) {
+                    const name = UPInfo?.query?.users?.mid?.[UP]?.data?.name;
+                    UPCache[UP] = typeof name === "string" && name ? name : String(UP);
                 }
             }
-        }
-        if (Array.isArray(stats.bilibili?.UP?.top20)) {
-            const needGetUpInfo = stats.bilibili.UP.top20.map(([UP]) => UP).filter((UP) => typeof UPCache[UP] !== "string");
-            if (needGetUpInfo.length > 0) {
-                const UPInfo = await $.get(`https://moegirlpedia.annangela.cn/bilibiliCollector/UP?mid=${encodeURIComponent(needGetUpInfo.join("|"))}`);
-                Object.entries(UPInfo.query.users.mid).forEach(([UP, info]) => {
-                    UPCache[UP] = info.data.name;
-                });
-            }
-            for (const [UP, value] of stats.bilibili.UP.top20) {
+            for (const [UP, value] of ranking) {
                 const key = `B站UP - ${UPCache[UP]}`;
-                if (!Reflect.has(nodeFlow.bilibiliUP, key)) {
-                    nodeFlow.bilibiliUP[key] = {
-                        time: value,
-                    };
-                } else {
-                    nodeFlow.bilibiliUP[key][time] = value;
-                }
+                nodeFlow.bilibiliUP[key] ??= Object.create(null);
+                nodeFlow.bilibiliUP[key][time] = value;
             }
         }
         if (Array.isArray(stats.bilibili?.Video?.top20)) {
             for (const [id, value] of stats.bilibili.Video.top20) {
                 const key = `B站视频 - ${id}`;
-                if (!Reflect.has(nodeFlow.bilibiliVideo, key)) {
-                    nodeFlow.bilibiliVideo[key] = {
-                        time: value,
-                    };
-                } else {
-                    nodeFlow.bilibiliVideo[key][time] = value;
-                }
+                nodeFlow.bilibiliVideo[key] ??= Object.create(null);
+                nodeFlow.bilibiliVideo[key][time] = value;
             }
         }
         if (Array.isArray(stats.niconico?.Video?.top20)) {
             for (const [id, value] of stats.niconico.Video.top20) {
                 const key = `N站视频 - ${id}`;
-                if (!Reflect.has(nodeFlow.niconicoVideo, key)) {
-                    nodeFlow.niconicoVideo[key] = {
-                        time: value,
-                    };
-                } else {
-                    nodeFlow.niconicoVideo[key][time] = value;
-                }
+                nodeFlow.niconicoVideo[key] ??= Object.create(null);
+                nodeFlow.niconicoVideo[key][time] = value;
             }
         }
         if (Array.isArray(stats.youtube?.Video?.top20)) {
             for (const [id, value] of stats.youtube.Video.top20) {
                 const key = `Y站视频 - ${id}`;
-                if (!Reflect.has(nodeFlow.youtubeVideo, key)) {
-                    nodeFlow.youtubeVideo[key] = {
-                        time: value,
-                    };
-                } else {
-                    nodeFlow.youtubeVideo[key][time] = value;
-                }
+                nodeFlow.youtubeVideo[key] ??= Object.create(null);
+                nodeFlow.youtubeVideo[key][time] = value;
             }
         }
         if (Array.isArray(stats.youtube?.Channel?.top20)) {
             for (const [id, value] of stats.youtube.Channel.top20) {
                 const key = `Y站频道 - ${id}`;
-                if (!Reflect.has(nodeFlow.youtubeChannel, key)) {
-                    nodeFlow.youtubeChannel[key] = {
-                        time: value,
-                    };
-                } else {
-                    nodeFlow.youtubeChannel[key][time] = value;
-                }
+                nodeFlow.youtubeChannel[key] ??= Object.create(null);
+                nodeFlow.youtubeChannel[key][time] = value;
             }
         }
     }

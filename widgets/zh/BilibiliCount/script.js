@@ -20,8 +20,8 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
      * @type { { aid: collection, bvid: collection } }
      */
     const map = {
-        aid: {},
-        bvid: {},
+        aid: Object.create(null),
+        bvid: Object.create(null),
     };
     /**
      * @returns { HTMLElement[] }
@@ -33,6 +33,9 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
     const sendError = (error) => {
         console.error("widget:BilibiliCount", error.type, "occurred:", error.information);
         const nodes = getNodes();
+        if (!nodes.length) {
+            return;
+        }
         for (const node of nodes) {
             node.textContent = `BilibiliCount ${wgUVS("运行错误", "執行錯誤")}`;
         }
@@ -110,8 +113,7 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
      * @param {...(string | HTMLElement)} msg
      */
     const setErrorMsg = (node, ...msg) => {
-        node.innerText = "";
-        node.append(...msg);
+        node.replaceChildren(...msg);
         node.style.fontStyle = "italic";
     };
     /**
@@ -130,12 +132,12 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
         return response;
     };
     /**
-     * @param { "aid" | "bvid" } type
+     * @param { "aid" | "bvid" } prefix
      * @param { string[] } ids
      */
-    const get = async (type, ids) => {
+    const get = async (prefix, ids) => {
         const url = new URL("https://moegirlpedia.annangela.cn/bilibiliCollector/video");
-        url.searchParams.set(type, ids.join("|"));
+        url.searchParams.set(prefix, ids.join("|"));
         const response = await ajax(url, {
             method: "GET",
         });
@@ -154,64 +156,65 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
             throw false;
         }
         const responseData = await response.json();
-        for (const [prefix, collection] of Object.entries(responseData.query.videos)) {
-            for (const [id, data] of Object.entries(collection)) {
-                for (const [type, nodes] of Object.entries(map[prefix][id])) {
-                    for (const node of nodes) {
-                        if (responseData.error || responseData.query.code !== 0) {
-                            setErrorMsg(node, `(${wgUVS("请求数据出错", "請求資料出錯")}${responseData.requestId ? `，requestId ${responseData.requestId}` : ""})`);
-                            if (DEBUGMODE) {
-                                node.title = `[${prefix}${id}]:\n${JSON.stringify(data, undefined, 4)}`;
-                            }
-                            continue;
-                        }
-                        if (typeof data.data[type] === "undefined" || data.data[type] === "") {
-                            setErrorMsg(node, `(${prefix}${id}[${type}] ${wgUVS("无数据", "無資料")}${responseData.requestId ? `，requestId ${responseData.requestId}` : ""})`);
-                            continue;
-                        }
-                        let format = node.dataset.format;
-                        let value;
-                        if (!formats.includes(format)) {
-                            format = "toFixed";
-                        }
-                        let decimalLength = parseInt(node.dataset.decimalLength);
-                        if (!Number.isInteger(decimalLength) || decimalLength < 1) {
-                            decimalLength = 2;
-                        }
-                        switch (format) {
-                            case "toFixed":
-                                if (!/\D/.test(`${data.data[type]}`) && data.data[type] > 10000) {
-                                    value = `${(data.data[type] / 10000).toFixed(Number.isInteger(decimalLength) ? decimalLength : 2)}${wgUVS("万", "萬")}`;
-                                } else {
-                                    value = data.data[type];
-                                }
-                                break;
-                            case "plain":
-                                value = data.data[type];
-                                break;
-                            case "separate":
-                                value = `${data.data[type]}`.split("").reverse().map((digit, index) => index > 0 && index % 3 === 0 ? `${digit},` : digit).reverse().join("");
-                                break;
-                        }
-                        const content = document.createElement("span");
-                        content.textContent = `${value}`;
-                        node.replaceChildren(content, document.createElement("sub"));
-                        node.dataset.time = data.time;
-                        node.classList.add("done");
-                        if (data.status !== "ok") {
-                            node.style.textDecoration = "underline";
-                            if (!DEBUGMODE) {
-                                node.title = `${wgUVS("无法获取最新数据", "無法獲取最新資料")}：${data.status} - ${data.message}`;
-                            }
-                        }
+        const requestFailed = responseData?.error || responseData?.query?.code !== 0;
+        // 按请求中的 ID 回填，缺失的数据只影响对应的计数器。
+        for (const id of ids) {
+            const data = responseData?.query?.videos?.[prefix]?.[id];
+            for (const [type, nodes] of Object.entries(map[prefix][id])) {
+                for (const node of nodes) {
+                    if (requestFailed) {
+                        setErrorMsg(node, `(${wgUVS("请求数据出错", "請求資料出錯")}${responseData?.requestId ? `，requestId ${responseData.requestId}` : ""})`);
                         if (DEBUGMODE) {
-                            node.title = `onlineResult[${id}]:\n${JSON.stringify({ ...data, requestId: responseData.requestId }, undefined, 4)}`;
+                            node.title = `[${prefix}${id}]:\n${JSON.stringify(data, undefined, 4)}`;
                         }
+                        continue;
+                    }
+                    if (!["string", "number"].includes(typeof data?.data?.[type]) || data.data[type] === "") {
+                        setErrorMsg(node, `(${prefix}${id}[${type}] ${wgUVS("无数据", "無資料")}${responseData?.requestId ? `，requestId ${responseData.requestId}` : ""})`);
+                        continue;
+                    }
+                    let format = node.dataset.format;
+                    let value;
+                    if (!formats.includes(format)) {
+                        format = "toFixed";
+                    }
+                    let decimalLength = parseInt(node.dataset.decimalLength);
+                    if (!Number.isInteger(decimalLength) || decimalLength < 1 || decimalLength > 100) {
+                        decimalLength = 2;
+                    }
+                    switch (format) {
+                        case "toFixed":
+                            if (!/\D/.test(`${data.data[type]}`) && data.data[type] > 10000) {
+                                value = `${(data.data[type] / 10000).toFixed(decimalLength)}${wgUVS("万", "萬")}`;
+                            } else {
+                                value = data.data[type];
+                            }
+                            break;
+                        case "plain":
+                            value = data.data[type];
+                            break;
+                        case "separate":
+                            value = `${data.data[type]}`.split("").reverse().map((digit, index) => index > 0 && index % 3 === 0 ? `${digit},` : digit).reverse().join("");
+                            break;
+                    }
+                    const content = document.createElement("span");
+                    content.textContent = `${value}`;
+                    node.replaceChildren(content, document.createElement("sub"));
+                    node.dataset.time = data.time;
+                    node.classList.add("done");
+                    if (data.status !== "ok") {
+                        node.style.textDecoration = "underline";
+                        if (!DEBUGMODE) {
+                            node.title = `${wgUVS("无法获取最新数据", "無法獲取最新資料")}：${data.status} - ${data.message}`;
+                        }
+                    }
+                    if (DEBUGMODE) {
+                        node.title = `onlineResult[${id}]:\n${JSON.stringify({ ...data, requestId: responseData.requestId }, undefined, 4)}`;
                     }
                 }
             }
         }
-        if (responseData.error || responseData.query.code !== 0) {
+        if (requestFailed) {
             console.error("WidgetBilibiliCount", responseData);
         }
         clear();
@@ -220,7 +223,7 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
         const dislikeDocLink = new URL("https://zh.moegirl.org.cn/Template:BilibiliCount");
         dislikeDocLink.hash = "参数说明";
         for (const node of getNodes()) {
-            const _id = node.dataset.bilibiliCountId;
+            const _id = node.dataset.bilibiliCountId?.trim() || "";
             const id = _id.replace(/^[ab]v/i, "");
             /**
              * @type { dataType | undefined }
@@ -232,7 +235,7 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
             let prefix;
             if (/^(?:av)?[1-9]\d{0,8}$/i.test(_id)) {
                 prefix = "aid";
-            } else if (/(?:(?:[bB][vV])?1)?[fZodR9XQDSUm21yCkr6zBqiveYah8bt4xsWpHnJE7jL5VG3guMTKNPAwcF]{9}/i.test(_id)) {
+            } else if (/^(?:(?:BV)?1)?[fZodR9XQDSUm21yCkr6zBqiveYah8bt4xsWpHnJE7jL5VG3guMTKNPAwcF]{9}$/i.test(_id)) {
                 prefix = "bvid";
             } else {
                 setErrorMsg(node, wgUVS("(参数 id 错误)", "(引數 id 錯誤)"));
@@ -261,7 +264,9 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
                 map[prefix][id][type] = [];
             }
             map[prefix][id][type].push(node);
-            node.innerHTML = `<i>${wgUVS("加载中", "載入中")}……<${"/"}i>`;
+            const loading = document.createElement("i");
+            loading.textContent = `${wgUVS("加载中", "載入中")}……`;
+            node.replaceChildren(loading);
         }
         clear();
         for (const [type, arr] of Object.entries(map).map(([type, obj]) => [type, Object.keys(obj)]).filter(([, { length }]) => length > 0)) {

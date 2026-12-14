@@ -58,7 +58,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 }
                 // 检测类型是否合法（在类型表内），合法则替换为类型下标，不合法则使用默认值。
                 if (types.includes(type)) {
-                    type = types.indexOf(type);
+                    type = String(types.indexOf(type));
                 } else if (!/^\d+$/.test(type) || !types[+type]) {
                     type = "2";
                 }
@@ -80,8 +80,8 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 } else if (size === "small") {
                     height = 110;
                     heightType = height - 20;
-                } else if (isNaN(width) || width < 210 || width > 520) {
-                    height = size === "small" ? 110 : 450;
+                } else if (isNaN(height) || height < 210 || height > 520) {
+                    height = 450;
                     heightType = height - 20;
                 } else {
                     // 如果合法则高度类型为固定值。

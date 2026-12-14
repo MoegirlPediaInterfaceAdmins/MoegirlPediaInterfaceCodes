@@ -72,21 +72,22 @@ window.RLQ.push([["moment", "jquery"], () => {
         }
         return (result === "" ? on : isBefore ? before : after).replace("$1", result.replace(/(\d) /g, "$1"));
     };
+    const targets = new WeakMap();
     const run = () => {
         $(".countdownNode:not(.disabled)").each((_, ele) => {
             const self = $(ele);
-            self.text(fromNow(self.data("target"), ele.dataset.before || "$1前", ele.dataset.after || "还剩$1", ele.dataset.on || "就是现在！"));
+            let time = targets.get(ele);
+            if (!time) {
+                time = moment(ele.dataset.target || null);
+                if (!time.isValid()) {
+                    self.addClass("error disabled").text("（发生了致命错误！）");
+                    return;
+                }
+                targets.set(ele, time);
+            }
+            self.text(fromNow(time, ele.dataset.before || "$1前", ele.dataset.after || "还剩$1", ele.dataset.on || "就是现在！"));
         });
     };
-    $(".countdownNode").each((_, ele) => {
-        const self = $(ele),
-            time = moment(ele.dataset.target);
-        if (!time || !time.isValid()) {
-            self.addClass("error disabled").text("（发生了致命错误！）");
-            return;
-        }
-        self.data("target", time);
-    });
     run();
     window.setInterval(run, 1000);
 }]);

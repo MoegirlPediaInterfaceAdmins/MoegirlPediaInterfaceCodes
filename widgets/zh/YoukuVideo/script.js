@@ -59,7 +59,7 @@
         const run = () => {
             $(".youku-video-container:not(.exec)").addClass("exec").each((_, ele) => {
                 const dataset = ele.dataset,
-                    id = dataset.id,
+                    id = dataset.id ?? "",
                     selfbox = $(ele);
                 if (!/^[a-z\d]+$/i.test(id)) {
                     return ele.outerHTML = "<i>id错误</i>";
@@ -121,14 +121,14 @@
                 });
                 iframe.attr("data-src", `${iframeHrefBase}${id}`);
                 // toggle
-                selfbox.find(".youku-toggle").on("click", (_, ele) => {
-                    const self = $(ele);
+                selfbox.find(".youku-toggle").on("click", ({ currentTarget }) => {
+                    const self = $(currentTarget);
                     selfbox.width(iframeContainer.outerWidth(true));
                     selfbox.toggleClass("onshow");
                     iframeContainer.toggle();
-                    if (self.text() === "显示视频") {
+                    if (selfbox.hasClass("onshow")) {
                         self.text("隐藏视频");
-                        $(window).resize();
+                        $(window).trigger("resize");
                     } else {
                         self.text("显示视频");
                         selfbox.removeAttr("style");
@@ -141,7 +141,7 @@
         mw.hook("wikipage.content").add(run);
         $(window).on("load", run);
         setTimeout(() => {
-            $('.youku-video-container.exec[data-auto-expand="true"]').find(".youku-toggle").click();
+            $('.youku-video-container.exec[data-auto-expand="true"]').find(".youku-toggle").trigger("click");
         }, 100);
     } catch (e) {
         // eslint-disable-next-line prefer-template

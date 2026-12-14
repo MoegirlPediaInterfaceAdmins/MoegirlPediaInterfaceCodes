@@ -121,7 +121,7 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
         const { id, onlyTime } = ele.dataset;
         if (!/^\d+$/.test(id) || isNaN(+id)) {
             setErrorMsg(ele, wgUVS("(参数 id 错误)", "(引數 id 錯誤)"));
-            return;
+            continue;
         }
         if (!typelist.includes(type)) {
             if (typeof onlyTime === "string" && onlyTime.length > 0) {
@@ -147,7 +147,6 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
             if (midset.length === 0) {
                 continue;
             }
-            const midlist = {};
             const url = new URL("https://moegirlpedia.annangela.cn/bilibiliCollector/UP");
             url.searchParams.set("mid", midset.join("|"));
             const response = await ajax(url, {
@@ -171,36 +170,41 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
             console.info("Widget:BilibiliUP", "requestId", requestId);
             if (code !== 0) {
                 console.info("Widget:BilibiliUP", `mid${midset.join("|")}`, code, message);
-            } else {
-                for (const [mid, data] of Object.entries(users.mid)) {
-                    midlist[mid] = {
-                        timestamp: new Date(data.time).getTime(),
-                        expires: data.expires,
-                        data,
-                        status,
-                        message,
-                    };
-                }
             }
-            for (const [mid, { data, message, status }] of Object.entries(midlist)) {
+            for (const mid of midset) {
+                const data = code === 0 ? users?.mid?.[mid] : null;
                 for (const [type, nodes] of Object.entries(map[mid])) {
                     for (const node of nodes) {
-                        if (data.code !== 0 || data.error) {
+                        if (data?.code !== 0 || data.error) {
                             setErrorMsg(node, `(${wgUVS("请求数据出错", "請求資料出錯")}${requestId ? `，requestId ${requestId}` : ""})`);
                             if (DEBUGMODE) {
                                 node.title = `onlineResult[mid${mid}]:\n${JSON.stringify(data, undefined, 4)}`;
                             }
                             continue;
                         }
-                        const value = data.data[type];
-                        if (typeof value === "undefined" || value === "") {
+                        const { onlyTime, dateFormat } = node.dataset;
+                        const value = onlyTime ? data.time : data.data?.[type];
+                        if (!["string", "number"].includes(typeof value) || value === "") {
                             setErrorMsg(node, `(mid${mid}[${type}] ${wgUVS("无数据", "無資料")}${requestId ? `，requestId ${requestId}` : ""})`);
+                            continue;
+                        }
+                        if (onlyTime) {
+                            node.innerText = moment(/^\d{12,}$/.test(value) ? +value : value).format(dateFormat || "LLL");
                             continue;
                         }
                         if (type === "face_url") {
                             const image = document.createElement("img");
-                            image.src = value;
                             image.referrerPolicy = "no-referrer";
+                            try {
+                                const url = new URL(value, document.baseURI);
+                                if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+                                    throw new TypeError();
+                                }
+                                image.src = url.href;
+                            } catch {
+                                setErrorMsg(node, wgUVS("(头像地址错误)", "(頭像地址錯誤)"));
+                                continue;
+                            }
                             image.style.height = "auto";
                             image.style.width = "150px";
                             try {
@@ -217,7 +221,7 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
                                     image.style.cursor = "pointer";
                                     image.title = `点击前往UP【${data.data.name}】（${mid}）的B站空间`;
                                     image.addEventListener("click", () => {
-                                        window.open(`https://space.bilibili.com/${mid}`, "_blank")?.focus?.();
+                                        window.open(`https://space.bilibili.com/${mid}`, "_blank", "noopener,noreferrer")?.focus?.();
                                     }, {
                                         passive: true,
                                     });
@@ -229,11 +233,6 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
                         }
                         let format = node.dataset.format;
                         let result;
-                        const { onlyTime, dateFormat } = node.dataset;
-                        if (typeof onlyTime === "string" && onlyTime.length > 0) {
-                            node.innerText = moment(/^\d{12,}$/.test(result) ? +result : result).format(dateFormat || "LLL");
-                            continue;
-                        }
                         if (!formats.includes(format)) {
                             format = "toFixed";
                         }
@@ -241,13 +240,13 @@ window.RLQ.push([["mediawiki.base", "moment", "oojs-ui", "jquery"], async () => 
                             format = "plain";
                         }
                         let decimalLength = parseInt(node.dataset.decimalLength);
-                        if (!Number.isInteger(decimalLength) || decimalLength < 1) {
+                        if (!Number.isInteger(decimalLength) || decimalLength < 1 || decimalLength > 100) {
                             decimalLength = 2;
                         }
                         switch (format) {
                             case "toFixed": {
                                 if (!/\D/.test(`${value}`) && value > 10000) {
-                                    result = `${(value / 10000).toFixed(Number.isInteger(decimalLength) ? decimalLength : 2)}${wgUVS("万", "萬")}`;
+                                    result = `${(value / 10000).toFixed(decimalLength)}${wgUVS("万", "萬")}`;
                                 } else {
                                     result = value;
                                 }

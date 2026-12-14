@@ -24,7 +24,7 @@
             /**
              * @type { {[key: string]:string[]} }
              */
-            const filters = {};
+            const filters = Object.create(null);
             const data = {};
             const skipNumbers = [];
             resultTable.find("tr").each((idx, _that) => {
@@ -41,9 +41,9 @@
                     });
                 } else {
                     const name = crypto.randomUUID();
-                    const item = {};
+                    const item = Object.create(null);
                     that.find("td").each((index, td) => {
-                        if (skipNumbers.includes(index)) {
+                        if (skipNumbers.includes(index) || filterKeys[index] === undefined) {
                             return;
                         }
                         const temp = $(td).clone();
@@ -148,7 +148,6 @@
             const pageNum = $("<span>").text("0");
             const pageTotal = $("<span>").text("0");
             pageNumContainer.append("结果总数：").append(resultLength).append(" 当前页面：").append(pageNum).append(" / ").append(pageTotal);
-            pagerButton.next.before(pageNumContainer);
             filterTable.append(limitRow);
             let pageIndex = 1;
             const noResult = () => {
@@ -163,7 +162,7 @@
             };
             // Recompute both matching rows and pager state from the current filter selection.
             const change = (isOptionChanged, ifNotThenWhichButton) => {
-                const selectedOptions = {};
+                const selectedOptions = Object.create(null);
                 filterTable.children("tr.AnnTools-MWFilter-filter-option").each((_, _row) => {
                     const row = $(_row);
                     const selected = [];
@@ -287,6 +286,7 @@
                     return false;
                 });
             }
+            pagerButton.next.before(pageNumContainer);
             for (const [index, filter] of Object.entries(filters)) {
                 const row = $("<tr>");
                 row.addClass("AnnTools-MWFilter-filter-option").data({ filter: index });

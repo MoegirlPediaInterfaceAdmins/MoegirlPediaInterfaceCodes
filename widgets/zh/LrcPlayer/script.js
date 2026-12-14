@@ -3,6 +3,17 @@
 window.RLQ ||= [];
 window.RLQ.push([["jquery", "jquery.client"], () => {
     $(() => {
+        const mediaUrl = (value) => {
+            if (!value?.trim()) {
+                return "";
+            }
+            try {
+                const url = new URL(value, document.baseURI);
+                return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password ? url.href : "";
+            } catch {
+                return "";
+            }
+        };
         // 要不要加分割线
         const finish = (self, container) => {
             if (!container.text()) {
@@ -13,22 +24,28 @@ window.RLQ.push([["jquery", "jquery.client"], () => {
         $(".lrcPlayer").each(function () {
             const self = $(this),
                 data = this.dataset;
+            const lrcUrl = mediaUrl(data.lrcsrc);
             const audio
                     = $("<audio/>").attr({
                         autoplay: false,
                         controls: true,
                         loop: data.loop ? true : false,
-                        src: data.audiosrc,
+                        src: mediaUrl(data.audiosrc) || undefined,
                         preload: "metadata",
                         controlslist: "nodownload",
                     }).appendTo(this)[0],
                 container = $("<div/>").attr("class", "container").append('<hr class="first"></hr>').appendTo(this);
-            if (localStorage.widgetLrcPlayerVolume) {
-                audio.volume = +localStorage.widgetLrcPlayerVolume;
-            }
-            audio.addEventListener("volumechange", () => {
-                localStorage.setItem("widgetLrcPlayerVolume", audio.volume);
-            });
+            try {
+                const volume = localStorage.getItem("widgetLrcPlayerVolume");
+                if (volume && Number(volume) >= 0 && Number(volume) <= 1) {
+                    audio.volume = Number(volume);
+                }
+                audio.addEventListener("volumechange", () => {
+                    try {
+                        localStorage.setItem("widgetLrcPlayerVolume", audio.volume);
+                    } catch { /* 存储不可用不影响播放 */ }
+                });
+            } catch { /* 存储不可用时使用默认音量 */ }
             const renderHeading = (title, artist, album) => {
                 container.append($("<div/>").addClass("title").text(title));
                 if (artist) {
@@ -45,9 +62,9 @@ window.RLQ.push([["jquery", "jquery.client"], () => {
             } else {
                 self.addClass("light");
             }
-            if (data.lrcsrc) {
+            if (lrcUrl) {
                 $.ajax({
-                    url: data.lrcsrc,
+                    url: lrcUrl,
                     type: "GET",
                     dataType: "text",
                     error: (...args) => {

@@ -193,7 +193,10 @@ window.RLQ.push([["mediawiki.base", "jquery"], async () => {
                 return { ok: false, text: `「${user.name}」的验证页最后不是本人编辑的` };
             }
             const [time, hash, ...rest] = `${record.content}`.trim().split("#");
-            if (rest.length || await sha1(`${time}#${parsed.code}`) !== hash) {
+            if (rest.length || !/^\d{13}$/.test(time) || Number(time) > Date.now()) {
+                return { ok: false, text: "验证页记录格式或生成时间无效" };
+            }
+            if (await sha1(`${time}#${parsed.code}`) !== hash) {
                 return { ok: false, text: `加群码和「${user.name}」的验证页对不上` };
             }
             const age = Date.now() - Number(time);
@@ -212,6 +215,7 @@ window.RLQ.push([["mediawiki.base", "jquery"], async () => {
             const $verdict = $("<div>").addClass("qqverify-verdict");
             $check.on("click", async () => {
                 $verdict.removeClass("is-ok is-bad").empty();
+                $input.prop("readOnly", true);
                 $check.prop("disabled", true).text("核对中……");
                 try {
                     const res = await check($input.val());
@@ -219,6 +223,7 @@ window.RLQ.push([["mediawiki.base", "jquery"], async () => {
                 } catch (e) {
                     $verdict.addClass("is-bad").text(`核对失败：${e}`);
                 }
+                $input.prop("readOnly", false);
                 $check.prop("disabled", false).text("核对");
             });
             $input.on("input", () => $verdict.removeClass("is-ok is-bad").empty());

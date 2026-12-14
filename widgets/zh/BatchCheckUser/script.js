@@ -120,13 +120,6 @@
         };
 
         const escapeHTML = (str) => mw.html.escape(String(str ?? ""));
-        const sanitizeHTML = (str) => {
-            if (typeof window.oouiDialog?.sanitize === "function") {
-                return window.oouiDialog.sanitize(String(str ?? ""));
-            }
-            return escapeHTML(str);
-        };
-
         const toolName = uls("批量查核工具", "批量查核工具");
         const batchReasonPrefix = "【自动批量查核工具】";
         const userConcurrency = 3;
@@ -146,7 +139,6 @@
         };
 
         const checkedUsers = new Map();
-        const checkedUsersWithAbuselog = new Set();
         const checkedUserRequests = new Map();
         const checkedIPs = new Map();
         const checkedIPRequests = new Map();
@@ -155,30 +147,6 @@
         const ipGeos = new Map();
         const ipGeoRequests = new Map();
         let consoleMessageCount = 0;
-
-        for (const [propName, mapRef] of [
-            ["checkedUsers", checkedUsers],
-            ["checkedIPs", checkedIPs],
-            ["checkedAbuselogs", checkedAbuselogs],
-            ["ipGeos", ipGeos],
-        ]) {
-            try {
-                Reflect.defineProperty(window, propName, {
-                    configurable: true,
-                    enumerable: true,
-                    get: () => mapRef,
-                });
-            } catch {}
-        }
-
-        const generateRandomString = (repeat = 1) => {
-            let count = 0;
-            let result = "";
-            while (++count <= repeat) {
-                result += Math.random().toString(36).slice(2);
-            }
-            return result;
-        };
 
         const logConsoleWarning = (...args) => {
             consoleMessageCount += 1;
@@ -399,7 +367,7 @@
             return !isPrivateIPAddress(raw);
         };
 
-        const logExcludedIPAddress = (details) => logConsoleWarning("BatchCheckUser: excluded private/invalid IP", details);
+        const logExcludedIPAddress = (source) => logConsoleWarning("BatchCheckUser: excluded private/invalid IP", source);
 
         const buildIPTarget = (ip) => {
             const normalizedIP = normalizeIPAddress(ip);
@@ -468,7 +436,7 @@
                     if (Number.isFinite(ms)) {
                         return [ms];
                     }
-                    logConsoleWarning("BatchCheckUser: invalid timestamp", timestamp);
+                    logConsoleWarning("BatchCheckUser: invalid timestamp");
                     return [];
                 }),
             );
@@ -557,7 +525,7 @@
                     if (attempt >= times || !shouldRetry(error, attempt)) {
                         throw error;
                     }
-                    logConsoleWarning(label, attempt, error);
+                    logConsoleWarning(label, attempt);
                 }
             }
             throw lastError;
@@ -579,37 +547,12 @@
         };
 
         // ==================== IP 地理位置查询 ====================
-        const requestPConline = (ip) =>
-            new Promise((resolve) => {
-                const callbackName = `AnnTools_CheckUsers_Callback_${generateRandomString(3)}`;
-                const script = document.createElement("script");
-                const timer = { id: 0 };
-                const cleanup = () => {
-                    clearTimeout(timer.id);
-                    script.remove();
-                    Reflect.deleteProperty(window, callbackName);
-                };
-                timer.id = setTimeout(() => {
-                    cleanup();
-                    resolve(null);
-                }, 5000);
-                script.referrerPolicy = "no-referrer";
-                script.src = `https://whois.pconline.com.cn/ipJson.jsp?callback=${callbackName}&ip=${encodeURIComponent(ip)}&_=${generateRandomString(3)}`;
-                window[callbackName] = (data) => {
-                    cleanup();
-                    resolve(data);
-                };
-                script.addEventListener("error", () => {
-                    cleanup();
-                    resolve(null);
-                });
-                document.head.append(script);
-            });
-
         const getIPGeoFromAnnAngelaCN = async (ip) => {
             const response = await $.ajax({
                 url: "https://moegirlpedia.annangela.cn/nali",
                 data: { ip: prettifyIPAddress(ip) },
+                dataType: "json",
+                jsonp: false,
                 type: "GET",
                 timeout: 8000,
             });
@@ -624,53 +567,21 @@
                 requests: ipGeoRequests,
                 key: ip,
                 resolver: async () => {
+                    const result = [];
                     try {
-                        return await retry({
-                            times: 2,
-                            label: "getIPGeo",
-                            shouldRetry: () => true,
-                            executor: async () => {
-                                const result = [];
-                                let response = {};
-                                try {
-                                    response = await getIPGeoFromAnnAngelaCN(ip);
-                                } catch (e) {
-                                    logConsoleWarning("BatchCheckUser: nali geo lookup failed", ip, e);
+                        const response = await getIPGeoFromAnnAngelaCN(ip);
+                        for (const [tier, entries] of Object.entries(ipResultMap)) {
+                            for (const [name, key] of entries) {
+                                if (response[key]) {
+                                    result.push({ name, tier, value: response[key] });
                                 }
-
-                                for (const [name, key] of ipResultMap.high) {
-                                    if (response[key]) {
-                                        result.push({ name, tier: "high", value: response[key] });
-                                    }
-                                }
-
-                                if (isIPv4(ip)) {
-                                    const pconlineResult = await requestPConline(ip);
-                                    if ($.isPlainObject(pconlineResult)) {
-                                        result.push({
-                                            name: "太平洋网络（PConline）v2.0",
-                                            tier: "high",
-                                            html: pconlineResult.addr
-                                                ? sanitizeHTML(pconlineResult.addr)
-                                                : `<pre>${sanitizeHTML(JSON.stringify(pconlineResult, null, 2).replace(/^{|}$/g, "").trim())}</pre>`,
-                                        });
-                                    }
-                                }
-
-                                for (const [name, key] of ipResultMap.low) {
-                                    if (response[key]) {
-                                        result.push({ name, tier: "low", value: response[key] });
-                                    }
-                                }
-
-                                onSubStepComplete();
-                                return result;
-                            },
-                        });
-                    } catch (err) {
-                        logConsoleWarning("BatchCheckUser: getIPGeo failed after retries", ip, err);
-                        return [];
+                            }
+                        }
+                    } catch {
+                        logConsoleWarning("BatchCheckUser: nali geo lookup failed");
                     }
+                    onSubStepComplete();
+                    return result;
                 },
             });
 
@@ -713,7 +624,7 @@
                 key: cacheKey,
                 resolver: async () => {
                     if (isPrivateIPAddress(lookupKey)) {
-                        logExcludedIPAddress({ source: "checkIP", ip: lookupKey, lookupKey, cureason });
+                        logExcludedIPAddress("checkIP");
                         return [];
                     }
                     const response = await apiPostAutoRetry({
@@ -771,7 +682,7 @@
                             }
                             const normalizedIP = normalizeIPAddress(ip);
                             if (!isPublicIPAddress(normalizedIP)) {
-                                logExcludedIPAddress({ source: "checkAbusePrivate", user, ip, normalizedIP, timestamp });
+                                logExcludedIPAddress("checkAbusePrivate");
                                 continue;
                             }
                             if (!ips.has(normalizedIP)) {
@@ -780,22 +691,21 @@
                             ips.get(normalizedIP).push(...normalizeTimestamps([timestamp]));
                         }
                         return ips;
-                    } catch (err) {
-                        logConsoleWarning("BatchCheckUser: AbuseLog IP query unavailable or failed", user, err);
+                    } catch {
+                        logConsoleWarning("BatchCheckUser: AbuseLog IP query unavailable or failed");
                         return new Map();
                     }
                 },
             });
 
         const checkuser = async (user, ifUsingAbuselog = true, cureason = uls("测试", "測試"), cutimecond = "-90 days") => {
-            const userCacheKey = `${user}\u0000${cutimecond}`;
-            if (checkedUsers.has(userCacheKey) && (!ifUsingAbuselog || checkedUsersWithAbuselog.has(userCacheKey))) {
+            const userCacheKey = `${user}\u0000${cutimecond}\u0000${ifUsingAbuselog ? "1" : "0"}`;
+            if (checkedUsers.has(userCacheKey)) {
                 return { user, result: checkedUsers.get(userCacheKey) };
             }
 
-            const requestKey = `${userCacheKey}\u0000${ifUsingAbuselog ? "1" : "0"}`;
-            if (checkedUserRequests.has(requestKey)) {
-                return { user, result: await checkedUserRequests.get(requestKey) };
+            if (checkedUserRequests.has(userCacheKey)) {
+                return { user, result: await checkedUserRequests.get(userCacheKey) };
             }
 
             const pending = (async () => {
@@ -812,10 +722,10 @@
                 const userips = extractCheckUserEntries(response, "userips");
 
                 const groupedResults = new Map();
-                const getGroupedResult = (ip, details = {}) => {
+                const getGroupedResult = (ip) => {
                     const normalizedIP = normalizeIPAddress(ip);
                     if (!isPublicIPAddress(normalizedIP)) {
-                        logExcludedIPAddress({ source: "checkuser", user, ip, normalizedIP, ...details });
+                        logExcludedIPAddress("checkuser");
                         return null;
                     }
                     const target = buildIPTarget(normalizedIP);
@@ -833,7 +743,7 @@
                     const end = entry.end ?? entry.timestamp;
                     const editcount = entry.editcount ?? entry.count ?? 0;
                     const normalizedAddress = normalizeIPAddress(address);
-                    const group = getGroupedResult(normalizedAddress, { phase: "userips", start, end, editcount });
+                    const group = getGroupedResult(normalizedAddress);
                     if (!group) {
                         continue;
                     }
@@ -849,7 +759,7 @@
                 }
 
                 for (const [ip, timestamps] of abusePrivate.entries()) {
-                    const group = getGroupedResult(ip, { phase: "abusePrivate", timestamps, count: timestamps.length });
+                    const group = getGroupedResult(ip);
                     if (!group) {
                         continue;
                     }
@@ -860,22 +770,15 @@
                 const mergedResult = await mapLimit(
                     Array.from(groupedResults.values()),
                     ipConcurrency,
-                    async (group) => {
-                        const [geoList, subUser] = await Promise.all([
-                            mapLimit(group.originalIps, ipConcurrency, async (ip) => ({ ip, value: await getIPGeo(ip) })),
-                            checkIP(group.lookupKey, cureason, cutimecond),
-                        ]);
-                        return {
-                            ip: group.displayIP,
-                            lookupKey: group.lookupKey,
-                            originalIps: group.originalIps.map((ip) => prettifyIPAddress(ip)),
-                            timeRange: buildAggregatedTimeRange({ activityTimestamps: group.activityTimestamps, abuseTimestamps: group.abuseTimestamps }),
-                            times: mergeCountParts(group.countParts),
-                            ipGeos: geoList,
-                            isIPv6Group: group.isIPv6,
-                            subUser,
-                        };
-                    },
+                    async (group) => ({
+                        ip: group.displayIP,
+                        lookupKey: group.lookupKey,
+                        originalIps: group.originalIps.map((ip) => prettifyIPAddress(ip)),
+                        timeRange: buildAggregatedTimeRange({ activityTimestamps: group.activityTimestamps, abuseTimestamps: group.abuseTimestamps }),
+                        times: mergeCountParts(group.countParts),
+                        isIPv6Group: group.isIPv6,
+                        subUser: await checkIP(group.lookupKey, cureason, cutimecond),
+                    }),
                 );
 
                 if (mergedResult.length === 0) {
@@ -885,25 +788,20 @@
                 }
 
                 checkedUsers.set(userCacheKey, mergedResult);
-                checkedUsers.set(user, mergedResult);
-                if (ifUsingAbuselog) {
-                    checkedUsersWithAbuselog.add(userCacheKey);
-                    checkedUsersWithAbuselog.add(user);
-                }
                 return mergedResult;
             })();
 
-            checkedUserRequests.set(requestKey, pending);
+            checkedUserRequests.set(userCacheKey, pending);
             try {
                 return { user, result: await pending };
             } finally {
-                checkedUserRequests.delete(requestKey);
+                checkedUserRequests.delete(userCacheKey);
             }
         };
 
         // ==================== UI 辅助渲染 ====================
         const generateUserTemplate = (user) => {
-            const sanitizedUser = sanitizeHTML(user);
+            const sanitizedUser = escapeHTML(user);
             const encodedUser = encodeURIComponent(user);
             return (
                 "<span class=\"bcu-user-chip\">"
@@ -930,18 +828,18 @@
                 return `<tr><td colspan="2" class="bcu-empty-cell">${uls("暂无结果", "暫無結果")}</td></tr>`;
             }
             return ipGeo
-                .map(({ name, tier, value, html }) => {
+                .map(({ name, tier, value }) => {
                     const badge
                         = tier === "high"
                             ? "<span class=\"bcu-chip bcu-chip--notice\">推荐</span>"
                             : "<span class=\"bcu-chip\">参考</span>";
-                    return `<tr><td class="bcu-geo-db">${sanitizeHTML(name)} ${badge}</td><td class="bcu-geo-val">${html ?? sanitizeHTML(value)}</td></tr>`;
+                    return `<tr><td class="bcu-geo-db">${escapeHTML(name)} ${badge}</td><td class="bcu-geo-val">${escapeHTML(value)}</td></tr>`;
                 })
                 .join("");
         };
 
         const serializeGeoEntries = (entries) =>
-            JSON.stringify((entries || []).map(({ name, value, html }) => ({ name, value: value ?? null, html: html ?? null })));
+            JSON.stringify((entries || []).map(({ name, value }) => ({ name, value: value ?? null })));
 
         const renderGeoTables = (geoList) => {
             if (!geoList || geoList.length === 0) {
@@ -962,7 +860,7 @@
                 .map(
                     ({ ips, value }) =>
                         "<div class=\"bcu-geo-group\">"
-                        + `<div class="bcu-ip-pills">${ips.map((ip) => `<code class="bcu-ip-code">${sanitizeHTML(prettifyIPAddress(ip))}</code>`).join(" ")}</div>`
+                        + `<div class="bcu-ip-pills">${ips.map((ip) => `<code class="bcu-ip-code">${escapeHTML(prettifyIPAddress(ip))}</code>`).join(" ")}</div>`
                         + `<table class="bcu-table bcu-geo-table"><thead><tr><th>数据库名称</th><th>查询结果</th></tr></thead><tbody>${renderGeoRows(value)}</tbody></table>`
                         + "</div>",
                 )
@@ -971,7 +869,7 @@
 
         const renderUserAgentItems = (userAgents) =>
             userAgents && userAgents.length > 0
-                ? userAgents.map((ua) => `<li><code class="bcu-ua-code">${sanitizeHTML(ua)}</code></li>`).join("")
+                ? userAgents.map((ua) => `<li><code class="bcu-ua-code">${escapeHTML(ua)}</code></li>`).join("")
                 : "<li><span class=\"bcu-hint\">-</span></li>";
 
         const normalizeUsers = (rawValue) => [
@@ -1048,6 +946,7 @@
                 extraReason: "",
                 timeCond: "-90 days",
                 usingAbuselog: true,
+                usingGeo: false,
 
                 reasonMenuItems: batchCheckReasonOptions.map((opt) => ({ label: opt, value: opt })),
                 timeMenuItems: batchCheckTimeOptions.map(({ value, label }) => ({ label, value })),
@@ -1148,7 +1047,6 @@
                 },
                 clearCache: () => {
                     checkedUsers.clear();
-                    checkedUsersWithAbuselog.clear();
                     checkedIPs.clear();
                     checkedAbuselogs.clear();
                     ipGeos.clear();
@@ -1268,6 +1166,7 @@
                     this.subStepCount = 0;
                     ipJumpCursor.clear();
                     const ifUsingAbuselog = this.usingAbuselog;
+                    const usingGeo = this.usingGeo;
                     const cutimecond = String(this.timeCond || "-90 days");
                     const consoleMessageCountAtStart = consoleMessageCount;
 
@@ -1282,10 +1181,15 @@
                     try {
                         const checkuserResults = await mapLimit(users, userConcurrency, async (user) => {
                             try {
-                                return {
-                                    status: "fulfilled",
-                                    value: await checkuser(user, ifUsingAbuselog, `${batchReasonPrefix}${reason}`, cutimecond),
-                                };
+                                const { result } = await checkuser(user, ifUsingAbuselog, `${batchReasonPrefix}${reason}`, cutimecond);
+                                // 外部定位只在主动勾选后请求，不混入站内查核缓存。
+                                const cards = usingGeo
+                                    ? await mapLimit(result, ipConcurrency, async (item) => ({
+                                        ...item,
+                                        ipGeos: await mapLimit(item.originalIps, ipConcurrency, async (ip) => ({ ip, value: await getIPGeo(ip) })),
+                                    }))
+                                    : result;
+                                return { status: "fulfilled", value: { user, result: cards } };
                             } catch (error) {
                                 return { status: "rejected", reason: { user, error } };
                             } finally {
@@ -1349,17 +1253,18 @@
 
                             const ipCardsHtml = result
                                 .map(({ ip, originalIps, timeRange, times, subUser: { result: subUserResult }, ipGeos: geoItems, isIPv6Group }) => {
+                                    const geoSection = usingGeo ? `<div><div style="font-size:13px;font-weight:700;margin-bottom:6px;color:var(--bcu-text-subtle);">${uls("IP 地理位置信息", "IP 地理位置資訊")}</div>${renderGeoTables(geoItems)}</div>` : "";
                                     const isMultiUser = subUserResult.length > 1;
                                     const origIpsHTML = isIPv6Group
-                                        ? `<details class="bcu-details"><summary>${uls(`展开 ${originalIps.length} 个原始 IPv6 地址`, `展開 ${originalIps.length} 個原始 IPv6 位址`)}</summary><div class="bcu-ip-pills">${originalIps.map((oip) => `<code class="bcu-ip-code">${sanitizeHTML(oip)}</code>`).join(" ")}</div></details>`
+                                        ? `<details class="bcu-details"><summary>${uls(`展开 ${originalIps.length} 个原始 IPv6 地址`, `展開 ${originalIps.length} 個原始 IPv6 位址`)}</summary><div class="bcu-ip-pills">${originalIps.map((oip) => `<code class="bcu-ip-code">${escapeHTML(oip)}</code>`).join(" ")}</div></details>`
                                         : "";
                                     const subUsersRowsHTML = subUserResult
                                         .map(
                                             ({ user: subUser, timeRange: subUserTimeRange, times: subUserTimes, userAgents }) =>
                                                 "<tr>"
                                                 + `<td style="word-break:break-all;">${generateUserTemplate(subUser)}</td>`
-                                                + `<td>${sanitizeHTML(subUserTimeRange)}</td>`
-                                                + `<td><b>${sanitizeHTML(subUserTimes)}</b></td>`
+                                                + `<td>${escapeHTML(subUserTimeRange)}</td>`
+                                                + `<td><b>${escapeHTML(subUserTimes)}</b></td>`
                                                 + `<td><ol style="margin:0;padding-left:18px;">${renderUserAgentItems(userAgents)}</ol></td>`
                                                 + "</tr>",
                                         )
@@ -1369,15 +1274,15 @@
                                         `<div class="bcu-ip-card" data-ip="${escapeHTML(ip)}">`
                                         + "<div class=\"bcu-ip-card-header\">"
                                         + "<div style=\"display:flex;align-items:center;flex-wrap:wrap;gap:8px;\">"
-                                        + `<code class="bcu-ip-code">${sanitizeHTML(ip)}</code>`
+                                        + `<code class="bcu-ip-code">${escapeHTML(ip)}</code>`
                                         + `${isIPv6Group ? "<span class=\"bcu-chip bcu-chip--notice\">IPv6 /64 聚合</span>" : "<span class=\"bcu-chip\">IPv4</span>"}`
                                         + `<span class="bcu-chip ${isMultiUser ? "bcu-chip--warning" : "bcu-chip--success"}">${uls("同段用户数", "同段用戶數")}：${subUserResult.length}</span>`
                                         + "</div>"
-                                        + `<div class="bcu-hint">${uls("时间", "時間")}：${sanitizeHTML(timeRange)} ｜ ${uls("操作次数", "操作次數")}：<b>${sanitizeHTML(times)}</b></div>`
+                                        + `<div class="bcu-hint">${uls("时间", "時間")}：${escapeHTML(timeRange)} ｜ ${uls("操作次数", "操作次數")}：<b>${escapeHTML(times)}</b></div>`
                                         + "</div>"
                                         + "<div class=\"bcu-ip-card-body\">"
                                         + `${origIpsHTML}`
-                                        + `<div><div style="font-size:13px;font-weight:700;margin-bottom:6px;color:var(--bcu-text-subtle);">${uls("IP 地理位置信息", "IP 地理位置資訊")}</div>${renderGeoTables(geoItems)}</div>`
+                                        + `${geoSection}`
                                         + "<div>"
                                         + `<div style="font-size:13px;font-weight:700;margin-bottom:6px;color:var(--bcu-text-subtle);">${uls("该 IP / 段下的所有用户", "該 IP / 段下的所有用戶")}（${subUserResult.length}）</div>`
                                         + "<div class=\"bcu-table-wrap\"><table class=\"bcu-table\">"
@@ -1414,7 +1319,7 @@
                                     sharedIpEntries
                                         .map(
                                             ([ip, uSet]) =>
-                                                `<li style="margin-bottom:4px;"><a href="#" class="bcu-ip-code bcu-ip-jump" data-ip="${escapeHTML(ip)}" title="${uls("点击跳转到下方对应 IP 章节", "點擊跳轉到下方對應 IP 章節")}">${sanitizeHTML(ip)}</a>：${Array.from(uSet).map((u) => generateUserTemplate(u)).join("、")}</li>`,
+                                                `<li style="margin-bottom:4px;"><a href="#" class="bcu-ip-code bcu-ip-jump" data-ip="${escapeHTML(ip)}" title="${uls("点击跳转到下方对应 IP 章节", "點擊跳轉到下方對應 IP 章節")}">${escapeHTML(ip)}</a>：${Array.from(uSet).map((u) => generateUserTemplate(u)).join("、")}</li>`,
                                         )
                                         .join("")
                                 }</ul></div>`
@@ -1536,6 +1441,11 @@
                                     <div class="bcu-checkbox-row" :title="uls('默认勾选：合并检查防滥用过滤器日志中的 IP 记录', '預設勾選：合併檢查防濫用過濾器日誌中的 IP 記錄')">
                                         <cdx-checkbox v-model="usingAbuselog" :inline="true" :disabled="isRunning">
                                             {{ uls("是否检查滥用日志（AbuseLog IP）", "是否檢查濫用日誌（AbuseLog IP）") }}
+                                        </cdx-checkbox>
+                                    </div>
+                                    <div class="bcu-checkbox-row">
+                                        <cdx-checkbox v-model="usingGeo" :inline="true" :disabled="isRunning">
+                                            {{ uls("将公网 IP 发送至 moegirlpedia.annangela.cn 查询地理位置", "將公網 IP 傳送至 moegirlpedia.annangela.cn 查詢地理位置") }}
                                         </cdx-checkbox>
                                     </div>
                                 </cdx-field>

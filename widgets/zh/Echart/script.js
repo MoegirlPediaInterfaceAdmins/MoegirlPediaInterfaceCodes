@@ -24,8 +24,16 @@ window.RLQ.push(["jquery", () => {
                 if (!$.isPlainObject(data)) {
                     throw new TypeError("ECharts configuration must be an object");
                 }
-                if ($.isPlainObject(data.tooltip)) {
-                    data.tooltip.renderMode = "richText";
+                // 时间轴和响应式图表还可以在分段配置中单独定义提示框。
+                const options = Array.isArray(data.options) ? data.options : [];
+                const media = Array.isArray(data.media) ? data.media.map((item) => item?.option) : [];
+                for (const config of [data, data.baseOption, ...options, ...media]) {
+                    const tooltip = config?.tooltip;
+                    for (const item of Array.isArray(tooltip) ? tooltip : [tooltip]) {
+                        if ($.isPlainObject(item)) {
+                            item.renderMode = "richText";
+                        }
+                    }
                 }
                 const chartNode = self.find(".echart-main");
                 const requestedWidth = Number.parseInt(ele.dataset.width, 10);

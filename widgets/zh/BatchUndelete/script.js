@@ -765,6 +765,10 @@
                         ? safetyInfo.latestFileId ? [safetyInfo.latestFileId] : []
                         : safetyInfo.fileIds;
 
+                    // 不能把“仅恢复最新”意外退化为不指定任何版本的整页恢复。
+                    if (this.restoreLatestOnly && !safetyInfo.latestTimestamp && !targetFileIds.length) {
+                        return { ok: false, message: "[已阻止] 未找到可恢复的最新页面版本或文件存档" };
+                    }
                     const payload = {
                         format: "json",
                         formatversion: "2",

@@ -15,7 +15,14 @@ window.RLQ.push(["jquery", async () => {
             defaultOpacity,
             selector,
         } = akalinController.dataset;
-        const opacity = Math.round(Math.max(0, Math.min(1, defaultOpacity)) * 100);
+        let allElements;
+        try {
+            allElements = selector === "*" ? $("#mw-content-text > .mw-parser-output > *") : $("#mw-content-text > .mw-parser-output").find(selector);
+        } catch {
+            // 单个模板的选择器无效不应中断后续控制器。
+            return;
+        }
+        const opacity = Number.isFinite(+defaultOpacity) ? Math.round(Math.max(0, Math.min(1, defaultOpacity)) * 100) : 50;
         const id = `akalinControllerList-${index}`;
         const monitor = document.createElement("span");
         updateMonitor(monitor, opacity);
@@ -44,7 +51,6 @@ window.RLQ.push(["jquery", async () => {
         }
         akalinController.append(list);
 
-        const allElements = selector === "*" ? $("#mw-content-text > .mw-parser-output > *") : $("#mw-content-text > .mw-parser-output").find(selector);
         const elements = allElements.not("#toc,.infoBox,.infotemplatebox").add(allElements.filter("h2").nextAll());
         const others = allElements.filter("#toc,.infoBox,.infotemplatebox");
         elements.each((_, ele) => {

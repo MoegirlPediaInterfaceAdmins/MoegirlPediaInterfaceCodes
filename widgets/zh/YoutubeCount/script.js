@@ -1,11 +1,11 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["moment", "jquery", "mediawiki.base"], async () => {
+window.RLQ.push([["moment", "jquery", "mediawiki.base", "ext.gadget.site-lib"], async () => {
     await $.ready;
     const DEBUGMODE = mw.config.get("wgUserId") === 69859;
     const typelist = ["publishedAt", "title", "privacyStatus", "publicStatsViewable", "viewCount", "likeCount", "commentCount"];
     const formats = ["toFixed", "plain", "separate"];
-    const map = {};
+    const map = Object.create(null);
     const textNode = (tag, text) => {
         const node = document.createElement(tag);
         node.textContent = text;
@@ -74,16 +74,18 @@ window.RLQ.push([["moment", "jquery", "mediawiki.base"], async () => {
         get: (arr) => $.ajax({
             url: `https://moegirlpedia.annangela.cn/youtubeCollector/video?target=${arr.join("|")}`,
             type: "GET",
+            dataType: "json",
             timeout: 60000,
             success: (d) => {
-                for (const id in d.query.videos) {
-                    const data = d.query.videos[id];
+                const failed = d?.error || d?.query?.code !== 0 || !d.query.videos;
+                for (const id of arr) {
+                    const data = d?.query?.videos?.[id];
                     for (const type in map[id]) {
-                        if (d.error || d.query.code !== 0) {
-                            map[id][type].empty().text(`(${wgUVS("请求数据出错", "請求資料出錯")}${d.requestId ? `，requestId ${d.requestId}` : ""})`).css("font-style", "italic");
+                        if (failed) {
+                            map[id][type].empty().text(`(${wgUVS("请求数据出错", "請求資料出錯")}${d?.requestId ? `，requestId ${d.requestId}` : ""})`).css("font-style", "italic");
                             continue;
-                        } else if (!data.data) {
-                            map[id][type].empty().append(textNode("span", `(${id} ${wgUVS("无数据", "無資料")}${d.requestId ? `，requestId ${d.requestId}` : ""})`)).css("font-style", "italic");
+                        } else if (!data?.data) {
+                            map[id][type].empty().append(textNode("span", `(${id} ${wgUVS("无数据", "無資料")}${d?.requestId ? `，requestId ${d.requestId}` : ""})`)).css("font-style", "italic");
                             continue;
                         }
                         map[id][type].empty().each((_, ele) => {
@@ -110,7 +112,7 @@ window.RLQ.push([["moment", "jquery", "mediawiki.base"], async () => {
                         }
                     }
                 }
-                if (d.error || d.query.code !== 0) {
+                if (failed) {
                     console.error("WidgetYoutubeCount", d);
                 }
                 helper.clear();
@@ -144,7 +146,7 @@ window.RLQ.push([["moment", "jquery", "mediawiki.base"], async () => {
                 return self.empty().text(wgUVS("(参数 type 错误)", "(引數 type 錯誤)")).css("font-style", "italic");
             }
             if (!$.isPlainObject(map[id])) {
-                map[id] = {};
+                map[id] = Object.create(null);
             }
             if (!map[id][type] || map[id][type].jquery !== $.prototype.jquery) {
                 map[id][type] = $();
@@ -158,12 +160,16 @@ window.RLQ.push([["moment", "jquery", "mediawiki.base"], async () => {
             await helper.get(targets.slice(i * 20, i * 20 + 20));
         }
     } catch (e) {
+        // jqXHR 的错误回调已经显示了网络错误（包括 429），不要再用通用异常覆盖。
+        if (e?.state?.() === "rejected") {
+            return;
+        }
         helper.sendError({
             type: "throw_error",
             information: {
-                name: e.name,
-                message: e.message,
-                stack: e.stack.split("\n")[1].trim(),
+                name: e?.name,
+                message: e?.message,
+                stack: e?.stack?.split("\n")[1]?.trim(),
             },
         });
     }

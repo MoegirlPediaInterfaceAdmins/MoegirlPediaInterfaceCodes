@@ -143,10 +143,11 @@
                 `:scope > .${CSS_CLASSNAME_MAP.chooseInnerItem}.${CSS_CLASSNAME_MAP.choosePicked}`,
             ),
         );
-        const copyTargets = document.querySelectorAll(
-            `.${CSS_CLASSNAME_MAP.copyResult}[data-choose-id="${chooseId}"]`,
-        );
+        const copyTargets = document.querySelectorAll(`.${CSS_CLASSNAME_MAP.copyResult}[data-choose-id]`);
         copyTargets.forEach((el) => {
+            if (el.dataset.chooseId !== chooseId) {
+                return;
+            }
             el.classList.remove(CSS_CLASSNAME_MAP.chooseWrapper);
             el.innerHTML = "";
             toCopy.forEach((item) => {
@@ -226,9 +227,8 @@
             console.warn("No choose-id found for re-roll button:", rerollButton);
             return;
         }
-        const targetContainer = document.querySelector(
-            `.${CSS_CLASSNAME_MAP.chooseWrapper}[data-choose-id="${chooseId}"]`,
-        );
+        const targetContainer = Array.from(document.querySelectorAll(`.${CSS_CLASSNAME_MAP.chooseWrapper}[data-choose-id]`))
+            .find((el) => el.dataset.chooseId === chooseId);
         if (targetContainer) {
             handleNormalChoose(targetContainer);
         } else {

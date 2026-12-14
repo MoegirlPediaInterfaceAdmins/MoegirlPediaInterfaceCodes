@@ -43,7 +43,8 @@ window.RLQ.push([["jquery", "mediawiki.user"], () => {
             return;
         }
 
-        const fallbackUrl = e.currentTarget.href;
+        const { href, protocol } = e.currentTarget;
+        const fallbackUrl = ["https:", "http:"].includes(protocol) && href;
         const openQuickRequest = () => {
             if (window.libQuickRequest) {
                 const { open } = window.libQuickRequest;
@@ -59,9 +60,7 @@ window.RLQ.push([["jquery", "mediawiki.user"], () => {
             try {
                 await mw.loader.using("ext.gadget.QuickRequest");
             } catch {
-                if (fallbackUrl) {
-                    location.href = fallbackUrl;
-                }
+                // 加载失败时由下方统一回退到原链接。
             }
             openQuickRequest();
         }

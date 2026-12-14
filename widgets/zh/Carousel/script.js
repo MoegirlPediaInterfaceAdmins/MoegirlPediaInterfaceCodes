@@ -11,18 +11,6 @@ window.RLQ.push([["jquery", "mediawiki.util"], () => {
             circle[circleindex].className = "ActivityBannerHoverable ActivityBannerSwitcherItem";
         }
     };
-    const timestart = (m, n, inbox, width, unitW, circle, switcherHover, uuid, scrollTime) => {
-        let i = m || 0;
-        return setInterval(() => {
-            inbox.style.left = `-${width * i}${unitW}`;
-            addhover(i, circle, switcherHover, uuid);
-            if (i === n - 1) {
-                i = 0;
-            } else {
-                i++;
-            }
-        }, scrollTime || 3000);
-    };
     const sanitizeCSSColorTarget = document.createElement("span");
     sanitizeCSSColorTarget.dataset.id = "sanitizeCSSColorTarget";
     document.head.append(sanitizeCSSColorTarget);
@@ -30,8 +18,9 @@ window.RLQ.push([["jquery", "mediawiki.util"], () => {
         if (!str) {
             return false;
         }
+        sanitizeCSSColorTarget.style.color = "";
         sanitizeCSSColorTarget.style.color = str;
-        return getComputedStyle(sanitizeCSSColorTarget).color;
+        return sanitizeCSSColorTarget.style.color && getComputedStyle(sanitizeCSSColorTarget).color;
     };
     /**
      * @param {string} str
@@ -44,11 +33,14 @@ window.RLQ.push([["jquery", "mediawiki.util"], () => {
          * @type { HTMLElement }
          */
         const imagesBox = ele.querySelector(".ActivityBannerImages");
-        const images = imagesBox.children;
         const switcher = ele.querySelector(".ActivityBannerSwitcher");
-        const switcherItems = switcher.children;
         const left = ele.querySelector(".ActivityBannerArrow.left");
         const right = ele.querySelector(".ActivityBannerArrow.right");
+        if (!imagesBox?.children.length || !switcher?.children.length || !left || !right) {
+            continue;
+        }
+        const images = imagesBox.children;
+        const switcherItems = switcher.children;
         const computedStyle = getComputedStyle(ele, null);
         const width = parseInt(computedStyle.width);
         const height = parseInt(computedStyle.height);
@@ -60,11 +52,27 @@ window.RLQ.push([["jquery", "mediawiki.util"], () => {
             /[^a-zA-Z]/g,
             "",
         );
-        const scrollTime = ele.dataset.scrollTime;
+        const ms = Number(ele.dataset.scrollTime);
+        const scrollTime = ms >= 100 && ms <= 2147483647 ? ms : 3000;
         const switcherColor = sanitizeCSSColor(switcher.dataset.circleColor);
         const switcherHover = sanitizeCSSColor(switcher.dataset.circleHover);
         let timer = null;
         let index = 0;
+        const show = (next) => {
+            index = (next + switcherItems.length) % switcherItems.length;
+            imagesBox.style.left = `-${width * index}${unitW}`;
+            addhover(index, switcherItems, switcherHover, uuid);
+        };
+        const start = () => {
+            clearInterval(timer);
+            timer = setInterval(() => {
+                if (!ele.isConnected || !switcherItems.length) {
+                    clearInterval(timer);
+                    return;
+                }
+                show(index + 1);
+            }, scrollTime);
+        };
         if (switcherHover) {
             switcherItems[0].className = `ActivityBannerHoverableNew${uuid} ActivityBannerSwitcherItem`;
             mw.util.addCSS(`.ActivityBannerHoverableNew${uuid}{
@@ -76,59 +84,17 @@ window.RLQ.push([["jquery", "mediawiki.util"], () => {
             images[x].style.height = `${height}${unitH}`;
         }
         for (let i = 0; i < switcherItems.length; i++) {
-            switcherItems[i].addEventListener("click", () => {
-                imagesBox.style.left = `-${width * i}${unitW}`;
-                addhover(i, switcherItems, switcherHover, uuid);
-            });
+            switcherItems[i].addEventListener("click", () => show(i));
             if (switcherColor) {
                 switcherItems[i].style.backgroundColor = switcherColor;
             }
         }
-        ele.addEventListener("mouseleave", () => {
-            for (let j = 0; j < switcherItems.length; j++) {
-                if (
-                    switcherItems[j].className === "ActivityBannerHoverable ActivityBannerSwitcherItem"
-                    || switcherItems[j].className === `ActivityBannerHoverableNew${uuid} ActivityBannerSwitcherItem`
-                ) {
-                    index = j;
-                    timer = timestart(j, switcherItems.length, imagesBox, width, unitW, switcherItems, switcherHover, uuid, scrollTime);
-                }
-            }
-        });
-        ele.addEventListener("mouseenter", () => {
-            for (let j = 0; j < switcherItems.length; j++) {
-                if (
-                    switcherItems[j].className === "ActivityBannerHoverable ActivityBannerSwitcherItem"
-                    || switcherItems[j].className === `ActivityBannerHoverableNew${uuid} ActivityBannerSwitcherItem`
-                ) {
-                    index = j;
-                }
-            }
-            clearInterval(timer);
-        });
-        right.addEventListener("click", () => {
-            if (index === switcherItems.length - 1) {
-                addhover(0, switcherItems, switcherHover, uuid);
-                imagesBox.style.left = `0${unitW}`;
-                index = 0;
-            } else {
-                addhover(index + 1, switcherItems, switcherHover, uuid);
-                imagesBox.style.left = `-${width * (index + 1)}${unitW}`;
-                index++;
-            }
-        });
-        left.addEventListener("click", () => {
-            if (index === 0) {
-                addhover(switcherItems.length - 1, switcherItems, switcherHover, uuid);
-                imagesBox.style.left = `-${width * (switcherItems.length - 1)}${unitW}`;
-                index = switcherItems.length - 1;
-            } else {
-                addhover(index - 1, switcherItems, switcherHover, uuid);
-                imagesBox.style.left = `-${width * (index - 1)}${unitW}`;
-                index--;
-            }
-        });
-        timer = timestart(false, switcherItems.length, imagesBox, width, unitW, switcherItems, switcherHover, uuid, scrollTime);
+        ele.addEventListener("mouseleave", start);
+        ele.addEventListener("mouseenter", () => clearInterval(timer));
+        right.addEventListener("click", () => show(index + 1));
+        left.addEventListener("click", () => show(index - 1));
+        start();
         ele.classList.add("loaded");
     }
+    sanitizeCSSColorTarget.remove();
 }]);

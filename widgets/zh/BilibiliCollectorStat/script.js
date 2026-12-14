@@ -136,12 +136,12 @@ window.RLQ.push([["moment", "jquery"], async () => {
                                 headRowBottom.append($("<th>").text("UP"));
                                 const td = helper.createStatsCell(stat.UP.total);
                                 const needUPInfo = stat.UP.top20.filter(([, , name]) => !name).map(([mid]) => mid);
-                                const UPInfo = needUPInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/${i}Collector/UP?mid=${encodeURIComponent(needUPInfo.join("|"))}`);
+                                const UPInfo = needUPInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/${encodeURIComponent(i)}Collector/UP?mid=${encodeURIComponent(needUPInfo.join("|"))}`);
                                 td.append(helper.entriesToTable(stat.UP.top20.map(([mid, count, name]) => [$("<a>").attr({
-                                    href: `https://space.bilibili.com/${encodeURI(mid)}`,
+                                    href: `https://space.bilibili.com/${encodeURIComponent(mid)}`,
                                     target: "_blank",
                                     rel: "nofollow noreferrer noopener",
-                                }).addClass("external text").text(`${name || UPInfo.query.users.mid[mid].data.name}`), count])));
+                                }).addClass("external text").text(`${name || UPInfo.query?.users?.mid?.[mid]?.data?.name || mid}`), count])));
                                 bodyRow.append(td);
                             }
                             if (Reflect.has(stat, "Channel")) {
@@ -149,12 +149,12 @@ window.RLQ.push([["moment", "jquery"], async () => {
                                 headRowBottom.append($("<th>").text("Channel"));
                                 const td = helper.createStatsCell(stat.Channel.total);
                                 const needChannelInfo = stat.Channel.top20.filter(([, , name]) => !name).map(([target]) => target);
-                                const ChannelInfo = needChannelInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/${i}Collector/channel?target=${encodeURIComponent(needChannelInfo.join("|"))}`);
+                                const ChannelInfo = needChannelInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/${encodeURIComponent(i)}Collector/channel?target=${encodeURIComponent(needChannelInfo.join("|"))}`);
                                 td.append(helper.entriesToTable(stat.Channel.top20.map(([target, count, name]) => [$("<a>").attr({
-                                    href: `https://www.youtube.com/channel/${encodeURI(target)}`,
+                                    href: `https://www.youtube.com/channel/${encodeURIComponent(target)}`,
                                     target: "_blank",
                                     rel: "nofollow noreferrer noopener",
-                                }).addClass("external text").text(`${name || ChannelInfo.query.channel[target].data.title}`), count])));
+                                }).addClass("external text").text(`${name || ChannelInfo.query?.channels?.[target]?.data?.title || ChannelInfo.query?.channel?.[target]?.data?.title || target}`), count])));
                                 bodyRow.append(td);
                             }
                             if (Reflect.has(stat, "Video")) {
@@ -165,28 +165,28 @@ window.RLQ.push([["moment", "jquery"], async () => {
                                     const needVideoInfo = stat.Video.top20.filter(([, , name]) => !name).map(([entry]) => entry);
                                     const VideoInfo = needVideoInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/youtubeCollector/video?target=${encodeURIComponent(needVideoInfo.join("|"))}`);
                                     td.append(helper.entriesToTable(stat.Video.top20.map(([id, count, title]) => [$("<a>").attr({
-                                        href: `https://www.youtube.com/watch?v=${encodeURI(id)}`,
+                                        href: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
                                         target: "_blank",
                                         rel: "nofollow noreferrer noopener",
-                                    }).addClass("external text").text(`${title || VideoInfo.query.videos[id].data.title}`), count])));
+                                    }).addClass("external text").text(`${title || VideoInfo.query?.videos?.[id]?.data?.title || id}`), count])));
                                 } else if (i === "bilibili") {
                                     const needVideoInfo = stat.Video.top20.filter(([, , name]) => !name).map(([entry]) => entry);
                                     const needVideoInfoAid = needVideoInfo.filter((n) => /^av/i.test(n)).map((n) => n.slice(2));
                                     const needVideoInfoBvid = needVideoInfo.filter((n) => /^bv/i.test(n)).map((n) => n.slice(2));
                                     const VideoInfo = needVideoInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/bilibiliCollector/video?aid=${encodeURIComponent(needVideoInfoAid.join("|"))}&bvid=${encodeURIComponent(needVideoInfoBvid.join("|"))}`);
                                     td.append(helper.entriesToTable(stat.Video.top20.map(([id, count, title]) => [$("<a>").attr({
-                                        href: `https://www.bilibili.com/video/${encodeURI(id)}`,
+                                        href: `https://www.bilibili.com/video/${encodeURIComponent(id)}`,
                                         target: "_blank",
                                         rel: "nofollow noreferrer noopener",
-                                    }).addClass("external text").text(`${title || VideoInfo.query.videos[/^av/i.test(id) ? "aid" : "bvid"]?.[id.slice(2)]?.data?.title}`), count])));
+                                    }).addClass("external text").text(`${title || VideoInfo.query?.videos?.[/^av/i.test(id) ? "aid" : "bvid"]?.[id.slice(2)]?.data?.title || id}`), count])));
                                 } else {
                                     const needVideoInfo = stat.Video.top20.filter(([, , name]) => !name).map(([entry]) => entry);
                                     const VideoInfo = needVideoInfo.length === 0 ? {} : await $.get(`https://moegirlpedia.annangela.cn/niconicoCollector/video?target=${encodeURIComponent(needVideoInfo.join("|"))}`);
                                     td.append(helper.entriesToTable(stat.Video.top20.map(([id, count, title]) => [$("<a>").attr({
-                                        href: `https://www.nicovideo.jp/watch/${encodeURI(id)}`,
+                                        href: `https://www.nicovideo.jp/watch/${encodeURIComponent(id)}`,
                                         target: "_blank",
                                         rel: "nofollow noreferrer noopener",
-                                    }).addClass("external text").text(`${title || VideoInfo.query.videos[id].data.title}`), count])));
+                                    }).addClass("external text").text(`${title || VideoInfo.query?.videos?.[id]?.data?.title || id}`), count])));
                                 }
                                 bodyRow.append(td);
                             }

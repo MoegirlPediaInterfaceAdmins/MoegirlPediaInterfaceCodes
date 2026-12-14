@@ -1,4 +1,5 @@
 "use strict";
+window.RLQ ||= [];
 window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
     try {
         const types = ["large", "compact"];
@@ -9,13 +10,23 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 return false;
             }
             const cleanUrl = u.replace(/\?.*$/, "");
-            if (/^spotify:(?:track|album|artist|show|episode|playlist):[a-zA-Z0-9]{22}$/.test(cleanUrl)
-                || /^spotify:user:[^:]+:playlist:[a-zA-Z0-9]{22}$/.test(cleanUrl)) {
-                return cleanUrl;
+            const normal = /^spotify:(track|album|artist|show|episode|playlist):([a-zA-Z0-9]{22})$/.exec(cleanUrl)
+                || /^https?:\/\/(?:open|play)\.spotify\.com\/(track|album|artist|show|episode|playlist)\/([a-zA-Z0-9]{22})\/?$/.exec(cleanUrl);
+            if (normal) {
+                return `${normal[1]}/${normal[2]}`;
             }
-            if (/^https?:\/\/(?:open|play)\.spotify\.com\/(?:track|album|artist|show|episode|playlist)\/[a-zA-Z0-9]{22}\/?$/.test(cleanUrl)
-                || /^https?:\/\/(?:open|play)\.spotify\.com\/user\/[^:]+\/playlist\/[a-zA-Z0-9]{22}\/?$/.test(cleanUrl)) {
-                return `spotify:${cleanUrl.replace(/^https?:\/\/(?:open|play)\.spotify\.com\//, "").split("/").join(":")}`;
+            const playlist = /^spotify:user:([^:]+):playlist:([a-zA-Z0-9]{22})$/.exec(cleanUrl)
+                || /^https?:\/\/(?:open|play)\.spotify\.com\/user\/([^/]+)\/playlist\/([a-zA-Z0-9]{22})\/?$/.exec(cleanUrl);
+            if (playlist) {
+                try {
+                    // 旧版歌单的用户名只占一个路径段，已编码的名称不要重复编码。
+                    const owner = decodeURIComponent(playlist[1]);
+                    if (!/^(?:\.|\.\.)$|[/\\?#]/.test(owner)) {
+                        return `user/${encodeURIComponent(owner)}/playlist/${playlist[2]}`;
+                    }
+                } catch {
+                    return false;
+                }
             }
             return false;
         };
@@ -82,20 +93,17 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 if (float !== "none") {
                     self.addClass(`float-${float}`);
                 }
-                self.empty().append(`<${"div"} class="subinfo"><${"a"} rel="nofollow noreferrer noopener" class="external text" href="${uri.split(":").join("/").replace(/^spotify/, "https://open.spotify.com")}" target="_blank"><${"img"} src="https://open.spotifycdn.com/cdn/images/favicon.0f31d2ea.ico"></${"a"}><${"br"}>[<${"a"} href="javascript:void(0);" class="spotifyCopyrightNotice">会员提示</${"a"}>]</${"div"}>`).attr("title", `${title || that.title || `id ${uri.replace(/^spotify:/, "")}`} - Spotify`);
+                const link = $("<a>").attr({
+                    href: `https://open.spotify.com/${uri}`,
+                    target: "_blank",
+                    rel: "nofollow noreferrer noopener",
+                }).addClass("external text").append($("<img>").attr("src", "https://open.spotifycdn.com/cdn/images/favicon.0f31d2ea.ico"));
+                const notice = $("<a>").attr("href", "#").addClass("spotifyCopyrightNotice").text("会员提示");
+                self.empty().append($("<div>").addClass("subinfo").append(link, $("<br>"), "[", notice, "]"))
+                    .attr("title", `${title || that.title || `id ${uri.replaceAll("/", ":")}`} - Spotify`);
                 const iframe = $("<iframe/>");
-                // 生成地址
-                const matches = uri.match(/^spotify:(track|album|user|artist|show|episode|playlist):[^:]+(?::(playlist):[A-Za-z0-9]+)?/);
-                const isUserPlaylist = matches[2] && "user" === matches[1];
-                const isNormalPlaylist = !matches[2] && "playlist" === matches[1];
-                let playerType;
-                if (isUserPlaylist || isNormalPlaylist) {
-                    playerType = "playlist";
-                } else if (!matches[2] && ["track", "album", "artist", "show", "episode"].includes(matches[1])) {
-                    playerType = matches[1];
-                }
-                const isPodcast = ["episode", "show"].includes(playerType);
-                const src = `${isPodcast ? embedPodcastdomain : embedNormaldomain}/${uri.replace("spotify:", "").split(":").join("/")}`;
+                const isPodcast = /^(?:episode|show)\//.test(uri);
+                const src = `${isPodcast ? embedPodcastdomain : embedNormaldomain}/${uri}`;
                 iframe.attr({
                     "data-src": src,
                     allowtransparency: "true",
@@ -126,7 +134,8 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 iframe[0].addEventListener("load", () => {
                     placeholderToggle(iframe);
                 });
-                self.find(".spotifyCopyrightNotice").on("click", () => {
+                notice.on("click", (event) => {
+                    event.preventDefault();
                     oouiDialog.alert("Spotify 限制了非会员用户的站外音乐播放功能，如果您未在 Spotify 网站登录，或登录非会员账户，则只能播放前30秒。<br>此时我们建议点击播放器右侧 Spotify 图标，跳转到歌曲页面欣赏。");
                 });
                 lazyLoadObserver.observe(iframe[0]);

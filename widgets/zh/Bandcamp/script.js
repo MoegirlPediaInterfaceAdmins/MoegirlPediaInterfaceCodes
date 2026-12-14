@@ -1,5 +1,5 @@
 "use strict";
-window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
+(window.RLQ ||= []).push([["ext.gadget.libOOUIDialog", "jquery"], () => {
     try {
         let isAlerted = false;
         const layouts = ["Slim", "Artwork-only", "Standard"];
@@ -209,7 +209,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 let float = that.dataset.float,
                     width = that.dataset.width !== "auto" ? parseInt(that.dataset.width) : "auto",
                     height = parseInt(that.dataset.height);
-                if (isNaN(width) && width !== "auto") {
+                if (width === "auto" ? !layoutRange.width?.auto : isNaN(width)) {
                     width = 0;
                 }
                 if (Reflect.has(layoutRange, "widthAndHeight")) {
@@ -227,7 +227,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                     } else if (width > layoutRange.width.max) {
                         width = layoutRange.width.max;
                     }
-                    if (height < layoutRange.height.min) {
+                    if (isNaN(height) || height < layoutRange.height.min) {
                         height = layoutRange.height.min;
                     } else if (height > layoutRange.height.max) {
                         height = layoutRange.height.max;

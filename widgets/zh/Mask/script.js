@@ -17,13 +17,15 @@ window.RLQ.push([["jquery"], () => {
                 if (target.length === 0) {
                     return;
                 }
-                const { url } = ele.dataset;
-                if (!/^(?:img|storage)\.moegirl\.org(?:\.cn)?$/.test(new URL(url, location.origin).hostname)) {
+                const url = new URL(ele.dataset.url, location.origin);
+                if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port
+                    || !/^(?:img|storage)\.moegirl\.org(?:\.cn)?$/.test(url.hostname)) {
                     return;
                 }
-                $(target).css(propertyName, `url(${url.replace(/^http:\/\//i, "https://")})`);
+                url.protocol = "https:";
+                $(target).css(propertyName, `url(${JSON.stringify(url.href)})`);
             } catch (e) {
-                $(ele).show().text(`Mask模板发生错误：${e} ${e.stack.split("\n")[1].trim()}`);
+                $(ele).show().text(`Mask模板发生错误：${e} ${e.stack?.split("\n")[1]?.trim() || ""}`);
             }
         });
     });

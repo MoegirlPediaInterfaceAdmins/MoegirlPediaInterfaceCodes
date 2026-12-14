@@ -197,6 +197,7 @@
                     const validation = idCorrector(_id);
                     if (!validation) {
                         ele.outerHTML = genErr("id");
+                        submit(ids);
                         return;
                     }
                     const { id, prefix } = validation;
@@ -310,7 +311,7 @@
                                 titleText.attr("href", href.replace(new RegExp(`\\?p=${page}`, "g"), `?p=${_page}`));
                                 titleText.text(`${name} [${_page}/${list.length}]${tIsInvalid ? "" : `[视频从${time}开始播放]`}`);
                                 if (subtitle) {
-                                    titleText.append(`<br>（${_page}、${list[index].part}）`);
+                                    titleText.append(document.createElement("br"), document.createTextNode(`（${_page}、${list[index].part}）`));
                                 }
                             } else {
                                 titleText.text(name + (tIsInvalid ? "" : `[视频从${time}开始播放]`));

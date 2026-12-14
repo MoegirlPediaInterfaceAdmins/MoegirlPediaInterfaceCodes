@@ -7,7 +7,7 @@ window.RLQ.push(["jquery", () => {
         mw.config.set("widgetBrokenPageLink", "on");
         $(() => {
             const $catctx = $(".mw-category-generated");
-            let $catpages = $("#mw-pages");
+            const $catpages = $("#mw-pages");
             const $imppages = $("<div/>", {
                     "class": "mw-category-important mw-category-group",
                 }).append('<h3 style="font-weight: normal;">（主）名字空间页面</h3><ul></ul>'),
@@ -25,7 +25,6 @@ window.RLQ.push(["jquery", () => {
                     $(this).before(group);
                     group.prepend($(this).next()).prepend($(this)).attr("data-index", $(this).text());
                 });
-                $catpages = $("#mw-subcategories");
             }
             const namespaces = mw.config.get("wgFormattedNamespaces");
             const namespaceIds = mw.config.get("wgNamespaceIds");
@@ -38,7 +37,7 @@ window.RLQ.push(["jquery", () => {
                 $(this).attr("data-namespace", namespace);
                 $(this).attr("data-title", pagename);
             });
-            $catpages.find(".mw-category-group").sort((a, b) => a.dataset.index.localeCompare(b.dataset.index)).appendTo($catpages.find(".mw-category"));
+            $catpages.find(".mw-category").append($catpages.find(".mw-category-group").get().sort((a, b) => a.dataset.index.localeCompare(b.dataset.index)));
             $catpages.find('li[data-namespace="（主）"]').appendTo($imppages.find("ul"));
             $catpages.find(".mw-category-group").each(function () {
                 if (!$(this).find("li")[0]) {
@@ -48,7 +47,7 @@ window.RLQ.push(["jquery", () => {
             if ($imppages.find("li")[0]) {
                 $catpages.find(".mw-content-ltr").before($imppages).before("<hr>");
             }
-            $imppages.find("li").sort((a, b) => a.dataset.title.localeCompare(b.dataset.title)).appendTo($imppages.find("ul"));
+            $imppages.find("ul").append($imppages.find("li").get().sort((a, b) => a.dataset.title.localeCompare(b.dataset.title)));
             $catctx.addClass("BrokenPageLink");
         });
     }

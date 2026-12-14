@@ -30,6 +30,8 @@ test("keeps documentation separate from guarded asset tags", async () => {
     runInNewContext(getScript(result), context);
     assert.equal(context.result, "$&");
     await assert.rejects(assemble([], { readme: "<includeonly>body</includeonly>" }), /inclusion tags are generated/);
+    await assert.rejects(assemble([], { readme: "<!--{ documentation marker" }), /documentation cannot contain Smarty or inline assets/);
+    await assert.rejects(assemble([], { readme: "<style>.example { color: red; }</style>" }), /documentation cannot contain Smarty or inline assets/);
 });
 
 test("bundles ES modules at the production JavaScript target", async (context) => {

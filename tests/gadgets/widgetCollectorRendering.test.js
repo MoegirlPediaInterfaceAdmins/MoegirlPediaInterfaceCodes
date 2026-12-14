@@ -107,17 +107,72 @@ it("keeps the channel rate-limit help link and copies it to every result", async
     }
 });
 
-it("displays collector network diagnostics as text", async () => {
-    const { window, $, run, add } = await openWidget(configs[0]);
+it.each(configs)("$name keeps network diagnostics when jqXHR rejects", async (config) => {
+    const { window, $, run, add } = await openWidget(config);
     try {
         const output = add("title");
         $.ajax = ({ error }) => {
-            error({ status: 503, state: () => "rejected", responseText: "Service A & Service B: load < 10" });
+            const request = $.Deferred();
+            const xhr = request.promise({ status: 503, responseText: "Service A & Service B: load < 10" });
+            xhr.fail(error);
+            request.reject(xhr);
+            return xhr;
         };
         await run();
         expect(output.children).toHaveLength(0);
-        expect(output.textContent).toContain("YoutubeCount 运行错误");
+        expect(output.textContent).toContain(`${config.name} 运行错误`);
         expect(output.textContent).toContain("Service A & Service B: load < 10");
+    } finally {
+        window.close();
+    }
+});
+
+it.each(configs)("$name resolves missing records and errors even without a query object", async (config) => {
+    const { window, $, run, add } = await openWidget(config);
+    try {
+        const output = add("title");
+        $.ajax = ({ success }) => success({ query: { code: 0, [config.result]: {} } });
+        await run();
+        expect(output.textContent).toContain("无数据");
+        $.ajax = ({ success }) => success({ error: true, requestId: "Q & A" });
+        await run();
+        expect(output.textContent).toContain("请求数据出错，requestId Q & A");
+    } finally {
+        window.close();
+    }
+});
+
+it("plots the first sample and daily change of each historical collector series", async () => {
+    const { window, $, run } = await openWidget({ name: "BilibiliCollectorStatHistory" });
+    try {
+        window.document.body.innerHTML = '<div id="wgBilibiliCountStatHistoryCollector"></div>';
+        const options = [];
+        window.echarts = { init: () => ({ setOption: (option) => options.push(option) }), connect: vi.fn() };
+        window.IntersectionObserver = class {
+            observe = vi.fn();
+        };
+        const statsHistory = [1, 2].map((i) => {
+            const video = { Video: { top20: [["sample", i]] } };
+            return {
+                time: `2026-01-0${i}`,
+                stats: {
+                    bilibili: { ...video, UP: { [i === 1 ? "top10" : "top20"]: [[17, i]] } },
+                    youtube: { ...video, Channel: { top20: [["channel", i]] } },
+                    niconico: video,
+                },
+            };
+        });
+        $.getJSON = vi.fn().mockResolvedValueOnce({ query: { statsHistory } }).mockResolvedValueOnce({ query: { users: { mid: { 17: {} } } } });
+        const pending = run();
+        window.document.querySelector("script").dispatchEvent(new window.Event("load"));
+        await pending;
+        expect(options).toHaveLength(12);
+        expect(options[2].series[0].name).toBe("B站UP - 17");
+        for (let i = 2; i < options.length; i += 2) {
+            expect(options[i].tooltip.renderMode).toBe("richText");
+            expect(options[i].series[0].data.map(([date, value]) => [date.toISOString().slice(0, 10), value])).toEqual([["2026-01-01", 1], ["2026-01-02", 2]]);
+            expect(options[i + 1].series[0].data.map(([, value]) => value)).toEqual([1]);
+        }
     } finally {
         window.close();
     }

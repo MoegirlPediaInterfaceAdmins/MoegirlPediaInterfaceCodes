@@ -86,7 +86,7 @@ window.RLQ.push(["jquery", () => {
             const seedRandom = new SeedRandom(today);
             const arr = Array.from({ length: nodes.length }, (_, i) => [i, seedRandom.next()]);
             arr.sort(([, a], [, b]) => a - b);
-            for (let i = 0; i < length; i++) {
+            for (let i = 0; i < length && i < arr.length; i++) {
                 nodes.eq(arr[i][0]).show();
             }
         });

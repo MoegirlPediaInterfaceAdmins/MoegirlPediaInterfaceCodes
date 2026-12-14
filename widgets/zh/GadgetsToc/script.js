@@ -36,14 +36,15 @@
         $tocTitle.append($("<h2>").text(wgULS("目录", "目錄")));
         const $editsection = $("<span>").addClass("mw-editsection").appendTo($tocTitle);
         $editsection.append($("<span>").addClass("mw-editsection-bracket").text("["));
-        const $invisibleGadgetsToggle = $("<a>").attr("href", "javascript:void(0);").addClass("gadgetsTocToggle").appendTo($editsection);
+        const $invisibleGadgetsToggle = $("<a>").attr("href", "#toc").addClass("gadgetsTocToggle").appendTo($editsection);
         const invisibleGadgetsToggleTexts = {
             show: wgULS("显示隐藏的小工具", "顯示隱藏的小工具"),
             hide: wgULS("隐藏隐藏的小工具", "隱藏隱藏的小工具"),
         };
         $editsection.append($("<span>").addClass("mw-editsection-bracket").text("]"));
         const $container = $("<div>").addClass("gadgetsTocContainer").appendTo($tocRoot);
-        $invisibleGadgetsToggle.text(invisibleGadgetsToggleTexts.show).on("click", () => {
+        $invisibleGadgetsToggle.text(invisibleGadgetsToggleTexts.show).on("click", (event) => {
+            event.preventDefault();
             $container.toggleClass("showInvisibleGadgets");
             if ($container.hasClass("showInvisibleGadgets")) {
                 $invisibleGadgetsToggle.text(invisibleGadgetsToggleTexts.hide);
@@ -53,7 +54,7 @@
         });
         $root.find("h2").each((_, ele) => {
             const $ele = $(ele);
-            const $next = $ele.next();
+            const $next = ($ele.parent().hasClass("mw-heading") ? $ele.parent() : $ele).next();
             if (!$next.is("ul")) {
                 return;
             }
@@ -62,19 +63,19 @@
                 return;
             }
             $next.addClass("gadgetsTocList");
-            const clone = $ele.find(".mw-headline").clone();
+            const headline = $ele.find(".mw-headline").first();
             const toc = $("<div>");
-            toc.append($("<h3>").text(clone.text().trim()));
+            toc.append($("<h3>").text((headline.length ? headline : $ele).text().trim()));
             const ul = $("<ul>").appendTo(toc);
             for (const li of list) {
                 const $li = $(li);
                 const a = $("<a>").attr("href", `#${li.id}`);
                 const c = $li.clone();
                 const br = c[0].querySelector("br");
-                while (br.nextSibling) {
+                while (br?.nextSibling) {
                     br.nextSibling.remove();
                 }
-                br.remove();
+                br?.remove();
                 c.find("a").filter((_, { href }) => /[?&]action=edit|\/export\//.test(href)).remove();
                 c.find("small, sub, sup").remove();
                 a.text(c.text().replace(/[\s（）|()]+/g, "").trim());
@@ -87,7 +88,8 @@
             $container.append(toc);
         });
         if ($container.children().length > 0) {
-            $root.find("h2").first().before($tocRoot);
+            const $first = $root.find("h2").first();
+            ($first.parent().hasClass("mw-heading") ? $first.parent() : $first).before($tocRoot);
         }
         $(window).on("hashchange", () => {
             try {
@@ -95,15 +97,18 @@
                 if (!location.hash.startsWith("#gadget-")) {
                     return;
                 }
-                const target = $root.find(location.hash);
-                if (target.length > 0) {
-                    target.addClass("highlight GadgetsToc");
+                const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+                if (target && $root[0]?.contains(target)) {
+                    target.classList.add("highlight", "GadgetsToc");
                 }
             } catch { }
         }).trigger("hashchange");
-        for (const node of $root.find("a")) {
+        for (const node of $root.find("a[href]")) {
             try {
                 const url = new URL(node.href, location.origin);
+                if (url.origin !== location.origin) {
+                    continue;
+                }
                 const title = url.searchParams.get("title");
                 if (title && /\/[a-z-]+$/.test(title)) {
                     url.searchParams.set("title", title.replace(/\/[a-z-]+$/, ""));

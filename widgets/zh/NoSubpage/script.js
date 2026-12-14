@@ -1,6 +1,6 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push(["jquery", async () => {
+window.RLQ.push([["jquery", "mediawiki.util"], async () => {
     await $.ready;
     /**
      * @type { HTMLElement | null }
@@ -17,15 +17,17 @@ window.RLQ.push(["jquery", async () => {
     const titlePartsLength = titleParts.length - 1;
 
     if (!dataVarsLength || dataVarsLength === 1 && dataVars[0] === "") {
-        await mw.loader.using(["mediawiki.util"]);
         mw.util.addCSS("/* WIDGET:JS-CSS */");
         return;
     }
 
     /**
-     * @type { HTMLElement }
+     * @type { HTMLElement | null }
      */
     const oldSubpages = document.querySelector(".subpages");
+    if (!oldSubpages) {
+        return;
+    }
     const subpages = document.createElement("span");
     subpages.classList.add("subpages");
     const icon = document.createElement("span");
@@ -40,7 +42,6 @@ window.RLQ.push(["jquery", async () => {
     icon.append(svg);
     svg.append(path);
 
-    let href = "";
     let prependText = "";
 
     for (let index = 0; index < titlePartsLength; index++) {
@@ -58,20 +59,18 @@ window.RLQ.push(["jquery", async () => {
         }
         const anchorText = prependText + titleParts[index];
         prependText = "";
-        href += `/${anchorText}`;
         const textnode = document.createElement("span");
         textnode.innerText = " ";
         subpages.append(textnode);
         const link = document.createElement("a");
         link.innerText = anchorText;
-        link.href = href;
+        link.href = mw.util.getUrl(titleParts.slice(0, index + 1).join("/"));
         subpages.append(link);
         if (titlePartsLength - index > 1) {
             subpages.append(" |");
         }
     }
     if (subpages.querySelector("a")) {
-        oldSubpages.after(subpages);
-        oldSubpages.remove();
+        oldSubpages.replaceWith(subpages);
     }
 }]);

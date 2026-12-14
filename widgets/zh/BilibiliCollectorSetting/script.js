@@ -5,51 +5,71 @@
         $.ajax({
             url: `https://moegirlpedia.annangela.cn/${collectorName}/setting`,
             type: "GET",
+            dataType: "json",
+            jsonp: false,
             timeout: 60000,
             success: (d) => {
-                const {
-                    query: {
-                        setting,
-                    },
-                } = d;
+                const setting = d?.query?.setting;
+                if (!setting || typeof setting !== "object") {
+                    targets.addClass("error").text(wgULS("（无此设置）", "（無此設置）"));
+                    return;
+                }
+                const config = setting.maxUpdateTimesPerMinuteConfig;
                 if (DEBUGMODE) {
                     targets.attr("title", JSON.stringify(d, null, 4));
                 }
                 targets.each((_, e) => {
                     const { property, key } = e.dataset;
+                    const missing = () => {
+                        e.innerText = wgULS("（无此设置）", "（無此設置）");
+                        e.classList.add("error");
+                    };
+                    const valueFor = (table) => {
+                        const value = table && typeof table === "object" && Reflect.getOwnPropertyDescriptor(table, key)?.value;
+                        return ["number", "string"].includes(typeof value) && Number.isFinite(Number(value)) ? Number(value) : undefined;
+                    };
                     switch (property) {
                         case "maxTTL": {
-                            e.innerText = moment.duration(setting[property][key], "seconds").humanize();
+                            const value = valueFor(setting.maxTTL);
+                            if (value === undefined) {
+                                missing();
+                                break;
+                            }
+                            e.innerText = moment.duration(value, "seconds").humanize();
                             break;
                         }
                         case "maxUpdateTimesPerMinuteConfig.lowFrequencyTimeRange": {
-                            const lowFrequencyTimeRange = setting.maxUpdateTimesPerMinuteConfig.lowFrequencyTimeRange;
+                            const lowFrequencyTimeRange = config?.lowFrequencyTimeRange;
+                            if (!Array.isArray(lowFrequencyTimeRange) || !lowFrequencyTimeRange.length) {
+                                missing();
+                                break;
+                            }
                             e.innerText = `${lowFrequencyTimeRange[0]}:00 ～ ${lowFrequencyTimeRange[lowFrequencyTimeRange.length - 1] + 1}:00`;
                             break;
                         }
-                        case "maxUpdateTimesPerMinuteConfig.lowFrequency": {
-                            e.innerText = `${setting.maxUpdateTimesPerMinuteConfig.lowFrequency[key]} ${wgULS("次/分钟", "次/分鐘")}`;
-                            break;
-                        }
-                        case "maxUpdateTimesPerMinuteConfig.highFrequency": {
-                            e.innerText = `${setting.maxUpdateTimesPerMinuteConfig.highFrequency[key]} ${wgULS("次/分钟", "次/分鐘")}`;
-                            break;
-                        }
-                        case "maxUpdateTimesPerMinuteConfig.lowFrequencyWithProxyNode": {
-                            e.innerText = `${setting.maxUpdateTimesPerMinuteConfig.lowFrequency[key] * setting.proxyNode} ${wgULS("次/分钟", "次/分鐘")}`;
-                            break;
-                        }
+                        case "maxUpdateTimesPerMinuteConfig.lowFrequency":
+                        case "maxUpdateTimesPerMinuteConfig.highFrequency":
+                        case "maxUpdateTimesPerMinuteConfig.lowFrequencyWithProxyNode":
                         case "maxUpdateTimesPerMinuteConfig.highFrequencyWithProxyNode": {
-                            e.innerText = `${setting.maxUpdateTimesPerMinuteConfig.highFrequency[key] * setting.proxyNode} ${wgULS("次/分钟", "次/分鐘")}`;
+                            const value = valueFor(property.includes(".lowFrequency") ? config?.lowFrequency : config?.highFrequency);
+                            const factor = property.endsWith("WithProxyNode") ? Number(setting.proxyNode) : 1;
+                            if (value === undefined || !Number.isFinite(factor)) {
+                                missing();
+                                break;
+                            }
+                            e.innerText = `${value * factor} ${wgULS("次/分钟", "次/分鐘")}`;
                             break;
                         }
                         case "proxyNode": {
+                            if (setting.proxyNode === null || setting.proxyNode === undefined) {
+                                missing();
+                                break;
+                            }
                             e.innerText = `${setting.proxyNode} 个`;
                             break;
                         }
                         default: {
-                            e.innerText = wgULS("（无此设置）", "（無此設置）");
-                            e.classList.add("error");
+                            missing();
                             break;
                         }
                     }

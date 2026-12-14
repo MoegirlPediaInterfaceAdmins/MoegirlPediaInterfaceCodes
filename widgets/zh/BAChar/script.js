@@ -22,11 +22,10 @@ window.RLQ.push(async () => {
     ];
     // const zhNumbers = ["零", "一", "二", "三", "四", "五"];
 
-    await mw.loader.using(["mediawiki.api", "ext.gadget.LocalObjectStorage"]);
+    await mw.loader.using(["mediawiki.api", "mediawiki.util", "ext.gadget.LocalObjectStorage"]);
     const storage = new LocalObjectStorage("ba-charinfo");
     let rawData = storage.getItem("data");
-    // If cache has been updated in this session
-    let updatedNow = false;
+    // 同页多个未缓存角色共用一次更新。
     const updateCache = async () => {
         const api = new mw.Api();
         rawData = JSON.parse(
@@ -40,10 +39,11 @@ window.RLQ.push(async () => {
         );
         storage.setItem("data", rawData);
         storage.setItem("last-fetched", Date.now());
-        updatedNow = true;
     };
+    let refresh;
+    const refreshOnce = () => refresh ??= updateCache();
     if (!rawData || Date.now() - storage.getItem("last-fetched") > 15 * 24 * 60 * 60 * 1000) {
-        await updateCache();
+        await refreshOnce();
     }
 
     // From SchaleDB by lonqie
@@ -206,19 +206,18 @@ window.RLQ.push(async () => {
 
     $(".bachar-container").each(async (_, ele) => {
         const $ele = $(ele);
-        const charName = $ele.data("ba-name");
+        const charName = ele.dataset.baName;
         if (!charName) {
             console.error("[BACharInfo] No character name found", ele);
             return;
         }
-        const character = rawData[charName];
+        if (!Reflect.apply(Object.prototype.hasOwnProperty, rawData, [charName])) {
+            await refreshOnce();
+        }
+        const character = Reflect.apply(Object.prototype.hasOwnProperty, rawData, [charName]) && rawData[charName];
         if (!character) {
-            if (!updatedNow) {
-                await updateCache();
-            } else {
-                console.error(`[BACharInfo] Character ${charName} not found`);
-                return;
-            }
+            console.error(`[BACharInfo] Character ${charName} not found`);
+            return;
         }
         $ele.data("ba-stats", new CharacterStats(character));
         const studentStats = new CharacterStats(character);
@@ -231,7 +230,7 @@ window.RLQ.push(async () => {
 
         // Replace slider
         $ele.find(".bachar-char-expbar").replaceWith(
-            '<input class="bachar-char-expbar bachar-all-unitalic" oninput="" type="range" min="1" max="85" value="1" step="1" />',
+            '<input class="bachar-char-expbar bachar-all-unitalic" type="range" min="1" max="85" value="1" step="1" />',
         );
         const $expLv = $ele.find(".bachar-char-explv"),
             $expBar = $ele.find(".bachar-char-expbar");

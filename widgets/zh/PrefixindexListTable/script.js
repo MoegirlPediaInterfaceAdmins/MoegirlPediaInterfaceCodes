@@ -37,7 +37,7 @@ window.RLQ.push(["jquery", () => {
                     if (aa[x] !== bb[x]) {
                         const c = Number(aa[x]),
                             d = Number(bb[x]);
-                        if (c === aa[x] && d === bb[x]) {
+                        if (Number.isFinite(c) && Number.isFinite(d) && c !== d) {
                             return c - d;
                         }
                         return aa[x] > bb[x] ? 1 : -1;
@@ -46,7 +46,7 @@ window.RLQ.push(["jquery", () => {
                 return aa.length - bb.length;
             };
             const chineseNorm = (_title) => {
-                let title = _title.replace(/([一二三四五六七八九])十([一二三四五六七八九])/g, "$1$2").replace(/十(?=[一二三四五六七八九])/g, "1").replace(/十/g, "10");
+                let title = _title.replace(/([一二三四五六七八九])十([一二三四五六七八九])/g, "$1$2").replace(/([一二三四五六七八九])十/g, (_, digit) => `${digit}0`).replace(/十(?=[一二三四五六七八九])/g, "1").replace(/十/g, "10");
                 title = title.replace(/[一二三四五六七八九]/g, (c) => normalizationList[c]);
                 return title;
             };
@@ -100,7 +100,7 @@ window.RLQ.push(["jquery", () => {
                 case "proposal":
                     return proposalSort($(a), $(b), cB);
                 default:
-                    throw new ReferenceError("Widget:PrefixindexListTable: Unknown sort type");
+                    return 0;
             }
         };
     })();

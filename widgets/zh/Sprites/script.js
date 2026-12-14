@@ -10,7 +10,7 @@ window.RLQ.push(() => {
                 }
                 if (this.dataset.link) {
                     $(this).css("cursor", "pointer").on("click", function () {
-                        window.open(`/${encodeURIComponent(this.dataset.link)}`, "_blank");
+                        window.open(`/${encodeURIComponent(this.dataset.link)}`, "_blank", "noopener");
                     });
                 }
             });

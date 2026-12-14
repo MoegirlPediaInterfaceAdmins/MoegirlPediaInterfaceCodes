@@ -19,7 +19,8 @@
             .append($("<h2>").text("目录"), $("<span>", { "class": "toctoggle" }).append(" [", toggle, "] "));
         target.attr("id", "heading").addClass("toc").append(title, list);
         headings.each((_, heading) => {
-            const label = $(heading).html().split(/<[^>]*>|（|）/)[0].trim();
+            const leading = heading.firstChild?.nodeType === Node.TEXT_NODE ? heading.firstChild.textContent.trim() : "";
+            const label = (leading || heading.textContent).split(/[（）]/)[0].trim();
             const link = $("<a>", { href: "#" }).append($("<span>").text(label)).on("click", (event) => {
                 event.preventDefault();
                 $("html, body").animate({ scrollTop: $(heading).offset().top + 1 }, animationDuration);

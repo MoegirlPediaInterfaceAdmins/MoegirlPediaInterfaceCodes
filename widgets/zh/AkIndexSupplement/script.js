@@ -2,7 +2,7 @@
 window.RLQ ||= [];
 window.RLQ.push([["mediawiki.base", "jquery", "mediawiki.api"], () => {
     const api = new mw.Api();
-    const dic = {};
+    const dic = Object.create(null);
     const eliteType = ["1+", "2", "3"];
     const thumbCache = {};
     // 函数：检查半身像是否存在
@@ -50,10 +50,14 @@ window.RLQ.push([["mediawiki.base", "jquery", "mediawiki.api"], () => {
                         iiprop: "url",
                         iiurlwidth: thumbWidth,
                     });
-                    const normalized = Object.fromEntries(data.query.normalized.map(({ from, to }) => [to, from]));
-                    Object.entries(data.query.pages).forEach(([, { title, imageinfo: [{ thumburl }] }]) => {
-                        thumbCache[thumbWidth][normalized[title]] = result[normalized[title]] = thumburl;
-                    });
+                    const normalized = new Map((data.query.normalized || []).map(({ from, to }) => [to, from]));
+                    for (const { title, imageinfo } of Object.values(data.query.pages)) {
+                        const filename = normalized.get(title) || title;
+                        const thumburl = imageinfo?.[0]?.thumburl;
+                        if (filenames.has(filename) && thumburl) {
+                            thumbCache[thumbWidth][filename] = result[filename] = thumburl;
+                        }
+                    }
                     return [thumbWidth, result];
                 } catch (e) {
                     console.info("getThumb", e, files);
@@ -90,8 +94,12 @@ window.RLQ.push([["mediawiki.base", "jquery", "mediawiki.api"], () => {
             [layer2Filename, 180],
             [layer6Filename, 67],
         ]);
+        if (!thumbInfos[180][layer2Filename] || !thumbInfos[67][layer6Filename]) {
+            return false;
+        }
         root.find(".akIllLayer2 > img").removeAttr("height srcset").attr("src", thumbInfos[180][layer2Filename]);
         root.find(".akIllLayer6 > img").removeAttr("height srcset").attr("src", thumbInfos[67][layer6Filename]);
+        return true;
     };
     // 函数：步进半身像
     const change = async (root, opName, showBubble = true) => {
@@ -111,11 +119,10 @@ window.RLQ.push([["mediawiki.base", "jquery", "mediawiki.api"], () => {
             const nextId = (info.indexOf(currentType) + 1) % info.length;
             // 准备下一套图片
             const nextType = info[nextId];
-            await changeImage(root, opName, nextType);
-            root.data({
-                supplementRunning: false,
-                type: nextType,
-            });
+            if (await changeImage(root, opName, nextType)) {
+                root.data("type", nextType);
+            }
+            root.data("supplementRunning", false);
         } else {
             if (showBubble) {
                 mw.notify(`${opName}只有这一张立绘……`, {
@@ -174,11 +181,10 @@ window.RLQ.push([["mediawiki.base", "jquery", "mediawiki.api"], () => {
             return false;
         }
         // 准备下一套图片
-        await changeImage(root, opName, typeId);
-        root.data({
-            supplementRunning: false,
-            type: typeId,
-        });
+        if (await changeImage(root, opName, typeId)) {
+            root.data("type", typeId);
+        }
+        root.data("supplementRunning", false);
     };
     // 点击一键无精按钮的事件
     $("#button-IndexAllE0").css("cursor", "pointer").on("click", () => {

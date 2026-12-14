@@ -9,6 +9,7 @@ window.RLQ.push(["jquery", () => {
         padding.textContent = "0".repeat(Math.max(0, 3 - text.length));
         monitor.replaceChildren("亮度：", padding, `${text}%`);
     };
+    const controls = [];
     $(".HighBrightnessMod").each((_, ele) => {
         const $ele = $(ele);
         const { dataset: { color, minimumBrightness, selector } } = ele;
@@ -28,7 +29,7 @@ window.RLQ.push(["jquery", () => {
         if (minimumBrightness && !/^[1-9]?\d%$|^0?\.[1-9]?\d$|^0$/.test(minimumBrightness)) {
             return $ele.css("font-style", "italic").text("minBrightness 参数不合法，请检查");
         }
-        const minBrightness = +(minimumBrightness || "60%").replace(/^([1-9]?\d)%$|^0?\.([1-9]?\d)$/, "$1$2");
+        const minBrightness = !minimumBrightness ? 60 : minimumBrightness.endsWith("%") ? parseInt(minimumBrightness, 10) : Math.round(Number(minimumBrightness) * 100);
         const monitor = document.createElement("span");
         updateMonitor(monitor, 100);
         $ele.append(monitor);
@@ -42,15 +43,16 @@ window.RLQ.push(["jquery", () => {
         range.style.width = "100%";
         range.style.maxWidth = "10em";
         $ele.prepend(range);
+        controls.push({ selector, color, range, monitor });
         $range.on("change input", () => {
-            $(selector ? document.querySelectorAll(selector) : `.mw-parser-output [style*="color: ${color}"], .mw-parser-output [style*="color:${color}"]`).css("filter", `brightness(${range.value}%)`);
-            const otherMod = $(`.HighBrightnessMod[data-${selector ? "selector" : "color"}="${selector || color}"]`);
-            otherMod.not(ele).find("input").each((_, otherRange) => {
-                otherRange.value = range.value;
-            });
-            otherMod.find("span").each((_, m) => {
-                updateMonitor(m, range.value);
-            });
+            const target = selector || `[style*="color: ${CSS.escape(color)}"], [style*="color:${CSS.escape(color)}"]`;
+            $(".mw-parser-output").find(document.querySelectorAll(target)).css("filter", `brightness(${range.value}%)`);
+            for (const control of controls) {
+                if (control.selector === selector && control.color === color) {
+                    control.range.value = range.value;
+                    updateMonitor(control.monitor, range.value);
+                }
+            }
         });
     });
 }]);

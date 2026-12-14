@@ -312,7 +312,7 @@
                 if (!trimmed) {
                     continue;
                 }
-                if (/(?:->|→)/.test(trimmed) || /[ \t\u00A0\u3000]{2,}/.test(trimmed) || trimmed.includes("\t")) {
+                if (/(?:->|→|\|)/.test(trimmed) || /[ \t\u00A0\u3000]{2,}/.test(trimmed) || trimmed.includes("\t")) {
                     return true;
                 }
             }
@@ -565,8 +565,8 @@
                     if (hasExistingDestinationSyntax(this.pagesText)) {
                         this.showAlert(
                             uls(
-                                "当前输入列表中已存在目标页面语法（包含「->」、「→」、制表符或2个以上空格）！\n批量规则替换功能仅在每行仅输入源页面（尚未指定目标页面）时方可使用。",
-                                "當前輸入列表中已存在目標頁面語法（包含「->」、「→」、製表符或2個以上空格）！\n批量規則替換功能僅在每行僅輸入源頁面（尚未指定目標頁面）時方可使用。",
+                                "当前输入列表中已存在目标页面语法（包含「->」、「→」、「|」、制表符或2个以上空格）！\n批量规则替换功能仅在每行仅输入源页面（尚未指定目标页面）时方可使用。",
+                                "當前輸入列表中已存在目標頁面語法（包含「->」、「→」、「|」、製表符或2個以上空格）！\n批量規則替換功能僅在每行僅輸入源頁面（尚未指定目標頁面）時方可使用。",
                             ),
                         );
                         return;
@@ -589,7 +589,7 @@
                         }
                         let target = r.from;
                         if (findText) {
-                            target = target.replace(findText, replaceText);
+                            target = target.replace(findText, () => replaceText);
                         } else if (replaceText) {
                             target = `${replaceText}${target}`;
                         }
@@ -683,9 +683,12 @@
                         return;
                     }
                     this.isPrechecking = true;
+                    const rows = this.moveRows;
+                    const input = this.pagesText;
                     try {
                         const titlesToQuery = new Set();
-                        for (const r of this.moveRows) {
+                        for (const r of rows) {
+                            r.precheck = { checked: false };
                             if (r.from) {
                                 const normFrom = normalizeTitleText(r.from);
                                 if (normFrom) {
@@ -720,7 +723,10 @@
                         for (let i = 0; i < titlesArray.length; i += 50) {
                             const chunk = titlesArray.slice(i, i + 50);
                             try {
-                                const queryRes = await api.post({ action: "query", titles: chunk.join("|"), formatversion: "2" });
+                                const queryRes = await api.post({ action: "query", prop: "info", titles: chunk.join("|"), formatversion: "2" });
+                                if (!Array.isArray(queryRes?.query?.pages)) {
+                                    throw new Error("Missing pages");
+                                }
                                 for (const item of queryRes?.query?.normalized || []) {
                                     aliasMap.set(item.from, item.to);
                                 }
@@ -728,14 +734,17 @@
                                     aliasMap.set(item.from, item.to);
                                 }
                                 for (const p of queryRes?.query?.pages || []) {
-                                    const info = { exists: !p.missing && !p.invalid, isRedirect: Boolean(p.redirect), pageid: p.pageid, title: p.title };
+                                    const info = { exists: !p.missing && !p.invalid, invalid: Boolean(p.invalid), isRedirect: Boolean(p.redirect), pageid: p.pageid, title: p.title };
                                     pageDataMap.set(p.title, info);
                                     const normKey = normalizeTitleText(p.title);
                                     if (normKey) {
                                         pageDataMap.set(normKey, info);
                                     }
                                 }
-                            } catch {}
+                            } catch {
+                                mw.notify(uls("预检请求失败，请稍后重试。", "預檢請求失敗，請稍後重試。"), { type: "warn" });
+                                return;
+                            }
                         }
 
                         const resolvePageInfo = (rawTitle) => {
@@ -771,10 +780,13 @@
                             if (pageDataMap.has(underVar)) {
                                 return pageDataMap.get(underVar);
                             }
-                            return { exists: false, isRedirect: false };
+                            return { exists: false, invalid: true, isRedirect: false };
                         };
 
-                        for (const r of this.moveRows) {
+                        for (const r of rows) {
+                            if (rows !== this.moveRows || input !== this.pagesText) {
+                                return;
+                            }
                             if (!r.from) {
                                 continue;
                             }
@@ -788,7 +800,7 @@
                             const talkFromExists = fromTitle && fromTitle.canHaveTalkPage() ? Boolean(resolvePageInfo(fromTitle.getTalkPage().getPrefixedText()).exists) : false;
                             const talkToExists = toTitle && toTitle.canHaveTalkPage() ? Boolean(resolvePageInfo(toTitle.getTalkPage().getPrefixedText()).exists) : false;
 
-                            let subpagesCount = 0;
+                            let subpagesCount = null;
                             if (fromTitle) {
                                 try {
                                     const subRes = await api.post({
@@ -799,10 +811,13 @@
                                         aplimit: 100,
                                         formatversion: "2",
                                     });
-                                    subpagesCount = subRes?.query?.allpages?.length || 0;
+                                    subpagesCount = subRes?.query?.allpages?.length ?? null;
                                 } catch {}
                             }
 
+                            if (rows !== this.moveRows || input !== this.pagesText) {
+                                return;
+                            }
                             r.precheck = {
                                 checked: true,
                                 from: r.from,
@@ -810,6 +825,7 @@
                                 fromExists: fromInfo.exists,
                                 fromIsRedirect: fromInfo.isRedirect,
                                 toExists: toInfo.exists,
+                                toInvalid: toInfo.invalid,
                                 toCanOverwrite: Boolean(toInfo.isRedirect),
                                 talkFromExists,
                                 talkToExists,
@@ -1011,12 +1027,14 @@
 
                     if (!precheck.to) {
                         list.push({ text: uls("未填目标页面", "未填目標頁面"), status: "error" });
+                    } else if (precheck.toInvalid) {
+                        list.push({ text: uls("目标页面标题无效或未查到结果", "目標頁面標題無效或未查到結果"), status: "error" });
                     } else if (precheck.from === precheck.to) {
                         list.push({ text: uls("源与目标相同", "源與目標相同"), status: "error" });
                     } else if (precheck.toExists) {
                         list.push(
                             precheck.toCanOverwrite
-                                ? { text: uls("目标为可覆盖重定向", "目標為可覆蓋重定向"), status: "warning" }
+                                ? { text: uls("目标为重定向，需确认可覆盖", "目標為重定向，需確認可覆蓋"), status: "warning" }
                                 : { text: uls("目标页面已存在(冲突)", "目標頁面已存在(衝突)"), status: "error" },
                         );
                     } else {
@@ -1033,7 +1051,9 @@
                         list.push({ text: uls("无讨论页", "無討論頁"), status: "notice", muted: true });
                     }
 
-                    if (precheck.subpagesCount > 0) {
+                    if (precheck.subpagesCount === null) {
+                        list.push({ text: uls("子页面数量未知", "子頁面數量未知"), status: "warning" });
+                    } else if (precheck.subpagesCount > 0) {
                         list.push({ text: uls(`包含 ${precheck.subpagesCount} 个子页面`, `包含 ${precheck.subpagesCount} 個子頁面`), status: "notice" });
                     } else {
                         list.push({ text: uls("无子页面", "無子頁面"), status: "notice", muted: true });

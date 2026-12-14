@@ -59,7 +59,7 @@
         const run = () => {
             $(".acfun-video-container:not(.exec)").addClass("exec").each((_, ele) => {
                 const dataset = ele.dataset,
-                    _id = dataset.id,
+                    _id = dataset.id ?? "",
                     id = _id.replace(/^ac/i, ""),
                     selfbox = $(ele);
                 let prefix;
@@ -133,14 +133,14 @@
                 iframe.attr("data-src", `${iframeHrefBase + prefix.iframe}${id}`);
                 lazyLoadObserver.observe(iframe[0]);
                 // toggle
-                selfbox.find(".acfun-toggle").on("click", (_, ele) => {
-                    const self = $(ele);
+                selfbox.find(".acfun-toggle").on("click", ({ currentTarget }) => {
+                    const self = $(currentTarget);
                     selfbox.width(iframeContainer.outerWidth(true));
                     selfbox.toggleClass("onshow");
                     iframeContainer.toggle();
-                    if (self.text() === "显示视频") {
+                    if (selfbox.hasClass("onshow")) {
                         self.text("隐藏视频");
-                        $(window).resize();
+                        $(window).trigger("resize");
                     } else {
                         self.text("显示视频");
                         selfbox.removeAttr("style");
@@ -152,7 +152,7 @@
         mw.hook("wikipage.content").add(run);
         $(window).on("load", run);
         setTimeout(() => {
-            $('.acfun-video-container.exec[data-auto-expand="true"]').find(".acfun-toggle").click();
+            $('.acfun-video-container.exec[data-auto-expand="true"]').find(".acfun-toggle").trigger("click");
         }, 100);
     } catch (e) {
         // eslint-disable-next-line prefer-template

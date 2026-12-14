@@ -53,13 +53,13 @@
         }
         $(window).on("hashchange", () => {
             try {
-                $(".highlight.GadgetsPreferencesToc").removeClass("highlight GadgetsPreferencesToc");
+                root.find(".highlight.GadgetsPreferencesToc").removeClass("highlight GadgetsPreferencesToc");
                 if (!location.hash.startsWith("#mw-input-wpgadget-")) {
                     return;
                 }
-                const target = root.find(location.hash);
-                if (target.length > 0) {
-                    target.addClass("highlight GadgetsPreferencesToc");
+                const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+                if (target && root[0]?.contains(target)) {
+                    target.classList.add("highlight", "GadgetsPreferencesToc");
                 }
             } catch { }
         }).trigger("hashchange");

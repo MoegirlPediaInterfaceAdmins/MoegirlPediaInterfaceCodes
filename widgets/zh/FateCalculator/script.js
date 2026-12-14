@@ -13,14 +13,23 @@
     const atkOri = [1100, 1000, 1100, 1300, 1500, 1700];
     const hpMax = [8500, 7500, 8500, 10000, 12500, 15000];
     const atkMax = [6200, 5500, 6200, 7000, 9000, 11000];
-    const verifyData = {};
-    const comboData = {};
+    const verifyData = Object.create(null);
+    const comboData = Object.create(null);
     $(".fcNeedSelect").each((_, ele) => {
         const self = $(ele);
         const i = ele.dataset.id;
+        let kv;
+        try {
+            kv = JSON.parse(ele.dataset.kv);
+        } catch {
+            return;
+        }
+        if (!i || !Array.isArray(kv) || !kv.every((entry) => Array.isArray(entry) && entry.length >= 2
+            && ["number", "string"].includes(typeof entry[0]) && ["number", "string"].includes(typeof entry[1]))) {
+            return;
+        }
         verifyData[i] = [];
         const type = self.parent().prev().text();
-        const kv = JSON.parse(ele.dataset.kv);
         const needCombo = ele.dataset.needCombo === "true";
         const select = needCombo
             ? new OO.ui.ComboBoxInputWidget({
@@ -45,8 +54,8 @@
             });
         self.data({ select, type }).empty().append(select.$element);
         if (needCombo) {
-            comboData[i] = {};
-            select.$element.find(".oo-ui-comboBoxInputWidget-dropdownButton")[0].addEventListener("click", (e) => {
+            comboData[i] = Object.create(null);
+            select.$element.find(".oo-ui-comboBoxInputWidget-dropdownButton")[0]?.addEventListener("click", (e) => {
                 if (!select.getMenu().isVisible()) {
                     select.getInput().setValue("");
                     select.getMenu().toggle(true);
@@ -71,24 +80,20 @@
     });
     $("#fc").append(buttonIcon.$element);
     const fcError = $("#fcError").hide();
-    setInterval(() => {
-        const now = new Date().getTime();
-        if (now - +(fcError[0].dataset.lastErrorTimestamp || now) > 7130) {
-            fcError.slideUp();
-        }
-    }, 100);
+    let errorTimer;
     buttonIcon.on("click", () => {
-        const preparedData = {};
+        const preparedData = Object.create(null);
         const errorDetected = {
             "null": [],
             unexpected: [],
         };
-        $(".fcRoot [data-id]").each((_, e) => {
-            if (!$(e).data("select").getMenu().getSelectedItem()) {
-                errorDetected.null.push($(e).data("type"));
+        $(".fcRoot .fcNeedSelect").each((_, e) => {
+            const selected = $(e).data("select")?.getMenu?.().getSelectedItem();
+            if (!selected) {
+                errorDetected.null.push($(e).data("type") || $(e).parent().prev().text());
             } else {
                 const i = e.dataset.id;
-                const _data = $(e).data("select").getMenu().getSelectedItem().getData();
+                const _data = selected.getData();
                 const data = e.dataset.needCombo === "true" ? comboData[i][_data] : _data;
                 if (!verifyData[e.dataset.id].includes(data)) {
                     errorDetected.unexpected.push($(e).data("type"));
@@ -105,8 +110,9 @@
             t += `${errorDetected.unexpected.join("、")}的值不正确！`;
         }
         if (t.length > 0) {
-            fcError[0].dataset.lastErrorTimestamp = new Date().getTime();
-            fcError.text(t).slideDown();
+            clearTimeout(errorTimer);
+            fcError.stop(true, true).text(t).slideDown();
+            errorTimer = setTimeout(() => fcError.slideUp(), 7130);
             return;
         }
         const starOri = +preparedData.star;

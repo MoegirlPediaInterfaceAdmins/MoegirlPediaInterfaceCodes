@@ -1,5 +1,5 @@
 "use strict";
-window.RLQ.push(() => {
+(window.RLQ ||= []).push([["jquery", "mediawiki.base"], () => {
     try {
         const layouts = ["classic", "visual"];
         const truthy = [1, "1", "true", "yes", "on"];
@@ -149,4 +149,4 @@ window.RLQ.push(() => {
         const stackLine = e.stack ? e.stack.split("\n")[1].trim() : "No stack trace";
         prompt("Soundcloud模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：", `${navigator.userAgent} : ${e} ${stackLine}`);
     }
-});
+}]);

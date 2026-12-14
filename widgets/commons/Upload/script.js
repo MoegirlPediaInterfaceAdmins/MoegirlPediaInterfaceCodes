@@ -244,7 +244,7 @@
             if (!currentVal.trim() || currentVal === lastGeneratedBlock) {
                 $descTextarea.val(newBlock);
             } else if (lastGeneratedBlock && currentVal.includes(lastGeneratedBlock)) {
-                $descTextarea.val(currentVal.replace(lastGeneratedBlock, newBlock));
+                $descTextarea.val(currentVal.replace(lastGeneratedBlock, () => newBlock));
             } else {
                 const userCustom = currentVal.trim();
                 $descTextarea.val(newBlock ? `${newBlock}\n${userCustom}` : userCustom);
@@ -318,6 +318,8 @@
             }
         };
 
+        const $ignoreWarn = $("#wpIgnoreWarning");
+        let previousIgnoreWarning;
         const updateOverwriteUI = () => {
             $overwriteCheck.prop("checked", state.isOverwrite);
             $dataRows.toggleClass("is-disabled", state.isOverwrite);
@@ -327,9 +329,12 @@
                     ? wgULS("当前为覆盖上传模式：已自动勾选「忽略所有警告」，无需填写分类信息。", "當前為覆蓋上傳模式：已自動勾選「忽略所有警告」，無需填寫分類信息。")
                     : wgULS("注意：除著作权分类外，一个文件至少需要包含一项准确的人物/作品/作者/类型分类。", "注意：除著作權分類外，一個文件至少需要包含一項準確的人物/作品/作者/類型分類。"),
             );
-            const $ignoreWarn = $("#wpIgnoreWarning");
             if (state.isOverwrite && $ignoreWarn.length > 0) {
+                previousIgnoreWarning ??= $ignoreWarn.prop("checked");
                 $ignoreWarn.prop("checked", true);
+            } else if (previousIgnoreWarning !== undefined) {
+                $ignoreWarn.prop("checked", previousIgnoreWarning);
+                previousIgnoreWarning = undefined;
             }
             updateDescVisibility();
             hideError();
@@ -527,14 +532,9 @@
             }
         });
 
-        // 通过 URL 参数 / 只读字段或 MediaWiki 原生重名警告 (#wpDestFile-warning) 判断目标文件是否已存在（无需额外 API 请求）
+        // URL 参数只控制初始模式，不用它代替表单的覆盖状态或重名提示。
         const isExistingTargetFile = () => {
-            const isReuploadUrl = Boolean(
-                $("#wpForReUpload").val()
-                || mw.util.getParamValue("wpForReUpload")
-                || $("#wpDestFile").prop("readonly"),
-            );
-            if (isReuploadUrl) {
+            if (String($("#wpForReUpload").val()) === "1" || $("#wpDestFile").prop("readonly")) {
                 return true;
             }
             const $warn = $("#wpDestFile-warning");

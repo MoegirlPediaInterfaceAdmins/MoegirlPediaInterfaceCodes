@@ -75,9 +75,10 @@ window.RLQ.push([["moment", "jquery"], () => {
     };
     $(".votebox").each(function () {
         const self = $(this),
-            localTime = moment.unix(+self.find(".UTCStartTime")[0].dataset.utcStartTime),
+            start = self.find(".UTCStartTime")[0]?.dataset,
+            localTime = moment.unix(+start?.utcStartTime),
             UTCTime = localTime.clone().utc(),
-            duration = +self.find(".UTCStartTime")[0].dataset.duration;
+            duration = +start?.duration;
         const UTCEndTime = UTCTime.clone().add(duration, "d"),
             LocalEndTime = localTime.clone().add(duration, "d");
         if (!UTCTime || !Number.isInteger(duration) || !localTime || !UTCEndTime || !UTCTime.isValid() || !localTime.isValid() || !UTCEndTime.isValid() || !LocalEndTime.isValid()) {

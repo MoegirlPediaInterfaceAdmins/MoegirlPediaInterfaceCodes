@@ -39,12 +39,16 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog"], () =>
                 const self = $(that);
                 self.addClass("exec");
                 const id = that.dataset.id;
-                const area = that.dataset.area;
+                const area = that.dataset.area || "cn";
                 const song = that.dataset.song;
                 const title = that.dataset.title;
                 let float = that.dataset.float;
                 const width = 660;
-                const height = /^\d+$/.test(song) ? 150 : 450;
+                const isSong = /^\d+$/.test(song);
+                const height = isSong ? 150 : 450;
+                if (!/^[a-z]{2}$/i.test(area)) {
+                    return self.css("color", "red").text("Error in widget:AppleMusic: Invalid area.");
+                }
                 if (!/^\d+$/.test(id)) {
                     return self.css("color", "red").text("Error in widget:AppleMusic: Invalid id.");
                 }
@@ -54,11 +58,20 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog"], () =>
                 if (float !== "none") {
                     self.addClass(`float-${float}`);
                 }
-                self.empty().attr("title", `${title || that.title || `id ${id}${/^\d+$/.test(id) ? ` song ${song}` : ""}`} - Apple Music`).append(`<${"div"} class="subinfo"><${"a"} rel="nofollow noreferrer noopener" class="external text" href="https://music.apple.com/${area}/album/${id}${/^\d+$/.test(song) ? `?i=${song}` : ""}" target="_blank"><${"img"} src="https://music.apple.com/assets/favicon/favicon-32.png"></${"a"}><${"br"}>[<${"a"} href="javascript:void(0);" class="appleMusicCopyrightNotice">会员提示</${"a"}>]</${"div"}>`);
+                const path = `/${area}/album/${id}${isSong ? `?i=${song}` : ""}`;
+                const link = $("<a>").attr({
+                    rel: "nofollow noreferrer noopener",
+                    "class": "external text",
+                    href: `https://music.apple.com${path}`,
+                    target: "_blank",
+                }).append($("<img>").attr("src", "https://music.apple.com/assets/favicon/favicon-32.png"));
+                const notice = $("<a>").attr("href", "#").addClass("appleMusicCopyrightNotice").text("会员提示");
+                self.empty().attr("title", `${title || that.title || `id ${id}${isSong ? ` song ${song}` : ""}`} - Apple Music`)
+                    .append($("<div>").addClass("subinfo").append(link, $("<br>"), "[", notice, "]"));
                 const iframe = $("<iframe/>");
                 iframe.attr({
                     allow: "encrypted-media; clipboard-write",
-                    "data-src": `https://embed.music.apple.com/${area}/album/${id}${/^\d+$/.test(song) ? `?i=${song}` : ""}`,
+                    "data-src": `https://embed.music.apple.com${path}`,
                 });
                 iframe.width(width).height(height);
                 const div = $("<div/>");
@@ -85,7 +98,8 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog"], () =>
                 iframe[0].addEventListener("load", () => {
                     placeholderToggle(iframe);
                 });
-                self.find(".appleMusicCopyrightNotice").on("click", () => {
+                notice.on("click", (event) => {
+                    event.preventDefault();
                     oouiDialog.alert("Apple Music 限制了未订阅 Apple Music 用户的站外音乐播放功能，如果您未在 Apple Music 网站登录订阅了 Apple Music 的账户，则只能播放随机30秒片段。<br>此时我们建议点击播放器右侧 Apple Music 图标，跳转到歌曲页面欣赏。");
                 });
                 lazyLoadObserver.observe(iframe[0]);

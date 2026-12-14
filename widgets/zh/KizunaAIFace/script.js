@@ -4,13 +4,15 @@ window.RLQ.push(["jquery", async () => {
     if (Math.random() < 0.7) {
         const KizunaAIFaceUp = "https://storage.moegirl.org.cn/moegirl/commons/0/0f/KizunaAIFaceUp.png";
         const KizunaAIFaceDown = "https://storage.moegirl.org.cn/moegirl/commons/9/9a/KizunaAIFaceDown.png";
-        await Promise.all([KizunaAIFaceUp, KizunaAIFaceDown].map((src) => new Promise((res) => {
+        const loaded = await Promise.all([KizunaAIFaceUp, KizunaAIFaceDown].map((src) => new Promise((res) => {
             const image = new Image();
+            image.addEventListener("load", () => res(true));
+            image.addEventListener("error", () => res(false));
             image.src = src;
-            image.addEventListener("load", () => {
-                res();
-            });
         })));
+        if (!loaded.every(Boolean)) {
+            return;
+        }
         const KizunaAI = $("<div/>");
         KizunaAI.width(0).height(0).css({
             position: "fixed",
@@ -71,7 +73,7 @@ window.RLQ.push(["jquery", async () => {
                 KizunaAISetSize(KizunaAISize);
             }
         });
-        setInterval(() => {
+        const timer = setInterval(() => {
             if (KizunaAIDirection === "bigger") {
                 if (KizunaAISize < 80) {
                     KizunaAISize++;
@@ -83,6 +85,7 @@ window.RLQ.push(["jquery", async () => {
                     KizunaAI.css("background-image", `url(${KizunaAIFaceDown})`);
                     KizunaAISetSize(KizunaAISize);
                 } else {
+                    clearInterval(timer);
                     KizunaAI.hide();
                 }
             }
