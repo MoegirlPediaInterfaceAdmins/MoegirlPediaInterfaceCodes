@@ -112,3 +112,35 @@ it("reruns StringSearch on new parameters and sends regular expressions only to 
     await runAgain();
     expect(second.textContent).toBe("2");
 });
+
+it("preserves and updates StringSearch counters nested in an existing counter", async () => {
+    ({ window } = new JSDOM(`
+        <p id="sample">AAA bb</p>
+        <span id="parent" class="stringSearch" data-selector="#sample" data-search="A"> -- </span>
+    `, { runScripts: "outside-only" }));
+    Reflect.defineProperty(window.HTMLElement.prototype, "innerText", {
+        get() {
+            return this.textContent;
+        },
+    });
+    const interval = vi.spyOn(window, "setInterval").mockReturnValue(0);
+    window.eval(stringSearchSource);
+    window.RLQ[0]();
+    const [[runAgain]] = interval.mock.calls;
+    const parent = window.document.getElementById("parent");
+    await vi.waitFor(() => expect(parent.textContent).toBe("3"));
+    const child = window.document.createElement("span");
+    child.className = "stringSearch";
+    child.dataset.selector = "#sample";
+    parent.append(child);
+    await Promise.resolve();
+    await runAgain();
+    expect(child.textContent).toBe(" -- ");
+    child.dataset.search = "b";
+    parent.setAttribute("data-search", "z");
+    await Promise.resolve();
+    await runAgain();
+    expect(parent.firstChild.data).toBe("0");
+    expect(child.textContent).toBe("2");
+    expect(parent.contains(child)).toBe(true);
+});

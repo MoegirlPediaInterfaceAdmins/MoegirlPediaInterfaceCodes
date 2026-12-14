@@ -29,8 +29,28 @@ const initializeStringSearch = () => {
     const blockedPatterns = new Set();
     let dirty = true;
     let running = false;
+    const outputs = new WeakMap();
+    const setOutput = (counter, value) => {
+        let output = outputs.get(counter);
+        if (output?.parentNode !== counter) {
+            output = [...counter.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.data.trim() === "--") ?? document.createTextNode("");
+            outputs.set(counter, output);
+            if (!output.parentNode) {
+                counter.prepend(output);
+            }
+        }
+        if (output.data !== value) {
+            output.data = value;
+        }
+    };
     const observer = new MutationObserver((records) => {
-        if (records.some(({ type, target }) => type === "attributes" || !(target instanceof Element && target.matches(counterSelector)))) {
+        if (records.some(({ type, target, addedNodes, removedNodes }) => {
+            if (type === "characterData") {
+                return outputs.get(target.parentNode) !== target;
+            }
+            return type !== "childList" || removedNodes.length !== 0
+                || addedNodes.length !== 1 || outputs.get(target) !== addedNodes[0];
+        })) {
             dirty = true;
         }
     });
@@ -112,9 +132,7 @@ const initializeStringSearch = () => {
             for (const counter of counters) {
                 const { selector, search } = counter.dataset;
                 if (!selector || !search || search.length > maxSearchLength || blockedPatterns.has(search)) {
-                    if (counter.textContent !== " -- ") {
-                        counter.textContent = " -- ";
-                    }
+                    setOutput(counter, " -- ");
                     continue;
                 }
                 if (!textsBySelector.has(selector)) {
@@ -140,10 +158,7 @@ const initializeStringSearch = () => {
                 const texts = textsBySelector.get(selector);
                 const total = texts ? await count(search, texts) : null;
                 if (counter.isConnected && counter.dataset.selector === selector && counter.dataset.search === search) {
-                    const label = total === null ? " -- " : String(total);
-                    if (counter.textContent !== label) {
-                        counter.textContent = label;
-                    }
+                    setOutput(counter, total === null ? " -- " : String(total));
                 }
             }
         } finally {
