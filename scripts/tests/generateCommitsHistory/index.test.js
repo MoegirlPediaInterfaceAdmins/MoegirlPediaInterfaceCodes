@@ -61,9 +61,10 @@ vi.mock("node:fs", async (importOriginal) => {
     };
 });
 
-const jsonState = vi.hoisted(() => ({ writeCalls: [] }));
+const jsonState = vi.hoisted(() => ({ previous: null, writeCalls: [] }));
 vi.mock("../../modules/jsonModule.js", () => ({
     "default": {
+        readFile: vi.fn(() => Promise.resolve(jsonState.previous)),
         writeFile: vi.fn((...args) => {
             jsonState.writeCalls.push(args);
             return Promise.resolve();
@@ -118,6 +119,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    jsonState.previous = null;
     jsonState.writeCalls = [];
     vi.useRealTimers();
 });
@@ -268,4 +270,24 @@ it("专项活跃度归属个人，不把更新 JSON 或构建脚本当作界面�
     expect(users["U:A"].interface["180d"]).toBe(2);
     expect(users["U:A"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
     expect(users["U:B"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
+});
+
+it("时间范围前进但统计未变时，不重写历史快照", async () => {
+    expect(await importScript()).toBeNull();
+    jsonState.previous = lastHistoryWrite();
+    jsonState.writeCalls = [];
+    vi.setSystemTime(new Date("2026-12-03T08:00:00+08:00"));
+    vi.resetModules();
+    expect(await importScript()).toBeNull();
+    expect(lastHistoryWrite()).toBeUndefined();
+});
+
+it("贡献滚出时间窗口时，即使没有新编辑也更新快照", async () => {
+    expect(await importScript()).toBeNull();
+    jsonState.previous = lastHistoryWrite();
+    jsonState.writeCalls = [];
+    vi.setSystemTime(new Date("2027-01-03T08:00:00+08:00"));
+    vi.resetModules();
+    expect(await importScript()).toBeNull();
+    expect(entryOf(lastHistoryWrite(), "U:A").interface).toEqual({ all: 1, "365d": 0, "180d": 0 });
 });
