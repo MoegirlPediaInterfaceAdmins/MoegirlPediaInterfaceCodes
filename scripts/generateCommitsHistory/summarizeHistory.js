@@ -56,6 +56,9 @@ export default (interfaceCommits, widgetCommits, now, interfaceAdminCommits = {}
     // WikiBots 的 tasks/moegirl/lib/maintainer-helper.ts 读取 lastInterfaceAdminEdit；字段或格式变更须同步。
     const users = {};
     for (const username of [...new Set([...Object.keys(interfaceCommits), ...Object.keys(widgetCommits)])].sort()) {
+        if (!username.startsWith("U:") || !username.slice(2).trim()) {
+            continue;
+        }
         let latest = -Infinity;
         for (const { datetime, changedFiles } of [...interfaceAdminCommits[username] || [], ...widgetCommits[username] || []]) {
             const timestamp = Date.parse(datetime);
