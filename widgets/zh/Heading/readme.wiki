@@ -1,0 +1,1 @@
+由{{tl|HeadingTOC}}调用，为带有 <code>heading</code> 类名的小节生成目录。

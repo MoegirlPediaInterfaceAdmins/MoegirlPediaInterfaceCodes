@@ -1,0 +1,66 @@
+.AprilFoolsDay2020.skin-vector .HorizontalLayout-20 {
+    width: calc(20% - 0.5em);
+}
+
+.AprilFoolsDay2020.skin-vector .HorizontalLayout-40 {
+    width: calc(40% - 0.5em);
+}
+
+.AprilFoolsDay2020.skin-vector .HorizontalLayout-50 {
+    width: calc(50% - 0.5em);
+}
+
+.AprilFoolsDay2020 .oo-ui-icon-globe {
+    background-image: linear-gradient(transparent, transparent), url("data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%20%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%20%3Ctitle%3E%20globe%20%3C/title%3E%20%3Cpath%20d=%22M12.2%2017.94c1.26-2%202-4.45%202.14-7.06h3.86a8.26%208.26%200%2001-6%207.06M1.8%2010.88h3.86c.14%202.6.88%205.06%202.14%207.06a8.26%208.26%200%2001-6-7.06m6-8.82c-1.26%202-2%204.45-2.14%207.07H1.8a8.26%208.26%200%20016-7.07m4.79%208.82A12.5%2012.5%200%200110%2018a12.51%2012.51%200%2001-2.59-7.13zM7.4%209.13A12.51%2012.51%200%200110%201.99a12.5%2012.5%200%20012.59%207.14zm10.8%200h-3.87a14.79%2014.79%200%2000-2.14-7.07%208.26%208.26%200%20016%207.07M10%200a10%2010%200%20100%2020%2010%2010%200%20000-20%22/%3E%20%3C/svg%3E%20");
+}
+
+.AprilFoolsDay2020 .oo-ui-icon-userAvatar {
+    background-image: linear-gradient(transparent, transparent), url("data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%3Ctitle%3Euser%20avatar%3C/title%3E%3Cpath%20d=%22M10%2011c-5.92%200-8%203-8%205v3h16v-3c0-2-2.08-5-8-5z%22/%3E%3Ccircle%20cx=%2210%22%20cy=%225.5%22%20r=%224.5%22/%3E%3C/svg%3E");
+}
+
+.AprilFoolsDay2020 .icon-home .oo-ui-dropdownWidget-handle>.oo-ui-labelElement-label,
+.AprilFoolsDay2020 .icon-tag .oo-ui-dropdownWidget-handle>.oo-ui-labelElement-label {
+    padding-left: 1.642857em;
+}
+
+.AprilFoolsDay2020 .icon-home .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon,
+.AprilFoolsDay2020 .icon-tag .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon {
+    display: block;
+    width: 1.42857143em;
+    height: 20px;
+    position: absolute;
+    top: calc(50% - 10px);
+    left: 0.57142857em;
+}
+
+.AprilFoolsDay2020 .icon-home .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon {
+    background-image: linear-gradient(transparent, transparent), url("data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%3Ctitle%3Ehome%3C/title%3E%3Cpath%20d=%22M10%201L0%2010h3v9h4v-4.6c0-1.47%201.31-2.66%203-2.66s3%201.19%203%202.66V19h4v-9h3L10%201z%22/%3E%3C/svg%3E");
+}
+
+.AprilFoolsDay2020 .icon-tag .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon {
+    background-image: linear-gradient(transparent, transparent), url("data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%3Ctitle%3Etag%3C/title%3E%3Cpath%20d=%22M9%201.28A1%201%200%20008.35%201H2a1%201%200%2000-1%201v6.35a1%201%200%2000.28.65L11%2018.72a1%201%200%20001.37%200l6.38-6.38a1%201%200%2000-.03-1.34zM5%207a2%202%200%20112-2%202%202%200%2001-2%202z%22/%3E%3C/svg%3E");
+}
+
+.AprilFoolsDay2020 #info td {
+    vertical-align: top;
+}
+
+.AprilFoolsDay2020 fieldset>legend>.oo-ui-iconElement-icon.oo-ui-icon-globe,
+.AprilFoolsDay2020 fieldset>legend>.oo-ui-iconElement-icon.oo-ui-icon-articles {
+    top: 1.5px;
+}
+
+.AprilFoolsDay2020 fieldset>legend>.oo-ui-iconElement-icon.oo-ui-icon-info {
+    top: 3px;
+}
+
+.AprilFoolsDay2020.skin-vector #intro {
+    float: right;
+    border: 1px solid #a2a9b1;
+    border-width: 0 0 1px 1px;
+    border-radius: 0 0 0 2px;
+    margin: -47.4px -16px 1em 1em;
+    padding: 1em;
+    max-width: 25em;
+    width: 50%;
+}

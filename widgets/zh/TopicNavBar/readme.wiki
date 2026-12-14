@@ -1,0 +1,3 @@
+本插件用来引入控制样式的选项按钮<br />
+作者：[[User:Maverick|maverick]]<br />
+修订：[[User:Boxsnake|boxsnake]]<br />

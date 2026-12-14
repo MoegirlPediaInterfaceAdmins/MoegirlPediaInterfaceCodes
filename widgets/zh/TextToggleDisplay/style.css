@@ -1,0 +1,38 @@
+.textToggleDisplayButtons {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: flex-start;
+    user-select: none;
+}
+
+.textToggleDisplayButtonLabel {
+    border: 1px solid rgb(0 0 0 / 30%);
+    border-left-width: 4px;
+    border-radius: 2px;
+    flex: 1 0 auto;
+    margin: 4px;
+    padding: 0 8px;
+    box-shadow: 1px 1px 2px black;
+    color: rgb(0 0 0 / 70%);
+    transition: .13s ease-in-out all;
+    background-color: white;
+}
+
+.textToggleDisplayButtonLabel.cancelButton {
+    line-height: normal;
+}
+
+.textToggleDisplayButtonLabel.on {
+    border-color: rgb(0 0 0 / 100%);
+    color: rgb(0 0 0 / 100%);
+}
+
+.textToggleDisplay.hidden,
+.textToggleDisplayButtonsStyle,
+.textToggleDisplayStyle,
+.textToggleDisplayButtonLabel:not(.on) .textToggleDisplayButtonLabelText.on,
+.textToggleDisplayButtonLabel.on .textToggleDisplayButtonLabelText.off,
+.textToggleDisplayButtonLabel.cancelButton > input {
+    display: none !important;
+}

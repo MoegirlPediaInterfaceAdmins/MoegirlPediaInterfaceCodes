@@ -1,0 +1,1 @@
+用于渲染页面中的 <code>&lt;pre class="mermaid"&gt;</code> 图表。

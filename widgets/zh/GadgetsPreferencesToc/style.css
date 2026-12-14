@@ -1,0 +1,40 @@
+.gadgetsTocContainer {
+    display: flex;
+    align-content: flex-start;
+}
+
+.gadgetsTocContainer h3 {
+    padding: 0;
+    margin: 0;
+    font-size: 100%;
+    font-family: sans-serif;
+}
+
+.gadgetsTocContainer>div {
+    padding: 0 .5rem;
+    margin-top: .5rem;
+}
+
+.gadgetsTocContainer>div:not(:first-child) {
+    margin-left: .5rem;
+    border-left: 1px gray solid;
+
+}
+
+.gadgetsTocContainer ul {
+    list-style: revert;
+    margin-left: 1.2em;
+}
+
+#mw-content-text .highlight {
+    background-color: #ffd70055;
+    font-weight: normal;
+}
+
+#localNotice .scrollDiv {
+    display: none;
+}
+
+body.skin-moeskin td h1 {
+    font: revert!important;
+}

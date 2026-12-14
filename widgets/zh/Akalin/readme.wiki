@@ -1,0 +1,5 @@
+本插件用来引入控制样式的选项按钮，仅用于{{tl|阿卡林}}模板
+
+作者：[[User:AnnAngela|AnnAngela]], [[User:Nbdd0121|XYZ指示物 (Nbdd0121)]]
+
+协议：CC BY-NC-SA 3.0

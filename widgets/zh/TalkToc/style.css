@@ -1,0 +1,179 @@
+#ca-nstab-project,
+#p-namespaces ul>li:first-of-type,
+#back-to-subject {
+    display: none;
+}
+/* <pre> */
+.widgetTalkTocEnable #tocBox {
+    max-width: 37%;
+    min-width: 300px;
+    float: left;
+}
+
+.widgetTalkTocEnable #toc.noOrigin {
+    display: table;
+}
+
+.widgetTalkTocEnable div.toc#toc {
+    min-width: 300px;
+    box-sizing: border-box;
+    margin-right: 37px;
+    padding-right: 1em;
+    padding-left: 1em;
+}
+
+.widgetTalkTocEnable div.toc#toc div.toctitle h2 {
+    margin-right: 1em;
+}
+
+.widgetTalkTocEnable div.toc.noOrigin#toc .toctoggle {
+    display: none;
+}
+
+.widgetTalkTocEnable div#toc.toc #toctoggle,
+.widgetTalkTocEnable div#toc.toc #toggle {
+    font-size: 94%;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    -o-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+}
+
+.widgetTalkTocEnable div#toc.toc .toggleButton::before {
+    content: "[";
+    color: black;
+}
+
+.widgetTalkTocEnable div#toc.toc .toggleButton::after {
+    content: "]";
+    color: black;
+}
+
+.widgetTalkTocEnable #toc .toggleButton:first-child {
+    margin-right: 0.5em;
+}
+
+.widgetTalkTocEnable div#toc.toc .toggleButton:last-child {
+    margin-right: 0;
+}
+
+.widgetTalkTocEnable div#toc.toc .hiddenDiscussion {
+    visibility: hidden;
+    height: 0;
+    margin: 0;
+}
+
+.widgetTalkTocEnable div.toc#toc li.savedDiscussion a {
+    text-decoration: underline;
+}
+
+.widgetTalkTocEnable #toc div#tocText {
+    text-align: center;
+}
+
+.widgetTalkTocEnable #toc div.tocText {
+    display: inline-block;
+}
+
+.widgetTalkTocEnable {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+#toc,
+#tocBox,
+#talkTocBox {
+    display: none;
+}
+
+#moe-float-toc #toc {
+    display: block;
+}
+
+.widgetTalkTocDisable #toc {
+    display: table;
+}
+
+.widgetTalkTocEnable #talkTocBox td {
+    text-align: center;
+    border: 1px solid #a7d7f9;
+    width: 25%;
+    padding: 0 1em;
+}
+
+.widgetTalkTocEnable #talkTocBox .hr td {
+    width: 100%;
+}
+
+.widgetTalkTocEnable #talkTocBox table {
+    border-collapse: collapse;
+    margin-bottom: 1em;
+    width: 100%;
+}
+
+.widgetTalkTocEnable #talkTocBox a {
+    cursor: pointer;
+}
+
+.widgetTalkTocEnable #talkTocBox .savedTitle {
+    text-decoration: underline;
+}
+
+.widgetTalkTocEnable .cbutton {
+    cursor: pointer;
+}
+
+.signInfo {
+    display: none !important;
+}
+
+#right-navigation.no-need-to-edit-whole-page ul {
+    display: flex;
+}
+
+#right-navigation.no-need-to-edit-whole-page ul>li {
+    order: 999;
+}
+
+#right-navigation.no-need-to-edit-whole-page ul>li#ca-view {
+    order: 1;
+}
+
+#right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice {
+    order: 2;
+    font-style: italic;
+}
+
+#right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice a,
+#right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice a:visited {
+    color: #222;
+    text-decoration: none;
+}
+
+#right-navigation.no-need-to-edit-whole-page ul>li#Wikiplus-Edit-TopBtn,
+#right-navigation.no-need-to-edit-whole-page ul>li#ca-quick-edit,
+#right-navigation.no-need-to-edit-whole-page ul>li#ca-edit,
+#right-navigation.no-need-to-edit-whole-page ul>li#ca-editTopSection,
+#moe-page-tools-container.no-need-to-edit-whole-page div>a#ca-edit,
+#moe-page-tools-container.no-need-to-edit-whole-page div>li#Wikiplus-Edit-TopBtn {
+    display: none;
+}
+
+.cloaked-element.transparent-shield {
+    z-index: 9999999;
+}
+
+.navpopup {
+    z-index: 1000000;
+}
+
+.skin-moeskin #talkPageTop_left {
+    display: none;
+}
+
+body.skin-moeskin[data-device-type="desktop"] .is-show-siderail #talkPageTop_middle_middle {
+    display: block;
+    text-align: center;
+}
+/* </pre> */
