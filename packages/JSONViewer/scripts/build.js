@@ -1,5 +1,5 @@
 import { watch } from "rolldown";
-import { browserBundleOptions, browserOutput, bundleWithRolldown, collectBundleCss } from "../../../scripts/modules/bundleWithRolldown.js";
+import { browserBundleOptions, browserOutput, buildGadget } from "#build/rolldown";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,10 +10,7 @@ const repoRoot = path.resolve(root, "..", "..");
 // 目录层级与 src/ 下一致，由 tsconfig.artifacts.json（js）与 build:css 第二段（css）编入部署链
 const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "JSONViewer");
 
-// Rolldown 以入口文件名给产物命名（index.js / index.css），写入磁盘时再改成 on-wiki 需要的 gadget 名
 const ENTRY = "src/index.tsx";
-const JS_OUTPUT = "index.js";
-const CSS_OUTPUT = "index.css";
 const JS_NAME = "Gadget-JSONViewer.js";
 const CSS_NAME = "Gadget-JSONViewer.css";
 
@@ -38,22 +35,12 @@ document.head.append(style);`;
     },
 };
 
-/**
- * Rolldown 公共构建选项。产物保持未压缩：唯一的压缩发生在界面库部署侧的 terser，
- * 避免同一份代码被压缩两次。format esm 输出裸顶层语句、不带 IIFE 包裹：
- * gadget 经 mw.loader.implement 下发，其函数作用域已经隔离顶层名。
- * CSS 的浏览器前缀与 stylelint 由界面库自身的 postcss 构建与 lint 流程处理
- * （做法同 Navigation_popups），生产模式只产出 Rolldown 的原始输出。
- * __DEV__ 按构建形态区分：发布构建取 false，配合 tree shaking 使入口中为 safemode
- * 调试写的 mw.loader.using 分支整段消除；dev watch 取 true 时保留该分支。
- * 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
- * 这里不再自带 banner。
- */
-const buildOptions = (dev = false) => browserBundleOptions({
+// 监听模式保留 safemode 调试分支；正式构建在 buildGadget 中关闭。
+const watchOptions = () => browserBundleOptions({
     input: path.join(root, ENTRY),
     jsx: "react",
-    define: { __DEV__: dev ? "true" : "false" },
-    plugins: dev ? [cssInjectPlugin] : [collectBundleCss(CSS_OUTPUT)],
+    define: { __DEV__: "true" },
+    plugins: [cssInjectPlugin],
 });
 
 /**
@@ -81,17 +68,7 @@ const artifacts = [
 
 /** 单次构建（在内存产出），执行产物门禁，返回两份产物的字节内容 */
 const buildOnce = async () => {
-    const result = await bundleWithRolldown(buildOptions());
-    const outputs = Array.from(result.keys()).sort();
-    const expected = [CSS_OUTPUT, JS_OUTPUT].sort();
-    if (outputs.length !== expected.length || outputs.some((name, index) => name !== expected[index])) {
-        throw new Error(`产物清单异常：期望 [${expected.join(", ")}]，实际 [${outputs.join(", ")}]`);
-    }
-    const js = result.get(JS_OUTPUT);
-    const css = result.get(CSS_OUTPUT);
-    if (!js || !css) {
-        throw new Error("产物文件缺失：未在 Rolldown 输出中找到 JS 或 CSS");
-    }
+    const { js, css } = await buildGadget(path.join(root, ENTRY), { css: true, jsx: "react", define: { __DEV__: "false" } });
     const jsText = stripInlineDirectives(js);
     assertArtifact(JS_NAME, jsText, false);
     assertArtifact(CSS_NAME, css, true);
@@ -115,7 +92,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             // dev 产物：未压缩 + inline sourcemap，CSS 以 <style> 注入打包进单个 JS 文件，
             // 写入包内 dist/dev/（已被 .gitignore 的 dist 覆盖），与写入仓库 dist/_generated 的正式构建互不影响。
             const watcher = watch({
-                ...buildOptions(true),
+                ...watchOptions(),
                 output: { ...browserOutput, dir: path.join(root, "dist", "dev"), sourcemap: "inline" },
             });
             watcher.on("event", (event) => {

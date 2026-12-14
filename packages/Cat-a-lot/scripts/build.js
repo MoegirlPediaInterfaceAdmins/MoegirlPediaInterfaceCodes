@@ -1,4 +1,4 @@
-import { browserBundleOptions, bundleWithRolldown, collectBundleCss } from "../../../scripts/modules/bundleWithRolldown.js";
+import { buildGadget } from "#build/rolldown";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,18 +9,8 @@ const repoRoot = path.resolve(root, "..", "..");
 const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "Cat-a-lot");
 
 const ENTRY = "src/index.ts";
-const JS_OUTPUT = "index.js";
-const CSS_OUTPUT = "index.css";
 const JS_NAME = "Gadget-Cat-a-lot.js";
 const CSS_NAME = "Gadget-Cat-a-lot.css";
-
-// SFC 预编译为 render；Vue helper 来自 runtime.ts。CSS 单独输出给 postcss 链。
-// 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
-// 这里不再自带 banner。
-const buildOptions = () => browserBundleOptions({
-    input: path.join(root, ENTRY),
-    plugins: [vueSfcPlugin, collectBundleCss(CSS_OUTPUT)],
-});
 
 const stripInlineDirectives = (text) => text
     .split("\n")
@@ -45,18 +35,11 @@ const assertArtifact = (name, text, isCss) => {
     }
 };
 
+// SFC 预编译为 render；Vue helper 来自 runtime.ts。CSS 单独输出给 postcss 链。
+// 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
+// 这里不再自带 banner。
 const buildOnce = async () => {
-    const result = await bundleWithRolldown(buildOptions());
-    const outputs = Array.from(result.keys()).sort();
-    const expected = [CSS_OUTPUT, JS_OUTPUT].sort();
-    if (outputs.length !== expected.length || outputs.some((name, index) => name !== expected[index])) {
-        throw new Error(`产物清单异常：期望 [${expected.join(", ")}]，实际 [${outputs.join(", ")}]`);
-    }
-    const js = result.get(JS_OUTPUT);
-    const css = result.get(CSS_OUTPUT);
-    if (!js || !css) {
-        throw new Error("产物文件缺失：未在 Rolldown 输出中找到 JS 或 CSS");
-    }
+    const { js, css } = await buildGadget(path.join(root, ENTRY), { css: true, plugins: [vueSfcPlugin] });
     const jsText = stripInlineDirectives(js);
     assertArtifact(JS_NAME, jsText, false);
     assertArtifact(CSS_NAME, css, true);

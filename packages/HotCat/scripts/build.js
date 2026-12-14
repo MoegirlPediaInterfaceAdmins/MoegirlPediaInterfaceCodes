@@ -1,4 +1,4 @@
-import { browserBundleOptions, bundleWithRolldown } from "../../../scripts/modules/bundleWithRolldown.js";
+import { buildGadget } from "#build/rolldown";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,15 +9,8 @@ const repoRoot = path.resolve(root, "..", "..");
 // 目录层级与 src/ 下一致，由 tsconfig.artifacts.json 编入 dist/_compiled
 const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "HotCat");
 
-// Rolldown 以入口文件名给产物命名（index.js），写入磁盘时再改成 on-wiki 需要的 gadget 名
 const ENTRY = "src/index.ts";
-const JS_OUTPUT = "index.js";
 const JS_NAME = "Gadget-HotCat.js";
-
-/** Rolldown 构建选项。产物是中间物：严格模式指令由部署链 tsc（alwaysStrict）注入。 */
-const buildOptions = () => browserBundleOptions({
-    input: path.join(root, ENTRY),
-});
 
 /** 移除整行 eslint 指令。 */
 const stripInlineDirectives = (text) => text
@@ -43,15 +36,7 @@ const assertArtifact = (name, text) => {
 
 /** 单次构建。 */
 const buildOnce = async () => {
-    const result = await bundleWithRolldown(buildOptions());
-    const outputs = Array.from(result.keys()).sort();
-    if (outputs.length !== 1 || outputs[0] !== JS_OUTPUT) {
-        throw new Error(`产物清单异常：期望 [${JS_OUTPUT}]，实际 [${outputs.join(", ")}]`);
-    }
-    const js = result.get(JS_OUTPUT);
-    if (!js) {
-        throw new Error("产物文件缺失：未在 Rolldown 输出中找到 JS");
-    }
+    const { js } = await buildGadget(path.join(root, ENTRY));
     const text = stripInlineDirectives(js);
     assertArtifact(JS_NAME, text);
     return Buffer.from(text, "utf8");

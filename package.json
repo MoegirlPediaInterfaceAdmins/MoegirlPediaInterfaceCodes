@@ -6,6 +6,9 @@
     },
     "type": "module",
     "private": true,
+    "imports": {
+        "#build/rolldown": "./scripts/modules/bundleWithRolldown.js"
+    },
     "engines": {
         "node": "^26.13"
     },

@@ -33,7 +33,7 @@ export const bundleWithRolldown = async (options, output = {}) => {
 };
 
 // Rolldown 不打包 CSS。按依赖求值顺序收集副作用样式，继续交给部署链的 PostCSS。
-export const collectBundleCss = (fileName) => {
+const collectBundleCss = (fileName) => {
     const styles = new Map();
     return {
         name: "interface-css",
@@ -71,4 +71,20 @@ export const collectBundleCss = (fileName) => {
             },
         },
     };
+};
+
+// 普通小工具只提供入口和需要的功能；打包器、样式收集和产物门禁在此统一。
+export const buildGadget = async (input, { css = false, plugins = [], define, jsx } = {}) => {
+    const outputs = await bundleWithRolldown(browserBundleOptions({
+        input: { index: input },
+        plugins: css ? [...plugins, collectBundleCss("index.css")] : plugins,
+        define,
+        jsx,
+    }));
+    const js = outputs.get("index.js");
+    const stylesheet = outputs.get("index.css");
+    if (!js || outputs.size !== (css ? 2 : 1) || css && !stylesheet) {
+        throw new Error(`${input}: 意外的打包产物 [${Array.from(outputs.keys()).join(", ")}]`);
+    }
+    return { js, css: stylesheet };
 };
