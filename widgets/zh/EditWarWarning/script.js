@@ -7,7 +7,7 @@ window.RLQ.push([["mediawiki.base", "jquery", "oojs-ui", "ext.gadget.site-lib"],
         $("body").append(windowManager.$element);
         windowManager.addWindows([messageDialog]);
         messageDialog.title.$label.html(
-            `萌娘百科提醒您<br>${
+            `${wgULS("萌娘百科提醒您", "萌娘百科提醒您")}<br>${
                 wgULS("本条目正处于编辑战中！", "本條目正處於編輯戰中！")}`,
         );
         messageDialog.message.$label.html(
@@ -30,7 +30,7 @@ window.RLQ.push([["mediawiki.base", "jquery", "oojs-ui", "ext.gadget.site-lib"],
         windowManager.openWindow(messageDialog, {
             actions: [{
                 action: "accept",
-                label: "我知道了",
+                label: wgULS("我知道了", "我知道了"),
                 flags: "primary",
             }],
         });
