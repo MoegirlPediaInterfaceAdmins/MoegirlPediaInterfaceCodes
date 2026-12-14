@@ -41,7 +41,6 @@
 | zh | [Choose](https://zh.moegirl.org.cn/index.php?oldid=8062514) | 原样保留 | `zh/Choose`  |
 | zh | [CloserButton](https://zh.moegirl.org.cn/index.php?oldid=1406493) | 原样保留 | `zh/CloserButton` 脚本需要单独处理 ESLint。 |
 | zh | [ColorToggle](https://zh.moegirl.org.cn/index.php?oldid=588645) | 原样保留 | `zh/ColorToggle`  |
-| zh | [ContributionGraph/doc](https://zh.moegirl.org.cn/index.php?oldid=2805692) | 迁存，待确认部署映射 | `legacy/zh/342242.wiki` 子页面；保留原始重定向或源码。 |
 | zh | [Countdown](https://zh.moegirl.org.cn/index.php?oldid=8075270) | 原样保留 | `zh/Countdown` 脚本需要单独处理 ESLint。 |
 | zh | [DeceasedPerson](https://zh.moegirl.org.cn/index.php?oldid=8075268) | 原样保留 | `zh/DeceasedPerson` 样式需要单独处理 Stylelint。 |
 | zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8075276) | 原样保留 | `zh/Echart`  |
@@ -85,15 +84,13 @@
 | zh | [PrefixindexListTable](https://zh.moegirl.org.cn/index.php?oldid=8080228) | 原样保留 | `zh/PrefixindexListTable`  |
 | zh | [QQHashRegister](https://zh.moegirl.org.cn/index.php?oldid=8420275) | 原样保留 | `zh/QQHashRegister` 脚本需要单独处理 ESLint。 |
 | zh | [QQVerify](https://zh.moegirl.org.cn/index.php?oldid=8765976) | 原样保留 | `zh/QQVerify` 脚本需要单独处理 ESLint、样式需要单独处理 Stylelint。 |
-| zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 迁存，待确认部署映射 | `legacy/zh/503921.wiki` 与另一标题大小写冲突。 |
-| zh | [Qqvideo](https://zh.moegirl.org.cn/index.php?oldid=5687827) | 迁存，待确认部署映射 | `legacy/zh/15489.wiki` 与另一标题大小写冲突。 |
+| zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 原样构建 | `zh/QQVideo/page.wiki`；供 `Template:QQVideo` 调用。 |
 | zh | [Sina](https://zh.moegirl.org.cn/index.php?oldid=4223863) | 原样保留 | `zh/Sina`  |
 | zh | [SortSubpageList](https://zh.moegirl.org.cn/index.php?oldid=2089812) | 原样保留 | `zh/SortSubpageList`  |
 | zh | [Soundcloud](https://zh.moegirl.org.cn/index.php?oldid=8396226) | 原样保留 | `zh/Soundcloud`  |
 | zh | [Spotify](https://zh.moegirl.org.cn/index.php?oldid=8075315) | 原样保留 | `zh/Spotify`  |
 | zh | [Sprites](https://zh.moegirl.org.cn/index.php?oldid=1408761) | 原样保留 | `zh/Sprites` 脚本需要单独处理 ESLint。 |
 | zh | [StringSearch](https://zh.moegirl.org.cn/index.php?oldid=7476234) | 拆分 | `zh/StringSearch`  |
-| zh | [SubpageStringCounter/charmap](https://zh.moegirl.org.cn/index.php?oldid=1625246) | 迁存，待确认部署映射 | `legacy/zh/262098.wiki` 子页面；保留原始重定向或源码。 |
 | zh | [TableColor](https://zh.moegirl.org.cn/index.php?oldid=8786492) | 原样保留 | `zh/TableColor`  |
 | zh | [TalkPage](https://zh.moegirl.org.cn/index.php?oldid=8372896) | 原样保留 | `zh/TalkPage`  |
 | zh | [TalkToc](https://zh.moegirl.org.cn/index.php?oldid=8396239) | 原样保留 | `zh/TalkToc`  |
