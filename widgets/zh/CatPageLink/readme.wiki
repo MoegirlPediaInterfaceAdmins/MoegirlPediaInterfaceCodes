@@ -1,1 +1,5 @@
-这个widget是用来合并分类页子分类和页面的，作者是[[User:AnnAngela]],遵循CC BY-NC-SA 3.0协议。
+Purpose:
+把分类页的子分类和页面链接合并显示。
+
+For:
+* [[Template:CatPageLink]]

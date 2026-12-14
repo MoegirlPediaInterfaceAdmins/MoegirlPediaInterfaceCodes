@@ -1,3 +1,5 @@
-本widget是为了提升{{tl|Subpagelist}}的可识别性而设立的
+Purpose:
+为 Subpagelist 生成的前缀索引改善表格布局与可读性。
 
-作者：[[User:Nbdd0121|XYZ指示物]]、[[User:AnnAngela]]
+For:
+* [[Template:Subpagelist]]

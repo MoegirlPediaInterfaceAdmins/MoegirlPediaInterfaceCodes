@@ -72,9 +72,6 @@ window.RLQ.push(["jquery", () => {
         _tostring = (a) => Reflect.apply(String.fromCharCode, 0, a);
     }
     $(() => {
-        if (mw.config.get("wgArticleId") !== 29745 && !mw.config.get("wgPageName").startsWith("Template:首页/")) {
-            return;
-        }
         const today = `${Math.floor(new Date().getTime() / 86400000)}`;
         const body = $("body");
         $(".no-red-link a.new").each((_, ele) => {

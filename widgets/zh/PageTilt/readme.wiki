@@ -1,1 +1,7 @@
-Only for [[强迫症]]
+Purpose:
+在特定页面给内容添加倾斜效果。
+
+Only for:
+* [[强迫症]]
+* [[Mainpage]]
+* [[Template:首页/专题/愚人节/2018]]

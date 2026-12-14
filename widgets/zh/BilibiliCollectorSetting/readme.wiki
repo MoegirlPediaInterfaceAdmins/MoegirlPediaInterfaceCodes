@@ -1,3 +1,15 @@
-仅供{{tl|BilibiliCount}}、{{tl|BilibiliUP}}、{{tl|BilibiliCollectorSetting}}，{{tl|NiconicoCount}}、{{tl|NiconicoCollectorSetting}}，{{tl|YoutubeCount}}、{{tl|YoutubeChannel}}、{{tl|YoutubeCollectorSetting}}使用。
+Purpose:
+为视频与频道统计模板提供采集器配置界面。
+
+For:
+* [[Template:BilibiliCollectorSetting]]
+* [[Template:BilibiliCount]]
+* [[Template:BilibiliUP]]
+* [[Template:NiconicoCount]]
+* [[Template:NiconicoCollectorSetting]]
+* [[Template:YoutubeCount]]
+* [[Template:YoutubeChannel]]
+* [[Template:YoutubeCollectorSetting]]
+
 {{Template:BilibiliCollectorSetting}}
 {{Template:BilibiliCollectorStat}}

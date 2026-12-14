@@ -1,1 +1,5 @@
-[[User:Honoka55/NospzGothicMoe]]
+Purpose:
+在字体演示页切换 GothicMoe 字体以便比较效果。
+
+Only for:
+* [[Help:NospzGothicMoe字体小工具]]

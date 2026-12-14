@@ -1,1 +1,5 @@
-Only for {{tl|helpBox}}
+Purpose:
+为帮助导航模板提供帮助框交互。
+
+For:
+* [[Template:帮助导航]]

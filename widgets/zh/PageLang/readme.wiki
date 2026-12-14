@@ -1,1 +1,5 @@
-only for pagelang
+Purpose:
+按页面语言标记调整模板样式的选择器。
+
+For:
+* [[Template:PageLang]]

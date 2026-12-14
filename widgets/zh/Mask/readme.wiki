@@ -1,1 +1,5 @@
-{{tl|Mask}}
+Purpose:
+为遮罩模板提供遮罩及其显示行为。
+
+For:
+* [[Template:Mask]]

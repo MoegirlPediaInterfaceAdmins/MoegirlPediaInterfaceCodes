@@ -1,1 +1,18 @@
-仅用于站内找不到页面时的提示信息（[[MediaWiki:Noarticletext-nopermission/zh-hans]]、[[MediaWiki:Noarticletext/zh-hans]]）
+Purpose:
+为不存在或不可查看的页面提供搜索提示的样式。
+
+For:
+* [[MediaWiki:Noarticletext]]
+* [[MediaWiki:Noarticletext/en]]
+* [[MediaWiki:Noarticletext/zh-cn]]
+* [[MediaWiki:Noarticletext/zh-hans]]
+* [[MediaWiki:Noarticletext/zh-hant]]
+* [[MediaWiki:Noarticletext/zh-hk]]
+* [[MediaWiki:Noarticletext/zh-tw]]
+* [[MediaWiki:Noarticletext-nopermission]]
+* [[MediaWiki:Noarticletext-nopermission/en]]
+* [[MediaWiki:Noarticletext-nopermission/zh-cn]]
+* [[MediaWiki:Noarticletext-nopermission/zh-hans]]
+* [[MediaWiki:Noarticletext-nopermission/zh-hant]]
+* [[MediaWiki:Noarticletext-nopermission/zh-hk]]
+* [[MediaWiki:Noarticletext-nopermission/zh-tw]]

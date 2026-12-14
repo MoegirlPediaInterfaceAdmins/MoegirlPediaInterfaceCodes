@@ -1,1 +1,5 @@
-Only for {{tl|用户存档页顶}}
+Purpose:
+为用户讨论页存档提供页顶导航。
+
+For:
+* [[Template:用户存档页顶]]

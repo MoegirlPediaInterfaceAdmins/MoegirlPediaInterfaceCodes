@@ -1,1 +1,5 @@
-Only for {{tl|hideN}}
+Purpose:
+为折叠内容补充关闭按钮。
+
+For:
+* [[Template:HideN]]

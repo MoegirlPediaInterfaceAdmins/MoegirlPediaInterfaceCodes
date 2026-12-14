@@ -1,2 +1,7 @@
+Purpose:
+加载哔哩哔哩视频播放器。
+
+For:
+* [[Template:BilibiliVideo]]
+
 {{BilibiliVideo/doc/copyright}}
-'''本Widget不能单独使用'''，请使用{{tl|BilibiliVideo}}！

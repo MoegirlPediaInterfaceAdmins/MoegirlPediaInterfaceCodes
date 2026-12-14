@@ -1,1 +1,5 @@
-该widget使用于 [[Template:编辑战]] ，效果可在那边看到。
+Purpose:
+为编辑战提示模板提供页面交互。
+
+For:
+* [[Template:编辑战]]

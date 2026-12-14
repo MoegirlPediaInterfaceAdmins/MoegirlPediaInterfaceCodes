@@ -1,1 +1,5 @@
-Only for [[MediaWiki:BatchCheckUser]]
+Purpose:
+为批量用户查核操作提供界面。
+
+For:
+* [[MediaWiki:BatchCheckUser]]

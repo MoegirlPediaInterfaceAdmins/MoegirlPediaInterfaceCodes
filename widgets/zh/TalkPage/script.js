@@ -5,9 +5,6 @@
         "mediawiki.base",
     ],
     () => {
-        if (mw.config.get("wgArticleId") !== 392624) {
-            return;
-        }
         const $body = $("body");
         if (!mw.config.get("wgUserGroups").includes("sysop")) {
             $body.find("#ca-nstab-project, #ca-edit, #ca-viewsource, #Wikiplus-Edit-TopBtn, #ca-history, #ca-move, #catlinks, #p-cactions").remove();

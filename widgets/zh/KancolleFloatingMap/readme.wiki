@@ -1,5 +1,5 @@
-本工具是用于舰C区海域地图。在适当的浏览位置，页面右下角将会悬浮相应的海域地图，以便对应查找地图路径点。
+Purpose:
+在舰队 Collection 海域页面提供随位置变化的悬浮地图。
 
-鸣谢[[User:AnnAngela]]撰写本工具。
-
-已知Bug：快速拖动页面，会导致悬浮地图反复闪动。
+For:
+* [[Template:KancolleFloatingMap]]

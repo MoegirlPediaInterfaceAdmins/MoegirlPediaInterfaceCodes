@@ -1,1 +1,5 @@
-仅供{{tl|NoSubpage}}使用
+Purpose:
+在子页面上调整标题与父页导航的显示。
+
+For:
+* [[Template:NoSubpage]]

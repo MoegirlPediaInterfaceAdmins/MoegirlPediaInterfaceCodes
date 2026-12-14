@@ -1,3 +1,8 @@
-仅供{{tl|YoutubeChannel}}使用。
+Purpose:
+显示 YouTube 频道的统计数据。
+
+For:
+* [[Template:YoutubeChannel]]
+
 {{Template:YoutubeCollectorSetting}}
 {{Template:YoutubeCollectorStat}}
