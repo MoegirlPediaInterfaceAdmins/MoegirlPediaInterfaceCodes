@@ -1,4 +1,4 @@
-import { build as esbuildBuild } from "esbuild";
+import { browserBundleOptions, bundleWithRolldown } from "../../../scripts/modules/bundleWithRolldown.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,20 +9,14 @@ const repoRoot = path.resolve(root, "..", "..");
 // 目录层级与 src/ 下一致，由 tsconfig.artifacts.json 编入 dist/_compiled
 const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "HotCat");
 
-// esbuild 以入口文件名给产物命名（index.js），写入磁盘时再改成 on-wiki 需要的 gadget 名
+// Rolldown 以入口文件名给产物命名（index.js），写入磁盘时再改成 on-wiki 需要的 gadget 名
 const ENTRY = "src/index.ts";
 const JS_OUTPUT = "index.js";
 const JS_NAME = "Gadget-HotCat.js";
 
-/** esbuild 构建选项。产物是中间物：严格模式指令由部署链 tsc（alwaysStrict）注入。 */
-const buildOptions = () => ({
-    entryPoints: [path.join(root, ENTRY)],
-    bundle: true,
-    format: "esm",
-    target: "es2020",
-    charset: "utf8",
-    outdir: path.join(root, "dist"),
-    minifySyntax: true,
+/** Rolldown 构建选项。产物是中间物：严格模式指令由部署链 tsc（alwaysStrict）注入。 */
+const buildOptions = () => browserBundleOptions({
+    input: path.join(root, ENTRY),
 });
 
 /** 移除整行 eslint 指令。 */
@@ -49,16 +43,16 @@ const assertArtifact = (name, text) => {
 
 /** 单次构建。 */
 const buildOnce = async () => {
-    const result = await esbuildBuild({ ...buildOptions(), write: false, metafile: true });
-    const outputs = Object.keys(result.metafile.outputs).map((file) => path.basename(file));
+    const result = await bundleWithRolldown(buildOptions());
+    const outputs = Array.from(result.keys()).sort();
     if (outputs.length !== 1 || outputs[0] !== JS_OUTPUT) {
         throw new Error(`产物清单异常：期望 [${JS_OUTPUT}]，实际 [${outputs.join(", ")}]`);
     }
-    const js = result.outputFiles.find((file) => file.path.endsWith(JS_OUTPUT));
+    const js = result.get(JS_OUTPUT);
     if (!js) {
-        throw new Error("产物文件缺失：未在 outputFiles 中找到 JS");
+        throw new Error("产物文件缺失：未在 Rolldown 输出中找到 JS");
     }
-    const text = stripInlineDirectives(Buffer.from(js.contents).toString("utf8"));
+    const text = stripInlineDirectives(js);
     assertArtifact(JS_NAME, text);
     return Buffer.from(text, "utf8");
 };

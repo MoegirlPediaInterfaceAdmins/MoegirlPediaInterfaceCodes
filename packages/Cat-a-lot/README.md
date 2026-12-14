@@ -2,7 +2,7 @@
 
 [萌娘百科](https://zh.moegirl.org.cn/) 小工具 `Gadget-Cat-a-lot` 的源码包：在分类页、文件列表与受支持的特殊页上批量添加、复制、移动或移除分类。
 
-源码为 **TypeScript + Vue SFC**（`src/`），经仓库根目录的 **esbuild** 打包为单文件产物；构建产物不进入仓库。Vue 与 Codex 仍由 ResourceLoader 提供，不打包进小工具。
+源码为 **TypeScript + Vue SFC**（`src/`），经仓库根目录的 **Rolldown** 打包为单文件产物；构建产物不进入仓库。Vue 与 Codex 仍由 ResourceLoader 提供，不打包进小工具。
 
 > [!NOTE]
 > **产物由源码编译生成。** 修改请在 `src/` 内进行，本地在仓库根目录执行 `npm run package:build` 重新生成并验证。
@@ -75,7 +75,7 @@ src/
 └── index.css             # 小工具样式（由 postcss 链处理）
 tests/                    # vitest（jsdom）
 scripts/
-├── build.js              # esbuild + 产物门禁 + 幂等检查
+├── build.js              # Rolldown + 产物门禁 + 幂等检查
 └── vueSfcPlugin.js       # 基于 vue/compiler-sfc 的包内 SFC 插件
 ```
 

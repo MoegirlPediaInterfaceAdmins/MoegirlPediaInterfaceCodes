@@ -61,7 +61,6 @@
         "concat-stream": "^2.0.0",
         "duplexify": "^4.1.3",
         "envify": "^4.1.0",
-        "esbuild": "^0.28.2",
         "esmify": "^2.1.1",
         "hash-wasm": "^4.13.0",
         "javascript-obfuscator": "^5.12.0",
@@ -84,8 +83,7 @@
         "react": "npm:@preact/compat@^18.3.2",
         "react-dom": "npm:@preact/compat@^18.3.2",
         "react18-json-view": "^0.2.10",
-        "rollup": "^4.70.2",
-        "rollup-plugin-esbuild": "^6.2.1",
+        "rolldown": "~1.3.4",
         "sass": "^1.109.0",
         "semver": "^7.8.6",
         "simple-git": "^4.3.0",
@@ -127,7 +125,6 @@
     },
     "allowScripts": {
         "es5-ext@0.10.63": true,
-        "esbuild": true,
         "@parcel/watcher": true
     },
     "overrides": {

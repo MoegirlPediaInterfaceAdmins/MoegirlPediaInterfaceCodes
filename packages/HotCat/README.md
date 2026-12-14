@@ -1,6 +1,6 @@
 # HotCat
 
-[萌娘百科](https://zh.moegirl.org.cn/) [HotCat](https://zh.moegirl.org.cn/Help:HotCat小工具) 小工具（`Gadget-HotCat`）的源码包。源码为 TypeScript（`src/`，按域分层），经 **esbuild** 打包为单文件产物。产物不进入仓库：部署机器人执行 `npm run build` 时构建到 `dist/`。
+[萌娘百科](https://zh.moegirl.org.cn/) [HotCat](https://zh.moegirl.org.cn/Help:HotCat小工具) 小工具（`Gadget-HotCat`）的源码包。源码为 TypeScript（`src/`，按域分层），经 **Rolldown** 打包为单文件产物。产物不进入仓库：部署机器人执行 `npm run build` 时构建到 `dist/`。
 
 > [!NOTE]
 > **产物由源码编译生成。**
@@ -63,7 +63,7 @@ src/
 tests/                    # vitest（jsdom + 真 jQuery）
 └── fixtures/internals.ts # 差分验证的内部导出面（供 .cache 下的 differential.mjs 打包）
 scripts/
-├── build.js              # esbuild 构建 + 产物门禁 + 幂等检查
+├── build.js              # Rolldown 构建 + 产物门禁 + 幂等检查
 └── terser-check.js       # 部署链等价门禁（acorn es2020 + tsc es2020 emit + 仓库 terser 配置）
 ```
 
