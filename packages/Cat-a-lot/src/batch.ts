@@ -58,6 +58,12 @@ const buildEditSummary = (mode: EditMode, sourceCat: string, targetCat: string):
     return `[[Help:Cat-a-lot|Cat-a-lot]]：从分类移除：[[Cat:${source}]]`;
 };
 
+// 身份类错误统一提示：账号在批处理期间被切换或会话失效时停批
+const identityStoppedMessage = (): string => wgULS(
+    "检测到登录账号已变更或会话已失效，已停止批处理。请刷新页面并重新登录后再试。",
+    "偵測到登入帳號已變更或工作階段已失效，已停止批次處理。請重新整理頁面並重新登入後再試。",
+);
+
 // 批次预留由 state 负责；stop() 立即中断页面间延迟与当前请求。
 const startBatch = (options: BatchOptions): BatchRun => {
     const { titles, mode, sourceCat, targetCat, prefs, isSysopOrStaff, api, hooks } = options;
@@ -289,13 +295,20 @@ const startBatch = (options: BatchOptions): BatchRun => {
                             "success",
                         );
                     } catch (error) {
-                        hooks.notify(
-                            wgULS(
-                                `替换分类重定向失败：${formatApiError(error)}`,
-                                `替換分類重定向失敗：${formatApiError(error)}`,
-                            ),
-                            "error",
-                        );
+                        if (identityErrorCode(error) !== "") {
+                            // 重定向写入同样绑定启动账号：身份已变时停批并记录失败，不能只弹一条提示
+                            stop();
+                            hooks.notify(identityStoppedMessage(), "error");
+                            result.skippedServer.push(`${categoryTitle}（${formatApiError(error)}）`);
+                        } else {
+                            hooks.notify(
+                                wgULS(
+                                    `替换分类重定向失败：${formatApiError(error)}`,
+                                    `替換分類重定向失敗：${formatApiError(error)}`,
+                                ),
+                                "error",
+                            );
+                        }
                     }
                     return result;
                 }
@@ -530,13 +543,7 @@ const startBatch = (options: BatchOptions): BatchRun => {
                     if (identityStopped) {
                         // 账号已被切换或会话失效：继续执行会以新身份写入，必须停批并明确告知
                         stop();
-                        hooks.notify(
-                            wgULS(
-                                "检测到登录账号已变更或会话已失效，已停止批处理。请刷新页面并重新登录后再试。",
-                                "偵測到登入帳號已變更或工作階段已失效，已停止批次處理。請重新整理頁面並重新登入後再試。",
-                            ),
-                            "error",
-                        );
+                        hooks.notify(identityStoppedMessage(), "error");
                         result.skippedServer.push(`${title}（${formatApiError(error)}）`);
                     } else if (editSubmitted && !isApiBusinessError(error) && !isStopped()) {
                         try {

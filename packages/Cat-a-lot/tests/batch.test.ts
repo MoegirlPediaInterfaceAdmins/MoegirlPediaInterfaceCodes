@@ -232,6 +232,27 @@ describe("startBatch：前置校验", () => {
         expect(setup.notify).toHaveBeenCalledWith(expect.stringContaining("Category:Source"), "success");
     });
 
+    it("替换分类重定向时遇到 assertuserfailed：停批并记录失败", async () => {
+        const setup = createSetup({
+            titles: ["Page:1"],
+            mode: "move",
+            sourceCat: "Source",
+            targetCat: "Target",
+            isAllSelected: true,
+        });
+        setup.askMoveAllDialog.mockResolvedValueOnce("extra");
+        setup.editPage.mockRejectedValueOnce(Object.assign(new Error("登录已失效"), {
+            error: { code: "assertuserfailed", info: "登录已失效" },
+        }));
+
+        const result = await startBatch(setup.options).result;
+
+        expect(result.stopped).toBe(true);
+        expect(result.skippedServer).toEqual(["Category:Source（登录已失效）"]);
+        expect(setup.notify).toHaveBeenCalledWith(expect.any(String), "error");
+        expect(setup.abortActive).toHaveBeenCalled();
+    });
+
     it("分类成员全部迁移（move + isAllSelected）：确认执行后继续批量编辑", async () => {
         const setup = createSetup({
             titles: ["Page:1"],

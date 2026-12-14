@@ -301,11 +301,13 @@ describe("editPage", () => {
         expect(payload.tags).toBe("Cat-a-lot|Bot");
     });
 
-    it("未登录（userName 为空）时不写入 assertuser", async () => {
+    it("未登录（userName 为空）时拒绝写入，不发请求", async () => {
         const api = createApi("");
         postWithTokenMock.mockReturnValue(Promise.resolve({ edit: { result: "Success" } }));
-        await api.editPage(editParams());
-        expect(postWithTokenMock.mock.calls[0][1]).not.toHaveProperty("assertuser");
+        await expect(api.editPage(editParams())).rejects.toMatchObject({
+            error: { code: "notloggedin" },
+        });
+        expect(postWithTokenMock).not.toHaveBeenCalled();
     });
 
     it("API 业务错误保留 code 与 info 并抛出可读信息", async () => {
