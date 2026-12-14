@@ -1,5 +1,5 @@
 Purpose:
-* 为不存在或不可查看的页面提供搜索提示的样式。
+为不存在或不可查看的页面提供搜索提示的样式。
 
 For:
 * [[MediaWiki:Noarticletext]]

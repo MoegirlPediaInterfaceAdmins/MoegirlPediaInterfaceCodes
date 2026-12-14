@@ -1,9 +1,9 @@
 Purpose:
-* 展示视频统计采集器的运行状态。
+展示视频统计采集器的运行状态。
 
 For:
-* {{tl|BilibiliCollectorStat}}
-* {{tl|NiconicoCollectorStat}}
+* [[Template:BilibiliCollectorStat]]
+* [[Template:NiconicoCollectorStat]]
 
-{{BilibiliCollectorSetting}}
-{{BilibiliCollectorStat}}
+{{Template:BilibiliCollectorSetting}}
+{{Template:BilibiliCollectorStat}}

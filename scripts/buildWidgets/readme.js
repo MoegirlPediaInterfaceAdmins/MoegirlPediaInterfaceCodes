@@ -4,23 +4,15 @@ const siteHosts = {
 };
 
 const usageHeader = /^(Only for|For):$/;
-const purposeItem = /^\* \S/;
-const guardedLink = /^\* (?:\[\[:?([^[\]#|]+)\]\]|\{\{tl\|([^[\]{}#|]+)\}\})$/;
-const unrestrictedLink = /^\* (?:\{\{tl\|[^[\]{}#|]+\}\}|\[\[MediaWiki:[^[\]#|]+\]\])$/;
+const guardedLink = /^\* \[\[:?([^[\]#|]+)\]\]$/;
+const unrestrictedLink = /^\* \[\[(?:Template|MediaWiki):[^[\]#|]+\]\]$/;
 
 export const readWidgetScope = (readme) => {
     const lines = readme.trimEnd().split(/\r?\n/);
     const headers = lines.map((line, index) => ({ match: usageHeader.exec(line), index })).filter(({ match }) => match);
     const header = headers[0];
-    if (lines[0] !== "Purpose:" || headers.length !== 1) {
-        throw new Error("Expected a nonempty Purpose: list followed by one For: or Only for: list");
-    }
-    const purposeLines = lines.slice(1, header.index);
-    while (purposeLines.length && purposeLines[purposeLines.length - 1] === "") {
-        purposeLines.pop();
-    }
-    if (!purposeLines.length || !purposeLines.every((line) => purposeItem.test(line))) {
-        throw new Error("Expected a nonempty Purpose: list followed by one For: or Only for: list");
+    if (lines[0] !== "Purpose:" || headers.length !== 1 || !lines.slice(1, header.index).join("\n").trim()) {
+        throw new Error("Expected a nonempty Purpose: followed by one For: or Only for: list");
     }
     const { index, match } = header;
     const items = lines.slice(index + 1);
@@ -34,7 +26,7 @@ export const readWidgetScope = (readme) => {
             return null;
         }
         if (!list.every((item) => unrestrictedLink.test(item))) {
-            throw new Error("For: must list {{tl|...}} or MediaWiki: links");
+            throw new Error("For: must list Template: or MediaWiki: links");
         }
         return null;
     }
@@ -43,8 +35,7 @@ export const readWidgetScope = (readme) => {
         if (!guarded) {
             throw new Error("Only for: must list exact page-title links");
         }
-        const [, pageTitle, templateTitle] = guarded;
-        const title = pageTitle ?? `Template:${templateTitle}`;
+        const [, title] = guarded;
         return title.replace(/[ _]+/g, "_");
     });
 };

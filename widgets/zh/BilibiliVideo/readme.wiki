@@ -1,7 +1,7 @@
 Purpose:
-* 加载哔哩哔哩视频播放器。
+加载哔哩哔哩视频播放器。
 
 For:
-* {{tl|BilibiliVideo}}
+* [[Template:BilibiliVideo]]
 
 {{BilibiliVideo/doc/copyright}}

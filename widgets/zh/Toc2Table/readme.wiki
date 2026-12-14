@@ -1,5 +1,5 @@
 Purpose:
-* 将对应模板的目录内容整理为表格。
+将对应模板的目录内容整理为表格。
 
 For:
-* {{tl|Toc2Table}}
+* [[Template:Toc2Table]]

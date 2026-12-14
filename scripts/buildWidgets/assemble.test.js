@@ -8,7 +8,7 @@ import { JSDOM } from "jsdom";
 import { assembleWidget, isWidgetAsset } from "./assemble.js";
 import { buildWidgets } from "./index.js";
 
-const documentation = (purpose) => `Purpose:\n* ${purpose}\n\nFor:\n* {{tl|Widget}}\n`;
+const documentation = (purpose) => `Purpose:\n${purpose}\n\nFor:\n* [[Template:Widget]]\n`;
 
 const css = ".example { color: red; }";
 const getScript = (markup, selector = "script") => {
@@ -26,7 +26,7 @@ const assemble = (sources, overrides = {}) => assembleWidget({
 
 test("keeps documentation separate from guarded asset tags", async () => {
     const result = await assemble([["script.js", "globalThis.result = '$&';"], ["style.css", css]]);
-    assert.match(result, /^<noinclude>Purpose:\n\* 本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。\n\nFor:\n\* \{\{tl\|Widget\}\}<\/noinclude><includeonly><!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}--><style>\.example \{ color: red; \}<\/style><script>/);
+    assert.match(result, /^<noinclude>Purpose:\n本页面是为模板\{\{tl\|NintendoIcon\}\}编写的CSS。\n\nFor:\n\* \[\[Template:Widget\]\]<\/noinclude><includeonly><!--\{if !isset\(\$wgNintendoFont\) \|\| !\$wgNintendoFont\}--><!--\{assign var="wgNintendoFont" value=true scope="global"\}--><style>\.example \{ color: red; \}<\/style><script>/);
     assert.match(result, /<\/script><!--\{\/if\}--><\/includeonly>\n$/);
     const context = {};
     runInNewContext(getScript(result), context);
@@ -159,7 +159,7 @@ test("builds the same page through a directory link and Git for Windows' text ch
     const zhOutput = await readFile(join(output, "zh", "Shared.wiki"), "utf8");
     assert.equal(await readFile(join(output, "commons", "Shared.wiki"), "utf8"), zhOutput);
     assert.equal(await readFile(join(output, "commons", "GitCheckout.wiki"), "utf8"), zhOutput.replaceAll("wgShared", "wgGitCheckout"));
-    assert.match(await readFile(join(output, "commons", "Custom.wiki"), "utf8"), /<noinclude>Purpose:\n\* Custom documentation\n\nFor:\n\* \{\{tl\|Widget\}\}<\/noinclude><includeonly><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
+    assert.match(await readFile(join(output, "commons", "Custom.wiki"), "utf8"), /<noinclude>Purpose:\nCustom documentation\n\nFor:\n\* \[\[Template:Widget\]\]<\/noinclude><includeonly><!--\{if !isset\(\$wgCustom\).*<style>\.example/);
     assert.equal(await readFile(join(output, "commons", "Local.wiki"), "utf8"), `<noinclude>${documentation("Commons documentation").trimEnd()}</noinclude><includeonly></includeonly>\n`);
 
     await unlink(join(commons, "GitCheckout"));
@@ -176,24 +176,22 @@ test("builds the same page through a directory link and Git for Windows' text ch
 });
 
 test("validates multiline purpose, caller type, and restricted page titles", async () => {
-    const valid = "Purpose:\n* 第一行\n* 第二行\n\nFor:\n* {{tl|Example}}\n* [[MediaWiki:Example]]\n";
-    assert.match(await assemble([], { readme: valid }), /\* 第一行\n\* 第二行/);
+    const valid = "Purpose:\n第一行\n第二行\n\nFor:\n* [[Template:Example]]\n* [[MediaWiki:Example]]\n";
+    assert.match(await assemble([], { readme: valid }), /第一行\n第二行/);
     for (const invalid of [
-        "Purpose:\n* 测试\n\nOnly for:\n* {{tl|首页}} <!-- guard: subpages -->\n",
-        valid.replace("Purpose:\n* 第一行\n* 第二行", "Purpose:"),
-        valid.replace("Purpose:\n* 第一行\n* 第二行", "Purpose:\n第一行"),
-        "Purpose:\n* 测试\n\nOnly for:\n* [[Example]] <!-- guard: pageid=42 -->\n",
-        valid.replace("* {{tl|Example}}", "* [[Example]]"),
-        valid.replace("* {{tl|Example}}", "* [[Template:Example]]"),
+        "Purpose:\n测试\n\nOnly for:\n* [[Template:首页]] <!-- guard: subpages -->\n",
+        valid.replace("Purpose:\n第一行\n第二行", "Purpose:"),
+        "Purpose:\n测试\n\nOnly for:\n* [[Example]] <!-- guard: pageid=42 -->\n",
+        valid.replace("* [[Template:Example]]", "* [[Example]]"),
         `${valid}\nOnly for:\n* [[Example]] <!-- guard: title -->\n`,
-        "Purpose:\n* 测试\n\nOnly for:\n",
+        "Purpose:\n测试\n\nOnly for:\n",
     ]) {
         await assert.rejects(assemble([], { readme: invalid }));
     }
 });
 
 test("does not emit a guard for a documentation-only Widget", async () => {
-    const readme = "Purpose:\n* 限定页面。\n\nOnly for:\n* [[Example]]\n";
+    const readme = "Purpose:\n限定页面。\n\nOnly for:\n* [[Example]]\n";
     const result = await assemble([], { readme });
     assert.match(result, /<includeonly><\/includeonly>\n$/);
 });
@@ -201,14 +199,14 @@ test("does not emit a guard for a documentation-only Widget", async () => {
 test("scopes scripts and CSS by wiki and page before any side effect", async () => {
     const readme = [
         "Purpose:",
-        "* 限定页面的交互与样式。",
+        "限定页面的交互与样式。",
         "",
         "Only for:",
         "* [[Example]]",
         "* [[Example page]]",
         "* [[:Category:Example]]",
         "* [[Help:NospzGothicMoe字体小工具]]",
-        "* {{tl|首页/示例}}",
+        "* [[Template:首页/示例]]",
     ].join("\n");
     const result = await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme });
     assert.equal(JSDOM.fragment(result).querySelector("style"), null);
@@ -249,7 +247,7 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
 });
 
 test("uses the wiki's title normalization for namespace aliases and capitalization", async () => {
-    const readme = "Purpose:\n* 限定页面。\n\nOnly for:\n* [[help:example page]]\n";
+    const readme = "Purpose:\n限定页面。\n\nOnly for:\n* [[help:example page]]\n";
     const script = getScript(await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme }));
     for (const [pageName, allowed] of [
         ["Help:Example_page", true],
@@ -282,7 +280,7 @@ test("uses the wiki's title normalization for namespace aliases and capitalizati
 });
 
 test("warns and leaves restricted assets unloaded if MediaWiki title loading fails", async () => {
-    const readme = "Purpose:\n* Restricted page.\n\nOnly for:\n* [[help:example page]]\n";
+    const readme = "Purpose:\nRestricted page.\n\nOnly for:\n* [[help:example page]]\n";
     const script = getScript(await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme }));
     const { window } = new JSDOM("", { url: "https://zh.moegirl.org.cn", runScripts: "outside-only" });
     const error = new Error("module unavailable");

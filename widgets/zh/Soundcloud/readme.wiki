@@ -1,5 +1,5 @@
 Purpose:
-* 嵌入 SoundCloud 音乐播放器。
+嵌入 SoundCloud 音乐播放器。
 
 For:
-* {{tl|Soundcloud}}
+* [[Template:Soundcloud]]

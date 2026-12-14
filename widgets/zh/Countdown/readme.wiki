@@ -1,5 +1,5 @@
 Purpose:
-* 显示实时更新的倒计时。
+显示实时更新的倒计时。
 
 For:
-* {{tl|Countdown}}
+* [[Template:Countdown]]

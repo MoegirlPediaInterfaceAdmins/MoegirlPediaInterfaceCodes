@@ -1,5 +1,5 @@
 Purpose:
-* 加载模板配置的 HTML5 媒体播放器。
+加载模板配置的 HTML5 媒体播放器。
 
 For:
-* {{tl|Html5Media}}
+* [[Template:Html5Media]]

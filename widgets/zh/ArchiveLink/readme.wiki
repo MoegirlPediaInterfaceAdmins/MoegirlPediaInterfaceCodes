@@ -1,5 +1,5 @@
 Purpose:
-* 为讨论存档整理当前页与各期存档的导航链接。
+为讨论存档整理当前页与各期存档的导航链接。
 
 For:
-* {{tl|ArchiveLink}}
+* [[Template:ArchiveLink]]
