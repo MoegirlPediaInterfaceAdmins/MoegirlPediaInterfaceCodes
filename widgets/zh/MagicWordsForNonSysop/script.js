@@ -1,6 +1,5 @@
-<noinclude> </noinclude><includeonly><!--{if !isset($wgMagicWordsForNonSysop) || !$wgMagicWordsForNonSysop}--><!--{assign var="wgMagicWordsForNonSysop" value=true scope="global"}--><script>
 "use strict";
-window.RLQ = window.RLQ || [];
+window.RLQ ||= [];
 window.RLQ.push(["jquery", () => {
     if (mw.config.get("wgUserGroups").includes("sysop")) {
         return;
@@ -8,19 +7,22 @@ window.RLQ.push(["jquery", () => {
     const magicwords = new Set();
     const acceptableMagicwords = [
         [
-            "NOTOC", ["NOTOC", "无目录", "無目錄"],
+            "NOTOC",
+            ["NOTOC", "无目录", "無目錄"],
         ],
         [
-            "NOEDITSECTION", ["NOEDITSECTION", "无编辑段落", "无段落编辑", "無段落編輯"],
+            "NOEDITSECTION",
+            ["NOEDITSECTION", "无编辑段落", "无段落编辑", "無段落編輯"],
         ],
         [
-            "NONEWSECTIONLINK", ["NONEWSECTIONLINK", "无新段落链接"],
+            "NONEWSECTIONLINK",
+            ["NONEWSECTIONLINK", "无新段落链接"],
         ],
     ];
     $(".MagicWordsForNonSysop").each((_, { dataset }) => {
         for (let i = 1; i <= 99; i++) {
             const key = `magicWord-${i}`;
-            if (key in dataset) {
+            if (Reflect.has(dataset, key)) {
                 dataset[key].toUpperCase().replace(/_/g, "").split(" ").forEach((v) => {
                     for (const [k, alias] of acceptableMagicwords) {
                         if (alias.includes(v)) {
@@ -35,17 +37,12 @@ window.RLQ.push(["jquery", () => {
         }
     });
     if (magicwords.has("NOTOC")) {
-        mw.loader.addStyleTag("#toc, .toc { display: none !important; }");
+        mw.loader.addStyleTag("/* WIDGET:JS-CSS:toc */");
     }
     if (magicwords.has("NOEDITSECTION")) {
-        mw.loader.addStyleTag(".mw-editsection { display: none !important; }");
+        mw.loader.addStyleTag("/* WIDGET:JS-CSS:editsection */");
     }
     if (magicwords.has("NONEWSECTIONLINK")) {
-        mw.loader.addStyleTag("#ca-addsection { display: none !important; }");
+        mw.loader.addStyleTag("/* WIDGET:JS-CSS:newsection */");
     }
 }]);
-</script><style>
-.MagicWordsForNonSysop {
-    display: none !important;
-}
-</style><!--{/if}--></includeonly>

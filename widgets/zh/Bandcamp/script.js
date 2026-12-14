@@ -1,4 +1,3 @@
-<noinclude>Only for {{tl|Bandcamp}}</noinclude><includeonly><!--{if !isset($wgBandcamp) || !$wgBandcamp}--><!--{assign var="wgBandcamp" value=true scope="global"}--><script>
 "use strict";
 window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
     try {
@@ -129,10 +128,10 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
         };
         const colorVerify = (str, defaultStr) => typeof str === "string" && /^[\da-f]{6}$/i.test(str) ? str : defaultStr;
         let lazyLoadObserver;
-        if ("IntersectionObserver" in window &&
-            "IntersectionObserverEntry" in window &&
-            "intersectionRatio" in window.IntersectionObserverEntry.prototype &&
-            "isIntersecting" in window.IntersectionObserverEntry.prototype) {
+        if (Reflect.has(window, "IntersectionObserver")
+            && Reflect.has(window, "IntersectionObserverEntry")
+            && Reflect.has(window.IntersectionObserverEntry.prototype, "intersectionRatio")
+            && Reflect.has(window.IntersectionObserverEntry.prototype, "isIntersecting")) {
             lazyLoadObserver = new IntersectionObserver((entries) => {
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
@@ -168,7 +167,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                     self.css("color", "red").text("Error in widget:Bandcamp: Invalid layout.");
                     if (!isAlerted) {
                         isAlerted = true;
-                        if (typeof oouiDialog !== 'undefined') {
+                        if (typeof oouiDialog !== "undefined") {
                             oouiDialog.alert("有 bandcamp 模板没有填写合法的 layout 参数，请更正！");
                         }
                     }
@@ -213,7 +212,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 if (isNaN(width) && width !== "auto") {
                     width = 0;
                 }
-                if ("widthAndHeight" in layoutRange) {
+                if (Reflect.has(layoutRange, "widthAndHeight")) {
                     if (width < layoutRange.widthAndHeight.min) {
                         width = layoutRange.widthAndHeight.min;
                     } else if (width > layoutRange.widthAndHeight.max) {
@@ -234,19 +233,25 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                         height = layoutRange.height.max;
                     }
                 }
-                if (!["left", "right"].includes(float)) { float = "none"; }
-                if (float !== "none") { self.addClass(`float-${float}`); }
+                if (!["left", "right"].includes(float)) {
+                    float = "none";
+                }
+                if (float !== "none") {
+                    self.addClass(`float-${float}`);
+                }
                 self.empty().attr("title", `${title || that.title || `id ${id}`} - Bandcamp`);
-                
+
                 if (link) {
                     try {
                         const uri = new URL(link, location.href);
-                        if (uri.host.endsWith(".bandcamp.com")) {
-                            self.append(`<${"div"} class="subinfo"><${"a"} rel="nofollow noreferrer noopener" class="external text" href="${uri}" target="_blank"><${"img"} src="https://s4.bcbits.com/img/favicon/favicon-32x32.png"></${"a"}></${"div"}>`);
+                        if (["https:", "http:"].includes(uri.protocol) && uri.host.endsWith(".bandcamp.com")) {
+                            const linkElement = $("<a>", { rel: "nofollow noreferrer noopener", "class": "external text", href: uri.href, target: "_blank" });
+                            linkElement.append($("<img>", { src: "https://s4.bcbits.com/img/favicon/favicon-32x32.png", alt: "" }));
+                            self.append($("<div>", { "class": "subinfo" }).append(linkElement));
                         }
                     } catch { }
                 }
-                
+
                 const iframe = $("<iframe/>");
                 let src = "https://bandcamp.com/EmbeddedPlayer";
                 if (/^\d+$/.test(id)) {
@@ -281,6 +286,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 } else {
                     iframe.width(width);
                 }
+                self.prepend(iframe);
                 const div = $("<div/>");
                 div.width(iframe.width()).height(height).css({
                     position: "absolute",
@@ -301,7 +307,6 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                     placeholder: div,
                     displayFlag: true,
                 });
-                self.prepend(iframe);
                 iframe[0].addEventListener("load", () => {
                     placeholderToggle(iframe);
                 });
@@ -312,9 +317,8 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
         mw.hook("wikipage.content").add(run);
         $(window).on("load", run);
     } catch (e) {
-        // eslint-disable-next-line prefer-template
-        if (typeof oouiDialog !== 'undefined') {
-            oouiDialog.alert($("<di" + "v>").text("Bandcamp 模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：").append($("<pr" + "e>").text("wgPageName: " + mw.config.get("wgPageName") + "\n" + "wgArticleId: " + mw.config.get("wgArticleId") + "\n" + "wgRevisionId: " + mw.config.get("wgRevisionId") + "\n----\nUser Agent: " + navigator.userAgent + "\n----\n" + e + "\n" + (e.stack ? e.stack.split("\n")[1].trim() : "No stack trace"))), {
+        if (typeof oouiDialog !== "undefined") {
+            oouiDialog.alert($("<di" + "v>").text("Bandcamp 模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：").append($("<pr" + "e>").text(`wgPageName: ${mw.config.get("wgPageName")}\n` + `wgArticleId: ${mw.config.get("wgArticleId")}\n` + `wgRevisionId: ${mw.config.get("wgRevisionId")}\n----\nUser Agent: ${navigator.userAgent}\n----\n${e}\n${e.stack ? e.stack.split("\n")[1].trim() : "No stack trace"}`)), {
                 size: "medium",
             });
         } else {
@@ -323,35 +327,3 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
         }
     }
 }]);
-</script><style>
-.bandcamp {
-    position: relative;
-    display: flex;
-    flex-wrap:wrap;
-    justify-content: flex-start;
-    align-items: flex-start;
-    align-content: flex-start;
-    max-width: 100%;
-}
-.bandcamp iframe {
-    border: none;
-    margin: 0;
-    max-width: 100%;
-}
-body .bandcamp .subinfo img {
-    height: 1rem!important;
-    margin-left: .25rem;
-    max-width: none!important;
-}
-.bandcamp .subinfo {
-    margin: 0 10px;
-}
-.bandcamp.float-left {
-    float: left;
-    padding-right: 33px;
-}
-.bandcamp.float-right {
-    float: right;
-    padding-right: 33px;
-}
-</style><!--{/if}--></includeonly>

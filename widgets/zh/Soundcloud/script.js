@@ -1,6 +1,5 @@
-<noinclude>Only for {{tl|Soundcloud}}</noinclude><includeonly><!--{if !isset($wgSoundcloud) || !$wgSoundcloud}--><!--{assign var="wgSoundcloud" value=true scope="global"}--><script>
 "use strict";
-window.RLQ.push(async () => {
+window.RLQ.push(() => {
     try {
         const layouts = ["classic", "visual"];
         const truthy = [1, "1", "true", "yes", "on"];
@@ -12,10 +11,10 @@ window.RLQ.push(async () => {
         };
         const colorVerify = (str, defaultStr) => typeof str === "string" && /^[\da-f]{6}$/i.test(str) ? str : defaultStr;
         let lazyLoadObserver;
-        if ("IntersectionObserver" in window &&
-            "IntersectionObserverEntry" in window &&
-            "intersectionRatio" in window.IntersectionObserverEntry.prototype &&
-            "isIntersecting" in window.IntersectionObserverEntry.prototype) {
+        if (Reflect.has(window, "IntersectionObserver")
+            && Reflect.has(window, "IntersectionObserverEntry")
+            && Reflect.has(window.IntersectionObserverEntry.prototype, "intersectionRatio")
+            && Reflect.has(window.IntersectionObserverEntry.prototype, "isIntersecting")) {
             lazyLoadObserver = new IntersectionObserver((entries) => {
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
@@ -73,23 +72,29 @@ window.RLQ.push(async () => {
                 } else if (layout === "classic") {
                     height = 166;
                 }
-                if (!["left", "right"].includes(float)) { float = "none"; }
-                if (float !== "none") { self.addClass(`float-${float}`); }
+                if (!["left", "right"].includes(float)) {
+                    float = "none";
+                }
+                if (float !== "none") {
+                    self.addClass(`float-${float}`);
+                }
                 self.empty().attr("title", `${title || that.title || `id ${id}`} - Soundcloud`);
-                
+
                 if (link) {
                     try {
                         const uri = new URL(link, location.href);
-                        if (uri.host === "soundcloud.com" || uri.host.endsWith(".soundcloud.com")) {
-                            self.append(`<a rel="nofollow noreferrer noopener" class="external text" href="${uri}" target="_blank"><img src="https://a-v2.sndcdn.com/assets/images/sc-icons/favicon-2cadd14bdb.ico"></a>`);
+                        if (["https:", "http:"].includes(uri.protocol) && (uri.host === "soundcloud.com" || uri.host.endsWith(".soundcloud.com"))) {
+                            const linkElement = $("<a>", { rel: "nofollow noreferrer noopener", "class": "external text", href: uri.href, target: "_blank" });
+                            linkElement.append($("<img>", { src: "https://a-v2.sndcdn.com/assets/images/sc-icons/favicon-2cadd14bdb.ico", alt: "" }));
+                            self.append($("<div>", { "class": "subinfo" }).append(linkElement));
                         }
                     } catch { }
                 }
-                
+
                 const iframe = $("<iframe/>");
-                
+
                 const src = new URL("https://w.soundcloud.com/player/", location.href);
-                
+
                 src.searchParams.set("url", `https://api.soundcloud.com/tracks/${id}`);
                 src.searchParams.set("color", `#${color}`);
                 src.searchParams.set("auto_play", "false");
@@ -98,11 +103,11 @@ window.RLQ.push(async () => {
                 src.searchParams.set("show_user", `${showUser}`);
                 src.searchParams.set("show_reposts", `${showReposts}`);
                 src.searchParams.set("show_teaser", `${showTeaser}`);
-                
+
                 if (layouts.includes(layout)) {
                     src.searchParams.set(layout, "true");
                 }
-                
+
                 iframe.attr("data-src", `${src}`);
                 iframe.height(height);
                 if (width === "auto") {
@@ -110,6 +115,7 @@ window.RLQ.push(async () => {
                 } else {
                     iframe.width(width);
                 }
+                self.prepend(iframe);
                 const div = $("<div/>");
                 div.width(iframe.width()).height(height).css({
                     position: "absolute",
@@ -130,7 +136,6 @@ window.RLQ.push(async () => {
                     placeholder: div,
                     displayFlag: true,
                 });
-                self.prepend(iframe);
                 iframe[0].addEventListener("load", () => {
                     placeholderToggle(iframe);
                 });
@@ -141,47 +146,7 @@ window.RLQ.push(async () => {
         mw.hook("wikipage.content").add(run);
         $(window).on("load", run);
     } catch (e) {
-        // eslint-disable-next-line prefer-template
         const stackLine = e.stack ? e.stack.split("\n")[1].trim() : "No stack trace";
-        prompt("Soundcloud模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：", navigator.userAgent + " : " + e + " " + stackLine);
+        prompt("Soundcloud模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：", `${navigator.userAgent} : ${e} ${stackLine}`);
     }
 });
-</script><style>
-.soundcloud {
-    max-width: 100%;
-    position: relative;
-}
-.soundcloud>* {
-    vertical-align: middle;
-}
-.soundcloud iframe {
-    border: none;
-    margin: 0;
-    max-width: 100%:
-}
-body .soundcloud>a>img {
-    height: 1rem!important;
-    margin-left: .25rem;
-    max-width: none!important;
-}
-.soundcloud>a {
-    position: absolute;
-    top: 13px;
-}
-.soundcloud[data-size="big"]>a {
-    top: 23px;
-}
-.soundcloud[data-type="0"]>a,
-.soundcloud[data-type="1"]>a,
-.soundcloud[data-type="4"]>a {
-    top: 26px;
-}
-.soundcloud.float-left {
-    float: left;
-    padding-right: 33px;
-}
-.soundcloud.float-right {
-    float: right;
-    padding-right: 33px;
-}
-</style><!--{/if}--></includeonly>

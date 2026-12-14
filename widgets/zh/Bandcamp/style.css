@@ -1,0 +1,34 @@
+.bandcamp {
+    position: relative;
+    display: flex;
+    flex-wrap:wrap;
+    place-content: flex-start flex-start;
+    align-items: flex-start;
+    max-width: 100%;
+}
+
+.bandcamp iframe {
+    border: none;
+    margin: 0;
+    max-width: 100%;
+}
+
+body .bandcamp .subinfo img {
+    height: 1rem!important;
+    margin-left: .25rem;
+    max-width: none!important;
+}
+
+.bandcamp .subinfo {
+    margin: 0 10px;
+}
+
+.bandcamp.float-left {
+    float: left;
+    padding-right: 33px;
+}
+
+.bandcamp.float-right {
+    float: right;
+    padding-right: 33px;
+}
