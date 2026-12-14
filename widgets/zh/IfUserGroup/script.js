@@ -5,7 +5,28 @@ window.RLQ.push([["mediawiki.api", "mediawiki.jqueryMsg", "jquery"], () => {
     $("#mw-content-text .ifUserGroup").each(async function () {
         const $self = $(this),
             usergroups = this.dataset.usergroups,
-            allUserGroups = ["*", "user", "autoconfirmed", "staff", "bureaucrat", "checkuser", "suppress", "sysop", "patroller", "honoredmaintainer", "interface-admin", "scripteditor", "techeditor", "bot", "flood", "ipblock-exempt", "goodeditor", "manually-confirmed", "abusefilter-maintainer", "VIP"];
+            allUserGroups = [
+                "*",
+                "autoconfirmed",
+                "bot",
+                "bureaucrat",
+                "checkuser",
+                "extendedconfirmed",
+                "file-maintainer",
+                "flood",
+                "goodeditor",
+                "honoredmaintainer",
+                "interface-admin",
+                "ipblock-exempt",
+                "manually-confirmed",
+                "patroller",
+                "special-contributor",
+                "staff",
+                "suppress",
+                "sysop",
+                "techeditor",
+                "user",
+            ];
         if (!allUserGroups.includes(usergroups)) {
             $self.addClass("error").text("Error: Wrong UserGroups.");
         } else {
