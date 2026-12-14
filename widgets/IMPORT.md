@@ -9,7 +9,7 @@
 
 | 站点 | Widget | 处理 | 仓库路径 / 说明 |
 | --- | --- | --- | --- |
-| zh | [404search](https://zh.moegirl.org.cn/index.php?oldid=5498335) | 迁存，待确认部署映射 | `legacy/zh/206755.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
+| zh | [MissingPageSearch（原名：404search）](https://zh.moegirl.org.cn/index.php?oldid=8808769) | 原样构建 | `zh/MissingPageSearch/page.wiki`；沿用原源码。 |
 | zh | [AcfunVideo](https://zh.moegirl.org.cn/index.php?oldid=8075125) | 原样保留 | `zh/AcfunVideo`  |
 | zh | [Akalin](https://zh.moegirl.org.cn/index.php?oldid=8175614) | 原样保留 | `zh/Akalin`  |
 | zh | [AkIndexSupplement](https://zh.moegirl.org.cn/index.php?oldid=8075148) | 原样保留 | `zh/AkIndexSupplement` 脚本需要单独处理 ESLint。 |
@@ -119,9 +119,9 @@
 | zh | [YouTube](https://zh.moegirl.org.cn/index.php?oldid=1402545) | 原样保留 | `zh/YouTube`  |
 | zh | [YoutubeChannel](https://zh.moegirl.org.cn/index.php?oldid=5853034) | 原样保留 | `zh/YoutubeChannel` 脚本需要单独处理 ESLint。 |
 | zh | [YoutubeCount](https://zh.moegirl.org.cn/index.php?oldid=8122577) | 原样保留 | `zh/YoutubeCount` 脚本需要单独处理 ESLint。 |
-| zh | [PageTilt（原名：强迫症）](https://zh.moegirl.org.cn/index.php?oldid=3539402) | 原样构建 | `zh/PageTilt/page.wiki`；沿用原脚本和样式。 |
-| zh | [折叠标签](https://zh.moegirl.org.cn/index.php?oldid=8668578) | 迁存，待确认部署映射 | `legacy/zh/640508.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
-| zh | [视觉模糊](https://zh.moegirl.org.cn/index.php?oldid=8080247) | 迁存，待确认部署映射 | `legacy/zh/152183.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
+| zh | [PageTilt（原名：强迫症）](https://zh.moegirl.org.cn/index.php?oldid=8808752) | 原样构建 | `zh/PageTilt/page.wiki`；沿用原脚本和样式。 |
+| zh | [CollapsibleTag（原名：折叠标签）](https://zh.moegirl.org.cn/index.php?oldid=8808766) | 原样构建 | `zh/CollapsibleTag/page.wiki`；沿用原源码。 |
+| zh | [Blur（原名：视觉模糊）](https://zh.moegirl.org.cn/index.php?oldid=8808761) | 原样构建 | `zh/Blur/page.wiki`；沿用原源码。 |
 | commons | [BatchDelete](https://commons.moegirl.org.cn/index.php?oldid=2806477) | 复用 zh | `commons/BatchDelete` 按迁移要求采用 zh 最新版。 |
 | commons | [BatchEdit](https://commons.moegirl.org.cn/index.php?oldid=2819424) | 保留现有库内源码 | `commons/BatchEdit`  |
 | commons | [BatchUndelete](https://commons.moegirl.org.cn/index.php?oldid=2811506) | 复用 zh | `commons/BatchUndelete`  |
@@ -143,4 +143,4 @@
 | [Moe-hover/style.css](https://zh.moegirl.org.cn/Template:Moe-hover/style.css) | `Moe-hover` |
 | [元宵活动页的 styles.css 子页](https://zh.moegirl.org.cn/%E8%90%8C%E5%A8%98%E7%99%BE%E7%A7%91:%E8%BF%87%E6%9C%9F%E6%B4%BB%E5%8A%A8/%E5%85%83%E5%AE%B5%E7%81%AF%E8%B0%9C%E7%8C%9C%E7%8C%9C%E7%8C%9C%282022.02%29/styles.css) | `活动2022元宵节` |
 
-五份 `font.css` 沿用原字体文件，并按 TemplateStyles 要求使用带 `TemplateStyles ` 前缀的字体名。元宵活动的 `pointer-events: none` 通过站内解析验证后保留在原背景元素上。暂不迁移 `404search`、`GirlsFrontline`、`WarshipGirls`：它们影响的缺页消息或皮肤外框不在 TemplateStyles 的正文作用域内。
+五份 `font.css` 沿用原字体文件，并按 TemplateStyles 要求使用带 `TemplateStyles ` 前缀的字体名。元宵活动的 `pointer-events: none` 通过站内解析验证后保留在原背景元素上。暂不迁至 TemplateStyles：`MissingPageSearch`（原 `404search`）、`GirlsFrontline`、`WarshipGirls`：它们影响的缺页消息或皮肤外框不在 TemplateStyles 的正文作用域内。
