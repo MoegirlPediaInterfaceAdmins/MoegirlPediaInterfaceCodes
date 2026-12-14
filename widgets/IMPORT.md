@@ -59,7 +59,7 @@
 | zh | [KizunaAIFace](https://zh.moegirl.org.cn/index.php?oldid=8434994) | 拆分 | `zh/KizunaAIFace` |
 | zh | [LargeNavbox](https://zh.moegirl.org.cn/index.php?oldid=8075343) | 拆分 | `zh/LargeNavbox`；脚本不依赖旧资源顺序。 |
 | zh | [LinkBox](https://zh.moegirl.org.cn/index.php?oldid=8076459) | 拆分 | `zh/LinkBox`；静态桌面样式拆出，保留原有测宽逻辑。 |
-| zh | [LrcPlayer](https://zh.moegirl.org.cn/index.php?oldid=8076436) | 暂不构建 | `legacy/zh/LrcPlayer/page.wiki`；恢复构建前须将歌词及页面配置的元数据以纯文本呈现，并复核标签顺序。 |
+| zh | [LrcPlayer](https://zh.moegirl.org.cn/index.php?oldid=8076436) | 拆分 | `zh/LrcPlayer`；JS/CSS 分开，音频标题、歌手、专辑及歌词以纯文本呈现；沿用原模板参数。 |
 | zh | [MagicWordsForNonSysop](https://zh.moegirl.org.cn/index.php?oldid=8076462) | 拆分 | `zh/MagicWordsForNonSysop`；条件样式保持原注入位置。 |
 | zh | [Mainpage](https://zh.moegirl.org.cn/index.php?oldid=8785270) | 暂不构建 | `legacy/zh/Mainpage/page.wiki`；含调用时输出的 HTML，需将 HTML 移至调用方。 |
 | zh | [Mask](https://zh.moegirl.org.cn/index.php?oldid=8396769) | 拆分 | `zh/Mask` |
@@ -84,7 +84,7 @@
 | zh | [Spotify](https://zh.moegirl.org.cn/index.php?oldid=8075315) | 拆分 | `zh/Spotify`；脚本不依赖旧资源顺序。 |
 | zh | [Sprites](https://zh.moegirl.org.cn/index.php?oldid=1408761) | 拆分 | `zh/Sprites` |
 | zh | [StringSearch](https://zh.moegirl.org.cn/index.php?oldid=7476234) | 暂不构建 | `legacy/zh/StringSearch/page.wiki`；旧实现同步执行来自页面的正则，且会漏初始化动态添加或晚设参数的计数器，需先整改。 |
-| zh | [TableColor](https://zh.moegirl.org.cn/index.php?oldid=8786492) | 暂不构建 | `legacy/zh/TableColor/page.wiki`；自定义 Smarty：调用方须接管参数、分支和转义。 |
+| zh | [TableColor](https://zh.moegirl.org.cn/index.php?oldid=8786492) | 拆分 | `zh/TableColor`；模板保留原参数，通过隐藏标记传入颜色；JS 校验色值，CSS 保留浅色、深色与 MoeSkin 样式。 |
 | zh | [TalkPage](https://zh.moegirl.org.cn/index.php?oldid=8372896) | 拆分 | `zh/TalkPage` |
 | zh | [TalkToc](https://zh.moegirl.org.cn/index.php?oldid=8396239) | 拆分 | `zh/TalkToc`；移除未引用的脚本标签 ID；标题以 DOM 节点和纯文本生成。 |
 | zh | [TemplateAsyncLoad](https://zh.moegirl.org.cn/index.php?oldid=8668575) | 拆分 | `zh/TemplateAsyncLoad` |
