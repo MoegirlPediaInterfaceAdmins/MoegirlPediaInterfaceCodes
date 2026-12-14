@@ -16,6 +16,8 @@ window.RLQ.push([["mediawiki.base", "jquery"], async () => {
     const CODE_LENGTH = 16;
     const ANSWER_PATTERN = /(\d{1,12})\s*-\s*([0-9A-Za-z]{16})/;
     const CODE_TTL_MS = 2 * 60 * 60 * 1000;
+    // 生成时间来自申请者设备，允许小幅时钟偏差。
+    const CLOCK_SKEW_MS = 60 * 1000;
     // Each code is an edit and replaces the one just shown: slow down regeneration.
     const REGENERATE_COOLDOWN_S = 10;
     const NOTICE_HTML = "这是你的<b>一次性</b>加群码，<b><i>请勿分享给其他人</i></b>。<br>请在2小时内使用，将其完整粘贴到加群答案中即可。<br>如有遗失，可回到这里重新生成（旧码作废）。";
@@ -170,9 +172,17 @@ window.RLQ.push([["mediawiki.base", "jquery"], async () => {
                 rvprop: "user|content",
                 rvslots: "main",
                 titles: `User:${name}${VERIFY_SUFFIX}`,
+                curtimestamp: true,
             });
             const rev = data.query.pages[0]?.revisions?.[0];
-            return rev ? { editor: rev.user, content: rev.slots.main.content } : null;
+            const serverTime = Date.parse(data.curtimestamp);
+            return rev
+                ? {
+                    editor: rev.user,
+                    content: rev.slots.main.content,
+                    now: Number.isFinite(serverTime) ? serverTime : Date.now(),
+                }
+                : null;
         };
         // Same checks as SILI except "already used", which only SILI records.
         const check = async (input) => {
@@ -193,13 +203,13 @@ window.RLQ.push([["mediawiki.base", "jquery"], async () => {
                 return { ok: false, text: `「${user.name}」的验证页最后不是本人编辑的` };
             }
             const [time, hash, ...rest] = `${record.content}`.trim().split("#");
-            if (rest.length || !/^\d{13}$/.test(time) || Number(time) > Date.now()) {
+            const age = record.now - Number(time);
+            if (rest.length || !/^\d{13}$/.test(time) || age < -CLOCK_SKEW_MS) {
                 return { ok: false, text: "验证页记录格式或生成时间无效" };
             }
             if (await sha1(`${time}#${parsed.code}`) !== hash) {
                 return { ok: false, text: `加群码和「${user.name}」的验证页对不上` };
             }
-            const age = Date.now() - Number(time);
             const fresh = age <= CODE_TTL_MS;
             return { ok: fresh, text: `答案属于「${user.name}」，生成于 ${Math.max(0, Math.floor(age / 60000))} 分钟前${fresh ? "" : "，已超过 2 小时"}；无法判断是否已被 bot 用过` };
         };
