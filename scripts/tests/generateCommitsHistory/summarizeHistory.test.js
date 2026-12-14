@@ -15,6 +15,13 @@ describe("summarizeHistory", () => {
         expect(users).toEqual({});
     });
 
+    it("只输出 U: 用户，过滤界面与 Widget 历史中没有站内映射的作者", () => {
+        const records = [commit("2026-11-01T00:00:00.000Z")];
+        const { users } = summarizeHistory({ "GH:A": records, "U:A": records }, { "GH:B": records, "U:": records }, now);
+        expect(Object.keys(users)).toEqual(["U:A"]);
+        expect(users["U:A"].interface).toEqual({ all: 1, "365d": 1, "180d": 1 });
+    });
+
     it("跨闰年时往前推的是天数，不是去年同月同日", () => {
         const { since } = summarizeHistory({}, {}, Date.parse("2028-03-01T10:30:00+08:00"));
         expect(since["365d"]).toBe("2027-03-02T00:00:00+08:00");

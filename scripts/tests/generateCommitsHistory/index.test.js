@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
 // vi.resetModules() + 重新动态 import 来驱动；雷模块的处理惯例见 createCommit.test.js。
-// attribution / countCommitChanges / mailmap 保持真实——被测行为正是三者的交互
+// 保留真实的归属和计数逻辑，用固定的 mailmap 测试映射与未映射的作者。
 vi.mock("../../modules/octokit.js", () => ({
     isInGithubActions: false,
     isInMasterBranch: true,
@@ -83,8 +83,16 @@ vi.mock("../../modules/yamlModule.js", () => ({
     },
 }));
 
-// 邮箱选用 mailmap 必然没有的 example.com，使主作者与 co-author 都走 GH: 路径；
-// 两者显示名相同即解析出同一用户名——这正是「同一人双计」的最小复现
+vi.mock("../../modules/mailmap.js", () => ({
+    "default": {
+        "author@example.com": "A",
+        "committer@example.com": "A",
+        "coauthor@example.com": "A",
+        "bob@example.com": "B",
+    },
+}));
+
+// 主作者和 co-author 使用不同邮箱，但都映射到同一个站内用户。
 const selfCoAuthorCommit = {
     hash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
     _date: "2026-01-02T03:04:05+00:00",
@@ -135,7 +143,7 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(entryOf(history, "GH:AnnAngela").interface).toEqual(countedOnce);
+        expect(entryOf(history, "U:A").interface).toEqual(countedOnce);
     });
 
     it("去重键是用户名+提交哈希：同一用户的不同提交仍分别记录", async () => {
@@ -146,7 +154,7 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(entryOf(history, "GH:AnnAngela").interface).toEqual({ all: 2, "365d": 2, "180d": 0 });
+        expect(entryOf(history, "U:A").interface).toEqual({ all: 2, "365d": 2, "180d": 0 });
     });
 
     it("不同用户各自记录，互不影响", async () => {
@@ -157,12 +165,12 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(entryOf(history, "GH:AnnAngela").interface).toEqual(countedOnce);
-        expect(entryOf(history, "GH:Bob").interface).toEqual(countedOnce);
+        expect(entryOf(history, "U:A").interface).toEqual(countedOnce);
+        expect(entryOf(history, "U:B").interface).toEqual(countedOnce);
     });
 
     it("co-author 解析出的用户名在 bots 列表中时不计入历史", async () => {
-        botsState.bots = ["GH:Bob"];
+        botsState.bots = ["U:B"];
         gitState.commits = [{
             ...structuredClone(selfCoAuthorCommit),
             coAuthors: "Co-authored-by: Bob <bob@example.com>\n",
@@ -170,9 +178,18 @@ describe("generateCommitsHistory 归属去重", () => {
         const rejection = await importScript();
         expect(rejection).toBeNull();
         const history = lastHistoryWrite();
-        expect(entryOf(history, "GH:AnnAngela").interface).toEqual(countedOnce);
-        expect(entryOf(history, "GH:Bob")).toBeUndefined();
+        expect(entryOf(history, "U:A").interface).toEqual(countedOnce);
+        expect(entryOf(history, "U:B")).toBeUndefined();
     });
+});
+
+it("只输出有站内映射的作者：未映射的主作者和共同作者都不写入", async () => {
+    gitState.commits[0]._committerEmail = "unmapped@example.com";
+    gitState.commits[0].coAuthors = "Co-authored-by: Alias <bob@example.com>\nCo-authored-by: Guest <guest@example.com>\n";
+    expect(await importScript()).toBeNull();
+    const { users } = lastHistoryWrite();
+    expect(Object.keys(users)).toEqual(["U:B"]);
+    expect(users["U:B"].interface).toEqual(countedOnce);
 });
 
 it("只写出一份历史文件，顶部带生成时刻与两个时间范围的起点", async () => {
@@ -193,7 +210,7 @@ it("界面与 Widget 贡献分别计数；同目录多文件只计一次，部�
         { file: "dist/widgets/zh/BatchEdit.wiki", changes: 4 },
     );
     expect(await importScript()).toBeNull();
-    expect(entryOf(lastHistoryWrite(), "GH:AnnAngela")).toEqual({
+    expect(entryOf(lastHistoryWrite(), "U:A")).toEqual({
         "interface": countedOnce,
         widget: { all: 2, "365d": 2, "180d": 0 },
         lastInterfaceAdminEdit: "2026-01-02T11:04:05+08:00",
@@ -208,8 +225,8 @@ it("合并提交仅归属与所有父提交不同的 Widget 源码", async () =>
         .mockResolvedValueOnce("3\t2\twidgets/zh/BatchEdit/script.js\n");
     expect(await importScript()).toBeNull();
     const history = lastHistoryWrite();
-    expect(Object.keys(history.users)).toEqual(["GH:AnnAngela"]);
-    expect(entryOf(history, "GH:AnnAngela")).toEqual({ "interface": notCounted, widget: countedOnce, lastInterfaceAdminEdit: "2026-01-02T11:04:05+08:00" });
+    expect(Object.keys(history.users)).toEqual(["U:A"]);
+    expect(entryOf(history, "U:A")).toEqual({ "interface": notCounted, widget: countedOnce, lastInterfaceAdminEdit: "2026-01-02T11:04:05+08:00" });
 });
 
 it.each([
@@ -228,7 +245,7 @@ it.each([
     git.raw.mockResolvedValueOnce(`2\t1\t${file}\n2\t1\tsrc/global/zh/AlreadyCounted.js\n`)
         .mockResolvedValueOnce(`3\t2\t${file}\n`);
     expect(await importScript()).toBeNull();
-    const { "GH:AnnAngela": author } = lastHistoryWrite().users;
+    const { "U:A": author } = lastHistoryWrite().users;
     expect(author.interface["180d"]).toBe(1);
     expect(author.lastInterfaceAdminEdit).toBe(expected);
 });
@@ -248,7 +265,7 @@ it("专项活跃度归属个人，不把更新 JSON 或构建脚本当作界面�
     }];
     expect(await importScript()).toBeNull();
     const { users } = lastHistoryWrite();
-    expect(users["GH:AnnAngela"].interface["180d"]).toBe(2);
-    expect(users["GH:AnnAngela"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
-    expect(users["GH:Bob"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
+    expect(users["U:A"].interface["180d"]).toBe(2);
+    expect(users["U:A"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
+    expect(users["U:B"].lastInterfaceAdminEdit).toBe("2026-01-02T11:04:05+08:00");
 });
