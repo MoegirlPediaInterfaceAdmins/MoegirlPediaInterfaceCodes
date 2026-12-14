@@ -1,5 +1,5 @@
 Purpose:
-* 渲染带 <code>&lt;pre class="mermaid"&gt;</code> 类名的图表内容。
+渲染带 <code>&lt;pre class="mermaid"&gt;</code> 类名的图表内容。
 
 For:
-* {{tl|Mermaid/start}}
+* [[Template:Mermaid/start]]

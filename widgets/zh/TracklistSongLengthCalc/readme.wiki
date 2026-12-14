@@ -1,5 +1,5 @@
 Purpose:
-* 计算曲目列表中的时长合计。
+计算曲目列表中的时长合计。
 
 For:
-* {{tl|Tracklist}}
+* [[Template:Tracklist]]

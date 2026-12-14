@@ -1,6 +1,6 @@
 Purpose:
-* 显示页面距离上次编辑的时间。
+显示页面距离上次编辑的时间。
 
 For:
-* {{tl|TimeSinceLastEdit}}
-* {{tl|缺陷模板}}
+* [[Template:TimeSinceLastEdit]]
+* [[Template:缺陷模板]]

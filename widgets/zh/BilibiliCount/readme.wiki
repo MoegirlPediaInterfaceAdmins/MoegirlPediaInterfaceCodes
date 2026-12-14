@@ -1,8 +1,8 @@
 Purpose:
-* 显示哔哩哔哩视频的统计数据。
+显示哔哩哔哩视频的统计数据。
 
 For:
-* {{tl|BilibiliCount}}
+* [[Template:BilibiliCount]]
 
-{{BilibiliCollectorSetting}}
-{{BilibiliCollectorStat}}
+{{Template:BilibiliCollectorSetting}}
+{{Template:BilibiliCollectorStat}}

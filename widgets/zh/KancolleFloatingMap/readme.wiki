@@ -1,5 +1,5 @@
 Purpose:
-* 在舰队 Collection 海域页面提供随位置变化的悬浮地图。
+在舰队 Collection 海域页面提供随位置变化的悬浮地图。
 
 For:
-* {{tl|KancolleFloatingMap}}
+* [[Template:KancolleFloatingMap]]

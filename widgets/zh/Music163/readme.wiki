@@ -1,5 +1,5 @@
 Purpose:
-* 嵌入网易云音乐播放器。
+嵌入网易云音乐播放器。
 
 For:
-* {{tl|Music163}}
+* [[Template:Music163]]

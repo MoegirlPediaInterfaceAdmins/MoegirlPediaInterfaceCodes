@@ -1,5 +1,5 @@
 Purpose:
-* 在输入文本内查找字面量或正则匹配并计数。
+在输入文本内查找字面量或正则匹配并计数。
 
 For:
-* {{tl|StringSearch}}
+* [[Template:StringSearch]]

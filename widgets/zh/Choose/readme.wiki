@@ -1,6 +1,6 @@
 Purpose:
-* 从候选文本中选取并显示一项。
+从候选文本中选取并显示一项。
 
 For:
-* {{tl|Choose}}
-* {{tl|随机标题}}
+* [[Template:Choose]]
+* [[Template:随机标题]]

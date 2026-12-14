@@ -1,5 +1,5 @@
 Purpose:
-* 在子页面上调整标题与父页导航的显示。
+在子页面上调整标题与父页导航的显示。
 
 For:
-* {{tl|NoSubpage}}
+* [[Template:NoSubpage]]

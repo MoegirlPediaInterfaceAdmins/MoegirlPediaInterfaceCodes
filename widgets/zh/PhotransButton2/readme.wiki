@@ -1,5 +1,5 @@
 Purpose:
-* 切换 Photrans2 注音或转写的显示。
+切换 Photrans2 注音或转写的显示。
 
 For:
-* {{tl|Photrans2/button}}
+* [[Template:Photrans2/button]]
