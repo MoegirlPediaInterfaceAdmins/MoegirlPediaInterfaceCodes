@@ -40,7 +40,7 @@ export const readWidgetScope = (readme) => {
     });
 };
 
-export const guardWidgetAssets = ({ scope, site, css, script }) => {
+export const guardWidgetAssets = ({ name, scope, site, css, script }) => {
     const hosts = siteHosts[site];
     if (!hosts) {
         throw new Error("Only for: unknown Widget site");
@@ -84,7 +84,9 @@ export const guardWidgetAssets = ({ scope, site, css, script }) => {
             if (mw.Title) {
                 matchCanonicalTitle();
             } else {
-                mw.loader?.using("mediawiki.Title").then(matchCanonicalTitle, () => undefined);
+                mw.loader?.using("mediawiki.Title").then(matchCanonicalTitle, (error) => {
+                    console.warn(${JSON.stringify(`Widget:${name}: unable to load mediawiki.Title for page scope`)}, error);
+                });
             }
         };
         if (window.mw?.config) {

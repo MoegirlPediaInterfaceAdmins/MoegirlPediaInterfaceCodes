@@ -204,6 +204,7 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
         "Only for:",
         "* [[Example]]",
         "* [[Example page]]",
+        "* [[:Category:Example]]",
         "* [[Help:NospzGothicMoe字体小工具]]",
         "* [[Template:首页/示例]]",
     ].join("\n");
@@ -213,6 +214,7 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
     assert.doesNotMatch(script, /wgArticleId/);
     for (const [hostname, pageId, pageName, allowed, lateConfig] of [
         ["zh.moegirl.org.cn", 42, "Example", true, false],
+        ["zh.moegirl.org.cn", 0, "Category:Example", true, false],
         ["zh.moegirl.org.cn", 42, "Renamed", false, false],
         ["zh.moegirl.org.cn", 365556, "User:Honoka55/NospzGothicMoe", false, false],
         ["zh.moegirl.org.cn", 0, "Help:NospzGothicMoe字体小工具", true, false],
@@ -275,4 +277,23 @@ test("uses the wiki's title normalization for namespace aliases and capitalizati
         assert.equal(window.document.querySelector("style")?.textContent, allowed ? css : undefined);
         window.close();
     }
+});
+
+test("warns and leaves restricted assets unloaded if MediaWiki title loading fails", async () => {
+    const readme = "Purpose:\nRestricted page.\n\nOnly for:\n* [[help:example page]]\n";
+    const script = getScript(await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme }));
+    const { window } = new JSDOM("", { url: "https://zh.moegirl.org.cn", runScripts: "outside-only" });
+    const error = new Error("module unavailable");
+    const warnings = [];
+    window.console.warn = (...args) => warnings.push(args);
+    window.mw = {
+        config: { get: () => "Help:Example_page" },
+        loader: { using: () => Promise.reject(error) },
+    };
+    window.eval(script);
+    await Promise.resolve();
+    assert.deepEqual(warnings, [["Widget:NintendoFont: unable to load mediawiki.Title for page scope", error]]);
+    assert.equal(window.started, undefined);
+    assert.equal(window.document.querySelector("style"), null);
+    window.close();
 });

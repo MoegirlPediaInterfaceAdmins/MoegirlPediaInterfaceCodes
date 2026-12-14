@@ -225,7 +225,7 @@ export const assembleWidget = async ({ name, readme, sources, directory, site = 
         }
         files.delete("style.css");
         files.set(scriptEntry, "");
-        script = guardWidgetAssets({ scope, site, css, script });
+        script = guardWidgetAssets({ name, scope, site, css, script });
     }
     const assets = await Promise.all(["style.css", scriptEntry].filter((filename) => files.has(filename)).map(async (filename) => {
         const isCss = filename === "style.css";
