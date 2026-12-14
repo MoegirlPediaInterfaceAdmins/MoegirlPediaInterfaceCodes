@@ -8,11 +8,10 @@
         return;
     }
     if ((mw.config.get("wgCurRevisionId") || -1) !== mw.config.get("wgRevisionId")
-        || (mw.config.get("wgCurRevisionId") || -1) !== mw.config.get("wgDiffOldId", mw.config.get("wgCurRevisionId"))
-        || ![29745, 457082].includes(mw.config.get("wgArticleId"))) {
+        || (mw.config.get("wgCurRevisionId") || -1) !== mw.config.get("wgDiffOldId", mw.config.get("wgCurRevisionId"))) {
         return;
     }
-    const isMainpage = mw.config.get("wgArticleId") === 29745;
+    const isMainpage = mw.config.get("wgPageName") === "Mainpage";
     const now = new Date();
     now.setTime(now.getTime() - now.getTimezoneOffset() * 60000);
     if (isMainpage && !now.toISOString().startsWith("2021-04-01T")) {

@@ -175,12 +175,12 @@ test("builds the same page through a directory link and Git for Windows' text ch
     await assert.rejects(buildWidgets(fixture.path, output), /Broken: expected a directory link/);
 });
 
-test("validates multiline purpose, caller type, and an explicit guard for restricted pages", async () => {
+test("validates multiline purpose, caller type, and restricted page titles", async () => {
     const valid = "Purpose:\n第一行\n第二行\n\nFor:\n* [[Template:Example]]\n* [[MediaWiki:Example]]\n";
     assert.match(await assemble([], { readme: valid }), /第一行\n第二行/);
     for (const invalid of [
         valid.replace("Purpose:\n第一行\n第二行", "Purpose:"),
-        valid.replace("For:", "Only for:"),
+        "Purpose:\n测试\n\nOnly for:\n* [[Example]] <!-- guard: pageid=42 -->\n",
         valid.replace("* [[Template:Example]]", "* [[Example]]"),
         `${valid}\nOnly for:\n* [[Example]] <!-- guard: title -->\n`,
         "Purpose:\n测试\n\nOnly for:\n",
@@ -195,15 +195,20 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
         "限定页面的交互与样式。",
         "",
         "Only for:",
-        "* [[Example]] <!-- guard: pageid=42 -->",
-        "* [[Example page]] <!-- guard: title -->",
+        "* [[Example]]",
+        "* [[Example page]]",
+        "* [[Help:NospzGothicMoe字体小工具]]",
         "* [[Template:首页]] <!-- guard: subpages -->",
     ].join("\n");
     const result = await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme });
     assert.equal(JSDOM.fragment(result).querySelector("style"), null);
     const script = getScript(result);
+    assert.doesNotMatch(script, /wgArticleId/);
     for (const [hostname, pageId, pageName, allowed, lateConfig] of [
-        ["zh.moegirl.org.cn", 42, "Renamed", true, false],
+        ["zh.moegirl.org.cn", 42, "Example", true, false],
+        ["zh.moegirl.org.cn", 42, "Renamed", false, false],
+        ["zh.moegirl.org.cn", 365556, "User:Honoka55/NospzGothicMoe", false, false],
+        ["zh.moegirl.org.cn", 0, "Help:NospzGothicMoe字体小工具", true, false],
         ["mzh.moegirl.org.cn", 0, "Example_page", true, true],
         ["zh.moegirl.org.cn", 99, "Template:首页/示例", true, false],
         ["zh.moegirl.org.cn", 99, "Template:首页2/示例", false, false],

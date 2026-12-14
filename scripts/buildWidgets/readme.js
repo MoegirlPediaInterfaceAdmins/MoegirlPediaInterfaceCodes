@@ -4,7 +4,7 @@ const siteHosts = {
 };
 
 const usageHeader = /^(Only for|For):$/;
-const guardedLink = /^\* \[\[:?([^[\]#|]+)\]\] <!-- guard: (title|subpages|pageid=[1-9]\d*) -->$/;
+const guardedLink = /^\* \[\[:?([^[\]#|]+)\]\](?: (<!-- guard: subpages -->))?$/;
 const unrestrictedLink = /^\* \[\[(?:Template|MediaWiki):[^[\]#|]+\]\]$/;
 
 export const readWidgetScope = (readme) => {
@@ -33,18 +33,11 @@ export const readWidgetScope = (readme) => {
     return list.map((item) => {
         const guarded = guardedLink.exec(item);
         if (!guarded) {
-            throw new Error("Only for: needs a page link and an explicit runtime guard");
+            throw new Error("Only for: must list exact page-title links");
         }
         const [, title, guard] = guarded;
-        if (guard.startsWith("pageid=")) {
-            const id = Number(guard.slice(7));
-            if (!Number.isSafeInteger(id)) {
-                throw new Error("Only for: invalid page ID");
-            }
-            return { id };
-        }
         const page = title.replace(/[ _]+/g, "_");
-        return guard === "subpages" ? { prefix: `${page}/` } : { page };
+        return guard ? { prefix: `${page}/` } : { page };
     });
 };
 
@@ -60,13 +53,9 @@ export const guardWidgetAssets = ({ scope, site, css, script }) => {
         }
         const mount = document.currentScript;
         const start = () => {
-            const articleId = mw.config.get("wgArticleId");
             const pageName = mw.config.get("wgPageName");
-            if (!${JSON.stringify(scope)}.some((entry) => entry.id !== undefined
-                ? entry.id === articleId
-                : entry.page !== undefined
-                    ? entry.page === pageName
-                    : typeof pageName === "string" && pageName.startsWith(entry.prefix))) {
+            if (typeof pageName !== "string" || !${JSON.stringify(scope)}.some(({ page, prefix }) =>
+                page === pageName || prefix !== undefined && pageName.startsWith(prefix))) {
                 return;
             }
             ${css

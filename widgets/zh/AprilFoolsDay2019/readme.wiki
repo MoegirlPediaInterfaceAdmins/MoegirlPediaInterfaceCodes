@@ -2,6 +2,6 @@ Purpose:
 在 2019 年愚人节为经典首页添加限定装饰和交互。
 
 Only for:
-* [[Mainpage]] <!-- guard: pageid=29745 -->
+* [[Mainpage]]
 
 这是历史活动的预定生效页；当前首页源码没有嵌入本 Widget。

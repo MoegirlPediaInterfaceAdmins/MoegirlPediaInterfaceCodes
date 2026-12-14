@@ -72,7 +72,7 @@
 - `npm run build:widgets` 打包 [`widgets/`](widgets) 下的 Widget，产物写入 Git 忽略的 `dist/widgets/`。整库 `npm run build` 也会执行这一步。
   - `widgets/<站点>/<名称>/readme.wiki` 只写 Widget 页面上的说明。构建器将说明放入 `<noinclude>`，在 `<includeonly>` 中只输出带去重条件的脚本和样式。需要在调用处显示的 HTML 写在调用 Widget 的模板中。目录名决定 `Widget:<名称>` 的页名。
   - 说明先写 `Purpose:`（允许多行），再写一段 `For:` 或 `Only for:` 的 wikitext 列表，每项一行。之后可留空行接用法、作者和许可。
-  - `For:` 列调用方的 `Template:` 或 `MediaWiki:` 链接，不限制模板被嵌入的最终页面。其他直接调用用 `Only for:`，例如 `* [[页面名]] <!-- guard: pageid=123 -->`；优先用页面 ID，无可靠 ID 时用 `<!-- guard: title -->` 精确匹配页面标题。既有首页子模板预览用 `<!-- guard: subpages -->`，只匹配明确列出的父页的子页。
+  - `For:` 列调用方的 `Template:` 或 `MediaWiki:` 链接，不限制模板被嵌入的最终页面。其他直接调用用 `Only for:`，例如 `* [[页面名]]`，默认精确匹配页面标题，不使用页面 ID。既有首页子模板预览用 `<!-- guard: subpages -->`，只匹配明确列出的父页的子页。
   - 构建会检查格式并给 `Only for:` 产物生成站点和实际页面检查，命中任一项才执行脚本或注入样式。这不是编辑权限检查。
   - 尚未按规则拆分的原始页面放在 `widgets/legacy/`，不参与构建；迁移来源和待处理项见 [Widget 迁移清单](widgets/IMPORT.md)。
   - 页面样式入口为 `style.css`。脚本入口使用 `script.js` 或 `script.mjs`，二选一。入口均可省略，`.mjs` 会生成模块脚本标签。
