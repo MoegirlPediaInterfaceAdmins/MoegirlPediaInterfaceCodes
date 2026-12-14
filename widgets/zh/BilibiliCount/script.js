@@ -130,41 +130,6 @@ window.RLQ.push([["mediawiki.base", "jquery", "moment", "ext.gadget.site-lib"], 
         return response;
     };
     /**
-     * @param { "aid" | "bvid" } prefix
-     * @param { string } id
-     * @returns { Record<dataType, number> | null }
-     */
-    // eslint-disable-next-line no-unused-vars
-    const getFreshData = async (prefix, id) => {
-        try {
-            const funcName = `jsonp_${Math.random()}`.slice(2);
-            const url = new URL("https://api.bilibili.com/x/web-interface/view?jsonp=jsonp");
-            url.searchParams.set(prefix, id);
-            const script = document.createElement("script");
-            script.src = `${url}`;
-            const { code, message, data: { stat } } = await new Promise((res, rej) => {
-                script.addEventListener("error", (e) => {
-                    rej(e);
-                });
-                script.addEventListener("abort", (e) => {
-                    rej(e);
-                });
-                document.head.append(script);
-                window[funcName] = res;
-            }).finally(() => {
-                script.remove();
-            });
-            if (code !== 0) {
-                console.info("Widget:BilibiliVideo", `${prefix}${id}`, code, message);
-            } else {
-                return Object.fromEntries(Object.entries(stat).filter(([key]) => typelist.includes(key)));
-            }
-        } catch (e) {
-            console.info("Widget:BilibiliCount", `${prefix}${id}`, e);
-        }
-        return null;
-    };
-    /**
      * @param { "aid" | "bvid" } type
      * @param { string[] } ids
      */

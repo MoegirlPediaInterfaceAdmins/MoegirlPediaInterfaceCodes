@@ -1,3 +1,4 @@
+<noinclude>{{tl|StringSearch}}</noinclude><includeonly><!--{if !isset($wgStringSearch) || !$wgStringSearch}--><!--{assign var="wgStringSearch" value=true scope="global"}--><script>
 "use strict";
 // eslint-disable-next-line logical-assignment-operators
 window.RLQ = window.RLQ || [];
@@ -68,3 +69,4 @@ window.RLQ.push(() => {
     run();
     setInterval(run, 1000);
 });
+</script><!--{/if}--></includeonly>

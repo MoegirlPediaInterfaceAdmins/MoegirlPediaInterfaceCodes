@@ -1,6 +1,3 @@
-<noinclude>
-用于渲染页面中的 <code>&lt;pre class="mermaid"&gt;</code> 图表。
-</noinclude><includeonly><script>
 "use strict";
 (() => {
     if (window.__mwWidgetMermaidInitialized) {
@@ -26,11 +23,8 @@
             };
 
             let mermaidLoading;
-            const loadMermaid = () => {
-                if (mermaidLoading) {
-                    return mermaidLoading;
-                }
-                mermaidLoading = (async () => {
+            const loadMermaid = async () => {
+                const loading = mermaidLoading ??= (async () => {
                     await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script");
 
                     window.mermaid.initialize({
@@ -41,10 +35,14 @@
                     return window.mermaid;
                 })();
 
-                mermaidLoading.catch(() => {
-                    mermaidLoading = undefined;
-                });
-                return mermaidLoading;
+                try {
+                    return await loading;
+                } catch (error) {
+                    if (mermaidLoading === loading) {
+                        mermaidLoading = undefined;
+                    }
+                    throw error;
+                }
             };
 
             const render = async ($content) => {
@@ -55,7 +53,7 @@
                 }
 
                 for (const ele of containers) {
-                    ele.dataset.mermaidStatus = "pending";
+                    ele.setAttribute("data-mermaid-status", "pending");
                 }
 
                 let mermaid;
@@ -64,7 +62,7 @@
                 } catch (e) {
                     console.error("[Widget-Mermaid] Failed to load mermaid library", e);
                     for (const ele of containers) {
-                        ele.dataset.mermaidStatus = "error";
+                        ele.setAttribute("data-mermaid-status", "error");
                     }
                     return;
                 }
@@ -73,20 +71,24 @@
                     try {
                         const { svg } = await mermaid.render(
                             `mermaid-widget-${Math.random().toString(36).slice(2)}`,
-                            ele.textContent ?? ""
+                            ele.textContent ?? "",
                         );
                         const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-                        ele.replaceChildren(document.importNode(doc.documentElement, true));
-                        ele.dataset.mermaidStatus = "done";
+                        const root = doc.documentElement;
+                        if (root.localName !== "svg" || root.namespaceURI !== "http://www.w3.org/2000/svg") {
+                            throw new Error("Mermaid did not return a valid SVG");
+                        }
+                        ele.replaceChildren(document.importNode(root, true));
+                        ele.setAttribute("data-mermaid-status", "done");
                     } catch (e) {
                         console.error("[Widget-Mermaid] Failed to render diagram", e);
-                        ele.dataset.mermaidStatus = "error";
+                        ele.setAttribute("data-mermaid-status", "error");
                         const errorTip = document.createElement("div");
                         errorTip.className = "mw-message-box mw-message-box-error";
                         errorTip.setAttribute("role", "alert");
                         errorTip.textContent = wgULS(
                             "Mermaid 图表渲染失败，请检查图表定义语法。",
-                            "Mermaid 圖表渲染失敗，請檢查圖表定義語法。"
+                            "Mermaid 圖表渲染失敗，請檢查圖表定義語法。",
                         );
                         ele.after(errorTip);
                     }
@@ -97,4 +99,3 @@
         },
     ]);
 })();
-</script></includeonly>

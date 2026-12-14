@@ -3,10 +3,11 @@
     [
         "jquery",
         "mediawiki.base",
+        "ext.gadget.site-lib",
     ],
     () => {
         $("#watchTalkPages").on("click", async () => {
-            if (!confirm("您是否想将所有讨论页面加入监视列表")) {
+            if (!confirm(wgULS("您是否想将所有讨论页面加入监视列表？", "您是否想將所有討論頁面加入監視清單？"))) {
                 return;
             }
             const pages = [
@@ -20,7 +21,12 @@
             ];
             await mw.loader.using(["mediawiki.notification", "mediawiki.api"]);
             await new mw.Api().watch(pages);
-            mw.notify($(`<div>已将下列页面加入监视列表：<ol style="margin-left: 2em">${pages.map((p) => `<li>${p}</li>`).join("")}</ol></div>`));
+            const result = $("<div>").text(wgULS("已将下列页面加入监视列表：", "已將下列頁面加入監視清單："));
+            const list = $("<ol>").css("margin-left", "2em");
+            for (const page of pages) {
+                list.append($("<li>").text(page));
+            }
+            mw.notify(result.append(list));
         });
         mw.loader.using(["mediawiki.notification", "mediawiki.api"]);
     },

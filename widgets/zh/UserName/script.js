@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["jquery", "mediawiki.base"], async () => {
+(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.site-lib"], async () => {
     const { wgMoeNickname, wgUserName } = mw.config.get(["wgMoeNickname", "wgUserName"]);
 
     const REVERT_STYLE = "all:revert!important;";
@@ -28,13 +28,13 @@
     processElements(
         "#mw-content-text .userNameInText",
         wgUserName,
-        "未找到用户名注释，请使用{{UserName}}",
+        wgULS("未找到用户名注释，请使用{{UserName}}", "未找到使用者名稱註釋，請使用{{UserName}}"),
         "萌百娘",
     );
     processElements(
         "#mw-content-text .displayNameInText",
         wgMoeNickname || wgUserName,
-        "未找到外显昵称注释，请使用{{DisplayName}}",
+        wgULS("未找到外显昵称注释，请使用{{DisplayName}}", "未找到顯示暱稱註釋，請使用{{DisplayName}}"),
         "萌百娘#3049",
     );
 }]);

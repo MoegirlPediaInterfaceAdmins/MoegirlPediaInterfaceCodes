@@ -49,7 +49,7 @@
 | zh | [GHIACodeBody](https://zh.moegirl.org.cn/index.php?oldid=8075283) | 拆分 | `zh/GHIACodeBody` |
 | zh | [GirlsFrontline](https://zh.moegirl.org.cn/index.php?oldid=8434992) | 暂不构建 | `legacy/zh/GirlsFrontline/page.wiki`；资源标签有额外属性或多个入口，需核对调用。 |
 | zh | [Heading](https://zh.moegirl.org.cn/index.php?oldid=4122958) | 暂不构建 | `legacy/zh/Heading/page.wiki`；含调用时输出的 HTML，需将 HTML 移至调用方。 |
-| zh | [HelpBox](https://zh.moegirl.org.cn/index.php?oldid=3875040) | 暂不构建 | `legacy/zh/HelpBox/page.wiki`；旧脚本未统一去重，需核对同页重复调用。 |
+| zh | [HelpBox](https://zh.moegirl.org.cn/index.php?oldid=3875040) | 拆分 | `zh/HelpBox`；由构建器统一处理页面内去重。 |
 | zh | [HideTocChildren](https://zh.moegirl.org.cn/index.php?oldid=6569512) | 拆分 | `zh/HideTocChildren` |
 | zh | [HighBrightnessMod](https://zh.moegirl.org.cn/index.php?oldid=8076381) | 拆分 | `zh/HighBrightnessMod` |
 | zh | [Hover](https://zh.moegirl.org.cn/index.php?oldid=8076383) | 拆分 | `zh/Hover` |
@@ -61,11 +61,11 @@
 | zh | [KizunaAIFace](https://zh.moegirl.org.cn/index.php?oldid=8434994) | 拆分 | `zh/KizunaAIFace` |
 | zh | [LargeNavbox](https://zh.moegirl.org.cn/index.php?oldid=8075343) | 暂不构建 | `legacy/zh/LargeNavbox/page.wiki`；旧标签顺序与构建顺序不同，需核对是否能调整。 |
 | zh | [LinkBox](https://zh.moegirl.org.cn/index.php?oldid=8076459) | 暂不构建 | `legacy/zh/LinkBox/page.wiki`；旧标签顺序与构建顺序不同，需核对是否能调整。 |
-| zh | [LrcPlayer](https://zh.moegirl.org.cn/index.php?oldid=8076436) | 暂不构建 | `legacy/zh/LrcPlayer/page.wiki`；旧标签顺序与构建顺序不同，需核对是否能调整。 |
+| zh | [LrcPlayer](https://zh.moegirl.org.cn/index.php?oldid=8076436) | 暂不构建 | `legacy/zh/LrcPlayer/page.wiki`；恢复构建前须将歌词及页面配置的元数据以纯文本呈现，并复核标签顺序。 |
 | zh | [MagicWordsForNonSysop](https://zh.moegirl.org.cn/index.php?oldid=8076462) | 暂不构建 | `legacy/zh/MagicWordsForNonSysop/page.wiki`；旧标签顺序与构建顺序不同，需核对是否能调整。 |
 | zh | [Mainpage](https://zh.moegirl.org.cn/index.php?oldid=8785270) | 暂不构建 | `legacy/zh/Mainpage/page.wiki`；含调用时输出的 HTML，需将 HTML 移至调用方。 |
 | zh | [Mask](https://zh.moegirl.org.cn/index.php?oldid=8396769) | 拆分 | `zh/Mask` |
-| zh | [Mermaid](https://zh.moegirl.org.cn/index.php?oldid=8763294) | 暂不构建 | `legacy/zh/Mermaid/page.wiki`；旧脚本未统一去重，需核对同页重复调用。 |
+| zh | [Mermaid](https://zh.moegirl.org.cn/index.php?oldid=8763294) | 拆分 | `zh/Mermaid`；由构建器统一处理页面内去重。 |
 | zh | [MGP10An](https://zh.moegirl.org.cn/index.php?oldid=8420311) | 暂不构建 | `legacy/zh/MGP10An/page.wiki`；旧标签顺序与构建顺序不同，需核对是否能调整。 |
 | zh | [MMDPreviewer](https://zh.moegirl.org.cn/index.php?oldid=5919222) | 拆分 | `zh/MMDPreviewer` |
 | zh | [Moegirlstats](https://zh.moegirl.org.cn/index.php?oldid=4249568) | 暂不构建 | `legacy/zh/Moegirlstats/page.wiki`；含调用时输出的 HTML，需将 HTML 移至调用方。 |
@@ -88,7 +88,7 @@
 | zh | [Soundcloud](https://zh.moegirl.org.cn/index.php?oldid=8396226) | 暂不构建 | `legacy/zh/Soundcloud/page.wiki`；旧标签顺序与构建顺序不同，需核对是否能调整。 |
 | zh | [Spotify](https://zh.moegirl.org.cn/index.php?oldid=8075315) | 暂不构建 | `legacy/zh/Spotify/page.wiki`；旧标签顺序与构建顺序不同，需核对是否能调整。 |
 | zh | [Sprites](https://zh.moegirl.org.cn/index.php?oldid=1408761) | 拆分 | `zh/Sprites` |
-| zh | [StringSearch](https://zh.moegirl.org.cn/index.php?oldid=7476234) | 拆分 | `zh/StringSearch`  |
+| zh | [StringSearch](https://zh.moegirl.org.cn/index.php?oldid=7476234) | 暂不构建 | `legacy/zh/StringSearch/page.wiki`；旧实现同步执行来自页面的正则，且会漏初始化动态添加或晚设参数的计数器，需先整改。 |
 | zh | [TableColor](https://zh.moegirl.org.cn/index.php?oldid=8786492) | 暂不构建 | `legacy/zh/TableColor/page.wiki`；自定义 Smarty：调用方须接管参数、分支和转义。 |
 | zh | [TalkPage](https://zh.moegirl.org.cn/index.php?oldid=8372896) | 拆分 | `zh/TalkPage` |
 | zh | [TalkToc](https://zh.moegirl.org.cn/index.php?oldid=8396239) | 暂不构建 | `legacy/zh/TalkToc/page.wiki`；资源标签有额外属性或多个入口，需核对调用。 |

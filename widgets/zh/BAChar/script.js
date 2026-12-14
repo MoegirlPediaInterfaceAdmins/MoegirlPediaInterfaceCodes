@@ -214,7 +214,7 @@ window.RLQ.push(async () => {
         const character = rawData[charName];
         if (!character) {
             if (!updatedNow) {
-                await updateCache(charName);
+                await updateCache();
             } else {
                 console.error(`[BACharInfo] Character ${charName} not found`);
                 return;

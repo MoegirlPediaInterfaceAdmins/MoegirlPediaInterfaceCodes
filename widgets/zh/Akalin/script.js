@@ -2,13 +2,13 @@
 window.RLQ ||= [];
 window.RLQ.push(["jquery", async () => {
     await $.ready;
-    const zero = `<span style="speak:none;visibility:hidden;color:transparent">0</${"span"}>`;
-    const fixZero = (v) => {
-        let s = `${v}`;
-        for (let i = s.length; i < 3; i++) {
-            s = `${zero}${s}`;
-        }
-        return s;
+    const updateMonitor = (monitor, value) => {
+        const text = String(value);
+        const padding = document.createElement("span");
+        padding.setAttribute("aria-hidden", "true");
+        padding.style.visibility = "hidden";
+        padding.textContent = "0".repeat(Math.max(0, 3 - text.length));
+        monitor.replaceChildren(padding, `${text}%）：`);
     };
     $(".akalinController").show().each((index, akalinController) => {
         const {
@@ -18,7 +18,7 @@ window.RLQ.push(["jquery", async () => {
         const opacity = Math.round(Math.max(0, Math.min(1, defaultOpacity)) * 100);
         const id = `akalinControllerList-${index}`;
         const monitor = document.createElement("span");
-        monitor.innerHTML = `${fixZero(opacity)}%）：`;
+        updateMonitor(monitor, opacity);
         akalinController.appendChild(monitor);
         const range = document.createElement("input");
         const $range = $(range);
@@ -61,7 +61,7 @@ window.RLQ.push(["jquery", async () => {
         others.css("position", "relative").css("z-index", "1");
         $range.on("change input", () => {
             elements.css("opacity", range.value / 100);
-            monitor.innerHTML = `${fixZero(range.value)}%）：`;
+            updateMonitor(monitor, range.value);
         });
     });
 }]);

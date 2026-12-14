@@ -1,13 +1,13 @@
 "use strict";
 window.RLQ ||= [];
 window.RLQ.push(["jquery", () => {
-    const zero = `<span style="speak:none;visibility:hidden;color:transparent">0</${"span"}>`;
-    const fixZero = (v) => {
-        let s = `${v}`;
-        for (let i = s.length; i < 3; i++) {
-            s = `${zero}${s}`;
-        }
-        return s;
+    const updateMonitor = (monitor, value) => {
+        const text = String(value);
+        const padding = document.createElement("span");
+        padding.setAttribute("aria-hidden", "true");
+        padding.style.visibility = "hidden";
+        padding.textContent = "0".repeat(Math.max(0, 3 - text.length));
+        monitor.replaceChildren("亮度：", padding, `${text}%`);
     };
     $(".HighBrightnessMod").each((_, ele) => {
         const $ele = $(ele);
@@ -30,7 +30,7 @@ window.RLQ.push(["jquery", () => {
         }
         const minBrightness = +(minimumBrightness || "60%").replace(/^([1-9]?\d)%$|^0?\.([1-9]?\d)$/, "$1$2");
         const monitor = document.createElement("span");
-        monitor.innerHTML = `亮度：${fixZero(100)}%`;
+        updateMonitor(monitor, 100);
         $ele.append(monitor);
         const range = document.createElement("input");
         const $range = $(range);
@@ -49,7 +49,7 @@ window.RLQ.push(["jquery", () => {
                 otherRange.value = range.value;
             });
             otherMod.find("span").each((_, m) => {
-                m.innerHTML = `亮度：${fixZero(range.value)}%`;
+                updateMonitor(m, range.value);
             });
         });
     });
