@@ -7,7 +7,7 @@ import yamlModule from "../modules/yamlModule.js";
 console.info("Initialization done.");
 
 // vendor 产物只服务构建链：统一写到 dist/_generated/gadgets（gitignore 覆盖，不进入仓库，
-// 目录层级与 src/ 下一致），入库职责由 scripts/prefetch/ 在过渡期继续承担
+// 目录层级与 src/ 下一致）
 const outputRoot = path.join("dist", "_generated", "gadgets");
 
 /**
@@ -20,8 +20,7 @@ for (const { moduleName, distFilePath, gadget: { name, fileName } } of vendorTar
     // 版本读自实际安装的包并写进 banner，供部署产物审计追溯；
     // 版本本身由 package-lock.json 固定，targets.yaml 不再做 range 校验
     const { version } = JSON.parse(await fs.promises.readFile(path.join("node_modules", moduleName, "package.json"), "utf-8"));
-    // 不 trim 原文：与 prefetch 产物拼装结构对齐（上游文件尾部换行原样保留），
-    // 保证过渡期新旧两条链产出逐字节一致
+    // 不 trim 原文：上游文件首尾的空白与末尾换行原样保留，产物与包内发行文件只差生成头
     const data = await fs.promises.readFile(path.join("node_modules", moduleName, distFilePath), "utf-8");
     const code = buildGeneratedFileHeader(modulePath(import.meta), { moduleName, version, distFilePath });
     code.push(data, "");

@@ -13,6 +13,7 @@
 | 路径 | 职责与修改规则 | 
 | ----- | ----- | 
 | `src/gadgets/<name>/` | 手写小工具源码与配置。文件名须与 MediaWiki 页面名一致（如 `Gadget-Example.js`）；必须包含 `definition.yaml`（站点差异用 `definition.<site>.yaml` 覆盖）；新增小工具须在 `src/gadgets/Gadgets-definition-list.yaml` 登记章节位置（若未登记，`postCommit` 会按 `_section` 追加到章节末尾）；自动导入第三方代码请登记至 `scripts/browserify/targets.yaml` 或 `scripts/vendor/targets.yaml`，勿手动粘贴压缩包 | 
+| `scripts/browserify/`、`scripts/vendor/` | 从 npm 包生成第三方库产物。改动这两个目录的 `targets.yaml`（增删条目或改字段）时，须同步更新同目录 `README.md` 的「当前配置」表格（README 记录当前全部条目）；新增步骤与 `definition.yaml` 的 `_files` 核对规则也见同目录 `README.md` | 
 | `src/global/<site>/`、`src/groups/<site>/<group>/` | 全站与用户组级脚本/样式，按站点（`zh`/`commons`）与用户组分目录，文件名与 MediaWiki 页面名一致 | 
 | `src/@types/` | 站内公共库与站点 API 的全局类型声明 | 
 | `packages/<name>/` | 以 monorepo 管理的源码包（TS / TSX / Vue SFC）。修改前先读包内 `README.md` 与 `artifacts.yaml`，只改包内源码、测试及包内配置/构建脚本；禁止在子包内新建 `package.json` 或单独装依赖（依赖与 lint 统一由根目录管理）；构建产物不入库 | 

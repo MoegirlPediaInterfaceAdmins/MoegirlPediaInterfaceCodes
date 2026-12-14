@@ -1,6 +1,7 @@
 # 构建链 vendor 目标：从 node_modules/<moduleName>/<distFilePath> 读取文件，
 # 加上生成头后写到 dist/_generated/gadgets/<gadget.name>/<gadget.fileName>。
 # 版本由 package-lock.json 固定，升级经 dependabot 的 lock PR 人工合并。
+# 字段说明见同目录 README.md。修改本文件（增删条目或改字段）后，须同步更新 README.md 的「当前配置」表格。
 
 - moduleName: json5
   distFilePath: dist/index.js
