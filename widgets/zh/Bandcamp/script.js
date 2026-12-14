@@ -159,7 +159,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 self.addClass("exec");
                 const id = that.dataset.id;
                 const track = that.dataset.track;
-                if (!/^\d+$/.test(id) && !/^\d+$/.test(id)) {
+                if (!/^\d+$/.test(id)) {
                     return self.css("color", "red").text("Error in widget:Bandcamp: Invalid id.");
                 }
                 const layout = that.dataset.layout;

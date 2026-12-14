@@ -100,7 +100,7 @@ window.RLQ.push(["jquery", () => {
                 case "proposal":
                     return proposalSort($(a), $(b), cB);
                 default:
-                    throw new ReferenceError("Widget:SortSubpageList: Type is not defined");
+                    throw new ReferenceError("Widget:PrefixindexListTable: Unknown sort type");
             }
         };
     })();

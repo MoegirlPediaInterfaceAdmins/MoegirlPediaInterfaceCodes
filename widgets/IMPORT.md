@@ -47,7 +47,6 @@
 | zh | [GadgetsPreferencesToc](https://zh.moegirl.org.cn/index.php?oldid=8375433) | 拆分 | `zh/GadgetsPreferencesToc`；脚本不依赖旧资源顺序。 |
 | zh | [GadgetsToc](https://zh.moegirl.org.cn/index.php?oldid=8375431) | 拆分 | `zh/GadgetsToc`；脚本不依赖旧资源顺序。 |
 | zh | [GHIACodeBody](https://zh.moegirl.org.cn/index.php?oldid=8075283) | 拆分 | `zh/GHIACodeBody` |
-| zh | [GirlsFrontline](https://zh.moegirl.org.cn/index.php?oldid=8434992) | 拆分 | `zh/GirlsFrontline`；CSS 独立构建；移除无调用的标签 ID 和旧 iOS 标记。 |
 | zh | [Heading](https://zh.moegirl.org.cn/index.php?oldid=4122958) | 拆分 | `zh/Heading`；调用处容器由 Template:HeadingTOC 提供，兼容旧容器。 |
 | zh | [HelpBox](https://zh.moegirl.org.cn/index.php?oldid=3875040) | 拆分 | `zh/HelpBox`；由构建器统一处理页面内去重。 |
 | zh | [HideTocChildren](https://zh.moegirl.org.cn/index.php?oldid=6569512) | 拆分 | `zh/HideTocChildren` |
@@ -134,4 +133,4 @@
 | [Moe-hover/style.css](https://zh.moegirl.org.cn/Template:Moe-hover/style.css) | `Moe-hover` |
 | [元宵活动页的 styles.css 子页](https://zh.moegirl.org.cn/%E8%90%8C%E5%A8%98%E7%99%BE%E7%A7%91:%E8%BF%87%E6%9C%9F%E6%B4%BB%E5%8A%A8/%E5%85%83%E5%AE%B5%E7%81%AF%E8%B0%9C%E7%8C%9C%E7%8C%9C%E7%8C%9C%282022.02%29/styles.css) | `活动2022元宵节` |
 
-五份 `font.css` 沿用原字体文件，并按 TemplateStyles 要求使用带 `TemplateStyles ` 前缀的字体名。元宵活动的 `pointer-events: none` 通过站内解析验证后保留在原背景元素上。暂不迁至 TemplateStyles：`MissingPageSearch`（原 `404search`）、`GirlsFrontline`、`WarshipGirls`：它们影响的缺页消息或皮肤外框不在 TemplateStyles 的正文作用域内。
+五份 `font.css` 沿用原字体文件，并按 TemplateStyles 要求使用带 `TemplateStyles ` 前缀的字体名。元宵活动的 `pointer-events: none` 通过站内解析验证后保留在原背景元素上。暂不迁至 TemplateStyles：`MissingPageSearch`（原 `404search`）、`WarshipGirls`：它们影响的缺页消息或皮肤外框不在 TemplateStyles 的正文作用域内。
