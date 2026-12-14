@@ -224,8 +224,46 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
         if (lateConfig) {
             assert.equal(window.started, undefined);
             window.mw = mw;
-            window.RLQ[0][1]();
+            assert.deepEqual(Array.from(window.RLQ, ([module]) => module), ["mediawiki.base"]);
+            for (const [module, start] of window.RLQ) {
+                if (module === "mediawiki.base") {
+                    start();
+                }
+            }
         }
+        assert.equal(window.started, allowed ? true : undefined);
+        assert.equal(window.document.querySelector("style")?.textContent, allowed ? css : undefined);
+        window.close();
+    }
+});
+
+test("uses the wiki's title normalization for namespace aliases and capitalization", async () => {
+    const readme = "Purpose:\n限定页面。\n\nOnly for:\n* [[help:example page]]\n";
+    const script = getScript(await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme }));
+    for (const [pageName, allowed] of [
+        ["Help:Example_page", true],
+        ["Help:Example_page/archive", false],
+        ["Example_page", false],
+    ]) {
+        const { window } = new JSDOM("", { url: "https://zh.moegirl.org.cn", runScripts: "outside-only" });
+        const modules = [];
+        const parsed = [];
+        window.mw = {
+            config: { get: () => pageName },
+            loader: { using: (module) => {
+                modules.push(module);
+                window.mw.Title = { newFromText: (title) => {
+                    parsed.push(title);
+                    return { getPrefixedDb: () => "Help:Example_page" };
+                } };
+                return Promise.resolve();
+            } },
+        };
+        window.eval(script);
+        assert.equal(window.started, undefined);
+        await Promise.resolve();
+        assert.deepEqual(modules, ["mediawiki.Title"]);
+        assert.deepEqual(parsed, ["help:example_page"]);
         assert.equal(window.started, allowed ? true : undefined);
         assert.equal(window.document.querySelector("style")?.textContent, allowed ? css : undefined);
         window.close();

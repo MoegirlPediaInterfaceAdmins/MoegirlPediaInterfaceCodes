@@ -52,12 +52,8 @@ export const guardWidgetAssets = ({ scope, site, css, script }) => {
             return;
         }
         const mount = document.currentScript;
-        const start = () => {
-            const pageName = mw.config.get("wgPageName");
-            if (typeof pageName !== "string" || !${JSON.stringify(scope)}.some(({ page, prefix }) =>
-                page === pageName || prefix !== undefined && pageName.startsWith(prefix))) {
-                return;
-            }
+        const scope = ${JSON.stringify(scope)};
+        const applyAssets = () => {
             ${css
                 ? `const styles = document.createElement("style");
             styles.textContent = ${JSON.stringify(css)};
@@ -70,6 +66,30 @@ export const guardWidgetAssets = ({ scope, site, css, script }) => {
             (() => {
                 ${script}
             })();
+        };
+        const start = () => {
+            const pageName = mw.config.get("wgPageName");
+            if (typeof pageName !== "string") {
+                return;
+            }
+            if (scope.some(({ page, prefix }) => page === pageName || prefix !== undefined && pageName.startsWith(prefix))) {
+                applyAssets();
+                return;
+            }
+            // Resolve alternative spellings with the current wiki's own title rules.
+            const matchCanonicalTitle = () => {
+                if (scope.some(({ page, prefix }) => {
+                    const title = mw.Title.newFromText(page ?? prefix.slice(0, -1))?.getPrefixedDb();
+                    return title !== undefined && (prefix === undefined ? title === pageName : pageName.startsWith(title + "/"));
+                })) {
+                    applyAssets();
+                }
+            };
+            if (mw.Title) {
+                matchCanonicalTitle();
+            } else {
+                mw.loader?.using("mediawiki.Title").then(matchCanonicalTitle, () => undefined);
+            }
         };
         if (window.mw?.config) {
             start();
