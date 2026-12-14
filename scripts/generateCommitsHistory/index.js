@@ -15,6 +15,7 @@ import { debugConsole, debugLoggingEnabled, isInGithubActions, isInMasterBranch,
 import yamlModule from "../modules/yamlModule.js";
 import { isFromGithubWebInterface, parseCoAuthor, removeSplitter } from "./attribution.js";
 import countCommitChanges from "./countCommitChanges.js";
+import { collectExactRevertPairs } from "./exactReverts.js";
 import { getChangeUnitKey, getWidgetChangeUnitKey, interfaceAdminPathValidator, parseNumstatPaths, renamePathValidator, widgetPathValidator } from "./pathValidators.js";
 import summarizeHistory from "./summarizeHistory.js";
 
@@ -140,6 +141,9 @@ if (debugLoggingEnabled) {
     endGroup();
 }
 const bots = await yamlModule.readFile("scripts/generateCommitsHistory/bots.yaml");
+const revertPairs = await collectExactRevertPairs();
+const revertedCommits = new Set(revertPairs.flat());
+console.info("Exact revert pairs excluded from contribution statistics:", revertPairs.length);
 const history = {};
 const widgetHistory = {};
 const interfaceAdminHistory = {};
@@ -168,6 +172,9 @@ if (debugLoggingEnabled) {
     startGroup("Raw history parsing:");
 }
 for (const { hash, _date, authorName, _authorEmail, _signatureKey, _signatureStatus, _signatureSigner, committerName, _committerEmail, diff, coAuthors } of rawHistory) {
+    if (revertedCommits.has(hash)) {
+        continue;
+    }
     const date = new Date(_date).toISOString();
     const authorEmail = _authorEmail.toLowerCase();
     const committerEmail = removeSplitter(_committerEmail).toLowerCase();
