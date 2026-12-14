@@ -34,6 +34,61 @@ if (!edition) {
 }
 const ecmaVersion = edition[1] === "6" ? 2015 : Number(edition[1]);
 
+// JavaScript is embedded in Widget wikitext after minification. Keep tags in
+// ordinary string literals invisible to the wiki parser without changing their value.
+const markupOpener = /\\*<(?=\/?[a-z][a-z0-9:-]*(?:[\s/>]|$)|!--)/gi;
+const escapeLiteralMarkup = (source) => source.replace(markupOpener, (match) => {
+    // An odd number of backslashes means the '<' already uses an identity escape.
+    const slashes = match.length - 1;
+    return `${match.slice(0, slashes - slashes % 2)}\\x3c`;
+});
+
+const protectScriptMarkup = (code, ast) => {
+    const edits = [];
+    const visit = (node, parent) => {
+        if (!node || typeof node !== "object") {
+            return;
+        }
+        if (Array.isArray(node)) {
+            for (const child of node) {
+                visit(child, parent);
+            }
+            return;
+        }
+        const replace = ({ start, end }, tagged = false) => {
+            const raw = code.slice(start, end);
+            const escaped = escapeLiteralMarkup(raw);
+            if (raw !== escaped) {
+                if (tagged) {
+                    throw new Error("Widget tags cannot appear in raw tagged-template segments; use a substitution");
+                }
+                edits.push({ start, end, escaped });
+            }
+        };
+        if (node.type === "Literal" && typeof node.value === "string") {
+            replace(node);
+        } else if (node.type === "TemplateLiteral") {
+            const tagged = parent?.type === "TaggedTemplateExpression" && parent.quasi === node;
+            for (const quasi of node.quasis) {
+                replace(quasi, tagged);
+            }
+            visit(node.expressions, node);
+            return;
+        }
+        for (const [key, child] of Object.entries(node)) {
+            if (key !== "type" && key !== "start" && key !== "end") {
+                visit(child, node);
+            }
+        }
+    };
+    visit(ast, null);
+    let result = code;
+    for (const { start, end, escaped } of edits.sort((a, b) => b.start - a.start)) {
+        result = result.slice(0, start) + escaped + result.slice(end);
+    }
+    return result;
+};
+
 const compileScript = async (source, path, module) => {
     // 使用实际路径作为内存入口，保留相对导入的解析及 CSS 占位符注入。
     const entry = resolve(path).replaceAll("\\", "/");
@@ -58,8 +113,8 @@ const compileScript = async (source, path, module) => {
         mangle: { ...terserOptions.mangle, module },
         module,
     });
-    parse(code, { ecmaVersion, sourceType: module ? "module" : "script" });
-    return code;
+    const ast = parse(code, { ecmaVersion, sourceType: module ? "module" : "script" });
+    return protectScriptMarkup(code, ast);
 };
 
 const isStringRawTag = (tag) => tag?.type === "MemberExpression"
