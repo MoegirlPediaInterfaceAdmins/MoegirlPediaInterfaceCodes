@@ -130,6 +130,8 @@ $(() => {
                 });
         }
     });
+    let wikiParserPromise;
+    let configureWikiParser = false;
     /**
      * @param { JQuery<HTMLElement> } $content
      */
@@ -174,9 +176,37 @@ $(() => {
             $ele[0].dataset.lang = lang;
             $ele.addClass(`prism-prettyprint language-${lang}`);
         }
-        if (langSet.has("wiki") && !Reflect.has(window, "Parser")) {
-            await libCachedCode.injectCachedCode("//testingcf.jsdelivr.net/npm/wikiparser-node@browser", "script");
-            Parser.config = await (await fetch("/MediaWiki:Gadget-prism-language-wiki.json?action=raw&ctype=application/json")).json();
+        if ($content.find('code.prism-prettyprint[data-lang="wiki"]').length) {
+            langSet.add("wiki");
+        }
+        if (langSet.has("wiki")) {
+            // 本小工具启动的初始化必须配置成功；失败后保留已加载的脚本，只重试配置。
+            configureWikiParser ||= !Reflect.has(window, "Parser");
+            if (configureWikiParser) {
+                wikiParserPromise ??= (async () => {
+                    try {
+                        if (!Reflect.has(window, "Parser")) {
+                            await libCachedCode.loadFirst(
+                                libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/wikiparser-node@1.48.1/bundle/bundle-lsp.min.js"),
+                            );
+                        }
+                        const response = await fetch("/MediaWiki:Gadget-prism-language-wiki.json?action=raw&ctype=application/json");
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}: Wiki 语法解析器配置`);
+                        }
+                        Parser.config = await response.json();
+                    } catch (error) {
+                        wikiParserPromise = undefined;
+                        throw error;
+                    }
+                })();
+            }
+            try {
+                await wikiParserPromise;
+            } catch (error) {
+                console.error("[Prism] 加载 Wiki 语法解析器失败", error);
+                langSet.delete("wiki");
+            }
         }
         await mw.loader.using([
             ...[...langSet].map((lang) => `ext.gadget.prism-language-${lang}`),
@@ -184,7 +214,7 @@ $(() => {
         ]);
         for (const ele of $content.find("code.prism-prettyprint")) {
             const lang = ele.dataset.lang;
-            if (!acceptsLangNames.includes(lang)) {
+            if (!acceptsLangNames.includes(lang) || lang === "wiki" && !langSet.has("wiki")) {
                 continue;
             }
             const parent = ele.parentElement;
