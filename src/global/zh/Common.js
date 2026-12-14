@@ -402,6 +402,11 @@
         } catch {
             return null;
         }
+        // hostname 不含端口，也不含内嵌账号：命中白名单的主机换用非默认端口（或带 userinfo）时，
+        // 仍会以「来自姊妹站」的名义把用户导向别处，因此一并拒绝
+        if (uri.port !== "" || uri.username !== "" || uri.password !== "") {
+            return null;
+        }
         // 只接受 HTTPS 的条目路径：放行 javascript: 等伪协议会让页顶链接变成可执行脚本
         if (uri.protocol !== "https:" || !CROSS_DOMAIN_SOURCE_HOSTS.has(uri.hostname) || !uri.pathname.endsWith("/index.php")) {
             return null;
