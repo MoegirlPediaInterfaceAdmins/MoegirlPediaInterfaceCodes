@@ -133,12 +133,12 @@ window.RLQ.push([["jquery", "jquery.client"], () => {
                                 if (+times[i] < time) {
                                     continue;
                                 }
-                                const index = i - 1 > 0 ? i - 1 < l ? i - 1 : l : 0;
+                                const index = Math.max(0, i - 1);
                                 if (curIndex === index) {
                                     return;
                                 }
                                 curIndex = index;
-                                curLine = lis[times[i - 1 > 0 ? i - 1 : 0]];
+                                curLine = lis[times[index]];
                                 break;
                             }
                             if (!curLine) {

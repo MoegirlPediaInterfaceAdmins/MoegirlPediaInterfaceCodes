@@ -1,14 +1,9 @@
-<noinclude>
-这是为主页添加description的插件。
-</noinclude><includeonly><!--{if !isset($wgMainpage) || !$wgMainpage}--><!--{assign var="wgMainpage" value=true scope="global"}--><meta name="description" content="萌娘百科是一个综合性ACGN百科站点，旨在完整准确收录动画、漫画、游戏、文学相关内容，以及青少年间流行的事物。任何人都可自由编辑！" /><meta property="og:image" content="https://storage.moegirl.org.cn/moegirl/commons/thumb/1/1d/ZhMoegirl16springSakura.jpg/640px-ZhMoegirl16springSakura.jpg" /><script>
-/* eslint-disable no-magic-numbers */
-/* global mw */
 "use strict";
-window.RLQ = window.RLQ || [];
+window.RLQ ||= [];
 window.RLQ.push(["jquery", () => {
     class SeedRandom {
         constructor(seed = null) {
-            this.width = 256, this.chunks = 6, this.digits = 52, this.startdenom = Math.pow(this.width, this.chunks), this.significance = Math.pow(2, this.digits), this.overflow = this.significance * 2, this.mask = this.width - 1, this.pool = [], this.i = 0, this.j = 0, this.s = [];
+            this.width = 256, this.chunks = 6, this.digits = 52, this.startdenom = this.width ** this.chunks, this.significance = 2 ** this.digits, this.overflow = this.significance * 2, this.mask = this.width - 1, this.pool = [], this.i = 0, this.j = 0, this.s = [];
             const key = [];
             this._mixkey(this._flatten(seed === null ? this._autoseed() : seed, 3), key);
             while (this.i < this.width) {
@@ -51,13 +46,13 @@ window.RLQ.push(["jquery", () => {
                 for (prop in obj) {
                     try {
                         result.push(this._flatten(obj[prop], depth - 1));
-                    } catch (e) { }
+                    } catch { /* Ignore unreadable properties. */ }
                 }
             }
-            return result.length ? result : typ === "string" ? obj : obj + "\0";
+            return result.length ? result : typ === "string" ? obj : `${obj}\0`;
         }
         _mixkey(seed, key) {
-            const stringseed = seed + "";
+            const stringseed = `${seed}`;
             let smear, j = 0;
             while (j < stringseed.length) {
                 key[this.mask & j] = this.mask & (smear ^= key[this.mask & j] * 19) + stringseed.charCodeAt(j++);
@@ -67,20 +62,20 @@ window.RLQ.push(["jquery", () => {
         _autoseed() {
             try {
                 const out = new Uint8Array(this.width);
-                (global.crypto || global.msCrypto).getRandomValues(out);
+                (globalThis.crypto || globalThis.msCrypto).getRandomValues(out);
                 return this._tostring(out);
-            } catch (e) {
-                const browser = global.navigator, plugins = browser && browser.plugins;
-                return [+new Date(), global, plugins, global.screen, this._tostring(this.pool)];
+            } catch {
+                const browser = globalThis.navigator, plugins = browser && browser.plugins;
+                return [+new Date(), globalThis, plugins, globalThis.screen, this._tostring(this.pool)];
             }
         }
-        _tostring(a) {
-            return String.fromCharCode.apply(0, a);
-        }
+        _tostring = (a) => Reflect.apply(String.fromCharCode, 0, a);
     }
     $(() => {
-        if (mw.config.get("wgArticleId") !== 29745 && !mw.config.get("wgPageName").startsWith("Template:首页/")) { return; }
-        const today = Math.floor(new Date().getTime() / 86400000) + "";
+        if (mw.config.get("wgArticleId") !== 29745 && !mw.config.get("wgPageName").startsWith("Template:首页/")) {
+            return;
+        }
+        const today = `${Math.floor(new Date().getTime() / 86400000)}`;
         const body = $("body");
         $(".no-red-link a.new").each((_, ele) => {
             $(ele).parent().remove();
@@ -118,41 +113,3 @@ window.RLQ.push(["jquery", () => {
         }
     });
 }]);
-</script><style>
-body.page-Mainpage.rootpage-Mainpage .no-red-link a.new,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #ca-talk,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #ca-edit,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #ca-viewsource,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #Wikiplus-Edit-TopBtn,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #ca-quick-edit,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #ca-history,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #ca-move,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #catlinks,
-body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #p-cactions {
-    display: none !important;
-}
-.need-comma a::after {
-    content:"、";
-    color:#222;
-}
-.skin-vector #home-legacy-view img {
-	height: auto !important;
-}
-#home-legacy-view * {
-	box-sizing: content-box !important;
-}
-
-/* 移动设备优化 */
-@media (max-width: 576px) {
-    .mainpage-container {
-        flex-direction: column;
-    }
-    .mainpage-container .mainpage-box,
-    .mainpage-container .mainpage-newsbox {
-        width: 100%;
-    }
-    .mainpage-container .moegirlSister_container {
-        margin-right: 1rem;
-    }
-}
-</style><!--{/if}--></includeonly>

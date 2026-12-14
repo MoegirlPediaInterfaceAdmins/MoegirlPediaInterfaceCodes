@@ -61,12 +61,11 @@
 | zh | [LinkBox](https://zh.moegirl.org.cn/index.php?oldid=8076459) | 拆分 | `zh/LinkBox`；静态桌面样式拆出，保留原有测宽逻辑。 |
 | zh | [LrcPlayer](https://zh.moegirl.org.cn/index.php?oldid=8809098) | 拆分 | `zh/LrcPlayer`；JS/CSS 分开，音频标题、歌手、专辑及歌词以纯文本呈现；沿用原模板参数。 |
 | zh | [MagicWordsForNonSysop](https://zh.moegirl.org.cn/index.php?oldid=8076462) | 拆分 | `zh/MagicWordsForNonSysop`；条件样式保持原注入位置。 |
-| zh | [Mainpage](https://zh.moegirl.org.cn/index.php?oldid=8809108) | 暂不构建 | `legacy/zh/Mainpage/page.wiki`；同步等待 jQuery 的站内修复；经典首页的分享图与描述仍随原稿保留。 |
+| zh | [Mainpage](https://zh.moegirl.org.cn/index.php?oldid=8809142) | 拆分 | `zh/Mainpage`；保留经典首页样式和交互、等待 jQuery；重复的旧描述和分享图已移除。 |
 | zh | [Mask](https://zh.moegirl.org.cn/index.php?oldid=8396769) | 拆分 | `zh/Mask` |
 | zh | [Mermaid](https://zh.moegirl.org.cn/index.php?oldid=8763294) | 拆分 | `zh/Mermaid`；由构建器统一处理页面内去重。 |
 | zh | [MGP10An](https://zh.moegirl.org.cn/index.php?oldid=8420311) | 拆分 | `zh/MGP10An`；脚本不依赖旧资源顺序。 |
 | zh | [MMDPreviewer](https://zh.moegirl.org.cn/index.php?oldid=5919222) | 拆分 | `zh/MMDPreviewer` |
-| zh | [Moegirlstats](https://zh.moegirl.org.cn/index.php?oldid=4249568) | 暂不构建 | `legacy/zh/Moegirlstats/page.wiki`；含调用时输出的 HTML，需将 HTML 移至调用方。 |
 | zh | [Music163](https://zh.moegirl.org.cn/index.php?oldid=8075197) | 拆分 | `zh/Music163`；脚本不依赖旧资源顺序。 |
 | zh | [MWFilter](https://zh.moegirl.org.cn/index.php?oldid=8577093) | 拆分 | `zh/MWFilter`；脚本不依赖旧资源顺序。 |
 | zh | [NiconicoCount](https://zh.moegirl.org.cn/index.php?oldid=8076484) | 拆分 | `zh/NiconicoCount` |
