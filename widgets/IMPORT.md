@@ -69,14 +69,12 @@
 | zh | [Music163](https://zh.moegirl.org.cn/index.php?oldid=8075197) | 拆分 | `zh/Music163`；脚本不依赖旧资源顺序。 |
 | zh | [MWFilter](https://zh.moegirl.org.cn/index.php?oldid=8577093) | 拆分 | `zh/MWFilter`；脚本不依赖旧资源顺序。 |
 | zh | [NiconicoCount](https://zh.moegirl.org.cn/index.php?oldid=8076484) | 拆分 | `zh/NiconicoCount` |
-| zh | [NoReferer](https://zh.moegirl.org.cn/index.php?oldid=8396218) | 拆分 | `zh/NoReferer` |
 | zh | [NospzGothicMoe](https://zh.moegirl.org.cn/index.php?oldid=4904801) | 拆分 | `zh/NospzGothicMoe` |
 | zh | [NoSubpage](https://zh.moegirl.org.cn/index.php?oldid=8080215) | 拆分 | `zh/NoSubpage` |
 | zh | [PageLang](https://zh.moegirl.org.cn/index.php?oldid=8080223) | 拆分 | `zh/PageLang` |
 | zh | [PhotransButton](https://zh.moegirl.org.cn/index.php?oldid=8080225) | 拆分 | `zh/PhotransButton`；脚本不依赖旧资源顺序。 |
 | zh | [PhotransButton2](https://zh.moegirl.org.cn/index.php?oldid=8668574) | 拆分 | `zh/PhotransButton2`；脚本不依赖旧资源顺序。 |
 | zh | [PrefixindexListTable](https://zh.moegirl.org.cn/index.php?oldid=8080228) | 拆分 | `zh/PrefixindexListTable`；脚本与静态样式分开；保留排序及表格行为。 |
-| zh | [QQHashRegister](https://zh.moegirl.org.cn/index.php?oldid=8420275) | 拆分 | `zh/QQHashRegister` |
 | zh | [QQVerify](https://zh.moegirl.org.cn/index.php?oldid=8765976) | 拆分 | `zh/QQVerify` |
 | zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 拆分 | `zh/QQVideo` |
 | zh | [Soundcloud](https://zh.moegirl.org.cn/index.php?oldid=8396226) | 拆分 | `zh/Soundcloud`；修正样式语法，嵌入播放器后再测量宽度。 |
@@ -86,7 +84,6 @@
 | zh | [TableColor](https://zh.moegirl.org.cn/index.php?oldid=8809088) | 拆分 | `zh/TableColor`；模板保留原参数，通过隐藏标记传入颜色；JS 校验色值，CSS 保留浅色、深色与 MoeSkin 样式。 |
 | zh | [TalkPage](https://zh.moegirl.org.cn/index.php?oldid=8372896) | 拆分 | `zh/TalkPage` |
 | zh | [TalkToc](https://zh.moegirl.org.cn/index.php?oldid=8396239) | 拆分 | `zh/TalkToc`；移除未引用的脚本标签 ID；标题以 DOM 节点和纯文本生成。 |
-| zh | [TemplateAsyncLoad](https://zh.moegirl.org.cn/index.php?oldid=8668575) | 拆分 | `zh/TemplateAsyncLoad` |
 | zh | [TextToggleDisplay](https://zh.moegirl.org.cn/index.php?oldid=8075141) | 拆分 | `zh/TextToggleDisplay`；沿用模板的数据属性；脚本与 CSS 分开，行内样式限制为已复核的常用外观属性。 |
 | zh | [TimeSinceLastEdit](https://zh.moegirl.org.cn/index.php?oldid=8080263) | 拆分 | `zh/TimeSinceLastEdit` |
 | zh | [Toc2Table](https://zh.moegirl.org.cn/index.php?oldid=8809180) | 保留现有库内源码 | `zh/Toc2Table`  |
