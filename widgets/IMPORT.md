@@ -80,7 +80,6 @@
 | zh | [QQHashRegister](https://zh.moegirl.org.cn/index.php?oldid=8420275) | 拆分 | `zh/QQHashRegister` |
 | zh | [QQVerify](https://zh.moegirl.org.cn/index.php?oldid=8765976) | 拆分 | `zh/QQVerify` |
 | zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 拆分 | `zh/QQVideo` |
-| zh | [SortSubpageList](https://zh.moegirl.org.cn/index.php?oldid=2089812) | 拆分 | `zh/SortSubpageList`；按原调用顺序排序，复测与 PrefixindexListTable 一起使用。 |
 | zh | [Soundcloud](https://zh.moegirl.org.cn/index.php?oldid=8396226) | 拆分 | `zh/Soundcloud`；修正样式语法，嵌入播放器后再测量宽度。 |
 | zh | [Spotify](https://zh.moegirl.org.cn/index.php?oldid=8075315) | 拆分 | `zh/Spotify`；脚本不依赖旧资源顺序。 |
 | zh | [Sprites](https://zh.moegirl.org.cn/index.php?oldid=1408761) | 拆分 | `zh/Sprites` |
