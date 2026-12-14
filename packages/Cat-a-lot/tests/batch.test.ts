@@ -536,6 +536,30 @@ describe("startBatch：自授权与停止", () => {
         expect(result.skippedServer).toEqual([]);
         expect(setup.editPage).not.toHaveBeenCalled();
     });
+
+    it("编辑返回 assertuserfailed：立即停批并保留已完成的进度", async () => {
+        const setup = createSetup({
+            titles: ["Page:1", "Page:2", "Page:3"],
+            hasBotRight: true,
+            page: () => Promise.resolve(page("text")),
+        });
+        const identityError = Object.assign(new Error("您的登录状态已失效"), {
+            error: { code: "assertuserfailed", info: "您的登录状态已失效" },
+        });
+        setup.editPage
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(identityError);
+
+        const result = await startBatch(setup.options).result;
+
+        // 第 3 页不再发起请求
+        expect(setup.fetchPageWikitext).toHaveBeenCalledTimes(2);
+        expect(setup.editPage).toHaveBeenCalledTimes(2);
+        expect(result.done).toBe(1);
+        expect(result.stopped).toBe(true);
+        expect(result.skippedServer).toEqual(["Page:2（您的登录状态已失效）"]);
+        expect(setup.notify).toHaveBeenCalledWith(expect.any(String), "error");
+    });
 });
 
 describe("createState：结果弹窗门控与分类规范化", () => {

@@ -127,6 +127,10 @@ const categoryNames = (items: readonly { title?: string | undefined }[] | undefi
 const createApi = (userName: string): ApiClient => {
     let client: mw.Api | null = null;
     let active: TrackedRequest | null = null;
+    // 启动时的登录账号：所有写请求都带上 assertuser，账号被切换或会话失效时由服务端以
+    // assertuserfailed 拒绝，批处理据此停批，避免以新身份继续写入
+    const assertUser = userName.trim();
+    const assertUserParam = assertUser === "" ? {} : { assertuser: assertUser };
 
     const getApi = (): mw.Api => {
         client ??= new mw.Api();
@@ -341,6 +345,9 @@ const createApi = (userName: string): ApiClient => {
             tags: params.tags,
             formatversion: 2,
         };
+        if (assertUser !== "") {
+            payload.assertuser = assertUser;
+        }
         if (params.minor) {
             payload.minor = true;
         }
@@ -365,6 +372,7 @@ const createApi = (userName: string): ApiClient => {
     const grantFlood = async (tags: string, user: string): Promise<void> => {
         await request<unknown>(getApi().postWithToken("userrights", {
             action: "userrights",
+            ...assertUserParam,
             user: user || userName,
             add: "flood",
             expiry: "2 hours",
@@ -378,6 +386,7 @@ const createApi = (userName: string): ApiClient => {
     const revokeFlood = async (tags: string, user: string): Promise<void> => {
         await request<unknown>(getApi().postWithToken("userrights", {
             action: "userrights",
+            ...assertUserParam,
             user: user || userName,
             remove: "flood",
             reason: "[[Help:Cat-a-lot|Cat-a-lot]]：批量分类完成，移除临时机器用户",

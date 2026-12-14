@@ -6,7 +6,7 @@ import {
     activeChangeTags,
 } from "./constants.ts";
 import { formatApiError } from "./localization.ts";
-import { asRecord, stringValue } from "./util.ts";
+import { asRecord, identityErrorCode, stringValue } from "./util.ts";
 import {
     computeNewWikitext,
     extractCategoryNames,
@@ -524,9 +524,21 @@ const startBatch = (options: BatchOptions): BatchRun => {
                         }
                     }
                 } catch (error) {
+                    const identityStopped = identityErrorCode(error) !== "";
                     let aborted = isStopped() && isAbortError(error);
                     let reconciled = false;
-                    if (editSubmitted && !isApiBusinessError(error) && !isStopped()) {
+                    if (identityStopped) {
+                        // 账号已被切换或会话失效：继续执行会以新身份写入，必须停批并明确告知
+                        stop();
+                        hooks.notify(
+                            wgULS(
+                                "检测到登录账号已变更或会话已失效，已停止批处理。请刷新页面并重新登录后再试。",
+                                "偵測到登入帳號已變更或工作階段已失效，已停止批次處理。請重新整理頁面並重新登入後再試。",
+                            ),
+                            "error",
+                        );
+                        result.skippedServer.push(`${title}（${formatApiError(error)}）`);
+                    } else if (editSubmitted && !isApiBusinessError(error) && !isStopped()) {
                         try {
                             const latest = await api.fetchPageWikitext(title);
                             if (
@@ -551,12 +563,15 @@ const startBatch = (options: BatchOptions): BatchRun => {
                             }
                         }
                     }
-                    if (!reconciled && !aborted) {
+                    if (!reconciled && !aborted && !identityStopped) {
                         result.skippedServer.push(`${title}（${formatApiError(error)}）`);
                     }
                 }
 
                 hooks.setProgress(i + 1, titles.length);
+                if (isStopped()) {
+                    break;
+                }
                 if (delayMs > 0 && i < titles.length - 1 && !isStopped()) {
                     await waitDelay(delayMs);
                 }

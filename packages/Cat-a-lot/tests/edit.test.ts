@@ -262,6 +262,7 @@ describe("editPage", () => {
             nocreate: true,
             tags: "Cat-a-lot",
             formatversion: 2,
+            assertuser: "TestUser",
         }, { timeout: API_TIMEOUT_MS });
         const payload = postWithTokenMock.mock.calls[0][1];
         expect(payload).not.toHaveProperty("minor");
@@ -298,6 +299,13 @@ describe("editPage", () => {
         expect(payload.minor).toBe(true);
         expect(payload.bot).toBe(true);
         expect(payload.tags).toBe("Cat-a-lot|Bot");
+    });
+
+    it("未登录（userName 为空）时不写入 assertuser", async () => {
+        const api = createApi("");
+        postWithTokenMock.mockReturnValue(Promise.resolve({ edit: { result: "Success" } }));
+        await api.editPage(editParams());
+        expect(postWithTokenMock.mock.calls[0][1]).not.toHaveProperty("assertuser");
     });
 
     it("API 业务错误保留 code 与 info 并抛出可读信息", async () => {
@@ -344,6 +352,7 @@ describe("grantFlood / revokeFlood", () => {
         expect(postWithTokenMock).toHaveBeenCalledWith("userrights", expect.objectContaining({
             action: "userrights",
             user: "TestUser",
+            assertuser: "TestUser",
             add: "flood",
             expiry: "2 hours",
             tags: "Cat-a-lot|Bot",
@@ -359,6 +368,7 @@ describe("grantFlood / revokeFlood", () => {
         expect(postWithTokenMock).toHaveBeenCalledWith("userrights", expect.objectContaining({
             action: "userrights",
             user: "TestUser",
+            assertuser: "TestUser",
             remove: "flood",
             tags: "Cat-a-lot",
             formatversion: 2,
