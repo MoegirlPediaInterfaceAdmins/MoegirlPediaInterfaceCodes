@@ -70,23 +70,18 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   ANNBOT_USER_AGENT: ${{ secrets.ANNBOT_USER_AGENT }}
 
+# 默认只读：写权限按作业分别授予（脚本用到的 API 见各作业下的注释），
+# 避免「拉取并执行 PR 代码」的步骤继承全量写权限
 permissions:
-  actions: write
-  checks: read
-  contents: write
-  deployments: read
-  issues: write
-  discussions: read
-  packages: read
-  pages: read
-  pull-requests: write
-  repository-projects: read
-  security-events: write
-  statuses: write
+  contents: read
 
 jobs:
   skipCI:
     runs-on: ubuntu-latest
+    # scripts/skip/index.js 需要读取排队中的工作流记录
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -106,6 +101,11 @@ jobs:
       skip: ${{ steps.skip.outputs.skip }}
   postCommit:
     runs-on: ubuntu-latest
+    # scripts/postCommit/push.js 需要回推自动生成的提交；同一脚本在
+    # DISPATCH_POST_COMMIT_WORKFLOW=true 时会派发本工作流，故一并保留 actions: write
+    permissions:
+      actions: write
+      contents: write
     needs:
       - skipCI
     if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true'
@@ -209,6 +209,11 @@ jobs:
         run: node scripts/emailmapChecker/index.js
   notifyPrFailure:
     runs-on: ubuntu-latest
+    # scripts/postCommit/commentOnPrFailure.js 需要读取作业与日志、并在 PR 上评论
+    permissions:
+      actions: read
+      contents: read
+      issues: write
     needs:
       - skipCI
       - postCommit
