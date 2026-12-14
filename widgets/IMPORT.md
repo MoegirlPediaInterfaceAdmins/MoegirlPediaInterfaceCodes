@@ -32,7 +32,6 @@
 | zh | [BilibiliCollectorStat](https://zh.moegirl.org.cn/index.php?oldid=8075252) | 原样保留 | `zh/BilibiliCollectorStat`  |
 | zh | [BilibiliCollectorStatHistory](https://zh.moegirl.org.cn/index.php?oldid=8075255) | 原样保留 | `zh/BilibiliCollectorStatHistory` 脚本需要单独处理 ESLint、样式需要单独处理 Stylelint。 |
 | zh | [BilibiliCount](https://zh.moegirl.org.cn/index.php?oldid=8668571) | 原样保留 | `zh/BilibiliCount` 脚本需要单独处理 ESLint。 |
-| zh | [BilibiliCount/statCollector](https://zh.moegirl.org.cn/index.php?oldid=4939814) | 迁存，待确认部署映射 | `legacy/zh/460711.wiki` 子页面；保留原始重定向或源码。 |
 | zh | [BilibiliUP](https://zh.moegirl.org.cn/index.php?oldid=8668572) | 原样保留 | `zh/BilibiliUP` 脚本需要单独处理 ESLint。 |
 | zh | [BilibiliVideo](https://zh.moegirl.org.cn/index.php?oldid=8727651) | 原样保留 | `zh/BilibiliVideo`  |
 | zh | [BrokenPageLink](https://zh.moegirl.org.cn/index.php?oldid=8075259) | 原样保留 | `zh/BrokenPageLink`  |
