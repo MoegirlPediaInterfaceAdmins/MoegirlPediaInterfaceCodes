@@ -1,0 +1,5 @@
+Purpose:
+为页面提供标签页（Tabs）切换交互与样式支持。由模板调用的[[Module:Tabs]]实际嵌入本 Widget。
+
+For:
+* [[Template:Tabs]]
