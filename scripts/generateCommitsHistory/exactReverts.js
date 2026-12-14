@@ -55,7 +55,8 @@ export const findExactRevertPairs = async (history, read = readDelta, ancestor =
         const explicit = [...body.matchAll(/^This reverts commit ([0-9a-f]{40})\.$/gim)];
         // GitHub squash subjects quote the original PR number and may append the revert PR number.
         const quoted = /^Revert "(.* \(#\d+\))"(?: \(#\d+\))?$/i.exec(subject);
-        const target = explicit.length === 1 ? explicit[0][1].toLowerCase()
+        const target = explicit.length === 1
+            ? explicit[0][1].toLowerCase()
             : explicit.length === 0 && quoted ? bySubject.get(quoted[1]) : null;
         const original = byHash.get(target);
         if (target === hash || original?.parents.length !== 1 || !await ancestor(target, parents[0])) {
