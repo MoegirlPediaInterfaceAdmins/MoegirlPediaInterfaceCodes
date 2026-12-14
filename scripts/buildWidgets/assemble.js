@@ -218,7 +218,7 @@ export const assembleWidget = async ({ name, readme, sources, directory, site = 
     }
     const scriptEntry = files.has("script.mjs") ? "script.mjs" : "script.js";
     let script = await injectScriptCss(files.get(scriptEntry) ?? "", files, directory, scriptEntry === "script.mjs");
-    if (scope) {
+    if (scope && (files.has("style.css") || files.has(scriptEntry))) {
         const css = files.has("style.css") ? await compileCss(files.get("style.css"), join(directory, "style.css")) : "";
         if (css.toLowerCase().includes("</style") || includeTagPattern.test(css) || css.includes("<!--{")) {
             throw new Error("Unexpected markup boundary in style.css");

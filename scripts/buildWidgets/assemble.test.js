@@ -190,6 +190,12 @@ test("validates multiline purpose, caller type, and restricted page titles", asy
     }
 });
 
+test("does not emit a guard for a documentation-only Widget", async () => {
+    const readme = "Purpose:\n限定页面。\n\nOnly for:\n* [[Example]]\n";
+    const result = await assemble([], { readme });
+    assert.match(result, /<includeonly><\/includeonly>\n$/);
+});
+
 test("scopes scripts and CSS by wiki and page before any side effect", async () => {
     const readme = [
         "Purpose:",
