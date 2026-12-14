@@ -219,6 +219,8 @@ declare global {
         libQuickRequest?: {
             /** 打开指定类型的请求对话框；preset 供删除请求等入口预填（阶段 4 起） */
             open: (type: RequestTypeId, preset?: Record<string, string>) => void;
+            /** 打开表单并返回关闭事件；不打开时返回 undefined。 */
+            openTracked?: (type: RequestTypeId, preset?: Record<string, string>) => JQuery.Promise<MainDialogCloseResult | undefined> | undefined;
         };
     }
 }
