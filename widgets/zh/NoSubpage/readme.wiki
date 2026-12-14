@@ -3,5 +3,3 @@ Purpose:
 
 For:
 * [[Template:NoSubpage]]
-
-仅供{{tl|NoSubpage}}使用

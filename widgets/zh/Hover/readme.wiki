@@ -4,7 +4,3 @@ Purpose:
 For:
 * [[Template:Hover]]
 * [[Template:PicHover]]
-
-本 Widget 支持 [[Template:Hover]] 中原有和 [[User:九江月]] 新提出的功能实现。
-
-关于 [[Template:Hover]] 的参数说明，请参见 [[Template:Hover/doc|相关文档]]。

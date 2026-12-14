@@ -3,5 +3,3 @@ Purpose:
 
 For:
 * [[Template:编辑战]]
-
-该widget使用于 [[Template:编辑战]] ，效果可在那边看到。

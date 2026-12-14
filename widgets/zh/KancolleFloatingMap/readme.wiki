@@ -3,9 +3,3 @@ Purpose:
 
 For:
 * [[Template:KancolleFloatingMap]]
-
-本工具是用于舰C区海域地图。在适当的浏览位置，页面右下角将会悬浮相应的海域地图，以便对应查找地图路径点。
-
-鸣谢[[User:AnnAngela]]撰写本工具。
-
-已知Bug：快速拖动页面，会导致悬浮地图反复闪动。

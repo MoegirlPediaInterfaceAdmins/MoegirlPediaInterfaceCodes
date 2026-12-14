@@ -1,11 +1,5 @@
 Purpose:
-为大型 Navbox 添加全隐和全显按钮。
+为大型 {{tl|Navbox}} 添加全隐和全显按钮。
 
 For:
-* [[Template:萌属性]]
-* [[Template:萌宅用语]]
-* [[Template:ACG组织]]
-
-以上为实际调用示例；其他大型导航模板也可按同一方式调用。
-
-用来给{{tl|Navbox}}模板增添全隐全显按钮，作者[[User:AnnAngela]]。
+* [[Template:LargeNavbox]]

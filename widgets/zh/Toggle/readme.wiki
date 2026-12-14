@@ -2,8 +2,6 @@ Purpose:
 为 Toggle 系列模板提供内容显隐控制。
 
 For:
-* [[Template:Spoilers/full]]
-* [[Template:Spoilers/massive]]
 * [[Template:Toggle]]
 * [[Template:Toggle 内联按钮]]
 * [[Template:ToggleInline]]

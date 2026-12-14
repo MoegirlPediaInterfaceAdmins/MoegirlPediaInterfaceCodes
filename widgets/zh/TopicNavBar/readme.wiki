@@ -3,8 +3,3 @@ Purpose:
 
 For:
 * [[Template:专题导航]]
-* [[Template:碧蓝航线导航]]
-
-本插件用来引入控制样式的选项按钮<br />
-作者：[[User:Maverick|maverick]]<br />
-修订：[[User:Boxsnake|boxsnake]]<br />

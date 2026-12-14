@@ -3,10 +3,3 @@ Purpose:
 
 For:
 * 未确认现有模板；新增调用应通过模板封装。
-
-已核对[[Template:Editnotices/Page/萌娘百科 talk:用户查核记录|用户查核记录编辑提示]]及其他 Editnotices 子模板、MediaWiki 编辑提示，未找到现行嵌入。
-
-== 用法 ==
-* 在页面或模板中提供带有 <code>checkuser-record-button</code> 类名的容器，并在其内放置链接按钮（<code>&lt;a&gt;</code>），建议保留传统预载链接作为加载失败时的回退。
-* 点击时会自动预填当日日期（<code>YYYY.MM.DD</code>）；若当前用户具有用户查核员（<code>checkuser</code>）权限，同时自动预填当前登录用户名作为「执行人」，用户均可在表单中按需修改。
-* 仅面向已登录的自动确认用户开放；未满足条件时点击会弹出提示，不加载小工具也不跳转回退链接。

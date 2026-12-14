@@ -4,5 +4,3 @@ Purpose:
 For:
 * [[Template:TimeSinceLastEdit]]
 * [[Template:缺陷模板]]
-
-本 Widget 用于支持 {{tl|TimeSinceLastEdit}} 的功能。非一般情况下请勿使用。

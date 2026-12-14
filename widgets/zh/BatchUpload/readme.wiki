@@ -3,4 +3,3 @@ Purpose:
 
 For:
 * [[MediaWiki:BatchUpload]]
-* [[MediaWiki:Uploader]]

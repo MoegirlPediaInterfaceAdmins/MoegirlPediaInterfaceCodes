@@ -4,6 +4,5 @@ Purpose:
 For:
 * [[Template:YoutubeCount]]
 
-仅供{{tl|YoutubeCount}}使用。
 {{Template:YoutubeCollectorSetting}}
 {{Template:YoutubeCollectorStat}}

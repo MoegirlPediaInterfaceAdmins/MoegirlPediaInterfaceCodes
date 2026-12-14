@@ -3,5 +3,4 @@ Purpose:
 
 Only for:
 * [[Mainpage]]
-
-这是历史活动的预定生效页；当前首页源码没有嵌入本 Widget。
+* [[萌娘百科:愚人节/AprilFoolsDay2019]]

@@ -3,5 +3,3 @@ Purpose:
 
 For:
 * [[Template:ArchiveLink]]
-
-仅用于各类档案馆模板

@@ -4,6 +4,5 @@ Purpose:
 For:
 * [[Template:BilibiliCollectorStat]]
 
-仅供{{tl|BilibiliCollectorStat}}等使用。
 {{Template:BilibiliCollectorSetting}}
 {{Template:BilibiliCollectorStat}}

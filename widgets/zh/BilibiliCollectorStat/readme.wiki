@@ -5,6 +5,5 @@ For:
 * [[Template:BilibiliCollectorStat]]
 * [[Template:NiconicoCollectorStat]]
 
-仅供{{tl|BilibiliCollectorStat}}、{{tl|NiconicoCollectorStat}}使用。
 {{Template:BilibiliCollectorSetting}}
 {{Template:BilibiliCollectorStat}}

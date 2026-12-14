@@ -3,5 +3,3 @@ Purpose:
 
 For:
 * [[Template:Countdown]]
-
-仅供{{tl|Countdown}}使用。

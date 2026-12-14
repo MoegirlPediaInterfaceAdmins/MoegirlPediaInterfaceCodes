@@ -3,10 +3,3 @@ Purpose:
 
 For:
 * 未确认现有模板；新增调用应通过模板封装。
-
-已核对[[Template:Editnotices|编辑提示模板]]及其他 Editnotices 子模板、MediaWiki 编辑提示，未找到现行嵌入。
-
-== 用法 ==
-* 在页面或模板中提供带有 <code>vandal-report-button</code> 类名的容器，并在其内放置链接按钮（<code>&lt;a&gt;</code>），建议保留传统预载链接作为加载失败时的回退。
-* 可在按钮链接或容器上通过 <code>data-user</code> 指定被举报者用户名；未指定时，若位于用户页或用户讨论页，会自动回退读取 <code>wgRelevantUserName</code> 预填参数 <code>1</code>。
-* 仅面向已登录的自动确认用户开放；未满足条件时点击会弹出提示，不加载小工具也不跳转回退链接。

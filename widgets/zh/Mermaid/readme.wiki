@@ -1,7 +1,5 @@
 Purpose:
-渲染带 <code>mermaid</code> 类名的图表内容。
+渲染带 <code>&lt;pre class="mermaid"&gt;</code> 类名的图表内容。
 
 For:
 * [[Template:Mermaid/start]]
-
-用于渲染页面中的 <code>&lt;pre class="mermaid"&gt;</code> 图表。
