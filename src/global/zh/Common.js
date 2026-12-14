@@ -382,22 +382,52 @@
             });
         }
     };
+    // 跨站重定向允许的来源站点：仅萌娘百科姊妹站（本站 zh/mzh/mobile 不算跨站），
+    // 口径与 Gadget-deletion.js、Gadget-backlog.js 的站点列表保持一致
+    const CROSS_DOMAIN_SOURCE_HOSTS = new Set([
+        "commons.moegirl.org.cn",
+        "en.moegirl.org.cn",
+        "ja.moegirl.org.cn",
+        "library.moegirl.org.cn",
+    ]);
+    /**
+     * 校验 rdfrom 是否为允许的跨站来源
+     * @param { string } raw rdfrom 参数原值
+     * @returns { URL | null } 通过校验的来源地址；协议、站点、路径或参数任一不符时为 null
+     */
+    const parseCrossDomainSource = (raw) => {
+        let uri;
+        try {
+            uri = new URL(raw);
+        } catch {
+            return null;
+        }
+        // hostname 不含端口，也不含内嵌账号：命中白名单的主机换用非默认端口（或带 userinfo）时，
+        // 仍会以「来自姊妹站」的名义把用户导向别处，因此一并拒绝
+        if (uri.port !== "" || uri.username !== "" || uri.password !== "") {
+            return null;
+        }
+        // 只接受 HTTPS 的条目路径：放行 javascript: 等伪协议会让页顶链接变成可执行脚本
+        if (uri.protocol !== "https:" || !CROSS_DOMAIN_SOURCE_HOSTS.has(uri.hostname) || !uri.pathname.endsWith("/index.php")) {
+            return null;
+        }
+        return uri.searchParams.get("title") && uri.searchParams.get("redirect") === "no" ? uri : null;
+    };
     // 跨站重定向页顶链接
     const crossDomainDetect = () => {
         try {
             const rdfrom = new URLSearchParams(location.search).get("rdfrom");
-            if (rdfrom) {
-                const rdfromUri = new URL(rdfrom);
-                if (!rdfromUri.hostname.includes([104, 109, 111, 101].map((n) => String.fromCharCode(n)).join(""))) {
-                    const { searchParams } = rdfromUri;
-                    if (searchParams.get("title") && searchParams.get("redirect") === "no") {
-                        if (skin === "moeskin") {
-                            crossDomainLinkMoeskin(rdfromUri);
-                        } else {
-                            crossDomainLink(rdfromUri);
-                        }
-                    }
-                }
+            if (!rdfrom) {
+                return;
+            }
+            const rdfromUri = parseCrossDomainSource(rdfrom);
+            if (!rdfromUri) {
+                return;
+            }
+            if (skin === "moeskin") {
+                crossDomainLinkMoeskin(rdfromUri);
+            } else {
+                crossDomainLink(rdfromUri);
             }
         } catch (e) {
             console.error("Error in crossDomainDetect\n", e);
