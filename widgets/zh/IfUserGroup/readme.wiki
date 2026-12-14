@@ -1,5 +1,5 @@
 Purpose:
-按照当前用户的用户组切换带有相应标记的内容。
+* 按照当前用户的用户组切换带有相应标记的内容。
 
 For:
-* [[Template:IfUserGroup]]
+* {{tl|IfUserGroup}}

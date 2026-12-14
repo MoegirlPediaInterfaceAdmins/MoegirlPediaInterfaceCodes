@@ -1,5 +1,5 @@
 Purpose:
-为绊爱脸模板提供表情显示。
+* 为绊爱脸模板提供表情显示。
 
 For:
-* [[Template:KizunaAIFace]]
+* {{tl|KizunaAIFace}}

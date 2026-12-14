@@ -1,6 +1,6 @@
 Purpose:
-为 UserName 和 DisplayName 模板补充用户名或昵称显示。
+* 为 UserName 和 DisplayName 模板补充用户名或昵称显示。
 
 For:
-* [[Template:DisplayName]]
-* [[Template:UserName]]
+* {{tl|DisplayName}}
+* {{tl|UserName}}

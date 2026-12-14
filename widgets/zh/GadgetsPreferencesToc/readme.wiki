@@ -1,5 +1,5 @@
 Purpose:
-整理参数设置的小工具面板导航。
+* 整理参数设置的小工具面板导航。
 
 For:
 * [[MediaWiki:Gadgets-prefstext]]

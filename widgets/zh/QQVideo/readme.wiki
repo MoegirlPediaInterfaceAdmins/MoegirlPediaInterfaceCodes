@@ -1,5 +1,5 @@
 Purpose:
-加载腾讯视频播放器。
+* 加载腾讯视频播放器。
 
 For:
-* [[Template:QQVideo]]
+* {{tl|QQVideo}}

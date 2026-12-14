@@ -1,5 +1,5 @@
 Purpose:
-为明日方舟样式文本添加交互。
+* 为明日方舟样式文本添加交互。
 
 For:
-* [[Template:Aktext]]
+* {{tl|Aktext}}

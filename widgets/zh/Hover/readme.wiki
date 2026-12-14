@@ -1,6 +1,6 @@
 Purpose:
-为悬停模板提供鼠标及触摸交互。
+* 为悬停模板提供鼠标及触摸交互。
 
 For:
-* [[Template:Hover]]
-* [[Template:PicHover]]
+* {{tl|Hover}}
+* {{tl|PicHover}}
