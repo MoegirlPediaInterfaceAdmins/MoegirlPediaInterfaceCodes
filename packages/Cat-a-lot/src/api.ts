@@ -1,4 +1,5 @@
 import { API_TIMEOUT_MS, MAX_QUERY_TITLES } from "./constants.ts";
+import { uls } from "./localization.ts";
 import { asRecord, stringValue } from "./util.ts";
 import { isCategoryPrefixedTitle, normalizeCatName } from "./wikitext.ts";
 import type { ApiClient, CategoryTree, EditPageParams, PageWikitext } from "./types.ts";
@@ -127,6 +128,17 @@ const categoryNames = (items: readonly { title?: string | undefined }[] | undefi
 const createApi = (userName: string): ApiClient => {
     let client: mw.Api | null = null;
     let active: TrackedRequest | null = null;
+    // 启动时的登录账号：所有写请求都带上 assertuser，账号被切换或会话失效时由服务端以
+    // assertuserfailed 拒绝，批处理据此停批，避免以新身份继续写入
+    const assertUser = userName.trim();
+    const assertUserParam = assertUser === "" ? {} : { assertuser: assertUser };
+    // 未登录时不加 assertuser（MediaWiki 没有「断言匿名」的等价参数），改为直接拒绝写入：
+    // 否则批处理中途登录会把后续编辑记到新账号名下，违背「写请求绑定启动账号」的语义
+    const requireLoggedIn = (): void => {
+        if (assertUser === "") {
+            throw createBusinessError("notloggedin", uls("未登录，已停止写入", "未登入，已停止寫入"));
+        }
+    };
 
     const getApi = (): mw.Api => {
         client ??= new mw.Api();
@@ -331,6 +343,7 @@ const createApi = (userName: string): ApiClient => {
     };
 
     const editPage = async (params: EditPageParams): Promise<void> => {
+        requireLoggedIn();
         const payload: Record<string, string | number | boolean> = {
             action: "edit",
             title: params.title,
@@ -341,6 +354,9 @@ const createApi = (userName: string): ApiClient => {
             tags: params.tags,
             formatversion: 2,
         };
+        if (assertUser !== "") {
+            payload.assertuser = assertUser;
+        }
         if (params.minor) {
             payload.minor = true;
         }
@@ -363,8 +379,10 @@ const createApi = (userName: string): ApiClient => {
     };
 
     const grantFlood = async (tags: string, user: string): Promise<void> => {
+        requireLoggedIn();
         await request<unknown>(getApi().postWithToken("userrights", {
             action: "userrights",
+            ...assertUserParam,
             user: user || userName,
             add: "flood",
             expiry: "2 hours",
@@ -376,8 +394,10 @@ const createApi = (userName: string): ApiClient => {
     };
 
     const revokeFlood = async (tags: string, user: string): Promise<void> => {
+        requireLoggedIn();
         await request<unknown>(getApi().postWithToken("userrights", {
             action: "userrights",
+            ...assertUserParam,
             user: user || userName,
             remove: "flood",
             reason: "[[Help:Cat-a-lot|Cat-a-lot]]：批量分类完成，移除临时机器用户",

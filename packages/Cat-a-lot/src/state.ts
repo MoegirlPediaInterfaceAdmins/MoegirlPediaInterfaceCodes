@@ -12,6 +12,7 @@ import {
 } from "./selection.ts";
 import { startBatch } from "./batch.ts";
 import { normalizeCatName, sameCategory, validateCategoryTitle } from "./wikitext.ts";
+import { identityErrorCode } from "./util.ts";
 import type {
     ApiClient,
     BatchHooks,
@@ -678,6 +679,18 @@ const createState = (makeReactive: ReactiveFactory): CatALotState => {
                 notifyText(uls("已成功自授权 2 小时临时机器用户！", "已成功自授權 2 小時臨時機器用戶！"), "success");
                 return true;
             } catch (error) {
+                if (identityErrorCode(error) !== "") {
+                    // 临时权限只能授予启动时的账号；身份已变时停批，避免以新身份继续批量编辑
+                    state.stopBatch();
+                    await state.askDialog({
+                        message: uls(
+                            "登录状态已失效或账号已变更，已停止批处理。请刷新页面并重新登录后再试。",
+                            "登入狀態已失效或帳號已變更，已停止批次處理。請重新整理頁面並重新登入後再試。",
+                        ),
+                        showCancel: false,
+                    });
+                    return false;
+                }
                 await state.askDialog({
                     message: uls(
                         `自动授权临时机器用户失败：${formatApiError(error)}\n将继续以当前身份受速率限制执行。`,
