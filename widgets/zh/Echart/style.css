@@ -1,0 +1,8 @@
+.echart-data {
+    display: none;
+}
+
+.echart-app {
+    max-width: 100%;
+    overflow-x: auto;
+}

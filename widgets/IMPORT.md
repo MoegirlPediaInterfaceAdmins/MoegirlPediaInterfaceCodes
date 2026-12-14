@@ -16,8 +16,8 @@
 | zh | [AppleMusic](https://zh.moegirl.org.cn/index.php?oldid=8396770) | 拆分 | `zh/AppleMusic`；脚本不依赖旧资源顺序。 |
 | zh | [Applybutton](https://zh.moegirl.org.cn/index.php?oldid=8792260) | 拆分 | `zh/Applybutton` |
 | zh | [AprilFoolsDay2019](https://zh.moegirl.org.cn/index.php?title=Widget:AprilFoolsDay2019&oldid=8808337) | 拆分 | `zh/AprilFoolsDay2019` |
-| zh | [AprilFoolsDay2020](https://zh.moegirl.org.cn/index.php?oldid=8435021) | 暂不构建 | `legacy/zh/AprilFoolsDay2020/page.wiki`；资源标签有额外属性或多个入口，需核对调用。 |
-| zh | [AprilFoolsDay2021](https://zh.moegirl.org.cn/index.php?oldid=8435022) | 暂不构建 | `legacy/zh/AprilFoolsDay2021/page.wiki`；资源标签有额外属性或多个入口，需核对调用。 |
+| zh | [AprilFoolsDay2020](https://zh.moegirl.org.cn/index.php?oldid=8435021) | 拆分 | `zh/AprilFoolsDay2020`；静态 CSS 独立；按旧脚本的时机写进 head，保留样式 ID。 |
+| zh | [AprilFoolsDay2021](https://zh.moegirl.org.cn/index.php?oldid=8435022) | 拆分 | `zh/AprilFoolsDay2021`；静态 CSS 独立；按旧脚本的时机写进 head，保留样式 ID。 |
 | zh | [ArchiveLink](https://zh.moegirl.org.cn/index.php?oldid=8682179) | 拆分 | `zh/ArchiveLink` |
 | zh | [BAChar](https://zh.moegirl.org.cn/index.php?oldid=8764437) | 拆分 | `zh/BAChar` |
 | zh | [Bandcamp](https://zh.moegirl.org.cn/index.php?oldid=8396232) | 暂不构建 | `legacy/zh/Bandcamp/page.wiki`；会读取播放器 iframe 的实际宽度，需先核对换序后的布局。 |
@@ -41,13 +41,13 @@
 | zh | [ColorToggle](https://zh.moegirl.org.cn/index.php?oldid=588645) | 拆分 | `zh/ColorToggle`；脚本不依赖旧资源顺序。 |
 | zh | [Countdown](https://zh.moegirl.org.cn/index.php?oldid=8075270) | 拆分 | `zh/Countdown` |
 | zh | [DeceasedPerson](https://zh.moegirl.org.cn/index.php?oldid=8075268) | 拆分 | `zh/DeceasedPerson` |
-| zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8075276) | 暂不构建 | `legacy/zh/Echart/page.wiki`；原脚本在尺寸低于下限时会给常量重新赋值；先单独验证尺寸处理。 |
+| zh | [Echart](https://zh.moegirl.org.cn/index.php?oldid=8075276) | 拆分 | `zh/Echart`；修正尺寸无效或过小时的回退，脚本和样式分别构建。 |
 | zh | [EditWarWarning](https://zh.moegirl.org.cn/index.php?oldid=8700653) | 拆分 | `zh/EditWarWarning` |
 | zh | [FateCalculator](https://zh.moegirl.org.cn/index.php?oldid=8075278) | 拆分 | `zh/FateCalculator`；脚本不依赖旧资源顺序。 |
 | zh | [GadgetsPreferencesToc](https://zh.moegirl.org.cn/index.php?oldid=8375433) | 拆分 | `zh/GadgetsPreferencesToc`；脚本不依赖旧资源顺序。 |
 | zh | [GadgetsToc](https://zh.moegirl.org.cn/index.php?oldid=8375431) | 拆分 | `zh/GadgetsToc`；脚本不依赖旧资源顺序。 |
 | zh | [GHIACodeBody](https://zh.moegirl.org.cn/index.php?oldid=8075283) | 拆分 | `zh/GHIACodeBody` |
-| zh | [GirlsFrontline](https://zh.moegirl.org.cn/index.php?oldid=8434992) | 暂不构建 | `legacy/zh/GirlsFrontline/page.wiki`；资源标签有额外属性或多个入口，需核对调用。 |
+| zh | [GirlsFrontline](https://zh.moegirl.org.cn/index.php?oldid=8434992) | 拆分 | `zh/GirlsFrontline`；CSS 独立构建；移除无调用的标签 ID 和旧 iOS 标记。 |
 | zh | [Heading](https://zh.moegirl.org.cn/index.php?oldid=4122958) | 暂不构建 | `legacy/zh/Heading/page.wiki`；含调用时输出的 HTML，需将 HTML 移至调用方。 |
 | zh | [HelpBox](https://zh.moegirl.org.cn/index.php?oldid=3875040) | 拆分 | `zh/HelpBox`；由构建器统一处理页面内去重。 |
 | zh | [HideTocChildren](https://zh.moegirl.org.cn/index.php?oldid=6569512) | 拆分 | `zh/HideTocChildren` |
@@ -79,19 +79,19 @@
 | zh | [PageLang](https://zh.moegirl.org.cn/index.php?oldid=8080223) | 拆分 | `zh/PageLang` |
 | zh | [PhotransButton](https://zh.moegirl.org.cn/index.php?oldid=8080225) | 拆分 | `zh/PhotransButton`；脚本不依赖旧资源顺序。 |
 | zh | [PhotransButton2](https://zh.moegirl.org.cn/index.php?oldid=8668574) | 拆分 | `zh/PhotransButton2`；脚本不依赖旧资源顺序。 |
-| zh | [PrefixindexListTable](https://zh.moegirl.org.cn/index.php?oldid=8080228) | 暂不构建 | `legacy/zh/PrefixindexListTable/page.wiki`；旧去重条件的作用域与构建器不同，需核对行为。 |
+| zh | [PrefixindexListTable](https://zh.moegirl.org.cn/index.php?oldid=8080228) | 拆分 | `zh/PrefixindexListTable`；脚本与静态样式分开；保留排序及表格行为。 |
 | zh | [QQHashRegister](https://zh.moegirl.org.cn/index.php?oldid=8420275) | 拆分 | `zh/QQHashRegister` |
 | zh | [QQVerify](https://zh.moegirl.org.cn/index.php?oldid=8765976) | 拆分 | `zh/QQVerify` |
 | zh | [QQVideo](https://zh.moegirl.org.cn/index.php?oldid=5687384) | 拆分 | `zh/QQVideo` |
 | zh | [Sina](https://zh.moegirl.org.cn/index.php?oldid=4223863) | 暂不构建 | `legacy/zh/Sina/page.wiki`；自定义 Smarty：调用方须接管参数、分支和转义。 |
-| zh | [SortSubpageList](https://zh.moegirl.org.cn/index.php?oldid=2089812) | 暂不构建 | `legacy/zh/SortSubpageList/page.wiki`；旧页面结构或载入方式不符合构建约定。 |
+| zh | [SortSubpageList](https://zh.moegirl.org.cn/index.php?oldid=2089812) | 拆分 | `zh/SortSubpageList`；按原调用顺序排序，复测与 PrefixindexListTable 一起使用。 |
 | zh | [Soundcloud](https://zh.moegirl.org.cn/index.php?oldid=8396226) | 暂不构建 | `legacy/zh/Soundcloud/page.wiki`；会读取播放器 iframe 的实际宽度，且原样式未通过语法检查，先保留。 |
 | zh | [Spotify](https://zh.moegirl.org.cn/index.php?oldid=8075315) | 拆分 | `zh/Spotify`；脚本不依赖旧资源顺序。 |
 | zh | [Sprites](https://zh.moegirl.org.cn/index.php?oldid=1408761) | 拆分 | `zh/Sprites` |
 | zh | [StringSearch](https://zh.moegirl.org.cn/index.php?oldid=7476234) | 暂不构建 | `legacy/zh/StringSearch/page.wiki`；旧实现同步执行来自页面的正则，且会漏初始化动态添加或晚设参数的计数器，需先整改。 |
 | zh | [TableColor](https://zh.moegirl.org.cn/index.php?oldid=8786492) | 暂不构建 | `legacy/zh/TableColor/page.wiki`；自定义 Smarty：调用方须接管参数、分支和转义。 |
 | zh | [TalkPage](https://zh.moegirl.org.cn/index.php?oldid=8372896) | 拆分 | `zh/TalkPage` |
-| zh | [TalkToc](https://zh.moegirl.org.cn/index.php?oldid=8396239) | 暂不构建 | `legacy/zh/TalkToc/page.wiki`；资源标签有额外属性或多个入口，需核对调用。 |
+| zh | [TalkToc](https://zh.moegirl.org.cn/index.php?oldid=8396239) | 拆分 | `zh/TalkToc`；移除未引用的脚本标签 ID；标题以 DOM 节点和纯文本生成。 |
 | zh | [Teemo](https://zh.moegirl.org.cn/index.php?oldid=548752) | 拆分 | `zh/Teemo` |
 | zh | [TemplateAsyncLoad](https://zh.moegirl.org.cn/index.php?oldid=8668575) | 拆分 | `zh/TemplateAsyncLoad` |
 | zh | [TextToggleDisplay](https://zh.moegirl.org.cn/index.php?oldid=8075141) | 暂不构建 | `legacy/zh/TextToggleDisplay/page.wiki`；把页面传入的样式应用到元素，先复核样式过滤逻辑。 |
@@ -107,7 +107,7 @@
 | zh | [UserTalkArchive](https://zh.moegirl.org.cn/index.php?oldid=8420279) | 拆分 | `zh/UserTalkArchive` |
 | zh | [Vimeo](https://zh.moegirl.org.cn/index.php?oldid=5689448) | 暂不构建 | `legacy/zh/Vimeo/page.wiki`；自定义 Smarty：调用方须接管参数、分支和转义。 |
 | zh | [Vote](https://zh.moegirl.org.cn/index.php?oldid=8075291) | 拆分 | `zh/Vote` |
-| zh | [WarshipGirls](https://zh.moegirl.org.cn/index.php?oldid=8435000) | 暂不构建 | `legacy/zh/WarshipGirls/page.wiki`；资源标签有额外属性或多个入口，需核对调用。 |
+| zh | [WarshipGirls](https://zh.moegirl.org.cn/index.php?oldid=8435000) | 拆分 | `zh/WarshipGirls`；CSS 独立构建；移除无调用的标签 ID 和旧 iOS 标记。 |
 | zh | [WatchTalkPages](https://zh.moegirl.org.cn/index.php?oldid=8372890) | 拆分 | `zh/WatchTalkPages`  |
 | zh | [Wglogo](https://zh.moegirl.org.cn/index.php?oldid=8075284) | 拆分 | `zh/Wglogo` |
 | zh | [YoukuVideo](https://zh.moegirl.org.cn/index.php?oldid=8080295) | 拆分 | `zh/YoukuVideo` |
@@ -121,7 +121,7 @@
 | commons | [BatchEdit](https://commons.moegirl.org.cn/index.php?oldid=2819424) | 保留现有库内源码 | `commons/BatchEdit`  |
 | commons | [BatchUndelete](https://commons.moegirl.org.cn/index.php?oldid=2811506) | 复用 zh | `commons/BatchUndelete` |
 | commons | [BatchUpload](https://commons.moegirl.org.cn/index.php?oldid=2808410) | 复用 zh | `commons/BatchUpload` |
-| commons | [PrefixindexListTable](https://commons.moegirl.org.cn/index.php?oldid=904896) | 暂不构建 | `legacy/commons/PrefixindexListTable`；待对应 zh 原稿完成后恢复复用。 |
+| commons | [PrefixindexListTable](https://commons.moegirl.org.cn/index.php?oldid=904896) | 复用 zh | `commons/PrefixindexListTable`；与中文站产物一致。 |
 | commons | [Upload](https://commons.moegirl.org.cn/index.php?oldid=2824388) | 拆分 | `commons/Upload` |
 
 ### 已在中文站迁至 TemplateStyles（不再构建 Widget）

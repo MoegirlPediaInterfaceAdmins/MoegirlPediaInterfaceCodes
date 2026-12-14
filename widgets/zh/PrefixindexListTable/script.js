@@ -1,9 +1,6 @@
-<noinclude>本widget是为了提升{{tl|Subpagelist}}的可识别性而设立的
-
-作者：[[User:Nbdd0121|XYZ指示物]]、[[User:AnnAngela]]</noinclude><includeonly><style>table.mw-prefixindex-list-table td{text-align:center;border:1px solid #a7d7f9;width:33%}table.mw-prefixindex-list-table{border-collapse:collapse;margin-bottom:1em;width:100%;}</style><!--{if !isset($wgPrefixindexListTable) || !$wgPrefixindexListTable}--><!--{assign var="wgPrefixindexListTable" value=true scope="global"}--><script>
 "use strict";
-window.RLQ = window.RLQ || [];
-window.RLQ.push(["jquery", function () {
+window.RLQ ||= [];
+window.RLQ.push(["jquery", () => {
     const sort = (() => {
         const chinesenumSort = (() => {
             const normalizationList = {
@@ -17,8 +14,8 @@ window.RLQ.push(["jquery", function () {
                 八: "8",
                 九: "9",
             };
-            function alphanum(a, b) {
-                function chunkify(t) {
+            const alphanum = (a, b) => {
+                const chunkify = (t) => {
                     const tz = new Array();
                     let x = 0,
                         y = -1,
@@ -33,7 +30,7 @@ window.RLQ.push(["jquery", function () {
                         tz[y] += j;
                     }
                     return tz;
-                }
+                };
                 const aa = chunkify(a);
                 const bb = chunkify(b);
                 for (let x = 0; aa[x] && bb[x]; x++) {
@@ -42,19 +39,18 @@ window.RLQ.push(["jquery", function () {
                             d = Number(bb[x]);
                         if (c === aa[x] && d === bb[x]) {
                             return c - d;
-                        } return aa[x] > bb[x] ? 1 : -1;
+                        }
+                        return aa[x] > bb[x] ? 1 : -1;
                     }
                 }
                 return aa.length - bb.length;
-            }
-            function chineseNorm(_title) {
+            };
+            const chineseNorm = (_title) => {
                 let title = _title.replace(/([一二三四五六七八九])十([一二三四五六七八九])/g, "$1$2").replace(/十(?=[一二三四五六七八九])/g, "1").replace(/十/g, "10");
-                title = title.replace(/[一二三四五六七八九]/g, (c) => {
-                    return normalizationList[c];
-                });
+                title = title.replace(/[一二三四五六七八九]/g, (c) => normalizationList[c]);
                 return title;
-            }
-            return function chinesenumSort(a, b) {
+            };
+            return (a, b) => {
                 const na = chineseNorm(a);
                 const nb = chineseNorm(b);
                 return alphanum(na, nb);
@@ -63,7 +59,7 @@ window.RLQ.push(["jquery", function () {
         const proposalSort = (() => {
             const methods = ["setFullYear", "setMonth", "setDate"];
             const nowTime = new Date().getTime();
-            function parse($ele, cB) {
+            const parse = ($ele, cB) => {
                 const text = $ele.text();
                 const isPinned = text.startsWith("【置顶】");
                 if (!text) {
@@ -82,8 +78,8 @@ window.RLQ.push(["jquery", function () {
                     $ele.css("font-weight", "700");
                 }
                 return { time: date.getTime(), isPinned };
-            }
-            return function proposalSort(a, b, cB) {
+            };
+            return (a, b, cB) => {
                 const { time: aT, isPinned: aP } = parse(a, cB);
                 const { time: bT, isPinned: bP } = parse(b, cB);
                 if (cB) {
@@ -97,7 +93,7 @@ window.RLQ.push(["jquery", function () {
                 return aT - bT;
             };
         })();
-        return function sort(a, b, t, cB) {
+        return (a, b, t, cB) => {
             switch (t) {
                 case "chinesenum":
                     return chinesenumSort($(a).text(), $(b).text());
@@ -115,15 +111,15 @@ window.RLQ.push(["jquery", function () {
         const list = $list.find("li").toArray();
         if (config && config.dataset) {
             if (config.dataset.sort) {
-                list.sort((a, b) => {
-                    return sort(a, b, config.dataset.sort, config.dataset.closeBolb === "true");
-                });
+                list.sort((a, b) => sort(a, b, config.dataset.sort, config.dataset.closeBolb === "true"));
             }
             if (config.dataset.blueborder) {
                 const table = $("<table/>");
                 table.addClass("mw-prefixindex-list-table");
                 list.forEach((li, idx) => {
-                    if (idx % 3 === 0) { $("<tr/>").appendTo(table); }
+                    if (idx % 3 === 0) {
+                        $("<tr/>").appendTo(table);
+                    }
                     $("<td/>").append($(li).children()).appendTo(table.find("tr").last());
                 });
                 const lastRow = table.find("tr").last();
@@ -147,4 +143,3 @@ window.RLQ.push(["jquery", function () {
         }
     });
 }]);
-</script><!--{/if}--></includeonly>

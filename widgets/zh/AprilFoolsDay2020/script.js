@@ -1,12 +1,11 @@
-<noinclude> </noinclude><includeonly><!--{if !isset($wgAprilFoolsDay2020) || !$wgAprilFoolsDay2020}--><!--{assign var="wgAprilFoolsDay2020" value=true scope="global"}--><script>
 "use strict";
 (window.RLQ ||= []).push([[
     "jquery",
     "mediawiki.base",
 ], async () => {
-    if ((mw.config.get("wgCurRevisionId") || -1) !== mw.config.get("wgRevisionId") ||
-        (mw.config.get("wgCurRevisionId") || -1) !== mw.config.get("wgDiffOldId", mw.config.get("wgCurRevisionId")) ||
-        ![29745, 382078].includes(mw.config.get("wgArticleId"))) {
+    if ((mw.config.get("wgCurRevisionId") || -1) !== mw.config.get("wgRevisionId")
+        || (mw.config.get("wgCurRevisionId") || -1) !== mw.config.get("wgDiffOldId", mw.config.get("wgCurRevisionId"))
+        || ![29745, 382078].includes(mw.config.get("wgArticleId"))) {
         return;
     }
     const isMainpage = mw.config.get("wgArticleId") === 29745;
@@ -16,13 +15,18 @@
         return;
     }
     const isMobile = mw.config.get("skin") === "MoeMobileSkin";
-    if (location.href.includes("riseWithMe=1")) { return; }
+    if (location.href.includes("riseWithMe=1")) {
+        return;
+    }
     await $.ready;
     const stat = {
         activeUserNumber: $(isMainpage ? "#mainpage-a > div.mainpage-box > div.mainpage-1stcontent > p:nth-child(1) > a:nth-child(1)" : "#activeUserNumber").text(),
         articleNumber: $(isMainpage ? "#mainpage-a > div.mainpage-box > div.mainpage-1stcontent > p:nth-child(1) > a:nth-child(2)" : "#articleNumber").text(),
     };
-    $("#AprilFoolsDay2020_CSS").appendTo("head");
+    const style = document.createElement("style");
+    style.id = "AprilFoolsDay2020_CSS";
+    style.textContent = "/* WIDGET:JS-CSS */";
+    document.head.append(style);
     if (!isMainpage) {
         mw.loader.load(`https://zh.moegirl.org.cn/load.php?debug=false&lang=zh-cn&modules=mediawiki.page.gallery.styles&only=styles&skin=${mw.config.get("skin")}`, "text/css");
     }
@@ -117,36 +121,28 @@
         日本: [{
             label: "第三新东京市",
             data: "新世纪福音战士#新·EVA剧场版：|┃",
-        },
-        {
+        }, {
             label: "学园都市",
             data: "某科学的超电磁炮",
-        },
-        {
+        }, {
             label: "御一夜市",
             data: "爱上火车",
-        },
-        {
+        }, {
             label: "冬木市",
             data: "Fate系列",
-        },
-        {
+        }, {
             label: "神滨市",
             data: "魔法纪录 魔法少女小圆外传",
-        },
-        {
+        }, {
             label: "音羽市",
             data: "ef系列",
-        },
-        {
+        }, {
             label: "七重岛",
             data: "龙娘七七七埋藏的宝藏",
-        },
-        {
+        }, {
             label: "木造房屋与石板路的小镇",
             data: "请问您今天要来点兔子吗",
-        },
-        ],
+        }],
         美国: [{
             label: "洛圣都市",
             data: "GTA5",
@@ -170,70 +166,54 @@
         艾欧泽亚: [{
             label: "利姆萨·罗敏萨",
             data: "最终幻想14",
-        },
-        {
+        }, {
             label: "格里达尼亚",
             data: "最终幻想14",
-        },
-        {
+        }, {
             label: "乌尔达哈",
             data: "最终幻想14",
-        },
-        {
+        }, {
             label: "伊修加德",
             data: "最终幻想14",
-        },
-        {
+        }, {
             label: "黄金港",
             data: "最终幻想14",
-        },
-        ],
+        }],
         诺弗兰特: [{
             label: "水晶都",
             data: "最终幻想14",
-        },
-        {
+        }, {
             label: "游末邦",
             data: "最终幻想14",
-        },
-        ],
+        }],
         其他地区: [{
             label: "纽希拉镇",
             data: "狼与香辛料",
-        },
-        {
+        }, {
             label: "幻想乡（人间之里）",
             data: "东方Project",
-        },
-        {
+        }, {
             label: "日之出港",
             data: "兽娘动物园#电视动画（第1期）",
-        },
-        {
+        }, {
             label: "治愈花园",
             data: "Healin' Good♥光之美少女",
-        },
-        {
+        }, {
             label: "阿斯特雷亚大陆",
             data: "公主连结Re:Dive",
-        },
-        {
+        }, {
             label: "伊甸级·空中花园",
             data: "战双帕弥什",
-        },
-        {
+        }, {
             label: "蒙达鲁克硫斯伯古比奇巴勒城",
             data: "达拉崩吧",
-        },
-        {
+        }, {
             label: "CITY no.109",
             data: "As109",
-        },
-        {
+        }, {
             label: "唐辛子星",
             data: "神乐七奈",
-        },
-        ],
+        }],
     };
     const neswList = [{
         title: "友商友商，我们先开一枪",
@@ -267,8 +247,8 @@
         classes: ["HorizontalLayout-50", "icon-tag"],
         icon: "mapPin",
     });
-    const submitWidget =
-        new OO.ui.ButtonInputWidget({
+    const submitWidget
+        = new OO.ui.ButtonInputWidget({
             type: "submit",
             useInputTag: true,
             label: "起飞！",
@@ -289,7 +269,7 @@
         }
         return false;
     });
-    const fieldset_transportation = new OO.ui.FieldsetLayout({
+    const fieldsetTransportation = new OO.ui.FieldsetLayout({
         label: "萌娘航空公司航班查询表",
         icon: "globe",
         items: [
@@ -314,7 +294,8 @@
             }), {
                 align: "top",
                 label: "出发地与目的地",
-            }), new OO.ui.FieldLayout(new OO.ui.Widget({
+            }),
+            new OO.ui.FieldLayout(new OO.ui.Widget({
                 content: [
                     new OO.ui.HorizontalLayout({
                         items: [
@@ -342,8 +323,8 @@
             }),
         ],
     });
-    const form_transportation = new OO.ui.FormLayout({
-        items: [fieldset_transportation],
+    const formTransportation = new OO.ui.FormLayout({
+        items: [fieldsetTransportation],
     });
     const infoside = $("<" + 'div id="info"><' + 'div id="intro"><' + "/div><" + "/div>");
     const news = new OO.ui.FieldsetLayout({
@@ -365,28 +346,28 @@
         icon: "newspaper",
         $content: $(`<${""}ul class="gallery mw-gallery-packed-overlay"><${""}li class="gallerybox" style="width: 287.33333333333px"><${""}div style="width: 287.33333333333px"><${""}div class="thumb" style="width: 285.33333333333px;"><${""}div style="margin:0px auto;"><${""}a href="/%E5%89%A7%E5%9C%BA%E7%89%88_%E7%B4%AB%E7%BD%97%E5%85%B0%E6%B0%B8%E6%81%92%E8%8A%B1%E5%9B%AD"><${""}img alt="剧场版 紫罗兰永恒花园" src="https://storage.moegirl.org.cn/moegirl/commons/thumb/f/fc/%E4%BB%8E%E6%B8%AF%E5%8F%A3%E7%9C%8B%E8%8E%B1%E9%A1%BF%E5%B8%82.jpg/428px-%E4%BB%8E%E6%B8%AF%E5%8F%A3%E7%9C%8B%E8%8E%B1%E9%A1%BF%E5%B8%82.jpg" width="286" height="120" srcset="https://storage.moegirl.org.cn/moegirl/commons/thumb/f/fc/%E4%BB%8E%E6%B8%AF%E5%8F%A3%E7%9C%8B%E8%8E%B1%E9%A1%BF%E5%B8%82.jpg/642px-%E4%BB%8E%E6%B8%AF%E5%8F%A3%E7%9C%8B%E8%8E%B1%E9%A1%BF%E5%B8%82.jpg 1.5x, https://storage.moegirl.org.cn/moegirl/commons/thumb/f/fc/%E4%BB%8E%E6%B8%AF%E5%8F%A3%E7%9C%8B%E8%8E%B1%E9%A1%BF%E5%B8%82.jpg/856px-%E4%BB%8E%E6%B8%AF%E5%8F%A3%E7%9C%8B%E8%8E%B1%E9%A1%BF%E5%B8%82.jpg 2x" data-file-width="3809" data-file-height="1603" /><${""}/a><${""}/div><${""}/div><${""}div class="gallerytextwrapper" style="width: 266px"><${""}div class="gallerytext"><${""}p><${""}a href="/%E5%89%A7%E5%9C%BA%E7%89%88_%E7%B4%AB%E7%BD%97%E5%85%B0%E6%B0%B8%E6%81%92%E8%8A%B1%E5%9B%AD" title="剧场版 紫罗兰永恒花园">春季特惠：<${""}br>广州市~莱顿市往返航班<${""}br>2333元起<${""}/a><${""}/p><${""}/div><${""}/div><${""}/div><${""}/li><${""}/ul>`),
     });
-    const ads_form = new OO.ui.FormLayout({
+    const adsForm = new OO.ui.FormLayout({
         items: [ads],
     });
-    const ads_panel = new OO.ui.PanelLayout({
+    const adsPanel = new OO.ui.PanelLayout({
         expanded: false,
         framed: true,
         padded: true,
-        $content: ads_form.$element,
+        $content: adsForm.$element,
     });
     const ads1 = new OO.ui.FieldsetLayout({
         label: "为您推荐",
         icon: "newspaper",
         $content: $(`<${""}ul class="gallery mw-gallery-packed-overlay"><${""}li class="gallerybox" style="width: 215.33333333333px"><${""}div style="width: 215.33333333333px"><${""}div class="thumb" style="width: 213.33333333333px;"><${""}div style="margin:0px auto;"><${""}a href="/%E4%BD%A0%E7%9A%84%E5%90%8D%E5%AD%97"><${""}img alt="你的名字" src="https://storage.moegirl.org.cn/moegirl/commons/thumb/0/0a/%E9%99%A8%E7%9F%B3%E4%BA%8B%E4%BB%B6%E5%90%8E%E7%9A%84%E7%B3%B8%E5%AE%88%E7%94%BA.jpg/320px-%E9%99%A8%E7%9F%B3%E4%BA%8B%E4%BB%B6%E5%90%8E%E7%9A%84%E7%B3%B8%E5%AE%88%E7%94%BA.jpg" width="214" height="120" srcset="https://storage.moegirl.org.cn/moegirl/commons/thumb/0/0a/%E9%99%A8%E7%9F%B3%E4%BA%8B%E4%BB%B6%E5%90%8E%E7%9A%84%E7%B3%B8%E5%AE%88%E7%94%BA.jpg/480px-%E9%99%A8%E7%9F%B3%E4%BA%8B%E4%BB%B6%E5%90%8E%E7%9A%84%E7%B3%B8%E5%AE%88%E7%94%BA.jpg 1.5x, https://storage.moegirl.org.cn/moegirl/commons/thumb/0/0a/%E9%99%A8%E7%9F%B3%E4%BA%8B%E4%BB%B6%E5%90%8E%E7%9A%84%E7%B3%B8%E5%AE%88%E7%94%BA.jpg/640px-%E9%99%A8%E7%9F%B3%E4%BA%8B%E4%BB%B6%E5%90%8E%E7%9A%84%E7%B3%B8%E5%AE%88%E7%94%BA.jpg 2x" data-file-width="1920" data-file-height="1080" /><${""}/a><${""}/div><${""}/div><${""}div class="gallerytextwrapper" style="width: 194px"><${""}div class="gallerytext"><${""}p><${""}a href="/%E4%BD%A0%E7%9A%84%E5%90%8D%E5%AD%97" title="你的名字">今日推荐：<${""}br>废墟探索之旅：奇迹之镇<${""}/a><${""}/p><${""}/div><${""}/div><${""}/div><${""}/li><${""}li class="gallerybox" style="width: 215.33333333333px"><${""}div style="width: 215.33333333333px"><${""}div class="thumb" style="width: 213.33333333333px;"><${""}div style="margin:0px auto;"><${""}a href="/%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6"><${""}img alt="爱上火车" src="https://storage.moegirl.org.cn/moegirl/commons/thumb/4/45/%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6-%E6%B1%A4%E5%8C%BB%E7%AB%99%E7%AB%99%E5%8F%B0CG.png/320px-%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6-%E6%B1%A4%E5%8C%BB%E7%AB%99%E7%AB%99%E5%8F%B0CG.png" width="214" height="120" srcset="https://storage.moegirl.org.cn/moegirl/commons/thumb/4/45/%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6-%E6%B1%A4%E5%8C%BB%E7%AB%99%E7%AB%99%E5%8F%B0CG.png/480px-%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6-%E6%B1%A4%E5%8C%BB%E7%AB%99%E7%AB%99%E5%8F%B0CG.png 1.5x, https://storage.moegirl.org.cn/moegirl/commons/thumb/4/45/%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6-%E6%B1%A4%E5%8C%BB%E7%AB%99%E7%AB%99%E5%8F%B0CG.png/640px-%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6-%E6%B1%A4%E5%8C%BB%E7%AB%99%E7%AB%99%E5%8F%B0CG.png 2x" data-file-width="1280" data-file-height="720" /><${""}/a><${""}/div><${""}/div><${""}div class="gallerytextwrapper" style="width: 194px"><${""}div class="gallerytext"><${""}p><${""}a href="/%E7%88%B1%E4%B8%8A%E7%81%AB%E8%BD%A6" title="爱上火车">萌航—御一夜市联动旅游套票<${""}br>现已发售<${""}/a><${""}/p><${""}/div><${""}/div><${""}/div><${""}/li><${""}/ul>`),
     });
-    const ads1_form = new OO.ui.FormLayout({
+    const ads1Form = new OO.ui.FormLayout({
         items: [ads1],
     });
-    const ads1_panel = new OO.ui.PanelLayout({
+    const ads1Panel = new OO.ui.PanelLayout({
         expanded: false,
         framed: true,
         padded: true,
-        $content: ads1_form.$element,
+        $content: ads1Form.$element,
     });
     infoside.find("#intro").append(intro.$element);
     if (!isMobile) {
@@ -395,92 +376,24 @@
     const info = new OO.ui.Widget({
         $content: infoside,
     });
-    const form_intro = new OO.ui.FormLayout({
+    const formIntro = new OO.ui.FormLayout({
         items: [info],
     });
-    const form_panel = new OO.ui.PanelLayout({
+    const formPanel = new OO.ui.PanelLayout({
         expanded: false,
         framed: true,
         padded: true,
-        $content: form_transportation.$element,
+        $content: formTransportation.$element,
     });
-    const intro_panel = new OO.ui.PanelLayout({
+    const introPanel = new OO.ui.PanelLayout({
         expanded: false,
         framed: true,
         padded: true,
-        $content: form_intro.$element,
+        $content: formIntro.$element,
     });
     self.empty();
-    self.append(form_panel.$element);
-    self.append(ads_panel.$element);
-    self.append(intro_panel.$element);
-    self.append(ads1_panel.$element);
+    self.append(formPanel.$element);
+    self.append(adsPanel.$element);
+    self.append(introPanel.$element);
+    self.append(ads1Panel.$element);
 }]);
-</script><style id="AprilFoolsDay2020_CSS">
-.AprilFoolsDay2020.skin-vector .HorizontalLayout-20 {
-    width: calc(20% - 0.5em);
-}
-
-.AprilFoolsDay2020.skin-vector .HorizontalLayout-40 {
-    width: calc(40% - 0.5em);
-}
-
-.AprilFoolsDay2020.skin-vector .HorizontalLayout-50 {
-    width: calc(50% - 0.5em);
-}
-
-.AprilFoolsDay2020 .oo-ui-icon-globe {
-    background-image: linear-gradient(transparent, transparent), url(data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%20%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%20%3Ctitle%3E%20globe%20%3C/title%3E%20%3Cpath%20d=%22M12.2%2017.94c1.26-2%202-4.45%202.14-7.06h3.86a8.26%208.26%200%2001-6%207.06M1.8%2010.88h3.86c.14%202.6.88%205.06%202.14%207.06a8.26%208.26%200%2001-6-7.06m6-8.82c-1.26%202-2%204.45-2.14%207.07H1.8a8.26%208.26%200%20016-7.07m4.79%208.82A12.5%2012.5%200%200110%2018a12.51%2012.51%200%2001-2.59-7.13zM7.4%209.13A12.51%2012.51%200%200110%201.99a12.5%2012.5%200%20012.59%207.14zm10.8%200h-3.87a14.79%2014.79%200%2000-2.14-7.07%208.26%208.26%200%20016%207.07M10%200a10%2010%200%20100%2020%2010%2010%200%20000-20%22/%3E%20%3C/svg%3E%20);
-}
-
-.AprilFoolsDay2020 .oo-ui-icon-userAvatar {
-    background-image: linear-gradient(transparent, transparent), url(data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%3Ctitle%3Euser%20avatar%3C/title%3E%3Cpath%20d=%22M10%2011c-5.92%200-8%203-8%205v3h16v-3c0-2-2.08-5-8-5z%22/%3E%3Ccircle%20cx=%2210%22%20cy=%225.5%22%20r=%224.5%22/%3E%3C/svg%3E);
-}
-
-.AprilFoolsDay2020 .icon-home .oo-ui-dropdownWidget-handle>.oo-ui-labelElement-label,
-.AprilFoolsDay2020 .icon-tag .oo-ui-dropdownWidget-handle>.oo-ui-labelElement-label {
-    padding-left: 1.642857em;
-}
-
-.AprilFoolsDay2020 .icon-home .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon,
-.AprilFoolsDay2020 .icon-tag .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon {
-    display: block;
-    width: 1.42857143em;
-    height: 20px;
-    position: absolute;
-    top: calc(50% - 10px);
-    left: 0.57142857em;
-}
-
-.AprilFoolsDay2020 .icon-home .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon {
-    background-image: linear-gradient(transparent, transparent), url(data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%3Ctitle%3Ehome%3C/title%3E%3Cpath%20d=%22M10%201L0%2010h3v9h4v-4.6c0-1.47%201.31-2.66%203-2.66s3%201.19%203%202.66V19h4v-9h3L10%201z%22/%3E%3C/svg%3E);
-}
-
-.AprilFoolsDay2020 .icon-tag .oo-ui-dropdownWidget-handle>.oo-ui-iconElement-icon {
-    background-image: linear-gradient(transparent, transparent), url(data:image/svg+xml,%3C?xml%20version=%221.0%22%20encoding=%22UTF-8%22?%3E%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%20viewBox=%220%200%2020%2020%22%3E%3Ctitle%3Etag%3C/title%3E%3Cpath%20d=%22M9%201.28A1%201%200%20008.35%201H2a1%201%200%2000-1%201v6.35a1%201%200%2000.28.65L11%2018.72a1%201%200%20001.37%200l6.38-6.38a1%201%200%2000-.03-1.34zM5%207a2%202%200%20112-2%202%202%200%2001-2%202z%22/%3E%3C/svg%3E);
-}
-
-.AprilFoolsDay2020 #info td {
-    vertical-align: top;
-}
-
-.AprilFoolsDay2020 fieldset>legend>.oo-ui-iconElement-icon.oo-ui-icon-globe,
-.AprilFoolsDay2020 fieldset>legend>.oo-ui-iconElement-icon.oo-ui-icon-articles {
-    top: 1.5px;
-}
-
-.AprilFoolsDay2020 fieldset>legend>.oo-ui-iconElement-icon.oo-ui-icon-info {
-    top: 3px;
-}
-
-.AprilFoolsDay2020.skin-vector #intro {
-    float: right;
-    border: 1px solid #a2a9b1;
-    border-width: 0 0 1px 1px;
-    border-radius: 0 0 0 2px;
-    margin: -47.4px -16px 1em 1em;
-    padding: 1em;
-    max-width: 25em;
-    width: 50%;
-}
-</style><!--{/if}--></includeonly>

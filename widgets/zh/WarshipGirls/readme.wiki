@@ -1,0 +1,5 @@
+这个widget会给每个使用了的页面替换背景图为战舰少女的特定背景。'''使用时务必注意展示效果。不能使用画面复杂的图，太黑导致边栏和内容看不清的也不行。'''
+
+'''任何管理再将本Widget或类似背景图Widget改成可插入任意图片模式将会被停职惩罚一星期。暗色背景等不合格背景导致大量用户流失'''。动态背景显著拖慢页面首屏内容呈现的加载速度。--<img src="//storage.moegirl.org.cn/moegirl/commons/avatars/1/128.png" style="width: 2.5em;border-radius: 50%;box-shadow: 1px 1px 2px 0px rgba(0, 0, 0, 0.45);"/> <span style="padding:1px 2px;background:#bbd5ff;color:#16499e">Baskice</span>([[User talk:baskice|talk]]) 2017年8月22日 (二) 02:43 (CST)
+
+2017年4月16日创建时使用的母港春季的图。

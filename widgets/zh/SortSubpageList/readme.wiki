@@ -1,0 +1,6 @@
+用自定义方式排序Subpagelist。应蓝酱的请求而添加。这个Widget应当放在[[Widget:PrefixindexListTable]]之前。
+
+支持的排序方式
+* chinesenum (默认) 该方式将中文数字替换成阿拉伯数字以后进行排序。
+
+作者：[[User:Nbdd0121|XYZ指示物]]

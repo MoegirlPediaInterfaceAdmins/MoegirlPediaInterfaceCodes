@@ -1,13 +1,12 @@
-<noinclude>Only for [[Special:前缀索引/萌娘百科_talk:讨论版/]]</noinclude><includeonly><!--{if !isset($wgTalkToc) || !$wgTalkToc}--><!--{assign var="wgTalkToc" value=true scope="global"}--><script id="AnnTools_TalkToc">
 "use strict";
-window.RLQ = window.RLQ || [];
-window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], function (){
+window.RLQ ||= [];
+window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], () => {
     if (!mw.config.get("talkTocLoaded", false)) {
         mw.config.set("talkTocLoaded", true);
         if (!$("#talkTocBox")[0]) {
             if (localStorage.getItem("widgetTalkToc") === "disable") {
                 $("body").addClass("widgetTalkTocDisable");
-                $(".toctitle").after("<" + 'div style="text-align: center;">[<' + 'a class="enableWidgetTalkToc">' + wgUVS("启用讨论页面整理工具", "啟用討論頁面整理工具") + "<" + "/a>]<" + "/div>");
+                $(".toctitle").after("<" + "div style=\"text-align: center;\">[<" + `a class="enableWidgetTalkToc">${wgUVS("启用讨论页面整理工具", "啟用討論頁面整理工具")}<` + "/a>]<" + "/div>");
                 $(".enableWidgetTalkToc").on("click", function () {
                     localStorage.setItem("widgetTalkToc", "enable");
                     $(this).text(wgUVS("启用成功！刷新页面中……", "啟用成功！重新整理頁面中……"));
@@ -22,9 +21,9 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                 $toc = $("#toc");
 
             /* 预处理 */
-            //备份目录
+            // 备份目录
             $toc.after($toc.clone().hide().attr("id", "tocClone"));
-            //整理讨论串
+            // 整理讨论串
             $("#mw-content-text > .mw-parser-output > h2").each(function () {
                 const head = $(this);
                 const container = $("<" + "div/>");
@@ -53,7 +52,7 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                 $(".discussionContainer").css("padding-top", "10px");
             }
 
-            //整理标题列表
+            // 整理标题列表
             $toc.append("<" + "ol style='margin-left: 1.7em;'><" + "/ol>").after("<" + 'div id="tocBox"><' + "/div>");
             $toc.children("ul").children().appendTo($toc.find("ol"));
             $toc.find(".toclevel-1 > a > .tocnumber").remove();
@@ -66,11 +65,15 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
             const $title = $toc.find(".toctitle").css("margin-right", "1em").append("<" + 'span id="toctoggle"><' + "/span>");
             const $toggle = $title.append("<" + 'div id="toggle"><' + "/div>").find("#toggle");
             const $tocText = $title.after("<" + 'div id="tocText"><' + "/div>").parents("#toc").find("#tocText");
-            const appendToggleButton = function ($Obj, $set, shTx, hiTx, fun) {
-                if (!$Obj[0]) { return false; }
+            const appendToggleButton = ($Obj, $set, shTx, hiTx, fun) => {
+                if (!$Obj[0]) {
+                    return false;
+                }
                 $set.append($("<" + "a/>", {
-                    text: function () {
-                        if ($Obj.is(":visible")) { return hiTx; }
+                    text: () => {
+                        if ($Obj.is(":visible")) {
+                            return hiTx;
+                        }
                         return shTx;
                     },
                     "class": "toggleButton",
@@ -87,11 +90,13 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                         },
                     },
                 }));
-                if (typeof fun === "function") { fun(); }
+                if (typeof fun === "function") {
+                    fun();
+                }
             };
 
-            /* 业务处理*/
-            //添加存档讨论串标题 toggle 按钮
+            /* 业务处理 */
+            // 添加存档讨论串标题 toggle 按钮
             if ($svdDcs[0]) {
                 $toggle.append($("<" + "a/>", {
                     text: wgUVS("显示已被存档标题", "顯示已被存檔標題"),
@@ -109,46 +114,58 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                         },
                     },
                 }));
-                $tocText.append("<" + "div class='tocText'>（" + wgUVS("有下划线标题是已被存档标题", "有下劃線標題是已被存檔標題") + "）<" + "/div>");
+                $tocText.append("<" + `div class='tocText'>（${wgUVS("有下划线标题是已被存档标题", "有下劃線標題是已被存檔標題")}）<` + "/div>");
             }
-            //添加二三四五级标题 toggle 按钮和标题数量
+            // 添加二三四五级标题 toggle 按钮和标题数量
             appendToggleButton($level2, $toggle, wgUVS("显示段落", "顯示段落"), wgUVS("隐藏段落", "隱藏段落"), () => {
-                $tocText.append("<" + "div class='tocText'>（" + wgUVS("中括号内数字是该大段下小段数量" ,"中括號內數字是該大段下小段數量") + "）<" + "/div>");
+                $tocText.append("<" + `div class='tocText'>（${wgUVS("中括号内数字是该大段下小段数量", "中括號內數字是該大段下小段數量")}）<` + "/div>");
                 $toc.find(".toclevel-1").each(function () {
                     const subtitleLength = $(this).find(".toctext").length - 1;
-                    if (subtitleLength) { $(this).children("a").after(`[${subtitleLength}]`); }
+                    if (subtitleLength) {
+                        $(this).children("a").after(`[${subtitleLength}]`);
+                    }
                 });
             });
-            //添加整体 toggle 按钮
+            // 添加整体 toggle 按钮
             appendToggleButton($toc.find("ol"), $title.find("#toctoggle"), wgUVS("显示", "顯示"), wgUVS("隐藏", "隱藏"));
             $("#toc").addClass("noOrigin");
-            
+
             const containers = $(".discussionContainer");
             containers.first().before("<" + 'div id="talkTocBox"><' + "table><" + "/table><" + "/div>");
             const self = $("#talkTocBox table"),
                 a = $("<" + "a/>").text(wgUVS("显示已存档讨论串标题", "顯示已存檔討論串標題"));
-            self.append("<" + "caption/>").find("caption").append(`${mw.config.get("wgTitle")}${wgUVS("现有讨论串","現有討論串")}`).append(" [").append(a).append("]<" + "br>").append(wgUVS("（有下划线标题是已被存档讨论串标题）", "（有下劃線標題是已被存檔討論串標題）"))
+            self.append("<" + "caption/>").find("caption").append(document.createTextNode(`${mw.config.get("wgTitle")}${wgUVS("现有讨论串", "現有討論串")}`)).append(" [").append(a).append("]<" + "br>").append(wgUVS("（有下划线标题是已被存档讨论串标题）", "（有下劃線標題是已被存檔討論串標題）"))
                 .end().append("<" + "tbody/>");
-            
+
             containers.not(".savedDiscussion").each(function (i) {
-                if (i % 4 === 0) { self.find("tbody:last").append("<" + "tr/>"); }
-                const that = $(this);
-                self.find("tr:last").append("<" + "td><" + "/td>")
-                    .find("td:last").append(
-                        $("<" + "a/>").attr("href", `#${that.find(".mw-headline:first").attr("id")}`).append(that.find(".mw-headline:first").clone().find("a").replaceWith(function () {
-                            return $(this).text();
-                        }).end().html()),
-                    );
+                if (i % 4 === 0) {
+                    self.find("tbody:last").append("<" + "tr/>");
+                }
+                const headline = $(this).find(".mw-headline:first");
+                const content = headline.clone();
+                content.find("a").replaceWith(function () {
+                    return document.createTextNode(this.textContent);
+                });
+                const link = $("<a>").attr("href", `#${headline.attr("id")}`).append(content.contents());
+                self.find("tr:last").append($("<td>").append(link));
             });
-            
+
             self.append("<" + 'tbody class="hr"><' + "tr><" + 'td colspan="4"> <' + "/td><" + "/tr><" + "/tbody>").append("<" + "tbody/>").find("tbody").not(":first").hide();
             containers.filter(".savedDiscussion").each(function (i) {
-                if (i % 4 === 0) { self.find("tbody:last").append("<" + "tr/>"); }
-                self.find("tr:last").append(`${"<" + "td><" + 'a class="savedTitle" href="#'}${$(this).find(".mw-headline:first").attr("id").replace(/"/g, "&quot;")}">${$(this).clone().find(".mw-headline:first").children(".mw-headline-number").remove().end().prepend(`${containers.index(this) + 1} `).text()}<` + "/a><" + "/td>");
+                if (i % 4 === 0) {
+                    self.find("tbody:last").append("<" + "tr/>");
+                }
+                const headline = $(this).find(".mw-headline:first");
+                const content = headline.clone();
+                content.children(".mw-headline-number").remove();
+                const link = $("<a>").addClass("savedTitle")
+                    .attr("href", `#${headline.attr("id")}`)
+                    .text(`${containers.index(this) + 1} ${content.text()}`);
+                self.find("tr:last").append($("<td>").append(link));
             });
             a.on("click", function () {
                 self.find("tbody").not(":first").fadeToggle();
-                $(this).text($(this).text() === wgUVS("显示已存档讨论串标题", "顯示已存檔討論串標題") ? wgUVS("隐藏已存档讨论串标题", "隱藏已存檔討論串標題") : wgUVS("显示已存档讨论串标题" ,"顯示已存檔討論串標題"));
+                $(this).text($(this).text() === wgUVS("显示已存档讨论串标题", "顯示已存檔討論串標題") ? wgUVS("隐藏已存档讨论串标题", "隱藏已存檔討論串標題") : wgUVS("显示已存档讨论串标题", "顯示已存檔討論串標題"));
             });
             self.find("tbody").not(".hr").each(function () {
                 const that = $(this).find("tr:last");
@@ -162,41 +179,25 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                     $("#tocBox").show();
                     localStorage.setItem("wgTocStyle", "list");
                     $(".cbutton").text(wgUVS("点击切换至表格格式", "點選切換至表格格式", null, null, "點擊切換至表格格式"));
-                    $(toclist.filter((l) => {
-                        return l !== "tocBox";
-                    }).map((l) => {
-                        return `a[href="#${l}"]`;
-                    }).join(", ")).attr("href", "#tocBox");
+                    $(toclist.filter((l) => l !== "tocBox").map((l) => `a[href="#${l}"]`).join(", ")).attr("href", "#tocBox");
                 } else {
                     $("#talkTocBox").show();
                     $("#tocBox").hide();
                     localStorage.setItem("wgTocStyle", "table");
                     $(".cbutton").text(wgUVS("点击切换至列表格式", "點選切換至列表格式", null, null, "點擊切換至列表格式"));
-                    $(toclist.filter((l) => {
-                        return l !== "talkTocBox";
-                    }).map((l) => {
-                        return `a[href="#${l}"]`;
-                    }).join(", ")).attr("href", "#talkTocBox");
+                    $(toclist.filter((l) => l !== "talkTocBox").map((l) => `a[href="#${l}"]`).join(", ")).attr("href", "#talkTocBox");
                 }
             });
             if (!localStorage.wgTocStyle || localStorage.wgTocStyle !== "list") {
                 $("#talkTocBox").show();
                 $(".cbutton").text(wgUVS("点击切换至列表格式", "點選切換至列表格式", null, null, "點擊切換至列表格式"));
-                $(toclist.filter((l) => {
-                    return l !== "talkTocBox";
-                }).map((l) => {
-                    return `a[href="#${l}"]`;
-                }).join(", ")).attr("href", "#talkTocBox");
+                $(toclist.filter((l) => l !== "talkTocBox").map((l) => `a[href="#${l}"]`).join(", ")).attr("href", "#talkTocBox");
             } else {
                 $("#tocBox").show();
                 $(".cbutton").text(wgUVS("点击切换至表格格式", "點選切換至表格格式", null, null, "點擊切換至表格格式"));
-                $(toclist.filter((l) => {
-                    return l !== "tocBox";
-                }).map((l) => {
-                    return `a[href="#${l}"]`;
-                }).join(", ")).attr("href", "#tocBox");
+                $(toclist.filter((l) => l !== "tocBox").map((l) => `a[href="#${l}"]`).join(", ")).attr("href", "#tocBox");
             }
-            $(".cbutton").parent().append(" [<" + 'a class="disableWidgetTalkToc">' + wgUVS("禁用讨论页面整理工具", "禁用討論頁面整理工具") + "<" + "/a>]");
+            $(".cbutton").parent().append(" [<" + `a class="disableWidgetTalkToc">${wgUVS("禁用讨论页面整理工具", "禁用討論頁面整理工具")}<` + "/a>]");
             $(".disableWidgetTalkToc").on("click", function () {
                 localStorage.setItem("widgetTalkToc", "disable");
                 $(this).text(wgUVS("禁用成功！刷新页面中……", "禁用成功！重新整理頁面中……"));
@@ -219,7 +220,9 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                                 const h = parent.prevAll("h1, h2, h3, h4, h5, h6").filter(function () {
                                     return $(this).css("position") === "sticky";
                                 });
-                                if (h.length > 0) { scrollTop -= h.outerHeight(); }
+                                if (h.length > 0) {
+                                    scrollTop -= h.outerHeight();
+                                }
                             }
                         } else { scrollTop = target.closest(".discussionContainer").offset().top; }
                         setTimeout(() => {
@@ -229,13 +232,13 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                         }, 1);
                         return false;
                     }
-                } catch (e) {
+                } catch {
                     return;
                 }
             }).trigger("hashchange");
             const g = ["sysop", "patroller"];
-            if (mw.config.get("wgUserGroups").filter(n => g.includes(n)).length === 0 && mw.config.get("wgPageName").startsWith("萌娘百科_talk:讨论版/")) {
-                $("#right-navigation, #moe-page-tools-container").addClass("no-need-to-edit-whole-page").find("#p-views > ul").append('<li id="ca-no-need-to-edit-whole-page-notice" class="collapsible"><span><a href="javascript:void(0);">' + wgULS("请勿编辑全文", "請勿編輯全文") + '</a></span></li>').find("#ca-no-need-to-edit-whole-page-notice a").on("click",  () => {
+            if (mw.config.get("wgUserGroups").filter((n) => g.includes(n)).length === 0 && mw.config.get("wgPageName").startsWith("萌娘百科_talk:讨论版/")) {
+                $("#right-navigation, #moe-page-tools-container").addClass("no-need-to-edit-whole-page").find("#p-views > ul").append(`<li id="ca-no-need-to-edit-whole-page-notice" class="collapsible"><span><a href="javascript:void(0);">${wgULS("请勿编辑全文", "請勿編輯全文")}</a></span></li>`).find("#ca-no-need-to-edit-whole-page-notice a").on("click", () => {
                     oouiDialog.alert(wgULS("讨论版属于公共讨论页，一般来说无须编辑全文，故我们隐藏了入口。<hr>您可以点击下方标题旁的<b>【编辑】链接</b>来编辑对应段落，也可以点击右上方<b>【添加话题】链接</b>来新增话题。", "討論版屬於公共討論頁，一般來說無須編輯全文，故我們隱藏了入口。<hr>您可以點選下方標題旁的<b>【編輯】連結</b>來編輯對應段落，也可以點選右上方<b>【新增話題】連結</b>來新增話題。", null, null, "討論版屬於公共討論頁，一般來説無須編輯全文，故我們隱藏了入口。<hr>您可以點擊下方標題旁的<b>【編輯】連結</b>來編輯對應段落，也可以點擊右上方<b>【新增話題】連結</b>來新增話題。"), {
                         title: "萌娘百科提醒您",
                         size: "medium",
@@ -245,150 +248,3 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
         }
     }
 }]);
-</script><style>
-#ca-nstab-project,
-#p-namespaces ul>li:first-of-type,
-#back-to-subject {
-    display: none;
-}
-/* <pre> */
-.widgetTalkTocEnable #tocBox {
-    max-width: 37%;
-    min-width: 300px;
-    float: left;
-}
-.widgetTalkTocEnable #toc.noOrigin {
-    display: table;
-}
-.widgetTalkTocEnable div.toc#toc {
-    min-width: 300px;
-    box-sizing: border-box;
-    margin-right: 37px;
-    padding-right: 1em;
-    padding-left: 1em;
-}
-.widgetTalkTocEnable div.toc#toc div.toctitle h2 {
-    margin-right: 1em;
-}
-.widgetTalkTocEnable div.toc.noOrigin#toc .toctoggle {
-    display: none;
-}
-.widgetTalkTocEnable div#toc.toc #toctoggle,
-.widgetTalkTocEnable div#toc.toc #toggle {
-    font-size: 94%;
-    -webkit-user-select: none;
-    -ms-user-select: none;
-    -o-user-select: none;
-    -moz-user-select: none;
-    user-select: none;
-}
-.widgetTalkTocEnable div#toc.toc .toggleButton:before {
-    content: "[";
-    color: black;
-}
-.widgetTalkTocEnable div#toc.toc .toggleButton:after {
-    content: "]";
-    color: black;
-}
-.widgetTalkTocEnable #toc .toggleButton:first-child {
-    margin-right: 0.5em;
-}
-.widgetTalkTocEnable div#toc.toc .toggleButton:last-child {
-    margin-right: 0;
-}
-.widgetTalkTocEnable div#toc.toc .hiddenDiscussion {
-    visibility: hidden;
-    height: 0;
-    margin: 0;
-}
-.widgetTalkTocEnable div.toc#toc li.savedDiscussion a {
-    text-decoration: underline;
-}
-.widgetTalkTocEnable #toc div#tocText {
-    text-align: center;
-}
-.widgetTalkTocEnable #toc div.tocText {
-    display: inline-block;
-}
-.widgetTalkTocEnable {
-    margin: 0 !important;
-    padding: 0 !important;
-}
-#toc,
-#tocBox,
-#talkTocBox {
-    display: none;
-}
-#moe-float-toc #toc {
-    display: block;
-}
-.widgetTalkTocDisable #toc {
-    display: table;
-}
-.widgetTalkTocEnable #talkTocBox td {
-    text-align: center;
-    border: 1px solid #a7d7f9;
-    width: 25%;
-    padding: 0 1em;
-}
-.widgetTalkTocEnable #talkTocBox .hr td {
-    width: 100%;
-}
-.widgetTalkTocEnable #talkTocBox table {
-    border-collapse: collapse;
-    margin-bottom: 1em;
-    width: 100%;
-}
-.widgetTalkTocEnable #talkTocBox a {
-    cursor: pointer;
-}
-.widgetTalkTocEnable #talkTocBox .savedTitle {
-    text-decoration: underline;
-}
-.widgetTalkTocEnable .cbutton {
-    cursor: pointer;
-}
-.signInfo {
-    display: none !important;
-}
-#right-navigation.no-need-to-edit-whole-page ul {
-    display: flex;
-}
-#right-navigation.no-need-to-edit-whole-page ul>li {
-    order: 999;
-}
-#right-navigation.no-need-to-edit-whole-page ul>li#ca-view {
-    order: 1;
-}
-#right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice {
-    order: 2;
-    font-style: italic;
-}
-#right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice a,
-#right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice a:visited {
-    color: #222;
-    text-decoration: none;
-}
-#right-navigation.no-need-to-edit-whole-page ul>li#Wikiplus-Edit-TopBtn,
-#right-navigation.no-need-to-edit-whole-page ul>li#ca-quick-edit,
-#right-navigation.no-need-to-edit-whole-page ul>li#ca-edit,
-#right-navigation.no-need-to-edit-whole-page ul>li#ca-editTopSection,
-#moe-page-tools-container.no-need-to-edit-whole-page div>a#ca-edit, 
-#moe-page-tools-container.no-need-to-edit-whole-page div>li#Wikiplus-Edit-TopBtn {
-    display: none;
-}
-.cloaked-element.transparent-shield {
-    z-index: 9999999;
-}
-.navpopup {
-    z-index: 1000000;
-}
-.skin-moeskin #talkPageTop_left {
-    display: none;
-}
-body.skin-moeskin[data-device-type="desktop"] .is-show-siderail #talkPageTop_middle_middle {
-    display: block;
-    text-align: center;
-}
-/* </pre> */
-</style><!--{/if}--></includeonly>

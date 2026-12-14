@@ -1,5 +1,5 @@
-<noinclude>Only for {{tl|Echart}}</noinclude><includeonly><!--{if !isset($wgEchart) || !$wgEchart}--><!--{assign var="wgEchart" value=true scope="global"}--><script>
-window.RLQ = window.RLQ || [];
+"use strict";
+window.RLQ ||= [];
 window.RLQ.push(["jquery", () => {
     const app = $(".echart-app");
     if (!app[0]) {
@@ -21,30 +21,16 @@ window.RLQ.push(["jquery", () => {
                     data.tooltip.renderMode = "richText";
                 }
                 const chartNode = self.find(".echart-main");
-                const width = parseInt(ele.dataset.width);
-                const height = parseInt(ele.dataset.height);
-                if (width <= 160) {
-                    width = 1200;
-                }
-                if (height <= 90) {
-                    height = 675;
-                }
+                const requestedWidth = Number.parseInt(ele.dataset.width, 10);
+                const requestedHeight = Number.parseInt(ele.dataset.height, 10);
+                const width = requestedWidth > 160 ? requestedWidth : 1200;
+                const height = requestedHeight > 90 ? requestedHeight : 675;
                 chartNode.width(width).height(height);
                 echarts.init(chartNode[0]).setOption(data);
             } catch (e) {
-                self.text(e + "\n" + e.stack.split("\n").slice(1).join("\n"));
+                self.text(`${e}\n${e.stack.split("\n").slice(1).join("\n")}`);
             }
         });
     });
-    document.body.append(script)
+    document.body.append(script);
 }]);
-</script><style>
-.echart-data {
-    display: none;
-}
-
-.echart-app {
-    max-width: 100%;
-    overflow-x: auto;
-}
-</style><!--{/if}--></includeonly>
