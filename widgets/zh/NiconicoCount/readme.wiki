@@ -1,0 +1,3 @@
+仅供{{tl|NiconicoCount}}使用。
+{{Template:NiconicoCollectorSetting}}
+{{Template:NiconicoCollectorStat}}

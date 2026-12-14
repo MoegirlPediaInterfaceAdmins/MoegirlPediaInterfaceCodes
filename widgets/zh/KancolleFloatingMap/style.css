@@ -1,0 +1,12 @@
+.floatTopRight {
+    position:fixed;
+    right: 1.5em;
+    bottom: 0;
+    display: none;
+    clear: right;
+    z-index: 99;
+}
+
+#closeKCMap {
+    transition: all .37s ease-in-out;
+}
