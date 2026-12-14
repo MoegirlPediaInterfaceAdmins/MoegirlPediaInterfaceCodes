@@ -38,20 +38,27 @@ window.RLQ.push(["jquery", () => {
                 $catlist = $("#mw-subcategories");
             }
             $catpages.find("h3").each(function () {
-                const index = $(this).text(),
-                    $cat = $(this).next(),
-                    $slt = $catlist.find(`.mw-category-group[data-index="${index}"]`);
-                if ($slt[0]) {
-                    $slt.find("ul").append($cat.find("li"));
-                } else { $catlist.find(".mw-category").append(decodeURIComponent("%3Cdiv%20class%3D%22mw-category-group%22%20data-index%3D%22") + index + decodeURIComponent("%22%3E%3Ch3%3E") + index + decodeURIComponent("%3C%2Fh3%3E%3Cul%3E%3C%2Ful%3E%3C%2Fdiv%3E")).find(`.mw-category-group[data-index="${index}"]`).find("ul").append($cat.find("li")); }
+                const index = $(this).text();
+                const items = $(this).next().find("li");
+                const groups = $catlist.find(".mw-category-group");
+                const existing = groups.filter((_, group) => group.dataset.index === index);
+                if (existing.length) {
+                    existing.find("ul").append(items);
+                } else {
+                    const group = $("<div>", { "class": "mw-category-group" }).attr("data-index", index);
+                    group.append($("<h3>").text(index), $("<ul>").append(items));
+                    $catlist.find(".mw-category").append(group);
+                }
             }).end().remove();
             $catlist.find("li").each(function () {
                 $(this).attr("data-title", $(this).find("a:first").text());
             });
-            $catlist.find(".mw-category-group").sort((a, b) => a.dataset.index.localeCompare(b.dataset.index)).appendTo($catlist.find(".mw-category"));
+            const sortedGroups = $catlist.find(".mw-category-group").get().sort((a, b) => a.dataset.index.localeCompare(b.dataset.index));
+            $catlist.find(".mw-category").append(sortedGroups);
             impTitle.forEach((v) => {
                 const needCheckFlag = v.endsWith("#");
-                const target = $catlist.find(`li[data-title="${v.replace(/#$/, "")}"]`);
+                const title = v.replace(/#$/, "");
+                const target = $catlist.find("li[data-title]").filter((_, item) => item.dataset.title === title);
                 target.appendTo($impcats.find("ul"));
                 if (needCheckFlag) {
                     const clone = target.clone();
@@ -71,7 +78,7 @@ window.RLQ.push(["jquery", () => {
                 }
             });
             if ($impcats.find("li")[0]) {
-                $catlist.find(".mw-content-ltr").before($impcats.sort((a, b) => a.dataset.title.localeCompare(b.dataset.title))).before(decodeURIComponent("%3Chr%3E"));
+                $catlist.find(".mw-content-ltr").before($impcats).before(decodeURIComponent("%3Chr%3E"));
             }
             $catctx.addClass("catPageLink");
         });

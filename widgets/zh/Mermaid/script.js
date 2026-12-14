@@ -22,24 +22,25 @@
                 return false;
             };
 
-            let mermaidLoading;
+            let pendingRequest;
+            const requestMermaid = async () => {
+                await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script");
+
+                window.mermaid.initialize({
+                    startOnLoad: false,
+                    theme: isDarkMode() ? "dark" : "default",
+                    securityLevel: "strict",
+                });
+                return window.mermaid;
+            };
+
             const loadMermaid = async () => {
-                const loading = mermaidLoading ??= (async () => {
-                    await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script");
-
-                    window.mermaid.initialize({
-                        startOnLoad: false,
-                        theme: isDarkMode() ? "dark" : "default",
-                        securityLevel: "strict",
-                    });
-                    return window.mermaid;
-                })();
-
+                const request = pendingRequest ??= { promise: requestMermaid() };
                 try {
-                    return await loading;
+                    return await request.promise;
                 } catch (error) {
-                    if (mermaidLoading === loading) {
-                        mermaidLoading = undefined;
+                    if (pendingRequest === request) {
+                        pendingRequest = undefined;
                     }
                     throw error;
                 }
