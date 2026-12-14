@@ -109,7 +109,7 @@ $(() => (async () => {
                     ...libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"),
                 ]);
             } catch (error) {
-                container.textContent = "图表加载失败。";
+                container.textContent = wgULS("图表加载失败。", "圖表載入失敗。");
                 console.error("[QueryContributions] 加载 ECharts 失败", error);
                 return;
             }

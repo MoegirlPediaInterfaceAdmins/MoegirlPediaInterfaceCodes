@@ -54,7 +54,9 @@ test("HTTP errors are never cached or dispatched as scripts, and success is cach
 test("IPE-N uses module script errors for fallback and preserves site defaults", async () => {
     const { window } = await setup();
     window.mw = { loader: { getState: () => null } };
+    window.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ manifest_version: 2 }) });
     window.eval(await gadget("inpageedit-next"));
+    await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
     const first = window.document.scripts[0];
     expect(first.type).toBe("module");
     expect(first.src).toMatch(/^https:\/\/cdn\.jsdelivr\.net\//);
@@ -75,47 +77,51 @@ test.each([
     ["offline", "cdn"],
     ["offline", "fastly"],
     ["offline", "testingcf"],
-])("gadget configures the market mirror only for an offline official index (index: %s, core: %s)", async (mode, coreHost) => {
+    ["offline-cached", "fastly"],
+])("sets the effective market source before Core finishes loading (index: %s, core: %s)", async (mode, coreHost) => {
     const { window } = await setup();
     window.mw = { loader: { getState: () => null } };
-    window.eval(await gadget("inpageedit-next"));
     const official = "https://registry.ipe.wiki/registry.v2.json";
-    const getRegistry = mode === "offline"
-        ? vi.fn().mockRejectedValue(new Error("offline"))
-        : vi.fn().mockResolvedValue({});
-    const reconcile = vi.fn().mockResolvedValue(undefined);
-    const setDefaults = vi.fn();
-    const ctx = {
-        market: {
-            fetchUrlOf: () => mode === "custom" ? "https://custom.example/registry.json" : official,
-            getRegistry,
-            reconcile,
-        },
-        preferences: { setDefaults },
-        scope: { isActive: true },
-        inject: vi.fn(),
-    };
-    Reflect.apply(window.__IPE_MODULES__[0].apply, undefined, [ctx]);
-    const [services, configureMarket] = ctx.inject.mock.calls[0];
-    expect(services).toEqual(["market"]);
-    const configuring = configureMarket(ctx);
+    const custom = "https://custom.example/registry.json";
+    const probeKey = "AnnTools-ipeNext:registry-reachability:v1";
+    const request = vi.fn().mockResolvedValue(mode === "healthy"
+        ? { ok: true, json: () => Promise.resolve({ manifest_version: 2 }) }
+        : { ok: false, status: 503 });
+    window.fetch = request;
+    if (mode === "offline-cached") {
+        // 模拟刷新：上一页已记住不可达，市场另有之前缓存的索引。
+        window.localStorage.setItem(probeKey, JSON.stringify({ reachable: false, expiresAt: Date.now() + 60_000 }));
+    }
+    window.eval(await gadget("inpageedit-next"));
+
     for (const host of ["cdn", "fastly", "testingcf"]) {
         await vi.waitFor(() => expect(new URL(window.document.scripts[0].src).host).toBe(`${host}.jsdelivr.net`));
-        expect(reconcile).not.toHaveBeenCalled();
         if (host === coreHost) {
-            window.document.scripts[0].dispatchEvent(new window.Event("load"));
             break;
         }
         window.document.scripts[0].dispatchEvent(new window.Event("error"));
     }
-    await configuring;
-    expect(setDefaults).toHaveBeenCalledWith("marketPlugins", { [`${official}#page-action-quick-edit`]: {} });
-    expect(getRegistry).toHaveBeenCalledTimes(mode === "custom" ? 0 : 1);
-    expect(reconcile).toHaveBeenCalledTimes(mode === "offline" ? 1 : 0);
-    const overrides = setDefaults.mock.calls.filter(([namespace]) => namespace === "market");
-    expect(overrides).toEqual(mode === "offline"
-        ? [["market", { registryMirror: `https://${coreHost}.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json` }]]
-        : []);
+
+    const defaults = new Map();
+    const preferences = { setDefaults: vi.fn((key, value) => defaults.set(key, value)) };
+    // Core 执行模块时（script load 事件之前）就会初始化市场。即使缓存索引可读，文件仍取实际镜像。
+    Reflect.apply(window.__IPE_MODULES__[0].apply, undefined, [{ preferences }]);
+    const cachedRegistry = { base_url: "./plugins/" };
+    const effectiveIndex = mode === "custom" ? custom : (defaults.get("market")?.registryMirror ?? official);
+    const expectedIndex = mode === "healthy" ? official : (mode === "custom"
+        ? custom
+        : `https://${coreHost}.jsdelivr.net/gh/inpageedit/plugin-registry@dist/registry.v2.json`);
+    expect(effectiveIndex).toBe(expectedIndex);
+    const base = new URL(cachedRegistry.base_url, effectiveIndex);
+    expect(new URL("example/index.mjs", base).href).toBe(new URL("./plugins/example/index.mjs", expectedIndex).href);
+    expect(new URL("example/style.css", base).href).toBe(new URL("./plugins/example/style.css", expectedIndex).href);
+    expect(defaults.get("marketPlugins")).toEqual({ [`${official}#page-action-quick-edit`]: {} });
+    expect(request).toHaveBeenCalledTimes(mode === "offline-cached" ? 0 : 1);
+    if (mode !== "offline-cached") {
+        expect(request).toHaveBeenCalledWith(official, { cache: "no-store", signal: expect.any(window.AbortSignal) });
+        expect(JSON.parse(window.localStorage.getItem(probeKey)).reachable).toBe(mode === "healthy");
+    }
+    window.document.scripts[0].dispatchEvent(new window.Event("load"));
 });
 
 test("a stalled download aborts before the next source starts", async () => {

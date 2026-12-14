@@ -10,47 +10,64 @@
     }
 
     const officialRegistry = "https://registry.ipe.wiki/registry.v2.json";
-    const coreOrigin = (async () => {
+    const probeKey = "AnnTools-ipeNext:registry-reachability:v1";
+    const probeOfficialRegistry = async () => {
+        // 索引的 IndexedDB 缓存不代表官方源可达；短期记住独立探测结果，避免每页加一次请求。
         try {
-            // IPE-N 官方安装说明使用 cdn.jsdelivr.net；模块内的相对引用仍从同一源加载。
-            return await libCachedCode.loadFirst(
-                libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/@inpageedit/core@1.0.1/dist/index.js"),
-                async (url) => {
-                    await libCachedCode.loadScript(url, "module");
-                    return new URL(url).origin;
-                },
-            );
-        } catch (error) {
-            console.error("[InPageEdit NEXT] 加载失败", error);
-            return undefined;
+            const result = JSON.parse(localStorage.getItem(probeKey) || "null");
+            if (typeof result?.reachable === "boolean" && result.expiresAt > Date.now()) {
+                return result.reachable;
+            }
+        } catch {
+            // 存储不可用或内容无效时，直接探测。
         }
-    })();
-    // 同步登记默认设置，早于外部模块执行。
-    (window.__IPE_MODULES__ ||= []).push({
-        name: "moegirl-site-defaults",
-        apply: (ctx) => {
-            ctx.inject(["market"], async (marketCtx) => {
-                const { market, preferences } = marketCtx;
-                // 使用市场自身的请求、校验和缓存。已有自定义镜像时不接管。
-                if (market.fetchUrlOf(officialRegistry) !== officialRegistry) {
-                    return;
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        let reachable = false;
+        try {
+            const response = await fetch(officialRegistry, { cache: "no-store", signal: controller.signal });
+            reachable = response.ok && (await response.json())?.manifest_version === 2;
+        } catch {
+            // 网络不可达或返回的不是可用索引时，使用镜像。
+        } finally {
+            clearTimeout(timeout);
+        }
+
+        try {
+            localStorage.setItem(probeKey, JSON.stringify({ reachable, expiresAt: Date.now() + 5 * 60 * 1000 }));
+        } catch {
+            // 存不下时不影响本次加载。
+        }
+        return reachable;
+    };
+
+    (async () => {
+        const reachable = await probeOfficialRegistry();
+        let coreOrigin;
+        // 核心启动前就登记默认值。用户保存的镜像优先于站点默认值。
+        (window.__IPE_MODULES__ ||= []).push({
+            name: "moegirl-site-defaults",
+            apply: (ctx) => {
+                if (!reachable) {
+                    ctx.preferences.setDefaults("market", {
+                        registryMirror: `${coreOrigin}/gh/inpageedit/plugin-registry@dist/registry.v2.json`,
+                    });
                 }
-                try {
-                    await market.getRegistry(officialRegistry);
-                } catch {
-                    // 等核心确认加载成功，再复用该 CDN，不回到可能已失败的主域。
-                    const origin = await coreOrigin;
-                    if (origin && marketCtx.scope.isActive && market.fetchUrlOf(officialRegistry) === officialRegistry) {
-                        preferences.setDefaults("market", { registryMirror: `${origin}/gh/inpageedit/plugin-registry@dist/registry.v2.json` });
-                        await market.reconcile();
-                    }
-                }
-            });
-            // 预装页面操作插件，在原生编辑按钮旁提供快速编辑入口。
-            // 保持官方索引作为插件身份；镜像只影响实际取文件的地址。
-            ctx.preferences.setDefaults("marketPlugins", {
-                [`${officialRegistry}#page-action-quick-edit`]: {},
-            });
-        },
-    });
+                // 保持官方索引作为插件身份，镜像只影响实际取文件的地址。
+                ctx.preferences.setDefaults("marketPlugins", {
+                    [`${officialRegistry}#page-action-quick-edit`]: {},
+                });
+            },
+        });
+
+        // IPE-N 官方安装说明使用 cdn.jsdelivr.net；模块内的相对引用仍从同一源加载。
+        await libCachedCode.loadFirst(
+            libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/@inpageedit/core@1.0.1/dist/index.js"),
+            (url) => {
+                coreOrigin = new URL(url).origin;
+                return libCachedCode.loadScript(url, "module");
+            },
+        );
+    })().catch((error) => console.error("[InPageEdit NEXT] 加载失败", error));
 })();
