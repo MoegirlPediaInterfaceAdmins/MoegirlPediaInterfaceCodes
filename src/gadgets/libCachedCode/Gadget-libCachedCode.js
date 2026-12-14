@@ -66,18 +66,6 @@
             .filter((mirror) => mirror !== host)
             .map((mirror) => `https://${mirror}${pathname}${search}${hash}`)];
     };
-    // 只在一次加载明确失败后试下一源，不并行注入同一脚本。
-    const loadFirst = async (urls, load) => {
-        let lastError;
-        for (const url of urls) {
-            try {
-                return await load(url);
-            } catch (error) {
-                lastError = error;
-            }
-        }
-        throw lastError ?? new Error("No CDN sources configured");
-    };
     const injectCachedCode = async (url, _type) => {
         const type = _type.toLowerCase();
         if (["script", "javascript", "js"].includes(type)) {
@@ -93,6 +81,18 @@
             mw.loader.addStyleTag(await getCachedCode(url));
             return;
         }
+    };
+    // 只在一次加载明确失败后试下一源，不并行注入同一脚本。
+    const loadFirst = async (urls, load = (url) => injectCachedCode(url, "script")) => {
+        let lastError;
+        for (const url of urls) {
+            try {
+                return await load(url);
+            } catch (error) {
+                lastError = error;
+            }
+        }
+        throw lastError ?? new Error("No CDN sources configured");
     };
     const batchInjectCachedCode = (urls, type) => Promise.all(urls.map((url) => injectCachedCode(url, type)));
     window.libCachedCode = {

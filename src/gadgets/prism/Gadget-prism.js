@@ -188,7 +188,6 @@ $(() => {
                         if (!Reflect.has(window, "Parser")) {
                             await libCachedCode.loadFirst(
                                 libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/wikiparser-node@1.48.1/bundle/bundle-lsp.min.js"),
-                                (url) => libCachedCode.injectCachedCode(url, "script"),
                             );
                         }
                         const response = await fetch("/MediaWiki:Gadget-prism-language-wiki.json?action=raw&ctype=application/json");

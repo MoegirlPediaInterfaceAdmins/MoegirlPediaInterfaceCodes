@@ -9,6 +9,8 @@ declare module libCachedCode {
 
     export function jsDelivrURLs(primary: string): string[];
 
+    export function loadFirst(urls: string[]): Promise<void>;
+
     export function loadFirst<T>(urls: string[], load: (url: string) => PromiseLike<T>): Promise<T>;
 
     export function loadScript(url: string, type?: string): Promise<void>;

@@ -40,10 +40,10 @@ test("HTTP errors are never cached or dispatched as scripts, and success is cach
         .mockResolvedValue({ ok: true, text: () => Promise.resolve("/* library */") });
     window.fetch = request;
     const urls = ["https://registry.npmmirror.com/example", "https://cdn.jsdelivr.net/npm/example"];
-    const loaded = library.loadFirst(urls, (url) => library.injectCachedCode(url, "script"));
+    const loaded = library.loadFirst(urls);
     await vi.waitFor(() => expect(window.document.scripts.length).toBe(1));
     window.document.scripts[0].dispatchEvent(new window.Event("load"));
-    await loaded;
+    await expect(loaded).resolves.toBeUndefined();
     expect(request.mock.calls.map(([url]) => url)).toEqual(urls);
     expect(storage.size).toBe(1);
     expect(await library.getCachedCode(urls[1])).toBe("/* library */");
