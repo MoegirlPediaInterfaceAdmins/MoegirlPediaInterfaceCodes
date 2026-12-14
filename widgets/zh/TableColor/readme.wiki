@@ -1,1 +1,1 @@
-Only for {{tl|ColoredTable}}. The template supplies a hidden <code>.widget-table-color</code> marker with <code>data-table-color-name</code> and the six light/dark color attributes. Keep the legacy widget arguments when introducing the marker, so the on-wiki version keeps working before deployment.
+Only for {{tl|ColoredTable}}. The template supplies a hidden <code>.widget-table-color</code> marker with <code>data-table-color-name</code> and the six light/dark color attributes.

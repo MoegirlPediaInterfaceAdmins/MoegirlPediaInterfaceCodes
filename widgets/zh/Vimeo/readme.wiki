@@ -1,0 +1,3 @@
+Vimeo 播放器资源，由模板提供参数及显示位置。
+
+原微件作者：Sergey Chernyshev。

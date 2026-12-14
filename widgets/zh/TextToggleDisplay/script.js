@@ -1,48 +1,71 @@
-<noinclude>only for {{tl|切换显示按钮}}</noinclude><includeonly><!--{if !isset($wgTextToggleDisplay) || !$wgTextToggleDisplay}--><!--{assign var="wgTextToggleDisplay" value=true scope="global"}--><script>
 "use strict";
-window.RLQ = window.RLQ || [];
+window.RLQ ||= [];
 window.RLQ.push(["jquery", () => {
-    const cssSanitizer = (cssStr) => (typeof cssStr === "string" ? cssStr : "").replace(RegExp(decodeURIComponent("%3C!--"), "g"), "").replace(RegExp(decodeURIComponent("-%3E"), "g"), "").replace(/\/\//g, "").replace(/url/g, "").replace(/&/g, "").replace(/pointer-event/g, ";").replace(/display\s*:\s*none\s*!\s*important/g, "display: none");
+    // 用户提供的是行内样式，仅保留文本、边框及常见局部外观声明。
+    const allowedProperty = /^(?:background-color|color|cursor|display|opacity|box-shadow|text-shadow|font(?:-(?:family|size|style|weight|variant))?|letter-spacing|line-height|text-(?:align|decoration(?:-(?:color|line|style|thickness))?|indent|transform|overflow)|vertical-align|white-space|word-(?:break|spacing|wrap)|overflow(?:-[xy])?|box-sizing|(?:min-|max-)?(?:width|height)|margin(?:-(?:top|right|bottom|left))?|padding(?:-(?:top|right|bottom|left))?|border(?:-(?:top|right|bottom|left))?(?:-(?:color|style|width))?|border-radius)$/;
+    const cssSanitizer = (source) => {
+        if (typeof source !== "string") {
+            return "";
+        }
+        const style = document.createElement("span").style;
+        for (const declaration of source.split(";")) {
+            const colon = declaration.indexOf(":");
+            if (colon < 0) {
+                continue;
+            }
+            const property = declaration.slice(0, colon).trim().toLowerCase();
+            const value = declaration.slice(colon + 1).trim();
+            // 不允许转义、注释或变量间接引入其它 CSS 功能。
+            if (!allowedProperty.test(property) || /[{}<>/\\&]|(?:var|url|env|attr|image-set)\s*\(/i.test(value)) {
+                continue;
+            }
+            const plainValue = value.replace(/\s*!\s*important$/i, "");
+            const priority = property !== "display" && plainValue !== value ? "important" : "";
+            if (property !== "cursor" || /^[a-z-]+$/i.test(plainValue)) {
+                style.setProperty(property, plainValue, priority);
+            }
+        }
+        return style.cssText;
+    };
     const uuidv4 = () => {
         let result = "";
         while (result === "" || $(`#${result}, [name="${result}"]`).length > 0) {
-            result = ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c =>
-                (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16),
-            );
+            result = ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, (c) =>
+                (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
         }
         return result;
     };
     const datasetParser = (ele) => {
         const result = {
-            config: {},
-            data: {},
+            config: Object.create(null),
+            data: Object.create(null),
         };
         Object.entries(ele.dataset).filter(([n, m]) => n.startsWith("key-") && !/['"<>\\/]/.test(m)).forEach(([__key, _key]) => {
             const value = ele.dataset[`value-${__key.substring(4)}`];
-            if (_key.length > 0 && value.length > 0) {
+            if (_key.length > 0 && value?.length > 0) {
                 const isConfig = _key.startsWith("@");
                 const key = isConfig ? _key.substring(1) : _key;
                 const base = result[isConfig ? "config" : "data"];
                 base[key] = value;
                 if (/@o(?:n|ff)$/.test(_key)) {
                     const id = _key.replace(/@o(?:n|ff)$/, "");
-                    if (!(id in base)) {
+                    if (!Reflect.has(base, id)) {
                         base[id] = value;
                     }
                 } else if (_key.endsWith("@input")) {
                     base[_key] = value;
                     const id = _key.replace(/@input$/, "");
-                    if (!(id in base)) {
+                    if (!Reflect.has(base, id)) {
                         base[id] = "";
                     }
                 } else {
-                    if (!(`${key}@on` in base)) {
+                    if (!Reflect.has(base, `${key}@on`)) {
                         base[`${key}@on`] = value;
                     }
-                    if (!(`${key}@off` in base)) {
+                    if (!Reflect.has(base, `${key}@off`)) {
                         base[`${key}@off`] = value;
                     }
-                    if (!(`${key}@input` in base)) {
+                    if (!Reflect.has(base, `${key}@input`)) {
                         base[`${key}@input`] = "";
                     }
                 }
@@ -51,7 +74,7 @@ window.RLQ.push(["jquery", () => {
         return result;
     };
     const getEntries = (obj) => Object.entries(obj).filter(([k, n]) => !/@(?:on|off|input)$/.test(k) && !/['"<>\\/]/.test(n));
-    const textToggleDisplayStyle = {};
+    const textToggleDisplayStyle = Object.create(null);
     $(".textToggleDisplayStyle").each((_, ele) => {
         const dataset = datasetParser(ele).data;
         getEntries(dataset).forEach(([id, style]) => {
@@ -59,7 +82,7 @@ window.RLQ.push(["jquery", () => {
         });
     });
     $(".textToggleDisplay").each((_, ele) => {
-        if (ele.dataset.id in textToggleDisplayStyle) {
+        if (Reflect.has(textToggleDisplayStyle, ele.dataset.id)) {
             $(ele).attr("style", cssSanitizer(textToggleDisplayStyle[ele.dataset.id]));
         }
     }).addClass("hidden");
@@ -67,9 +90,9 @@ window.RLQ.push(["jquery", () => {
     $(".textToggleDisplayButtons").each((_, ele) => {
         const self = $(ele);
         const parsedDataset = datasetParser(ele);
-        const ifRadio = "radio" in parsedDataset.config && parsedDataset.config.radio.length > 0;
-        const ifForceNoCancel = "forceNoCancel" in parsedDataset.config && parsedDataset.config.forceNoCancel.length > 0;
-        const ifReverse = "reverse" in parsedDataset.config && parsedDataset.config.reverse.length > 0;
+        const ifRadio = Reflect.has(parsedDataset.config, "radio") && parsedDataset.config.radio.length > 0;
+        const ifForceNoCancel = Reflect.has(parsedDataset.config, "forceNoCancel") && parsedDataset.config.forceNoCancel.length > 0;
+        const ifReverse = Reflect.has(parsedDataset.config, "reverse") && parsedDataset.config.reverse.length > 0;
         const name = uuidv4();
         let hasDefault = false;
         self.children("span[data-key]").each((_, e) => {
@@ -143,7 +166,7 @@ window.RLQ.push(["jquery", () => {
         });
         $(".textToggleDisplayButtonLabel.cancelButton > input").attr("style", cssSanitizer(parsedDataset.config["cancel@input"]));
         getEntries(parsedDataset.data).forEach(([id]) => {
-            $(`.textToggleDisplayButtonLabel[data-id="${id}"]`).attr({
+            $(`.textToggleDisplayButtonLabel[data-id="${CSS.escape(id)}"]`).attr({
                 "data-style-off": parsedDataset.data[`${id}@off`] || "",
                 "data-style-on": parsedDataset.data[`${id}@on`] || "",
             }).children("input").attr("style", cssSanitizer(parsedDataset.data[`${id}@input`]));
@@ -163,7 +186,7 @@ window.RLQ.push(["jquery", () => {
         labelContainer.next("span[data-order][data-key]").children(".textToggleDisplayButtonLabel").first()[checked ? "addClass" : "removeClass"]("after-on");
     };
     const setLabelStatus = () => {
-        const map = Object.fromEntries($(".textToggleDisplay").toArray().map(({
+        const map = new Map($(".textToggleDisplay").toArray().map(({
             dataset: {
                 id,
             },
@@ -176,7 +199,7 @@ window.RLQ.push(["jquery", () => {
                 },
             } = input;
             const cancelInput = $(input).closest(".textToggleDisplayButtons").find(".textToggleDisplayButtonLabel.cancelButton > input:checked");
-            const checked = cancelInput.length > 0 ? false : id.split("$").filter((i) => !map[i]).length === 0;
+            const checked = cancelInput.length > 0 ? false : id.split("$").filter((i) => !map.get(i)).length === 0;
             input.checked = checked;
             setInputStatus(input, checked);
         }
@@ -187,7 +210,7 @@ window.RLQ.push(["jquery", () => {
                 },
             } = input;
             const cancelInput = $(input).closest(".textToggleDisplayButtons").find(".textToggleDisplayButtonLabel.cancelButton > input:checked");
-            const checked = cancelInput.length > 0 ? false : id.split("$").filter((i) => map[i]).length === 0;
+            const checked = cancelInput.length > 0 ? false : id.split("$").filter((i) => map.get(i)).length === 0;
             input.checked = checked;
             setInputStatus(input, !checked);
         }
@@ -220,7 +243,7 @@ window.RLQ.push(["jquery", () => {
         const ids = id.split("$");
         const self = $(target);
         const label = self.closest(".textToggleDisplayButtonLabel");
-        const textToggleDisplayTarget = $(ids.map((i) => `.textToggleDisplay[data-id="${i}"]`).join(", "));
+        const textToggleDisplayTarget = $(ids.map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", "));
         const textToggleDisplayButtons = self.closest(".textToggleDisplayButtons");
         const { config: { toggleClass, radio } } = datasetParser(textToggleDisplayButtons[0]);
         let toggleClassName = typeof toggleClass === "string" && toggleClass.length > 0 ? toggleClass : "hidden";
@@ -230,11 +253,11 @@ window.RLQ.push(["jquery", () => {
         toggleClassName += " textToggleDisplay-off";
         if (radioCancel?.length > 0) {
             label[checked ? "addClass" : "removeClass"]("on").attr("style", cssSanitizer(label.attr(checked ? "data-style-on" : "data-style-off")));
-            $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${i}"]`).join(", ")).addClass(toggleClassName).removeClass("textToggleDisplay-on");
+            $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", ")).addClass(toggleClassName).removeClass("textToggleDisplay-on");
         } else {
             textToggleDisplayTarget[checked ? "removeClass" : "addClass"](toggleClassName)[checked ? "addClass" : "removeClass"]("textToggleDisplay-on");
             if (radio?.length > 0 && checked) {
-                const siblings = $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").not(target).toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${i}"]`).join(", "));
+                const siblings = $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").not(target).toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", "));
                 siblings.addClass(toggleClassName).removeClass("textToggleDisplay-on");
             }
         }
@@ -254,7 +277,7 @@ window.RLQ.push(["jquery", () => {
         const ids = id.split("$");
         const self = $(target);
         const label = self.closest(".textToggleDisplayButtonLabel");
-        const textToggleDisplayTarget = $(ids.map((i) => `.textToggleDisplay[data-id="${i}"]`).join(", "));
+        const textToggleDisplayTarget = $(ids.map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", "));
         const textToggleDisplayButtons = self.closest(".textToggleDisplayButtons");
         const { config: { toggleClass, radio } } = datasetParser(textToggleDisplayButtons[0]);
         let toggleClassName = typeof toggleClass === "string" && toggleClass.length > 0 ? toggleClass : "hidden";
@@ -264,11 +287,11 @@ window.RLQ.push(["jquery", () => {
         toggleClassName += " textToggleDisplay-off";
         if (radioCancel?.length > 0) {
             label[checked ? "addClass" : "removeClass"]("on").attr("style", cssSanitizer(label.attr(checked ? "data-style-on" : "data-style-off")));
-            $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${i}"]`).join(", ")).addClass(toggleClassName).removeClass("textToggleDisplay-on");
+            $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", ")).addClass(toggleClassName).removeClass("textToggleDisplay-on");
         } else {
             textToggleDisplayTarget[checked ? "addClass" : "removeClass"](toggleClassName)[checked ? "removeClass" : "addClass"]("textToggleDisplay-on");
             if (radio?.length > 0 && checked) {
-                const siblings = $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").not(target).toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${i}"]`).join(", "));
+                const siblings = $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").not(target).toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", "));
                 siblings.removeClass(toggleClassName).addClass("textToggleDisplay-on");
             }
         }
@@ -282,43 +305,3 @@ window.RLQ.push(["jquery", () => {
         $(".textToggleDisplayButtons input[type=checkbox]").prop("checked", false);
     });
 }]);
-</script><style>
-.textToggleDisplayButtons {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    align-content: flex-start;
-    user-select: none;
-}
-
-.textToggleDisplayButtonLabel {
-    border: 1px solid rgba(0, 0, 0, .3);
-    border-left-width: 4px;
-    border-radius: 2px;
-    flex: 1 0 auto;
-    margin: 4px;
-    padding: 0 8px;
-    box-shadow: 1px 1px 2px black;
-    color: rgba(0, 0, 0, .7);
-    transition: .13s ease-in-out all;
-    background-color: white;
-}
-
-.textToggleDisplayButtonLabel.cancelButton {
-    line-height: normal;
-}
-
-.textToggleDisplayButtonLabel.on {
-    border-color: rgba(0, 0, 0, 1);
-    color: rgba(0, 0, 0, 1);
-}
-
-.textToggleDisplay.hidden,
-.textToggleDisplayButtonsStyle,
-.textToggleDisplayStyle,
-.textToggleDisplayButtonLabel:not(.on) .textToggleDisplayButtonLabelText.on,
-.textToggleDisplayButtonLabel.on .textToggleDisplayButtonLabelText.off,
-.textToggleDisplayButtonLabel.cancelButton > input {
-    display: none !important;
-}
-</style><!--{/if}--></includeonly>
