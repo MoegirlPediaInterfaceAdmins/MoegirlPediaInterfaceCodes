@@ -66,12 +66,12 @@
 
 ## targets.yaml 字段
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `moduleName` | 是 | 包名，与 `package.json` 中的依赖名一致 |
-| `distFilePath` | 是 | 包内要复制的文件路径，相对于 `node_modules/<moduleName>/`。可以是 `.js`，也可以是 `.css` |
-| `gadget.name` | 是 | 产物所属的小工具名，对应 `src/gadgets/<name>/` 目录名，也是产物的子目录名 |
-| `gadget.fileName` | 是 | 产物文件名，与 MediaWiki 页面名一致 |
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `moduleName` | 字符串 | 是 | 包名，与 `package.json` 中的依赖名一致 |
+| `distFilePath` | 字符串 | 是 | 包内要复制的文件路径，相对于 `node_modules/<moduleName>/`。可以是 `.js`，也可以是 `.css` |
+| `gadget.name` | 字符串 | 是 | 产物所属的小工具名，对应 `src/gadgets/<name>/` 目录名，也是产物的子目录名 |
+| `gadget.fileName` | 字符串 | 是 | 产物文件名，与 MediaWiki 页面名一致 |
 
 `targets.yaml` 除了是构建配置，还是产物清单的一部分：[`scripts/modules/artifactManifest.js`](../modules/artifactManifest.js) 会读取其中的 `gadget.name` 与 `gadget.fileName`，用于 [`scripts/generateGadgetsDefinition/`](../generateGadgetsDefinition/) 核对 `definition.yaml` 的 `_files`。同一个包可以拆成多个小工具（如上表中的 prismjs），同一个 `gadget.name` 也可以对应多个条目。
 

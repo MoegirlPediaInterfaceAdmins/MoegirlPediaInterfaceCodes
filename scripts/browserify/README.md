@@ -30,16 +30,16 @@
 
 ## targets.yaml 字段
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `module` | 是 | 要打包的包名，与 `package.json` 中的依赖名一致 |
-| `entry` | 是 | 全局变量名。站点脚本通过这个全局变量使用这个库 |
-| `gadget.name` | 是 | 产物所属的小工具名，对应 `src/gadgets/<name>/` 目录名，也是产物的子目录名 |
-| `gadget.fileName` | 是 | 产物文件名，与 MediaWiki 页面名一致 |
-| `exportValues` | 否 | 要赋给全局变量的命名导出。写上之后，全局变量是一个包含这些导出的对象 |
-| `namespaceImport` | 否 | 为 `true` 时用 `import * as m` 导入，全局变量是模块的命名空间对象。优先级高于 `exportValues` |
-| `removePlugins` | 否 | 要从默认插件列表中移除的插件名列表 |
-| `prependCode` | 否 | 一段字符串，插在文件头部的注释块之后、打包代码之前 |
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `module` | 字符串 | 是 | 要打包的包名，与 `package.json` 中的依赖名一致 |
+| `entry` | 字符串 | 是 | 全局变量名。站点脚本通过这个全局变量使用这个库 |
+| `gadget.name` | 字符串 | 是 | 产物所属的小工具名，对应 `src/gadgets/<name>/` 目录名，也是产物的子目录名 |
+| `gadget.fileName` | 字符串 | 是 | 产物文件名，与 MediaWiki 页面名一致 |
+| `exportValues` | 字符串数组 | 否 | 要赋给全局变量的命名导出。写上之后，全局变量是一个包含这些导出的对象 |
+| `namespaceImport` | 布尔值 | 否 | 为 `true` 时用 `import * as m` 导入，全局变量是模块的命名空间对象。优先级高于 `exportValues` |
+| `removePlugins` | 字符串数组 | 否 | 要从默认插件列表中移除的插件名列表 |
+| `prependCode` | 字符串 | 否 | 一段代码，插在文件头部的注释块之后、打包代码之前 |
 
 `exportValues` 与 `namespaceImport` 都不写时，用默认导入，全局变量就是模块的默认导出。
 
