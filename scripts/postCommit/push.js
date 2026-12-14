@@ -13,10 +13,11 @@ if (!base) {
 }
 const result = await pushGeneratedCommits(git, upstream, base);
 console.info("Generated commit push result:", result);
-if (result === "stale" && !isInMasterBranch) {
+if (result === "stale" && !(isInMasterBranch && process.env.REGENERATE_STALE_POSTCOMMIT === "true")) {
     throw new Error("Upstream changed during generation; regenerate from the new branch tip.");
 }
-if (result === "stale" || (result === "pushed" && process.env.DISPATCH_POST_COMMIT_WORKFLOW === "true")) {
+const shouldDispatch = result === "pushed" && process.env.DISPATCH_POST_COMMIT_WORKFLOW === "true";
+if (result === "stale" || shouldDispatch) {
     const branch = await git.revparse(["--abbrev-ref", "HEAD"]);
     console.info("Dispatching postCommit workflow on the current branch tip:", branch);
     await octokit.rest.actions.createWorkflowDispatch({

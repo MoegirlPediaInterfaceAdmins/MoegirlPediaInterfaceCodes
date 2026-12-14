@@ -3,11 +3,17 @@ import pushGeneratedCommits from "../postCommit/pushGeneratedCommits.js";
 
 const upstream = "origin/master";
 const base = "base";
-const createGit = (head, remoteTips) => ({
-    fetch: vi.fn().mockResolvedValue(undefined),
-    push: vi.fn().mockResolvedValue(undefined),
-    revparse: vi.fn(async ([ref]) => ref === "HEAD" ? head : remoteTips.shift()),
-});
+const createGit = (head, remoteTips) => {
+    let trackingTip = base;
+    return {
+        fetch: vi.fn(() => {
+            trackingTip = remoteTips.shift();
+            return Promise.resolve();
+        }),
+        push: vi.fn().mockResolvedValue(undefined),
+        revparse: vi.fn(([ref]) => Promise.resolve(ref === "HEAD" ? head : trackingTip)),
+    };
+};
 
 describe("pushGeneratedCommits", () => {
     it("does not push when there are no generated commits", async () => {
@@ -24,6 +30,13 @@ describe("pushGeneratedCommits", () => {
 
     it("does not replay generated commits onto an advanced upstream", async () => {
         const git = createGit("generated", ["new-tip"]);
+        expect(await pushGeneratedCommits(git, upstream, base)).toBe("stale");
+        expect(git.fetch).toHaveBeenCalledExactlyOnceWith(["--prune"]);
+        expect(git.push).not.toHaveBeenCalled();
+    });
+
+    it("detects an advanced upstream even when this job generated no commits", async () => {
+        const git = createGit(base, ["new-tip"]);
         expect(await pushGeneratedCommits(git, upstream, base)).toBe("stale");
         expect(git.push).not.toHaveBeenCalled();
     });
