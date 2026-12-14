@@ -42,7 +42,7 @@
 }
 
 .moe-tabs > .moe-tabs-contents {
-    background: var(--tab-text-background-color);
+    background-color: var(--tab-text-background-color);
     padding: var(--tab-text-padding);
     position: relative;
     z-index: 1;
