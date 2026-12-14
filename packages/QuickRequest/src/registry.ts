@@ -200,17 +200,17 @@ const vandalReportDefinition: RequestTypeDefinition = {
 };
 
 /**
- * 用户查核记录（阶段 5）：查核员把新增记录以编辑请求发到记录页的讨论页
+ * 用户查核记录（阶段 5）：将新增查核记录的申请发到记录页的讨论页
  * （记录页自身受 patrolleredit 保护，讨论页无保护；真实话题均在讨论页，2026-10 核实）。
  * 模板正文以 `== 新增查核记录 - {{subst:REVISIONUSER}} - {{subst:LOCALYEAR}}.… ==` 开头
  * ——标题含 subst 魔法字、存盘时才替换，客户端拼不出，走 append、不提供 sectionTitle。
- * 受众为查核员（记录由执行查核的查核员发起增补）；无自有入口，站内挂载方经
+ * 受众与讨论页可提请用户一致（autoconfirmed，并非仅限查核员）；无自有入口，站内挂载方经
  * window.libQuickRequest 调起，open 层守卫作兜底。
  */
 const checkuserRecordDefinition: RequestTypeDefinition = {
     id: "checkuserRecord",
     label: wgULS("新增查核记录", "新增查核記錄"),
-    availability: (ctx) => ctx.userGroups.includes("checkuser"),
+    availability: (ctx) => ctx.userGroups.includes("autoconfirmed"),
     resolveTarget: () => CHECKUSER_RECORD_TALK,
     postMode: "append",
 };
