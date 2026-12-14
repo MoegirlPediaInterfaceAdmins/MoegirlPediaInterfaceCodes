@@ -1,6 +1,77 @@
 "use strict";
 window.RLQ ||= [];
 window.RLQ.push(["jquery", () => {
+    const optionList = (value) => Array.isArray(value) ? value : [value];
+
+    const normalizeChartLink = (option, field) => {
+        if (!option || !Object.hasOwn(option, field)) {
+            return;
+        }
+        const value = option[field];
+        if (typeof value === "string" && value.trim()) {
+            try {
+                const url = new URL(value, document.baseURI);
+                if (url.protocol === "https:" || url.protocol === "http:") {
+                    option[field] = url.href;
+                    return;
+                }
+            } catch {
+                // A broken optional link must not prevent the chart from drawing.
+            }
+        }
+        // Use an explicit empty value so a timeline change cannot retain an earlier link.
+        option[field] = "";
+    };
+
+    const escapeChartLabel = (value) => typeof value === "string"
+        ? value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+        : "";
+
+    const sanitizeChartOption = (config) => {
+        for (const tooltip of optionList(config?.tooltip)) {
+            if ($.isPlainObject(tooltip)) {
+                tooltip.renderMode = "richText";
+            }
+        }
+        for (const title of optionList(config?.title)) {
+            normalizeChartLink(title, "link");
+            normalizeChartLink(title, "sublink");
+        }
+        // Timeline and responsive overrides can supply data without repeating the series type.
+        for (const series of optionList(config?.series)) {
+            const levels = [series?.data];
+            while (levels.length) {
+                const items = levels.pop();
+                if (!Array.isArray(items)) {
+                    continue;
+                }
+                for (const item of items) {
+                    if ($.isPlainObject(item)) {
+                        normalizeChartLink(item, "link");
+                        if (Array.isArray(item.children)) {
+                            levels.push(item.children);
+                        }
+                    }
+                }
+            }
+        }
+        for (const toolbox of optionList(config?.toolbox)) {
+            const dataView = toolbox?.feature?.dataView;
+            if (!$.isPlainObject(dataView)) {
+                continue;
+            }
+            // ECharts 5 inserts these labels into its data-view panel as HTML.
+            if (Object.hasOwn(dataView, "title")) {
+                dataView.title = escapeChartLabel(dataView.title);
+            }
+            if (Array.isArray(dataView.lang)) {
+                dataView.lang = dataView.lang.map(escapeChartLabel);
+            } else if (Object.hasOwn(dataView, "lang")) {
+                Reflect.deleteProperty(dataView, "lang");
+            }
+        }
+    };
+
     const app = $(".echart-app");
     if (!app[0]) {
         return;
@@ -24,16 +95,11 @@ window.RLQ.push(["jquery", () => {
                 if (!$.isPlainObject(data)) {
                     throw new TypeError("ECharts configuration must be an object");
                 }
-                // 时间轴和响应式图表还可以在分段配置中单独定义提示框。
+                // 时间轴和响应式图表也可以在分段配置中定义这些选项。
                 const options = Array.isArray(data.options) ? data.options : [];
                 const media = Array.isArray(data.media) ? data.media.map((item) => item?.option) : [];
                 for (const config of [data, data.baseOption, ...options, ...media]) {
-                    const tooltip = config?.tooltip;
-                    for (const item of Array.isArray(tooltip) ? tooltip : [tooltip]) {
-                        if ($.isPlainObject(item)) {
-                            item.renderMode = "richText";
-                        }
-                    }
+                    sanitizeChartOption(config);
                 }
                 const chartNode = self.find(".echart-main");
                 const requestedWidth = Number.parseInt(ele.dataset.width, 10);

@@ -121,6 +121,39 @@ it("Echart keeps timeline and media configuration while using canvas tooltips", 
     });
 });
 
+it("Echart retains ordinary links, nested series and data-view controls with text labels", async () => {
+    const setOption = vi.fn();
+    const config = {
+        title: { text: "图表标题", link: "/图表说明", sublink: "https://example.org/ref" },
+        baseOption: { series: [{ type: "treemap", data: [{ name: "A", children: [{ name: "B", value: 3, link: "#details" }] }] }] },
+        options: [{ series: [{ data: [{ name: "C", value: 2, link: "file:///manual.pdf" }] }] }],
+        media: [{ option: { toolbox: [{ feature: { dataView: { readOnly: true, title: "A & B", lang: ["数值 < 10", "关闭", "刷新"] } } }] } }],
+    };
+    await mount("Echart", "<div class='echart-app'><div class='echart-data'></div><div class='echart-main'></div></div>", {
+        echarts: { init: () => ({ setOption }) },
+    });
+    window.document.querySelector(".echart-data").textContent = JSON.stringify(config);
+    window.document.querySelector("script").dispatchEvent(new window.Event("load"));
+    expect(setOption).toHaveBeenCalledOnce();
+    const actual = setOption.mock.calls[0][0];
+    expect(actual.title).toEqual({
+        text: "图表标题",
+        link: new URL("/图表说明", window.document.baseURI).href,
+        sublink: "https://example.org/ref",
+    });
+    expect(actual.baseOption.series[0].data[0].children[0]).toEqual({
+        name: "B",
+        value: 3,
+        link: new URL("#details", window.document.baseURI).href,
+    });
+    expect(actual.options[0].series[0].data[0]).toEqual({ name: "C", value: 2, link: "" });
+    expect(actual.media[0].option.toolbox[0].feature.dataView).toEqual({
+        readOnly: true,
+        title: "A &amp; B",
+        lang: ["数值 &lt; 10", "关闭", "刷新"],
+    });
+});
+
 it("BatchUndelete only restores the latest version if a target is available", async () => {
     let newest = "";
     const post = vi.fn(() => ({ query: { pages: [{ deletedrevisions: newest ? [{ timestamp: newest }] : [] }] } }));
