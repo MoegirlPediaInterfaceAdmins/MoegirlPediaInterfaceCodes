@@ -1,3 +1,4 @@
+import { setOutput } from "@actions/core";
 import console from "../modules/console.js";
 import exitIf from "../modules/exitIf.js";
 import git from "../modules/git.js";
@@ -19,3 +20,5 @@ await git
     .addConfig("committer.name", name)
     .addConfig("committer.email", email)
     .addConfig("push.autoSetupRemote", "true");
+
+setOutput("generationBase", await git.revparse(["HEAD"]));
