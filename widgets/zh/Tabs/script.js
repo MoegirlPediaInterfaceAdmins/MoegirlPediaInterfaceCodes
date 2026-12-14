@@ -71,10 +71,26 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         }
     };
 
-    const ensureTabAccessibility = (tabLabel, labels, contents) => {
+    let tabGroupUid = 0;
+    const ensureTabAccessibility = (tabsEl, tabLabel, labels, contents) => {
         if (!tabLabel.hasAttribute("role")) {
             tabLabel.setAttribute("role", "tablist");
         }
+        const isVertical = tabsEl.classList.contains("moe-tabs--left") || tabsEl.classList.contains("moe-tabs--right");
+        if (isVertical && !tabLabel.hasAttribute("aria-orientation")) {
+            tabLabel.setAttribute("aria-orientation", "vertical");
+        }
+        const contentByIndex = new Map();
+        for (const content of contents) {
+            if (!content.hasAttribute("role")) {
+                content.setAttribute("role", "tabpanel");
+            }
+            const idx = getTabIndex(content);
+            if (idx !== null) {
+                contentByIndex.set(idx, content);
+            }
+        }
+        const groupId = ++tabGroupUid;
         for (const label of labels) {
             const isSelected = label.classList.contains("is-selected");
             if (!label.hasAttribute("role")) {
@@ -82,15 +98,37 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
             }
             label.setAttribute("tabindex", isSelected ? "0" : "-1");
             label.setAttribute("aria-selected", isSelected ? "true" : "false");
-        }
-        for (const content of contents) {
-            if (!content.hasAttribute("role")) {
-                content.setAttribute("role", "tabpanel");
+            const idx = getTabIndex(label);
+            const content = idx !== null ? contentByIndex.get(idx) : null;
+            if (content) {
+                if (!label.id) {
+                    label.id = `moe-tabs-${groupId}-tab-${idx}`;
+                }
+                if (!content.id) {
+                    content.id = `moe-tabs-${groupId}-panel-${idx}`;
+                }
+                if (!label.hasAttribute("aria-controls")) {
+                    label.setAttribute("aria-controls", content.id);
+                }
+                if (!content.hasAttribute("aria-labelledby")) {
+                    content.setAttribute("aria-labelledby", label.id);
+                }
             }
         }
     };
 
-    const activateTab = (tabsEl, tabIndex, { notifyScroll = true } = {}) => {
+    let hashScrollTimer = null;
+    const clearPendingHashScroll = () => {
+        if (hashScrollTimer !== null) {
+            clearTimeout(hashScrollTimer);
+            hashScrollTimer = null;
+        }
+    };
+
+    const activateTab = (tabsEl, tabIndex, { notifyScroll = true, keepHashScroll = false } = {}) => {
+        if (!keepHashScroll) {
+            clearPendingHashScroll();
+        }
         const tabLabel = getDirectChildByClass(tabsEl, "moe-tabs-labels");
         const tabContent = getDirectChildByClass(tabsEl, "moe-tabs-contents");
         if (!tabLabel || !tabContent) {
@@ -122,22 +160,23 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         if (tabsEl.hasAttribute(TAB_INIT_ATTR)) {
             return;
         }
-        tabsEl.setAttribute(TAB_INIT_ATTR, "1");
+        applyTabCustomStyles(tabsEl);
         const tabLabel = getDirectChildByClass(tabsEl, "moe-tabs-labels");
-        if (tabLabel) {
-            const tabContent = getDirectChildByClass(tabsEl, "moe-tabs-contents");
-            const labels = getDirectChildrenByClass(tabLabel, "moe-tabs-label");
-            const contents = tabContent ? getDirectChildrenByClass(tabContent, "moe-tabs-content") : [];
-            ensureTabAccessibility(tabLabel, labels, contents);
-            if (labels.length > 0 && !labels.some((ele) => ele.classList.contains("is-selected"))) {
-                const defaultTab = Number.parseInt(tabsEl.dataset.defaultTab, 10);
-                const defaultLabel = labels[getDefaultTabIndex(defaultTab, labels.length)];
-                if (defaultLabel) {
-                    activateTab(tabsEl, getTabIndex(defaultLabel), { notifyScroll: false });
-                }
+        const tabContent = getDirectChildByClass(tabsEl, "moe-tabs-contents");
+        if (!tabLabel || !tabContent) {
+            return;
+        }
+        const labels = getDirectChildrenByClass(tabLabel, "moe-tabs-label");
+        const contents = getDirectChildrenByClass(tabContent, "moe-tabs-content");
+        ensureTabAccessibility(tabsEl, tabLabel, labels, contents);
+        if (labels.length > 0 && !labels.some((ele) => ele.classList.contains("is-selected"))) {
+            const defaultTab = Number.parseInt(tabsEl.dataset.defaultTab, 10);
+            const defaultLabel = labels[getDefaultTabIndex(defaultTab, labels.length)];
+            if (defaultLabel) {
+                activateTab(tabsEl, getTabIndex(defaultLabel), { notifyScroll: false, keepHashScroll: true });
             }
         }
-        applyTabCustomStyles(tabsEl);
+        tabsEl.setAttribute(TAB_INIT_ATTR, "1");
     };
 
     const decodeHash = (rawHash) => {
@@ -149,6 +188,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
     };
 
     const activateHashTab = () => {
+        clearPendingHashScroll();
         const hash = decodeHash(location.hash.replace(/^#/, ""));
         if (!hash) {
             return;
@@ -174,10 +214,14 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
             const panel = unselectedPanels[i];
             const tabsEl = panel.parentElement?.parentElement;
             if (tabsEl?.classList.contains("moe-tabs")) {
-                activateTab(tabsEl, getTabIndex(panel));
+                activateTab(tabsEl, getTabIndex(panel), { keepHashScroll: true });
             }
         }
-        setTimeout(() => {
+        hashScrollTimer = setTimeout(() => {
+            hashScrollTimer = null;
+            if (!target.isConnected) {
+                return;
+            }
             $("html, body").scrollTop($(target).offset().top - window.innerHeight / 8);
         }, 50);
     };
