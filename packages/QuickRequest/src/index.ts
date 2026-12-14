@@ -125,4 +125,9 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Prom
 // 全局入口：edit / pageInfo 等调用方（与 site-lib 暴露 window.libGetPageNames 的做法一致）
 // 经此发起请求；加载方式见 README「全局入口」——受众相同的入口可用静态依赖，
 // 全站加载的入口（pageInfo）应经 mw.loader.using 按需加载，避免把本包拉给匿名用户
-window.libQuickRequest = { open, openTracked: open };
+window.libQuickRequest = {
+    open: (type, preset) => {
+        void open(type, preset);
+    },
+    openTracked: open,
+};
