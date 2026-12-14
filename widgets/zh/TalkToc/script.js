@@ -33,7 +33,10 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                 head.nextUntil("h2").not("h2").appendTo(container);
                 head.prependTo(container);
                 if (container.find(".saveNotice")[0] && head.nextUntil(".saveNotice").length === 0) {
-                    $toc.find(`a[href="#${head.find(".mw-headline")[0].id.replace(/"/g, '\\"')}"]`).parent().addClass("savedDiscussion hiddenDiscussion");
+                    const headline = head.find(".mw-headline")[0];
+                    if (headline) {
+                        $toc.find("a[href]").filter((_, link) => link.getAttribute("href") === `#${headline.id}`).parent().addClass("savedDiscussion hiddenDiscussion");
+                    }
                     container.addClass("savedDiscussion");
                 } else if (window.CSS && CSS.supports && CSS.supports("position", "sticky")) {
                     head.css({
@@ -210,7 +213,7 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
             $(window).on("hashchange", () => {
                 try {
                     const hash = location.hash.substring(1);
-                    const target = $(`[id="${decodeURIComponent(hash).replace(/"/g, '\\"')}"]`);
+                    const target = $(document.getElementById(decodeURIComponent(hash)));
                     if (target[0]) {
                         let scrollTop = target.offset().top;
                         if (target.closest(".discussionHead").length === 0) {

@@ -338,8 +338,7 @@
         icon: "info",
         $content: $(`<${""}h3>公司概况<${""}/h3>
             <${""}p>萌娘航空（Air Moegirl）是东亚的区域航空公司。成立于 2010 年 10 月 11 日，主要提供以东亚部分城市为出发点的航空客运业务。<${""}/p>
-            <${""}p>目前机队规模：3 架播音 747-8、5 架空壳 A350、27 架脉岛 MD-13、174 架脉岛 DC-84。<${""}/p>
-            <${""}p>目前公司共计有 ${stat.activeUserNumber} 位活跃员工，从成立至今已运行航班 ${stat.articleNumber} 架次。<${""}/p>`),
+            <${""}p>目前机队规模：3 架播音 747-8、5 架空壳 A350、27 架脉岛 MD-13、174 架脉岛 DC-84。<${""}/p>`).add($("<" + "p/>").text(`目前公司共计有 ${stat.activeUserNumber} 位活跃员工，从成立至今已运行航班 ${stat.articleNumber} 架次。`)),
     });
     const ads = new OO.ui.FieldsetLayout({
         label: "为您推荐",
