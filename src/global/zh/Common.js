@@ -102,11 +102,11 @@
         setInterval(() => {
             $("a.image img[data-file-width], a.image img[data-file-height], .mw-mmv-filepage-buttons a.mw-mmv-view-expanded").not(".multimediaViewerScrollSet").each((_, ele) => {
                 ele.addEventListener("click", (e) => {
-                    if ($(e.target).closest(".TabLabelText")[0] || $(e.target).closest("a").closest(".mw-customtoggle")[0]) {
+                    if ($(e.target).closest("a").closest(".mw-customtoggle")[0]) {
                         e.preventDefault();
                         e.stopPropagation();
                         e.stopImmediatePropagation();
-                        $($(e.target).closest(".TabLabelText")[0] || $(e.target).closest("a").closest(".mw-customtoggle")[0]).trigger("click");
+                        $(e.target).closest("a").closest(".mw-customtoggle").trigger("click");
                         return false;
                     }
                     flag = true;
