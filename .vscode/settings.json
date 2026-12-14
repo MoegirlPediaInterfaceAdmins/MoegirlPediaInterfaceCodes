@@ -227,6 +227,7 @@
         "Widget/BrokenPageLink",
         "Widget/Carousel",
         "Widget/CatPageLink",
+        "Widget/CheckuserRecordButton",
         "Widget/Choose",
         "Widget/CloserButton",
         "Widget/CollapsibleTag",
