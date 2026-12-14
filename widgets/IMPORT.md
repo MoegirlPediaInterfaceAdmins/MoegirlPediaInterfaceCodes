@@ -119,7 +119,7 @@
 | zh | [YouTube](https://zh.moegirl.org.cn/index.php?oldid=1402545) | 原样保留 | `zh/YouTube`  |
 | zh | [YoutubeChannel](https://zh.moegirl.org.cn/index.php?oldid=5853034) | 原样保留 | `zh/YoutubeChannel` 脚本需要单独处理 ESLint。 |
 | zh | [YoutubeCount](https://zh.moegirl.org.cn/index.php?oldid=8122577) | 原样保留 | `zh/YoutubeCount` 脚本需要单独处理 ESLint。 |
-| zh | [强迫症](https://zh.moegirl.org.cn/index.php?oldid=3539402) | 迁存，待确认部署映射 | `legacy/zh/273268.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
+| zh | [PageTilt（原名：强迫症）](https://zh.moegirl.org.cn/index.php?oldid=3539402) | 原样构建 | `zh/PageTilt/page.wiki`；沿用原脚本和样式。 |
 | zh | [折叠标签](https://zh.moegirl.org.cn/index.php?oldid=8668578) | 迁存，待确认部署映射 | `legacy/zh/640508.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | zh | [视觉模糊](https://zh.moegirl.org.cn/index.php?oldid=8080247) | 迁存，待确认部署映射 | `legacy/zh/152183.wiki` 标题不符合当前 Widget 构建目录命名规则。 |
 | commons | [BatchDelete](https://commons.moegirl.org.cn/index.php?oldid=2806477) | 复用 zh | `commons/BatchDelete` 按迁移要求采用 zh 最新版。 |
