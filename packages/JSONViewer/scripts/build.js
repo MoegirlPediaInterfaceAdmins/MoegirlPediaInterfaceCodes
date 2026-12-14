@@ -100,7 +100,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
                     console.error(event.error);
                 }
                 if (event.code === "BUNDLE_END" || event.code === "ERROR") {
-                    return event.result.close();
+                    return event.result?.close();
                 }
             });
             console.log(`${ENTRY} -> packages/JSONViewer/dist/dev/（未压缩 + inline sourcemap + CSS 内联），监听改动中，Ctrl+C 退出`);
