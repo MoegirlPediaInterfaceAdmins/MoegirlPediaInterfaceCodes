@@ -4,7 +4,7 @@ const siteHosts = {
 };
 
 const usageHeader = /^(Only for|For):$/;
-const guardedLink = /^\* \[\[:?([^[\]#|]+)\]\](?: (<!-- guard: subpages -->))?$/;
+const guardedLink = /^\* \[\[:?([^[\]#|]+)\]\]$/;
 const unrestrictedLink = /^\* \[\[(?:Template|MediaWiki):[^[\]#|]+\]\]$/;
 
 export const readWidgetScope = (readme) => {
@@ -35,9 +35,8 @@ export const readWidgetScope = (readme) => {
         if (!guarded) {
             throw new Error("Only for: must list exact page-title links");
         }
-        const [, title, guard] = guarded;
-        const page = title.replace(/[ _]+/g, "_");
-        return guard ? { prefix: `${page}/` } : { page };
+        const [, title] = guarded;
+        return title.replace(/[ _]+/g, "_");
     });
 };
 
@@ -72,16 +71,13 @@ export const guardWidgetAssets = ({ scope, site, css, script }) => {
             if (typeof pageName !== "string") {
                 return;
             }
-            if (scope.some(({ page, prefix }) => page === pageName || prefix !== undefined && pageName.startsWith(prefix))) {
+            if (scope.includes(pageName)) {
                 applyAssets();
                 return;
             }
             // Resolve alternative spellings with the current wiki's own title rules.
             const matchCanonicalTitle = () => {
-                if (scope.some(({ page, prefix }) => {
-                    const title = mw.Title.newFromText(page ?? prefix.slice(0, -1))?.getPrefixedDb();
-                    return title !== undefined && (prefix === undefined ? title === pageName : pageName.startsWith(title + "/"));
-                })) {
+                if (scope.some((title) => mw.Title.newFromText(title)?.getPrefixedDb() === pageName)) {
                     applyAssets();
                 }
             };

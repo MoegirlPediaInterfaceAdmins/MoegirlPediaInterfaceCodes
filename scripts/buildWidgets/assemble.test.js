@@ -179,6 +179,7 @@ test("validates multiline purpose, caller type, and restricted page titles", asy
     const valid = "Purpose:\n第一行\n第二行\n\nFor:\n* [[Template:Example]]\n* [[MediaWiki:Example]]\n";
     assert.match(await assemble([], { readme: valid }), /第一行\n第二行/);
     for (const invalid of [
+        "Purpose:\n测试\n\nOnly for:\n* [[Template:首页]] <!-- guard: subpages -->\n",
         valid.replace("Purpose:\n第一行\n第二行", "Purpose:"),
         "Purpose:\n测试\n\nOnly for:\n* [[Example]] <!-- guard: pageid=42 -->\n",
         valid.replace("* [[Template:Example]]", "* [[Example]]"),
@@ -198,7 +199,7 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
         "* [[Example]]",
         "* [[Example page]]",
         "* [[Help:NospzGothicMoe字体小工具]]",
-        "* [[Template:首页]] <!-- guard: subpages -->",
+        "* [[Template:首页/示例]]",
     ].join("\n");
     const result = await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme });
     assert.equal(JSDOM.fragment(result).querySelector("style"), null);
@@ -211,7 +212,7 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
         ["zh.moegirl.org.cn", 0, "Help:NospzGothicMoe字体小工具", true, false],
         ["mzh.moegirl.org.cn", 0, "Example_page", true, true],
         ["zh.moegirl.org.cn", 99, "Template:首页/示例", true, false],
-        ["zh.moegirl.org.cn", 99, "Template:首页2/示例", false, false],
+        ["zh.moegirl.org.cn", 99, "Template:首页/未列子页", false, false],
         ["zh.moegirl.org.cn", 99, "Unrelated", false, false],
         ["commons.moegirl.org.cn", 42, "Example_page", false, false],
     ]) {
