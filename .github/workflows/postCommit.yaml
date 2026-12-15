@@ -5,6 +5,7 @@ on:
     paths:
       - scripts/**/*.js
       - scripts/**/*.yaml
+      - scripts/**/*.json
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.js"
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
@@ -12,12 +13,16 @@ on:
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json
+      - src/**/*.ts
       - "!src/global/zh/GHIAHistory.json"
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
       - widgets/**
       - tsconfig.widgets.json
+      - tsconfig.json
+      - tsconfig.production.json
+      - tsconfig.artifacts.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
       - .vscode/json-schemas/gadget-definition-per-site.json
@@ -25,6 +30,7 @@ on:
       - .swcrc
       - .*.yaml
       - package-lock.json
+      - package.json
       # `npm run lint:scripts` 的检查目标（见 scripts/modules/lintTargets.js）：
       # 只改这些文件时也必须触发，否则 linter_test 里的该步骤不会运行。
       - eslint.config.js
@@ -35,6 +41,7 @@ on:
     paths:
       - scripts/**/*.js
       - scripts/**/*.yaml
+      - scripts/**/*.json
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.js"
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
@@ -42,18 +49,23 @@ on:
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json
+      - src/**/*.ts
       - "!src/global/zh/GHIAHistory.json"
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
       - widgets/**
       - tsconfig.widgets.json
+      - tsconfig.json
+      - tsconfig.production.json
+      - tsconfig.artifacts.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
       - .vscode/json-schemas/gadget-definition-per-site.json
       - .browserslistrc
       - .*.yaml
       - package-lock.json
+      - package.json
       # `npm run lint:scripts` 的检查目标（见 scripts/modules/lintTargets.js）：
       # 只改这些文件时也必须触发，否则 linter_test 里的该步骤不会运行。
       - eslint.config.js
@@ -209,6 +221,10 @@ jobs:
         run: npm run package:test
       - name: Run postcss test
         run: node scripts/postcss/index.js
+      # 依赖 dist/_generated 的检查全部完成后再验证生产 JS 构建；
+      # build:js 的 postbuild 会清理 dist/_generated 与 dist/_compiled。
+      - name: Build production JavaScript
+        run: npm run build:js
       - name: Check .mailmap
         # postCommit 在 PR 上被跳过（避免 PR 代码拿到写权限），此时仍要校验提交邮箱
         if: needs.postCommit.result == 'success' || needs.postCommit.result == 'skipped'
