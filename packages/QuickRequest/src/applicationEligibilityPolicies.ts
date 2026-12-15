@@ -18,11 +18,12 @@ interface ApplicationEligibilityPolicy {
         groups: readonly string[];
         currentUserFallback?: string;
     };
-    policyPage?: string;
+    policyPage: string;
 }
 
 const applicationEligibilityPolicies = new Map<string, ApplicationEligibilityPolicy>([
     ["patroller", {
+        policyPage: "萌娘百科:维护姬",
         count: {
             mode: "allSites",
             sites: [
@@ -33,6 +34,7 @@ const applicationEligibilityPolicies = new Map<string, ApplicationEligibilityPol
         enforcement: "advisory",
     }],
     ["sysop", {
+        policyPage: "萌娘百科:管理员",
         count: {
             mode: "allSites",
             sites: [
@@ -44,6 +46,7 @@ const applicationEligibilityPolicies = new Map<string, ApplicationEligibilityPol
         membership: { groups: ["patroller", "honoredmaintainer"], currentUserFallback: "honoredmaintainer" },
     }],
     ["interfaceAdmin", {
+        policyPage: "萌娘百科:界面管理员",
         enforcement: "advisory",
         membership: { groups: ["sysop", "techeditor"] },
     }],
