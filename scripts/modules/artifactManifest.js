@@ -101,7 +101,7 @@ export const assertGeneratedArtifactsDeclared = async ({ checkMissing = false } 
         ].join("\n"));
     }
     if (errors.length > 0) {
-        throw new Error(errors.join("\n\n"));
+        throw new Error(errors.join("\n=============\n"));
     }
 };
 
