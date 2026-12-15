@@ -35,8 +35,8 @@ describe("权限申请可核对的贡献数量", () => {
     });
 
     it("按 API 续页核对维护姬，超过任意单站门槛后停止该站查询", async () => {
-        zh.mockResolvedValueOnce({ ...page(200, 0), continue: { continue: "-||", uccontinue: "next" } });
-        zh.mockResolvedValueOnce({ ...page(1, 10), continue: { continue: "-||", uccontinue: "later" } });
+        zh.mockResolvedValueOnce({ ...page(200, 0), "continue": { "continue": "-||", uccontinue: "next" } });
+        zh.mockResolvedValueOnce({ ...page(1, 10), "continue": { "continue": "-||", uccontinue: "later" } });
         commons.mockResolvedValue(page(26, 6));
         await expect(checkApplicationEligibility("patroller", "Example")).resolves.toBe("eligible");
         expect(zh).toHaveBeenCalledTimes(2);
