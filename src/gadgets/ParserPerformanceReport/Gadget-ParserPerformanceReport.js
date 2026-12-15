@@ -107,8 +107,13 @@ $(() => {
         if (document.getElementById(linkId)) {
             return;
         }
-        const link = mw.util.addPortletLink("p-tb", "#", title, linkId)
-            ?? mw.util.addPortletLink("p-cactions", "#", title, linkId);
+        const pageInfo = document.getElementById("t-info");
+        const [preferred, fallback] = pageInfo?.closest("#p-cactions") ? ["p-cactions", "p-tb"] : ["p-tb", "p-cactions"];
+        const link = mw.util.addPortletLink(preferred, "#", title, linkId)
+            ?? mw.util.addPortletLink(fallback, "#", title, linkId);
+        if (pageInfo && link && pageInfo.parentElement === link.parentElement) {
+            pageInfo.after(link);
+        }
         link?.querySelector("a")?.addEventListener("click", async (event) => {
             event.preventDefault();
             try {
