@@ -79,6 +79,39 @@ describe("权限申请可核对的贡献数量", () => {
         await expect(checkApplicationEligibility("sysop", "Example")).resolves.toBe("eligible");
     });
 
+    it.each([
+        ["patroller", 200, 14, "below"],
+        ["patroller", 201, 14, "unknown"],
+        ["techEditor", 51, 828, "eligible"],
+        ["techEditor", 50, 828, "unknown"],
+    ] as const)("另一站超时时仍保留 %s 的可确认结果（%i 次）", async (variant, edits, namespace, expected) => {
+        vi.useFakeTimers();
+        try {
+            zh.mockResolvedValue(page(edits, namespace));
+            commons.mockImplementation(() => new Promise(() => undefined));
+            const eligibility = checkApplicationEligibility(variant, "Example");
+            await vi.advanceTimersByTimeAsync(10000);
+            await expect(eligibility).resolves.toBe(expected);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("续页超时时保留已取得的计数，可与另一站合计达标", async () => {
+        vi.useFakeTimers();
+        try {
+            zh.mockResolvedValue(page(30, 828));
+            commons.mockResolvedValueOnce({ ...page(21, 828), "continue": { "continue": "-||", uccontinue: "next" } });
+            commons.mockImplementation(() => new Promise(() => undefined));
+            const eligibility = checkApplicationEligibility("techEditor", "Example");
+            await vi.advanceTimersByTimeAsync(10000);
+            await expect(eligibility).resolves.toBe("eligible");
+            expect(commons).toHaveBeenCalledTimes(2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("接口失败并非不合格，完整可见数量单独证明未达门槛时才拦截", async () => {
         zh.mockResolvedValueOnce(page(201, 14)).mockResolvedValueOnce(page(200, 14));
         commons.mockRejectedValue(new Error("unavailable"));

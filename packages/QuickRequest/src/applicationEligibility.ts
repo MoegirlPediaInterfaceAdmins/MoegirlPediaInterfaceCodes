@@ -17,97 +17,19 @@ interface Counts {
 }
 
 /**
- * Read only as much of the contribution list as needed to prove a threshold.
- * @param site Wiki whose contributions are counted
- * @param user Applicant or nominee
- * @param criteria Contribution counts to track
- * @param canContinue Whether the eligibility check can still make requests
- * @returns Lower bounds and whether the list was exhausted
- */
-const count = async (site: SiteId, user: string, criteria: readonly CountCriterion[], canContinue: () => boolean): Promise<Counts> => {
-    const totals = criteria.map(() => 0);
-    const namespaces = [...new Set(criteria.flatMap(({ namespaces: scope }) => scope))].join("|");
-    let cursor: ContributionPage["continue"];
-    try {
-        for (let batch = 0; batch < 16 && canContinue(); batch++) {
-            const response = await getApiForSite(site).get({
-                action: "query",
-                list: "usercontribs",
-                ucuser: user,
-                ucnamespace: namespaces,
-                ucprop: "ids|title",
-                uclimit: "max",
-                formatversion: 2,
-                ...cursor,
-            }) as ContributionPage;
-            if (!Array.isArray(response.query?.usercontribs)) {
-                break;
-            }
-            for (const edit of response.query.usercontribs) {
-                if (typeof edit.ns !== "number") {
-                    return { totals, complete: false };
-                }
-                for (const [index, criterion] of criteria.entries()) {
-                    if (criterion.namespaces.includes(edit.ns)) {
-                        totals[index]++;
-                    }
-                }
-            }
-            if (!response.continue) {
-                return { totals, complete: true };
-            }
-            if (criteria.some(({ minimum }, index) => totals[index] >= minimum) || response.continue.uccontinue === cursor?.uccontinue) {
-                break;
-            }
-            cursor = response.continue;
-        }
-    } catch {
-        // Network and permission failures are not evidence of ineligibility.
-    }
-    return { totals, complete: false };
-};
-
-/**
- * Check only the public quantitative contribution requirements. Other criteria remain manual.
- * @param policy Configured application policy
- * @param user Applicant or nominee
- * @param canContinue Whether the eligibility check can still make requests
- * @returns Result of the objective count check
- */
-const checkCounts = async ({ count: spec }: ApplicationEligibilityPolicy, user: string, canContinue: () => boolean): Promise<EligibilityResult> => {
-    if (!spec) {
-        return "eligible";
-    }
-    if (spec.mode === "allSites") {
-        const results = await Promise.all(spec.sites.map(async (criterion) => {
-            const { totals, complete } = await count(criterion.site, user, [criterion], canContinue);
-            return { passes: totals[0] >= criterion.minimum, complete };
-        }));
-        if (results.every(({ passes }) => passes)) {
-            return "eligible";
-        }
-        return results.some(({ passes, complete }) => !passes && complete) ? "below" : "unknown";
-    }
-
-    const results = await Promise.all(spec.sites.map((site) => count(site, user, spec.alternatives, canContinue)));
-    if (spec.alternatives.some(({ minimum }, index) => results.reduce((sum, { totals }) => sum + totals[index], 0) >= minimum)) {
-        return "eligible";
-    }
-    return results.every(({ complete }) => complete) ? "below" : "unknown";
-};
-
-/**
- * Bound the overall check, not just individual API requests.
+ * Bound a request sequence while allowing its verified progress to survive a timeout.
+ * @template T
  * @param run Check to start within the deadline
- * @returns The count verdict, or unknown when the deadline expires
+ * @param onTimeout Result to return when the deadline expires
+ * @returns The completed or timed-out result
  */
-const withDeadline = async (run: (canContinue: () => boolean) => Promise<EligibilityResult>): Promise<EligibilityResult> => {
+const withDeadline = async <T>(run: (canContinue: () => boolean) => Promise<T>, onTimeout: () => T): Promise<T> => {
     let expired = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<EligibilityResult>((resolve) => {
+    const timeout = new Promise<T>((resolve) => {
         timer = setTimeout(() => {
             expired = true;
-            resolve("unknown");
+            resolve(onTimeout());
         }, ELIGIBILITY_TIMEOUT_MS);
     });
     try {
@@ -118,6 +40,86 @@ const withDeadline = async (run: (canContinue: () => boolean) => Promise<Eligibi
 };
 
 /**
+ * Read only as much of the contribution list as needed to prove a threshold.
+ * @param site Wiki whose contributions are counted
+ * @param user Applicant or nominee
+ * @param criteria Contribution counts to track
+ * @returns Lower bounds and whether the list was exhausted
+ */
+const count = async (site: SiteId, user: string, criteria: readonly CountCriterion[]): Promise<Counts> => {
+    const totals = criteria.map(() => 0);
+    const namespaces = [...new Set(criteria.flatMap(({ namespaces: scope }) => scope))].join("|");
+    return withDeadline(async (canContinue) => {
+        let cursor: ContributionPage["continue"];
+        try {
+            for (let batch = 0; batch < 16 && canContinue(); batch++) {
+                const response = await getApiForSite(site).get({
+                    action: "query",
+                    list: "usercontribs",
+                    ucuser: user,
+                    ucnamespace: namespaces,
+                    ucprop: "ids|title",
+                    uclimit: "max",
+                    formatversion: 2,
+                    ...cursor,
+                }) as ContributionPage;
+                if (!canContinue() || !Array.isArray(response.query?.usercontribs)) {
+                    break;
+                }
+                for (const edit of response.query.usercontribs) {
+                    if (typeof edit.ns !== "number") {
+                        return { totals, complete: false };
+                    }
+                    for (const [index, criterion] of criteria.entries()) {
+                        if (criterion.namespaces.includes(edit.ns)) {
+                            totals[index]++;
+                        }
+                    }
+                }
+                if (!response.continue) {
+                    return { totals, complete: true };
+                }
+                if (criteria.some(({ minimum }, index) => totals[index] >= minimum) || response.continue.uccontinue === cursor?.uccontinue) {
+                    break;
+                }
+                cursor = response.continue;
+            }
+        } catch {
+            // Network and permission failures are not evidence of ineligibility.
+        }
+        return { totals, complete: false };
+    }, () => ({ totals, complete: false }));
+};
+
+/**
+ * Check only the public quantitative contribution requirements. Other criteria remain manual.
+ * @param policy Configured application policy
+ * @param user Applicant or nominee
+ * @returns Result of the objective count check
+ */
+const checkCounts = async ({ count: spec }: ApplicationEligibilityPolicy, user: string): Promise<EligibilityResult> => {
+    if (!spec) {
+        return "eligible";
+    }
+    if (spec.mode === "allSites") {
+        const results = await Promise.all(spec.sites.map(async (criterion) => {
+            const { totals, complete } = await count(criterion.site, user, [criterion]);
+            return { passes: totals[0] >= criterion.minimum, complete };
+        }));
+        if (results.every(({ passes }) => passes)) {
+            return "eligible";
+        }
+        return results.some(({ passes, complete }) => !passes && complete) ? "below" : "unknown";
+    }
+
+    const results = await Promise.all(spec.sites.map((site) => count(site, user, spec.alternatives)));
+    if (spec.alternatives.some(({ minimum }, index) => results.reduce((sum, { totals }) => sum + totals[index], 0) >= minimum)) {
+        return "eligible";
+    }
+    return results.every(({ complete }) => complete) ? "below" : "unknown";
+};
+
+/**
  * Check visible contribution counts.
  * @param variant Application type
  * @param user Applicant or nominee
@@ -125,7 +127,7 @@ const withDeadline = async (run: (canContinue: () => boolean) => Promise<Eligibi
  */
 const checkApplicationEligibility = async (variant: string, user: string): Promise<EligibilityResult> => {
     const policy = applicationEligibilityPolicies.get(variant);
-    return policy ? withDeadline((canContinue) => checkCounts(policy, user, canContinue)) : "unknown";
+    return policy ? checkCounts(policy, user) : "unknown";
 };
 
 /**
@@ -146,7 +148,7 @@ const checkApplicationMembership = async (
     if (policy.currentUserFallback !== undefined && currentUserGroups.includes(policy.currentUserFallback)) {
         return "eligible";
     }
-    return withDeadline(async () => {
+    return withDeadline<EligibilityResult>(async () => {
         try {
             const response = await getApiForSite("zh").get({
                 action: "query",
@@ -183,7 +185,7 @@ const checkApplicationMembership = async (
         } catch {
             return "unknown";
         }
-    });
+    }, () => "unknown");
 };
 
 export { checkApplicationEligibility, checkApplicationMembership };
