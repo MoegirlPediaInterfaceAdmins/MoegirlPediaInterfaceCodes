@@ -14,12 +14,12 @@
             let total = 0;
             for (const songElement of element.querySelectorAll(".tracklist-length")) {
                 const text = songElement.textContent.trim();
-                const match = text.match(/(\d+):(\d+)/);
+                const match = text.match(/(?:(\d+):)?(\d+):(\d+)/);
                 if (!match) {
                     continue;
                 }
-                const [, minutes, seconds] = match;
-                total += +minutes * 60 + +seconds;
+                const [, hours = "0", minutes, seconds] = match;
+                total += +hours * 3600 + +minutes * 60 + +seconds;
             }
             const min = Math.floor(total / 60);
             const sec = (total % 60).toString().padStart(2, "0");
