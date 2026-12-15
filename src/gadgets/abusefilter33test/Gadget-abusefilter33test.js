@@ -197,8 +197,9 @@ $(() => (async () => {
                 }
                 self.postMessage({ rows, truncated });
             };`;
-        const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+        let url;
         try {
+            url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
             const worker = new Worker(url);
             return await new Promise((resolve) => {
                 const state = { timer: null };
@@ -227,7 +228,9 @@ $(() => (async () => {
         } catch {
             return null;
         } finally {
-            URL.revokeObjectURL(url);
+            if (url) {
+                URL.revokeObjectURL(url);
+            }
         }
     };
     const api = new mw.Api();
