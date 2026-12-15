@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { checkApplicationEligibility } from "../src/applicationEligibility.ts";
+import { checkApplicationEligibility, checkApplicationMembership } from "../src/applicationEligibility.ts";
 
 const { zh, commons } = vi.hoisted(() => ({
     zh: vi.fn(),
@@ -18,6 +18,34 @@ vi.mock("../src/api.ts", () => ({
  */
 const page = (count: number, namespace: number) => ({
     query: { usercontribs: Array.from({ length: count }, () => ({ ns: namespace })) },
+});
+
+describe("权限申请的官方成员名单", () => {
+    beforeEach(() => {
+        zh.mockReset();
+    });
+
+    it("以正式维护姬名单作为正面证据，不公开名单或记录", async () => {
+        zh.mockResolvedValue({
+            query: { pages: [{ revisions: [{ slots: { main: { content: '{"patroller":["Example"]}' } } }] }] },
+        });
+        await expect(checkApplicationMembership({ groups: ["patroller", "honoredmaintainer"] }, "Example", [])).resolves.toBe("eligible");
+        await expect(checkApplicationMembership({ groups: ["patroller", "honoredmaintainer"] }, "Unlisted", [])).resolves.toBe("unknown");
+        expect(zh).toHaveBeenCalledWith(expect.objectContaining({ titles: "Module:UserGroup/data", rvslots: "main" }));
+    });
+
+    it("现有主站身份只给当前本人作荣誉维护人员的正面证据", async () => {
+        const criterion = { groups: ["patroller", "honoredmaintainer"], currentUserFallback: "honoredmaintainer" };
+        await expect(checkApplicationMembership(criterion, "Example", ["honoredmaintainer"])).resolves.toBe("eligible");
+        expect(zh).not.toHaveBeenCalled();
+    });
+
+    it("名单齐备但不在其中才返回普通未匹配", async () => {
+        zh.mockResolvedValue({
+            query: { pages: [{ revisions: [{ slots: { main: { content: '{"sysop":[],"techeditor":[]}' } } }] }] },
+        });
+        await expect(checkApplicationMembership({ groups: ["sysop", "techeditor"] }, "Example", [])).resolves.toBe("below");
+    });
 });
 
 describe("权限申请可核对的贡献数量", () => {
