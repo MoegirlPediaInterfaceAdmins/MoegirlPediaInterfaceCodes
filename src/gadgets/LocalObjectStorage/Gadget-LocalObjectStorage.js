@@ -35,7 +35,10 @@
             type: "regexp",
             match: (t) => t instanceof RegExp,
             encode: (r) => `${r}`,
-            decode: (r) => new RegExp(r.slice(1, r.length - 1)),
+            decode: (r) => {
+                const separator = r.lastIndexOf("/");
+                return new RegExp(r.slice(1, separator), r.slice(separator + 1));
+            },
         },
     ];
     const externalTransformers = [];
