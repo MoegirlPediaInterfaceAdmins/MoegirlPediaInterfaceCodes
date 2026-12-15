@@ -14,6 +14,43 @@ const createWindow = (html) => {
     return currentWindow;
 };
 
+const installMakeCollapsible = (window) => {
+    const makeCollapsible = vi.fn(function (options = {}) {
+        return this.each(function () {
+            const $panel = window.$(this);
+            if ($panel.data("mw-made-collapsible")) {
+                return;
+            }
+            let $togglers = options.$customTogglers ? window.$(options.$customTogglers) : window.$();
+            if (!$togglers.length) {
+                $togglers = window.$("<button type=\"button\" class=\"mw-collapsible-toggle mw-collapsible-toggle-default\"></button>").prependTo($panel);
+            }
+            const setExpanded = (expanded) => {
+                $panel.toggleClass("mw-collapsed", !expanded);
+                $panel.trigger(expanded ? "beforeExpand.mw-collapsible" : "beforeCollapse.mw-collapsible");
+                $panel.trigger(expanded ? "afterExpand.mw-collapsible" : "afterCollapse.mw-collapsible");
+            };
+            $togglers.on("click keydown", (event) => {
+                if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") {
+                    return;
+                }
+                event.preventDefault();
+                setExpanded($panel.hasClass("mw-collapsed"));
+            });
+            $panel.addClass("mw-made-collapsible").data("mw-made-collapsible", true).data("mw-collapsible", {
+                expand: () => setExpanded(true),
+                collapse: () => setExpanded(false),
+                toggle: () => setExpanded($panel.hasClass("mw-collapsed")),
+            });
+            if ($panel.hasClass("mw-collapsed")) {
+                setExpanded(false);
+            }
+        });
+    });
+    window.$.fn.makeCollapsible = makeCollapsible;
+    return makeCollapsible;
+};
+
 const waitForDocumentReady = async (window) => {
     if (window.document.readyState === "complete") {
         return;
@@ -52,13 +89,17 @@ test("CloserButton 在页面加载完成后执行仍会整理现有与后插入�
 test("CloserButton 在没有目标时不再安排无限轮询", async () => {
     const window = createWindow("<div id=\"mw-content-text\"></div>");
     const timeout = vi.spyOn(window, "setTimeout");
+    const observe = vi.spyOn(window.MutationObserver.prototype, "observe");
     window.eval(await widgetSource("CloserButton"));
     window.RLQ[0]();
-    window.dispatchEvent(new window.Event("load"));
+    if (window.document.readyState === "loading") {
+        window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
+    }
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledOnce());
     expect(timeout.mock.calls.some(([, delay]) => delay === 1000)).toBe(false);
 });
 
-test("PhotransButton2 复用已有目标 id 且不覆盖相邻元素的普通 id", async () => {
+test("PhotransButton2 生成唯一目标 id，并显式绑定已有 id 的目标", async () => {
     const window = createWindow(`
         <div class="photrans-button"><span class="mw-collapsible">toggle 3</span></div>
         <div>body 3</div>
@@ -78,12 +119,7 @@ test("PhotransButton2 复用已有目标 id 且不覆盖相邻元素的普通 id
             },
         },
     });
-    const makeCollapsible = vi.fn(function (options) {
-        this.addClass("mw-made-collapsible");
-        makeCollapsible.options = options;
-        return this;
-    });
-    window.$.fn.makeCollapsible = makeCollapsible;
+    const makeCollapsible = installMakeCollapsible(window);
     window.mw = {
         loader: {
             using: vi.fn().mockResolvedValue(undefined),
@@ -92,24 +128,109 @@ test("PhotransButton2 复用已有目标 id 且不覆盖相邻元素的普通 id
     window.eval(await widgetSource("PhotransButton2"));
     await window.RLQ[0][1]();
 
+    const buttons = window.document.querySelectorAll(".photrans-button");
     const collapsibles = window.document.querySelectorAll(".photrans-button .mw-collapsible");
-    const generatedId = collapsibles[0].className.match(/mw-customtoggle-(.+)/)[1];
-    expect(generatedId).toBe("uuid-2");
-    expect(collapsibles[0].id).toBe("");
+    const targets = [...buttons].map((button) => button.nextElementSibling);
+    expect(targets[0].id).toBe("mw-customcollapsible-uuid-2");
+    expect(collapsibles[0].classList.contains("mw-customtoggle-uuid-2")).toBe(true);
     expect(window.document.querySelector("#mw-customcollapsible-collision").id).toBe("mw-customcollapsible-collision");
+    expect(targets[1].id).toBe("mw-customcollapsible-existing");
+    expect(targets[2].id).toBe("keep-me");
 
-    expect(collapsibles[1].classList.contains("mw-customtoggle-existing")).toBe(true);
-    expect(collapsibles[1].id).toBe("");
-    expect(window.document.querySelector("#mw-customcollapsible-existing").id).toBe("mw-customcollapsible-existing");
-
-    expect(collapsibles[2].classList.contains("mw-customtoggle")).toBe(true);
-    expect(window.document.querySelector("#keep-me").id).toBe("keep-me");
     expect(window.mw.loader.using).toHaveBeenCalledWith("jquery.makeCollapsible");
-    expect(makeCollapsible).toHaveBeenCalledOnce();
-    expect(makeCollapsible.options.$customTogglers[0]).toBe(collapsibles[2]);
+    expect(makeCollapsible).toHaveBeenCalledTimes(3);
+    for (const [index, trigger] of [...collapsibles].entries()) {
+        window.$(trigger).trigger("click");
+        expect(targets[index].classList.contains("mw-collapsed")).toBe(true);
+        window.$(trigger).trigger("click");
+        expect(targets[index].classList.contains("mw-collapsed")).toBe(false);
+    }
 
     const ids = [...window.document.querySelectorAll("[id]")].map((element) => element.id);
     expect(new Set(ids).size).toBe(ids.length);
+});
+
+test("PhotransButton2 在已有自定义 ID 含标点时仍绑定同组触发器", async () => {
+    const window = createWindow(`
+        <div class="photrans-button"><span class="mw-collapsible">photrans</span></div>
+        <div id="mw-customcollapsible-a.b">body</div>
+        <span class="mw-customtoggle-a.b">other</span>
+    `);
+    const makeCollapsible = installMakeCollapsible(window);
+    window.mw = {
+        loader: {
+            using: vi.fn().mockResolvedValue(undefined),
+        },
+    };
+    window.eval(await widgetSource("PhotransButton2"));
+    await window.RLQ[0][1]();
+
+    const trigger = window.document.querySelector(".photrans-button .mw-collapsible");
+    const target = window.document.querySelector(".photrans-button").nextElementSibling;
+    const otherTrigger = target.nextElementSibling;
+    expect(makeCollapsible).toHaveBeenCalledOnce();
+    expect(trigger.classList.contains("mw-customtoggle")).toBe(true);
+    expect(trigger.classList.contains("mw-customtoggle-a.b")).toBe(false);
+    expect(otherTrigger.classList.contains("mw-customtoggle")).toBe(true);
+
+    window.$(trigger).trigger("click");
+    expect(target.classList.contains("mw-collapsed")).toBe(true);
+    window.$(otherTrigger).trigger("click");
+    expect(target.classList.contains("mw-collapsed")).toBe(false);
+});
+
+test("PhotransButton2 遇到重复自定义面板 ID 时只切换当前目标", async () => {
+    const window = createWindow(`
+        <div class="photrans-button"><span class="mw-collapsible">photrans</span></div>
+        <div id="mw-customcollapsible-dup">body 1</div>
+        <div id="mw-customcollapsible-dup">body 2</div>
+        <span class="mw-customtoggle-dup">other</span>
+    `);
+    const makeCollapsible = installMakeCollapsible(window);
+    window.mw = {
+        loader: {
+            using: vi.fn().mockResolvedValue(undefined),
+        },
+    };
+    window.eval(await widgetSource("PhotransButton2"));
+    await window.RLQ[0][1]();
+
+    const trigger = window.document.querySelector(".photrans-button .mw-collapsible");
+    const target = window.document.querySelector(".photrans-button").nextElementSibling;
+    const otherPanel = target.nextElementSibling;
+    const otherTrigger = otherPanel.nextElementSibling;
+    expect(makeCollapsible).toHaveBeenCalledOnce();
+    expect(otherTrigger.classList.contains("mw-customtoggle")).toBe(false);
+
+    window.$(trigger).trigger("click");
+    expect(target.classList.contains("mw-collapsed")).toBe(true);
+    expect(otherPanel.classList.contains("mw-collapsed")).toBe(false);
+});
+
+test("PhotransButton2 兼容已初始化的折叠面板", async () => {
+    const window = createWindow(`
+        <div class="photrans-button"><span class="mw-collapsible">photrans</span></div>
+        <div id="initialized">body</div>
+    `);
+    const makeCollapsible = installMakeCollapsible(window);
+    const target = window.document.querySelector("#initialized");
+    window.$(target).makeCollapsible();
+    makeCollapsible.mockClear();
+    window.mw = {
+        loader: {
+            using: vi.fn().mockResolvedValue(undefined),
+        },
+    };
+    window.eval(await widgetSource("PhotransButton2"));
+    await window.RLQ[0][1]();
+
+    const trigger = window.document.querySelector(".photrans-button .mw-collapsible");
+    expect(makeCollapsible).not.toHaveBeenCalled();
+    expect(target.querySelector(".mw-collapsible-toggle-default").style.display).toBe("none");
+    window.$(trigger).trigger("click");
+    expect(target.classList.contains("mw-collapsed")).toBe(true);
+    window.$(trigger).trigger("click");
+    expect(target.classList.contains("mw-collapsed")).toBe(false);
 });
 
 test("TracklistSongLengthCalc 按包含小时的完整时长计算总时长", async () => {
