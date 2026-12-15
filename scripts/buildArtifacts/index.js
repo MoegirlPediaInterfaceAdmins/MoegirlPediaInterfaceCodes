@@ -1,5 +1,6 @@
 import console from "../modules/console.js";
 import spawnAsync from "../modules/spawnAsync.js";
+import { assertGeneratedArtifactsDeclared } from "../modules/artifactManifest.js";
 console.info("Initialization done.");
 
 // 三类产物（browserify / vendor / packages）统一产出到 dist/_generated/gadgets（gitignore
@@ -15,4 +16,6 @@ await spawnAsync("node", ["scripts/vendor/index.js"]);
 console.info("Building package artifacts...");
 await spawnAsync("node", ["scripts/buildPackages/index.js"]);
 
+// 全量构建三类产物均已落盘，核对清单中的每条声明都实际生成
+await assertGeneratedArtifactsDeclared({ checkMissing: true });
 console.info("All artifacts built.");
