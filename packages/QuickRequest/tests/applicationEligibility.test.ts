@@ -44,6 +44,13 @@ describe("权限申请可核对的贡献数量", () => {
         expect(commons).toHaveBeenCalledWith(expect.objectContaining({ ucnamespace: "6|14" }));
     });
 
+    it("管理员分别核对两站的 601 次和 51 次门槛", async () => {
+        zh.mockResolvedValue(page(601, 14));
+        commons.mockResolvedValueOnce(page(50, 6)).mockResolvedValueOnce(page(51, 6));
+        await expect(checkApplicationEligibility("sysop", "Example")).resolves.toBe("below");
+        await expect(checkApplicationEligibility("sysop", "Example")).resolves.toBe("eligible");
+    });
+
     it("接口失败并非不合格，完整可见数量单独证明未达门槛时才拦截", async () => {
         zh.mockResolvedValueOnce(page(201, 14)).mockResolvedValueOnce(page(200, 14));
         commons.mockRejectedValue(new Error("unavailable"));
