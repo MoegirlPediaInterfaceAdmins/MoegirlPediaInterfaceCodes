@@ -206,4 +206,64 @@ describe("assertGeneratedArtifactsDeclared", () => {
 
         await expect(assertGeneratedArtifactsDeclared()).resolves.toBeUndefined();
     });
+
+    it("全量构建双向核对时，清单中声明但磁盘上不存在的产物会抛错", async () => {
+        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+
+        yamlState.files = {
+            "scripts/browserify/targets.yaml": [
+                { gadget: { name: "libHashwasm", fileName: "Gadget-libHashwasm.js" } },
+            ],
+            "scripts/vendor/targets.yaml": [],
+        };
+        fsState.dirs = {
+            packages: [],
+            "dist/_generated/gadgets": [],
+        };
+
+        await expect(assertGeneratedArtifactsDeclared({ checkMissing: true })).rejects.toThrow("libHashwasm/Gadget-libHashwasm.js");
+    });
+
+    it("全量构建双向核对时，声明与磁盘产物一致则通过", async () => {
+        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+
+        yamlState.files = {
+            "scripts/browserify/targets.yaml": [],
+            "scripts/vendor/targets.yaml": [
+                { gadget: { name: "libJSON5", fileName: "Gadget-libJSON5.js" } },
+            ],
+            "packages/HotCat/artifacts.yaml": ["Gadget-HotCat.js"],
+        };
+        fsState.dirs = {
+            packages: [{ name: "HotCat", isDirectory: () => true }],
+            "dist/_generated/gadgets": [{ name: "libJSON5", isDirectory: () => true }, { name: "HotCat", isDirectory: () => true }],
+            "dist/_generated/gadgets/libJSON5": [{ name: "Gadget-libJSON5.js", isDirectory: () => false }],
+            "dist/_generated/gadgets/HotCat": [{ name: "Gadget-HotCat.js", isDirectory: () => false }],
+        };
+
+        await expect(assertGeneratedArtifactsDeclared({ checkMissing: true })).resolves.toBeUndefined();
+    });
+
+    it("全量构建双向核对时，同时列出未声明与缺失产物", async () => {
+        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+
+        yamlState.files = {
+            "scripts/browserify/targets.yaml": [
+                { gadget: { name: "libHashwasm", fileName: "Gadget-libHashwasm.js" } },
+            ],
+            "scripts/vendor/targets.yaml": [
+                { gadget: { name: "libJSON5", fileName: "Gadget-libJSON5.js" } },
+            ],
+        };
+        fsState.dirs = {
+            packages: [],
+            "dist/_generated/gadgets": [{ name: "localOnly", isDirectory: () => true }],
+            "dist/_generated/gadgets/localOnly": [{ name: "Gadget-localOnly.js", isDirectory: () => false }],
+        };
+
+        const failure = assertGeneratedArtifactsDeclared({ checkMissing: true });
+        await expect(failure).rejects.toThrow("localOnly/Gadget-localOnly.js");
+        await expect(failure).rejects.toThrow("libHashwasm/Gadget-libHashwasm.js");
+        await expect(failure).rejects.toThrow("libJSON5/Gadget-libJSON5.js");
+    });
 });
