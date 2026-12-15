@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import generateHMACSignature from "../../../scripts/modules/generateHMACSignature.js";
+import generateHMACSignature from "#modules/generateHMACSignature.js";
 
 // 期望向量由 node -e 调用 node:crypto 独立计算后写死，非由被测实现反推
 describe("generateHMACSignature", () => {

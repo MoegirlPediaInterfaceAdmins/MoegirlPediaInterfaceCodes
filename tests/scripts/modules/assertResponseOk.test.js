@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import assertResponseOk from "../../../scripts/modules/assertResponseOk.js";
+import assertResponseOk from "#modules/assertResponseOk.js";
 
 describe("assertResponseOk", () => {
     it("ok 为真时正常返回不抛错", async () => {

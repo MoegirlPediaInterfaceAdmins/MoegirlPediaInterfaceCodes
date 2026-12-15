@@ -3,19 +3,19 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 // 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
 // vi.resetModules() + 重新动态 import 来驱动；雷模块的处理惯例见 createCommit.test.js。
 // summarizeNeeds 保持真实实现——重试循环的前提是汇总结果正确
-vi.mock("../../../scripts/modules/octokit.js", () => ({
+vi.mock("#modules/octokit.js", () => ({
     isInGithubActions: true,
     isInMasterBranch: true,
     workflowLink: "https://github.com/example/example/actions/runs/123",
 }));
 
 const eventState = vi.hoisted(() => ({ event: {} }));
-vi.mock("../../../scripts/modules/workflowEvent.js", () => ({
+vi.mock("#modules/workflowEvent.js", () => ({
     "default": () => eventState.event,
     readWorkflowEvent: () => eventState.event,
 }));
 
-vi.mock("../../../scripts/modules/git.js", () => ({
+vi.mock("#modules/git.js", () => ({
     "default": { log: vi.fn() },
 }));
 
@@ -49,7 +49,7 @@ beforeAll(async () => {
     vi.stubEnv("ANN_SERVER_SECRET_API_KEY", "test-key");
     vi.stubEnv("needs", JSON.stringify({ build: { result: "success" } }));
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(makeResponse({ ok: true, status: 200, statusText: "OK" }))));
-    await import("../../../scripts/fireWebhook/index.js").catch(() => {});
+    await import("#scripts/fireWebhook/index.js").catch(() => {});
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
@@ -84,7 +84,7 @@ const runScript = async () => {
     let settled = false;
     const importPromise = (async () => {
         try {
-            await import("../../../scripts/fireWebhook/index.js");
+            await import("#scripts/fireWebhook/index.js");
             return null;
         } catch (error) {
             return error;

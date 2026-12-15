@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const upstreamState = vi.hoisted(() => ({ upstream: "origin/master" }));
 
 // getter 必不可少：被测模块在各用例调用时才读取 default 绑定，切换 upstreamState 即时生效
-vi.mock("../../../scripts/modules/getUpstream.js", () => {
+vi.mock("#modules/getUpstream.js", () => {
     const mockedModule = {};
     Reflect.defineProperty(mockedModule, "default", {
         enumerable: true,
@@ -20,7 +20,7 @@ vi.mock("../../../scripts/modules/getUpstream.js", () => {
 });
 
 // octokit.js 同为雷模块；isInGithubActions 按 GITHUB_ACTIONS env 派生，与真实实现一致（取舍同上）
-vi.mock("../../../scripts/modules/octokit.js", () => ({
+vi.mock("#modules/octokit.js", () => ({
     get isInGithubActions() {
         return process.env.GITHUB_ACTIONS === "true";
     },
@@ -36,8 +36,8 @@ vi.mock("@actions/core", () => ({
 
 import { exportVariable } from "@actions/core";
 // git.js 是 import 安全的单例；被测模块持有同一实例，spy 到的方法即被测路径实际调用的方法
-import git from "../../../scripts/modules/git.js";
-import createCommit from "../../../scripts/modules/createCommit.js";
+import git from "#modules/git.js";
+import createCommit from "#modules/createCommit.js";
 
 const spies = {};
 

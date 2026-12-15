@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCondition, checkConditions, getPropertyFromCamelCase } from "../../../scripts/skip/conditions.js";
+import { checkCondition, checkConditions, getPropertyFromCamelCase } from "#scripts/skip/conditions.js";
 
 describe("getPropertyFromCamelCase", () => {
     it("按点路径取嵌套属性", () => {

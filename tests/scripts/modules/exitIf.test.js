@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import exitIf from "../../../scripts/modules/exitIf.js";
+import exitIf from "#modules/exitIf.js";
 
 // exitIf 打印消息走 modules/console.js 的带时间戳前缀代理，
 // 代理在调用时才取 global console 上的方法，因此对 console.info 打 spy 可以拦截到最终调用

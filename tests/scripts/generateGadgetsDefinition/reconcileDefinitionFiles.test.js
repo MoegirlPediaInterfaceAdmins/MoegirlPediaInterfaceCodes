@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import reconcileDefinitionFiles from "../../../scripts/generateGadgetsDefinition/reconcileDefinitionFiles.js";
+import reconcileDefinitionFiles from "#scripts/generateGadgetsDefinition/reconcileDefinitionFiles.js";
 
 describe("reconcileDefinitionFiles", () => {
     it("目录现状与登记完全一致时原样返回", () => {

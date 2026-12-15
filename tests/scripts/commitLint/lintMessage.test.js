@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // lintMessage 顶层从 cwd 加载仓库真实的 commitlint.config.mjs，
 // 从仓库根运行测试即可命中该配置，无需任何 mock；断言只覆盖明确合法/明确非法的样例，
 // 不锁死具体规则名，规则随仓库演进时用例仍然成立
-import lintMessage from "../../../scripts/commitLint/lintMessage.js";
+import lintMessage from "#scripts/commitLint/lintMessage.js";
 
 describe("lintMessage", () => {
     it("标准 conventional 提交信息校验通过且无错误", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interfaceAdminPathValidator, parseNumstatPaths, pathValidator, renamePathValidator } from "../../../scripts/generateCommitsHistory/pathValidators.js";
+import { interfaceAdminPathValidator, parseNumstatPaths, pathValidator, renamePathValidator } from "#scripts/generateCommitsHistory/pathValidators.js";
 
 describe("pathValidator", () => {
     it("src/ 下的路径通过校验", () => {

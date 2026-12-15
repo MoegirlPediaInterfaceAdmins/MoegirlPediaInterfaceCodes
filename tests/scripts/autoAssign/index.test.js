@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // vi.resetModules() + 重新动态 import 来驱动；雷模块的处理惯例见 createCommit.test.js。
 // octokit.js / workflowEvent.js 均 import 即 I/O，必须整体替换
 const octokitMocks = vi.hoisted(() => ({}));
-vi.mock("../../../scripts/modules/octokit.js", () => {
+vi.mock("#modules/octokit.js", () => {
     octokitMocks.requestReviewers = vi.fn(() => ({ data: {} }));
     octokitMocks.addAssignees = vi.fn(() => ({ data: {} }));
     return {
@@ -20,7 +20,7 @@ vi.mock("../../../scripts/modules/octokit.js", () => {
 });
 
 const eventState = vi.hoisted(() => ({ event: {} }));
-vi.mock("../../../scripts/modules/workflowEvent.js", () => ({
+vi.mock("#modules/workflowEvent.js", () => ({
     "default": () => eventState.event,
     readWorkflowEvent: () => eventState.event,
 }));
@@ -29,7 +29,7 @@ const configState = vi.hoisted(() => ({
     config: { addReviewers: true, reviewers: ["alice", "bob"], addAssignees: true, assignees: ["carol"] },
 }));
 // readFile 每次返回深拷贝：脚本会 splice 移除作者本人，不能让用例间的共享配置被改写
-vi.mock("../../../scripts/modules/yamlModule.js", () => ({
+vi.mock("#modules/yamlModule.js", () => ({
     "default": { readFile: () => structuredClone(configState.config) },
 }));
 
@@ -56,7 +56,7 @@ afterEach(() => {
 
 const importScript = async () => {
     try {
-        await import("../../../scripts/autoAssign/index.js");
+        await import("#scripts/autoAssign/index.js");
         return null;
     } catch (error) {
         return error;

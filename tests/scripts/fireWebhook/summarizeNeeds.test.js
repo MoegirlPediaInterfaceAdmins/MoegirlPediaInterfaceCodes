@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import summarizeNeeds from "../../../scripts/fireWebhook/summarizeNeeds.js";
+import summarizeNeeds from "#scripts/fireWebhook/summarizeNeeds.js";
 
 describe("summarizeNeeds", () => {
     it("空 needs 返回全成功的初始汇总", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import toLocalTimeZoneStrings, { ISO, normal, mySQL, onlyDate, dateAndHour, cdnLog, onlyTime, mailer, onlyMonthAndDay } from "../../../scripts/modules/toLocalTimeZoneStrings.js";
+import toLocalTimeZoneStrings, { ISO, normal, mySQL, onlyDate, dateAndHour, cdnLog, onlyTime, mailer, onlyMonthAndDay } from "#modules/toLocalTimeZoneStrings.js";
 
 // vitest 配置已固定 TZ=UTC：本地分量即 UTC 分量，偏移段恒为 +00:00
 const full = new Date(Date.UTC(2024, 2, 5, 7, 8, 9, 123)); // 2024-03-05 07:08:09.123

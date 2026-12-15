@@ -6,7 +6,7 @@ vi.mock("javascript-obfuscator", () => {
     return { "default": { obfuscate: obfuscatorMock.obfuscate } };
 });
 
-import { obfuscate } from "../../../scripts/modules/javascript-obfuscator.js";
+import { obfuscate } from "#modules/javascript-obfuscator.js";
 
 // 进程环境变量在用例间共享，结束后按加载时的原样恢复（原本未设置则保持未设置）
 const originalCI = process.env.CI;

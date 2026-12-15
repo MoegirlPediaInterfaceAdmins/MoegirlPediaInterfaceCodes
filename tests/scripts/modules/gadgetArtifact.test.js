@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildGeneratedFileHeader, writeGadgetArtifact } from "../../../scripts/modules/gadgetArtifact.js";
+import { buildGeneratedFileHeader, writeGadgetArtifact } from "#modules/gadgetArtifact.js";
 
 // 产物路径落点在写盘全被拦截的前提下仅用于构造参数；每次运行用 mkdtemp 唯一目录，
 // 防止上次运行残留的同名产物让「有变更」用例被误判为内容一致

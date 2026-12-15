@@ -22,7 +22,7 @@ vi.mock("node:fs", () => ({
 }));
 
 const jsonModuleMock = vi.hoisted(() => ({}));
-vi.mock("../../../scripts/modules/jsonModule.js", () => {
+vi.mock("#modules/jsonModule.js", () => {
     jsonModuleMock.writeFile = vi.fn();
     return {
         "default": {
@@ -32,13 +32,13 @@ vi.mock("../../../scripts/modules/jsonModule.js", () => {
     };
 });
 
-vi.mock("../../../scripts/modules/createCommit.js", () => ({ "default": vi.fn() }));
+vi.mock("#modules/createCommit.js", () => ({ "default": vi.fn() }));
 
 const dirent = (name, isDirectory = true) => ({ name, isDirectory: () => isDirectory, isSymbolicLink: () => false, isFile: () => !isDirectory });
 
 const importScript = async () => {
     try {
-        await import("../../../scripts/generateConventionalCommitsScopes/index.js");
+        await import("#scripts/generateConventionalCommitsScopes/index.js");
         return null;
     } catch (error) {
         return error;

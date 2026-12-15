@@ -13,7 +13,7 @@ vi.mock("node:fs", () => ({
 }));
 
 const yamlState = vi.hoisted(() => ({ files: {}, errors: {} }));
-vi.mock("../../../scripts/modules/yamlModule.js", () => ({
+vi.mock("#modules/yamlModule.js", () => ({
     "default": {
         readFile: vi.fn((filePath) => {
             const key = normalizePath(filePath);
@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe("artifactManifest", () => {
     it("三类来源汇总为 gadget 名到产物文件名列表的映射", async () => {
-        const { artifactManifest } = await import("../../../scripts/modules/artifactManifest.js");
+        const { artifactManifest } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [
@@ -67,7 +67,7 @@ describe("artifactManifest", () => {
     });
 
     it("同一 gadget 的多个产物聚在同一列表", async () => {
-        const { artifactManifest } = await import("../../../scripts/modules/artifactManifest.js");
+        const { artifactManifest } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [],
@@ -85,7 +85,7 @@ describe("artifactManifest", () => {
     });
 
     it("packages 下无 artifacts.yaml 的目录（非 gadget 包）跳过，packages 内的文件条目忽略", async () => {
-        const { artifactManifest } = await import("../../../scripts/modules/artifactManifest.js");
+        const { artifactManifest } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [],
@@ -104,7 +104,7 @@ describe("artifactManifest", () => {
     });
 
     it("声明文件读取失败且非 ENOENT（如 YAML 语法错误、权限错误）时抛出而非跳过", async () => {
-        const { artifactManifest } = await import("../../../scripts/modules/artifactManifest.js");
+        const { artifactManifest } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [],
@@ -121,7 +121,7 @@ describe("artifactManifest", () => {
     });
 
     it("声明结构不是字符串数组时抛出", async () => {
-        const { artifactManifest } = await import("../../../scripts/modules/artifactManifest.js");
+        const { artifactManifest } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [],
@@ -134,7 +134,7 @@ describe("artifactManifest", () => {
     });
 
     it("声明数组含非字符串元素时抛出", async () => {
-        const { artifactManifest } = await import("../../../scripts/modules/artifactManifest.js");
+        const { artifactManifest } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [],
@@ -149,7 +149,7 @@ describe("artifactManifest", () => {
 
 describe("assertGeneratedArtifactsDeclared", () => {
     it("磁盘产物全部已在清单中声明时通过", async () => {
-        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+        const { assertGeneratedArtifactsDeclared } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [],
@@ -169,7 +169,7 @@ describe("assertGeneratedArtifactsDeclared", () => {
     });
 
     it("磁盘产物未在清单中声明时抛错并列出文件与修复入口", async () => {
-        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+        const { assertGeneratedArtifactsDeclared } = await import("#modules/artifactManifest.js");
 
         // 模拟新增包忘写 packages/NewGadget/artifacts.yaml：构建已写出产物但清单缺条目
         yamlState.files = {
@@ -187,7 +187,7 @@ describe("assertGeneratedArtifactsDeclared", () => {
     });
 
     it("清单中声明但磁盘上不存在的产物不触发报错（只校验磁盘 ⊆ 清单）", async () => {
-        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+        const { assertGeneratedArtifactsDeclared } = await import("#modules/artifactManifest.js");
 
         // 单独执行 package:build 时磁盘上只有 packages 产物，browserify/vendor 产物尚未生成；
         // 清单 ⊆ 磁盘的方向由构建链完整性保证，不在本校验范围
@@ -208,7 +208,7 @@ describe("assertGeneratedArtifactsDeclared", () => {
     });
 
     it("全量构建双向核对时，清单中声明但磁盘上不存在的产物会抛错", async () => {
-        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+        const { assertGeneratedArtifactsDeclared } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [
@@ -225,7 +225,7 @@ describe("assertGeneratedArtifactsDeclared", () => {
     });
 
     it("全量构建双向核对时，声明与磁盘产物一致则通过", async () => {
-        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+        const { assertGeneratedArtifactsDeclared } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [],
@@ -245,7 +245,7 @@ describe("assertGeneratedArtifactsDeclared", () => {
     });
 
     it("全量构建双向核对时，同时列出未声明与缺失产物", async () => {
-        const { assertGeneratedArtifactsDeclared } = await import("../../../scripts/modules/artifactManifest.js");
+        const { assertGeneratedArtifactsDeclared } = await import("#modules/artifactManifest.js");
 
         yamlState.files = {
             "scripts/browserify/targets.yaml": [

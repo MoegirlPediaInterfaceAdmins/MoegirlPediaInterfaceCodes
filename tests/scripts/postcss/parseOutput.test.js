@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import parseOutput from "../../../scripts/postcss/parseOutput.js";
+import parseOutput from "#scripts/postcss/parseOutput.js";
 
 const repository = "owner/repo";
 // sha 在链接中截取前 7 位

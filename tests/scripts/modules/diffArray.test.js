@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import diffArray from "../../../scripts/modules/diffArray.js";
+import diffArray from "#modules/diffArray.js";
 
 describe("diffArray", () => {
     it("内容一致（不计顺序）时返回 false", () => {

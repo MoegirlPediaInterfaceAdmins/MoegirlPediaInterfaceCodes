@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import lintMessage from "../../../scripts/commitLint/lintMessage.js";
-import normalizeEmptySubject from "../../../scripts/commitLint/normalizeEmptySubject.js";
+import lintMessage from "#scripts/commitLint/lintMessage.js";
+import normalizeEmptySubject from "#scripts/commitLint/normalizeEmptySubject.js";
 
 describe("normalizeEmptySubject", () => {
     it("补全仅含 type 或带冒号的空 subject 标头", () => {
