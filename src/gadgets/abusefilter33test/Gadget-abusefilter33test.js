@@ -91,9 +91,10 @@ $(() => (async () => {
      * @param {string[]} before Normalized previous sources
      * @param {string[]} after Normalized current sources
      * @param {string} label Source label
+     * @param {boolean} [onlyNew] Require the term to be entirely absent before
      * @returns {object[]} Matches for terms whose count increased
      */
-    const compareCount = (rule, before, after, label) => {
+    const compareCount = (rule, before, after, label, onlyNew = false) => {
         const regex = new RegExp(rule, "g");
         const count = (parts) => parts.reduce((total, part) => total + [...part.matchAll(regex)].length, 0);
         const output = [];
@@ -113,7 +114,30 @@ $(() => (async () => {
             }
         }
         // A net increase alone does not tell us which individual occurrence was added.
-        return output.length > count(before) ? output : [];
+        const oldCount = count(before);
+        return output.length > (onlyNew ? 0 : oldCount) && (!onlyNew || oldCount === 0) ? output : [];
+    };
+    /**
+     * Apply the selected count policy to normalized sources.
+     * @param {Set<string>} rules Ordered expressions
+     * @param {string[]} before Previous sources
+     * @param {string[]} after Current sources
+     * @param {string} label Source label
+     * @param {boolean} totalOrNew V3 total-or-new-term policy
+     * @returns {object[]} Evidence for the selected policy
+     */
+    const evaluateCount = (rules, before, after, label, totalOrNew) => {
+        const combined = totalOrNew
+            ? compareCount([...rules].join("|"), before, after, label)
+            : [];
+        const matches = [];
+        for (const rule of rules) {
+            for (const match of compareCount(rule, before, after, label, totalOrNew && combined.length === 0)) {
+                matches.push(match);
+            }
+        }
+        // Ordered alternatives can change which overlapping matches get counted.
+        return matches.length > 0 ? matches : combined;
     };
     const api = new mw.Api();
     const pTable = $("<table/>");
@@ -148,7 +172,8 @@ $(() => (async () => {
             abfprop: "pattern",
         })).query.abusefilters[0].pattern.replace(/\r/g, "");
         const _stringRules = Array.from(_rules.match(/\/\* string rule start \*\/[\s\S]+?(?=\/\* string rule end \*\/)/g) || []).map((r) => r.replace(/\/\* regex rule start \*\//g, "").split("\n")).flat().map((r) => r.replace(/^ *"?/, "").replace(/"?,? *$/, "")).filter((r) => r !== "");
-        const perTermCount = _rules.includes("/* abuse-log per-term-count v2 */");
+        const totalOrNew = _rules.includes("/* abuse-log total-or-new-term v3 */");
+        const perTermCount = totalOrNew || _rules.includes("/* abuse-log per-term-count v2 */");
         const stringRules = new Set(_stringRules);
         const _regexRules = Array.from(_rules.match(/\/\* regex rule start \*\/[\s\S]+?(?=\/\* regex rule end \*\/)/g) || []).map((r) => r.replace(/\/\* regex rule start \*\//g, "").split("\n") || []).flat().map((r) => r.replace(/^ *"?/, "").replace(/"?,? *$/, "")).filter((r) => r !== "");
         const regexRules = new Set(_regexRules);
@@ -179,10 +204,8 @@ $(() => (async () => {
                 const compareSource = (before, after, label) => {
                     const oldSources = normalizeCountSources(before);
                     const newSources = normalizeCountSources(after);
-                    for (const rule of regexRules) {
-                        for (const match of compareCount(rule, oldSources, newSources, label)) {
-                            result.push(match);
-                        }
+                    for (const match of evaluateCount(regexRules, oldSources, newSources, label, totalOrNew)) {
+                        result.push(match);
                     }
                 };
                 if (details.action === "edit") {
@@ -265,7 +288,7 @@ $(() => (async () => {
             }
             table.empty();
             if (perTermCount && result.length > 0) {
-                table.before($("<p/>").text("按现有规则比较；列出净增规则在新文本中的全部命中。位置与上下文按去除空白后的文本显示。"));
+                table.before($("<p/>").text("按现有规则比较，列出相关规则在新文本中的匹配。位置与上下文按去除空白后的文本显示。"));
             }
             if (unavailable) {
                 table.before($("<p/>").text("日志缺少正文比较所需的数据，无法核对正文命中。"));
