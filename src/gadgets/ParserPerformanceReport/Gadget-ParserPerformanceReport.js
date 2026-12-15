@@ -1,6 +1,11 @@
 "use strict";
 
 $(() => {
+    // “页面信息”不随页面提供解析报告；不为这个页面额外请求解析。
+    if (mw.config.get("wgAction") === "info") {
+        return;
+    }
+
     const title = wgULS("解析器性能数据", "剖析器效能資料");
     const linkId = "t-parser-performance-report";
     const limitLabels = {
