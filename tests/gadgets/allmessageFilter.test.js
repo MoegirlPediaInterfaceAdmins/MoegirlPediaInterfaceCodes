@@ -11,7 +11,7 @@ afterEach(() => {
     currentWindow = undefined;
 });
 
-const load = async (pageSize = 50) => {
+const load = async (pageSize = "50") => {
     const window = new JSDOM(`
         <div class="mw-htmlform-ooui-wrapper"></div>
         <form id="mw-allmessages-form"></form>
@@ -123,26 +123,26 @@ test("旧请求的结果或错误不覆盖新的搜索状态", async () => {
 });
 
 test("新搜索等待中或失败后，翻页仍高亮已显示结果的搜索词", async () => {
-    const context = await load(1);
+    const context = await load("1");
     const { window } = context;
     const snapshot = () => [
         ...rows(window),
-        window.document.querySelector(".am_title a span")?.textContent,
+        [...window.document.querySelectorAll(".am_title a span")].map((span) => span.textContent),
     ];
     const first = await search(context, "old", 1);
     first.resolve({ query: { allmessages: [{ name: "old-new-one" }, { name: "old-new-two" }] } });
-    await vi.waitFor(() => expect(snapshot()).toEqual(["old-new-one", "old"]));
+    await vi.waitFor(() => expect(snapshot()).toEqual(["old-new-one", ["old"]]));
 
     const second = await search(context, "new", 2);
     window.document.querySelector(".TablePager_nav-next div").click();
-    expect(snapshot()).toEqual(["old-new-two", "old"]);
+    expect(snapshot()).toEqual(["old-new-two", ["old"]]);
 
     second.reject(new Error("search failed"));
     await vi.waitFor(() => expect(window.document.querySelector("#mw-allmessages-filter-status")?.textContent).toContain("发生错误"));
     window.document.querySelector(".TablePager_nav-prev div").click();
-    expect(snapshot()).toEqual(["old-new-one", "old"]);
+    expect(snapshot()).toEqual(["old-new-one", ["old"]]);
 
     const third = await search(context, "new", 3);
     third.resolve({ query: { allmessages: [{ name: "old-new-three" }] } });
-    await vi.waitFor(() => expect(snapshot()).toEqual(["old-new-three", "new"]));
+    await vi.waitFor(() => expect(snapshot()).toEqual(["old-new-three", ["new"]]));
 });
