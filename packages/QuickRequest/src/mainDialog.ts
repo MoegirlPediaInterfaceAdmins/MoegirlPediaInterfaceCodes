@@ -741,7 +741,7 @@ class MainDialog extends OO.ui.ProcessDialog {
 
         const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
         if (variant === "patroller" || variant === "sysop" || variant === "techEditor") {
-            const nominee = variant === "techEditor" ? values["1"]?.trim() : "";
+            const nominee = variant === "techEditor" ? (values["1"] || "").trim() : "";
             const eligibility = await checkApplicationEligibility(variant, nominee || this.context.userName);
             if (this.activeSpec !== spec || this.currentVariant().id !== variant) {
                 return null;
