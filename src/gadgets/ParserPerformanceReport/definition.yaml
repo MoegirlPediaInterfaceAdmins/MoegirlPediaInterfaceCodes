@@ -34,4 +34,5 @@ _sites:
 
 _section: editing
 
-_files: []
+_files:
+  - Gadget-ParserPerformanceReport.js
