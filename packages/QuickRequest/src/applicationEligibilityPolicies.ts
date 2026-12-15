@@ -10,8 +10,6 @@ interface ApplicationEligibilityPolicy {
     count?:
         | { mode: "allSites"; sites: readonly (CountCriterion & { site: SiteId })[] }
         | { mode: "anyCombined"; sites: readonly SiteId[]; alternatives: readonly CountCriterion[] };
-    /** Below-threshold results may be advisory when policy has discretionary exceptions. */
-    enforcement: "advisory" | "required";
     /** Optional form field for a nominee; empty means a self-application. */
     nomineeField?: string;
     membership?: {
@@ -31,7 +29,6 @@ const applicationEligibilityPolicies = new Map<string, ApplicationEligibilityPol
                 { site: "commons", namespaces: [6, 14], minimum: 26 },
             ],
         },
-        enforcement: "advisory",
     }],
     ["sysop", {
         policyPage: "萌娘百科:管理员",
@@ -42,12 +39,10 @@ const applicationEligibilityPolicies = new Map<string, ApplicationEligibilityPol
                 { site: "commons", namespaces: [6, 14], minimum: 51 },
             ],
         },
-        enforcement: "advisory",
         membership: { groups: ["patroller", "honoredmaintainer"], currentUserFallback: "honoredmaintainer" },
     }],
     ["interfaceAdmin", {
         policyPage: "萌娘百科:界面管理员",
-        enforcement: "advisory",
         membership: { groups: ["sysop", "techeditor"] },
     }],
     ["techEditor", {
@@ -59,22 +54,18 @@ const applicationEligibilityPolicies = new Map<string, ApplicationEligibilityPol
                 { namespaces: [828], minimum: 51 },
             ],
         },
-        enforcement: "required",
         nomineeField: "1",
         policyPage: "萌娘百科:技术编辑员",
     }],
     ["checkuser", {
-        enforcement: "required",
         membership: { groups: ["sysop"] },
         policyPage: "萌娘百科:用户查核员",
     }],
     ["oversight", {
-        enforcement: "required",
         membership: { groups: ["sysop"] },
         policyPage: "萌娘百科:监督员",
     }],
     ["bureaucrat", {
-        enforcement: "required",
         membership: { groups: ["sysop"] },
         policyPage: "萌娘百科:行政员",
     }],

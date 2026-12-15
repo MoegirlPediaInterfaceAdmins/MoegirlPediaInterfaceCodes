@@ -727,7 +727,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
         const policy = variant === null ? undefined : applicationEligibilityPolicies.get(variant);
         const nominee = policy?.nomineeField === undefined ? "" : (values[policy.nomineeField] || "").trim();
-        const eligibilityCheck = variant !== null && policy?.enforcement === "required"
+        const eligibilityCheck = variant !== null && policy !== undefined
             ? {
                 variant,
                 applicant: nominee || this.context.userName,

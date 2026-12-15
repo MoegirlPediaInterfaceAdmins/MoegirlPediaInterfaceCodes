@@ -169,7 +169,10 @@ const checkApplicationMembership = async (
             for (const group of policy.groups) {
                 const members = Object.hasOwn(lists, group) ? lists[group] : undefined;
                 if (!Array.isArray(members) || !members.every((member) => typeof member === "string")) {
-                    complete = false;
+                    // This one group is not always listed; only the current, logged-in zh applicant can use their own groups.
+                    if (group !== policy.currentUserFallback || currentUserGroups.length === 0) {
+                        complete = false;
+                    }
                     continue;
                 }
                 if (members.includes(user.replace(/_/g, " "))) {

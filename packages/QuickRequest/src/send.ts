@@ -218,8 +218,8 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
         if (params.eligibilityCheck) {
             const { variant, applicant, currentUserGroups } = params.eligibilityCheck;
             const policy = applicationEligibilityPolicies.get(variant);
-            const policyPage = policy?.policyPage;
-            if (policy?.enforcement === "required" && policyPage) {
+            if (policy) {
+                const { policyPage } = policy;
                 const [contributions, membership] = await Promise.all([
                     checkApplicationEligibility(variant, applicant),
                     checkApplicationMembership(policy.membership, applicant, currentUserGroups),
