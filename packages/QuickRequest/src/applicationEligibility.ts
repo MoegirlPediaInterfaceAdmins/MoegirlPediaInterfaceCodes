@@ -5,8 +5,8 @@ type EligibilityResult = "eligible" | "below" | "unknown";
 type SupportedVariant = "techEditor" | "patroller" | "sysop";
 
 interface ContributionPage {
-    query?: { usercontribs?: Array<{ ns?: number }> };
-    continue?: { continue: string; uccontinue: string };
+    query?: { usercontribs?: { ns?: number }[] };
+    "continue"?: { "continue": string; uccontinue: string };
 }
 
 interface Counts {
@@ -83,7 +83,7 @@ const checkApplicationEligibility = async (variant: SupportedVariant, user: stri
         if (zh.total >= zhGoal && commons.total >= commonsGoal) {
             return "eligible";
         }
-        return (zh.complete && zh.total < zhGoal) || (commons.complete && commons.total < commonsGoal) ? "below" : "unknown";
+        return zh.complete && zh.total < zhGoal || commons.complete && commons.total < commonsGoal ? "below" : "unknown";
     }
     const [zh, commons] = await Promise.all([
         count("zh", user, "10|828", 201, 51),
