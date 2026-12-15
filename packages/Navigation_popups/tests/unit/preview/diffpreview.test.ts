@@ -13,24 +13,24 @@
 // DOM 序列化机制构造。
 import moment from "moment";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { installMw, type MockApi } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import { buildTitleWikiFixtures } from "../../helpers/wikiFixtures.ts";
-import { assume } from "../../../src/core/tools.ts";
-import type * as CacheNs from "../../../src/net/cache.ts";
-import type * as DiffNs from "../../../src/preview/diff.ts";
-import type * as DiffpreviewNs from "../../../src/preview/diffpreview.ts";
-import type * as DownloaderNs from "../../../src/net/downloader.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as InstaNs from "../../../src/preview/insta.ts";
-import type * as LinksNs from "../../../src/navlinks/links.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as QueriesNs from "../../../src/api/queries.ts";
-import type * as SiteNs from "../../../src/api/siteinfo.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw, type MockApi } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import { buildTitleWikiFixtures } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import { assume } from "#packages/Navigation_popups/src/core/tools.ts";
+import type * as CacheNs from "#packages/Navigation_popups/src/net/cache.ts";
+import type * as DiffNs from "#packages/Navigation_popups/src/preview/diff.ts";
+import type * as DiffpreviewNs from "#packages/Navigation_popups/src/preview/diffpreview.ts";
+import type * as DownloaderNs from "#packages/Navigation_popups/src/net/downloader.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as InstaNs from "#packages/Navigation_popups/src/preview/insta.ts";
+import type * as LinksNs from "#packages/Navigation_popups/src/navlinks/links.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as QueriesNs from "#packages/Navigation_popups/src/api/queries.ts";
+import type * as SiteNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Cache = typeof CacheNs;
 type DiffModule = typeof DiffNs;
@@ -86,20 +86,20 @@ const fresh = async (windowOverrides: Record<string, unknown> = {}): Promise<Fre
     // 站点运行时由站点注入全局 moment；测试用 node_modules 里的真 moment
     vi.stubGlobal("moment", moment);
     const [diffpreview, diff, cache, queries, links, site, options, namespaces, title, htmlout, popup, downloader, events, insta] = await Promise.all([
-        import("../../../src/preview/diffpreview.ts"),
-        import("../../../src/preview/diff.ts"),
-        import("../../../src/net/cache.ts"),
-        import("../../../src/api/queries.ts"),
-        import("../../../src/navlinks/links.ts"),
-        import("../../../src/api/siteinfo.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/title/title.ts"),
-        import("../../../src/core/htmlout.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/net/downloader.ts"),
-        import("../../../src/core/events.ts"),
-        import("../../../src/preview/insta.ts"),
+        import("#packages/Navigation_popups/src/preview/diffpreview.ts"),
+        import("#packages/Navigation_popups/src/preview/diff.ts"),
+        import("#packages/Navigation_popups/src/net/cache.ts"),
+        import("#packages/Navigation_popups/src/api/queries.ts"),
+        import("#packages/Navigation_popups/src/navlinks/links.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/net/downloader.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/preview/insta.ts"),
     ]);
     namespaces.setNamespaces();
     namespaces.setRedirs();

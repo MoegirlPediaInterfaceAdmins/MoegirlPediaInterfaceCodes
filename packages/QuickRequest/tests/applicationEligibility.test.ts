@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { checkApplicationEligibility, checkApplicationMembership } from "../src/applicationEligibility.ts";
+import { checkApplicationEligibility, checkApplicationMembership } from "#packages/QuickRequest/src/applicationEligibility.ts";
 
 const { zh, commons } = vi.hoisted(() => ({
     zh: vi.fn(),
     commons: vi.fn(),
 }));
 
-vi.mock("../src/api.ts", () => ({
+vi.mock("#packages/QuickRequest/src/api.ts", () => ({
     getApiForSite: (site: "zh" | "commons") => ({ get: site === "zh" ? zh : commons }),
 }));
 

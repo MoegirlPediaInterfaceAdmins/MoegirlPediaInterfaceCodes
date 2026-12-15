@@ -10,26 +10,26 @@
 // mw.Api 单例在 fetchSpecialPageNames 内惰性创建，故先取句柄再编程响应
 // （siteinfo.test.ts 同款）。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw, type MockApi, type MockMw } from "../helpers/mockMw.ts";
-import { installXhr } from "../helpers/mockXhr.ts";
-import { SPECIAL_PAGE_ALIASES, SITEBASE, TITLEBASE } from "../helpers/wikiFixtures.ts";
-import { assume } from "../../src/core/tools.ts";
-import type * as BootNs from "../../src/boot.ts";
-import type * as CacheNs from "../../src/net/cache.ts";
-import type * as EventsNs from "../../src/core/events.ts";
-import type * as HtmloutNs from "../../src/core/htmlout.ts";
-import type * as InstaNs from "../../src/preview/insta.ts";
-import type * as LinksNs from "../../src/navlinks/links.ts";
-import type * as NamespacesNs from "../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../src/core/options.ts";
-import type * as PopupNs from "../../src/core/popup.ts";
-import type * as QueriesNs from "../../src/api/queries.ts";
-import type * as SiteinfoNs from "../../src/api/siteinfo.ts";
-import type * as StateNs from "../../src/state.ts";
-import type { PopupState } from "../../src/state.ts";
-import type * as StringsNs from "../../src/core/strings.ts";
-import type * as StructuresNs from "../../src/core/structures.ts";
-import type * as TitleNs from "../../src/title/title.ts";
+import { installMw, type MockApi, type MockMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import { SPECIAL_PAGE_ALIASES, SITEBASE, TITLEBASE } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import { assume } from "#packages/Navigation_popups/src/core/tools.ts";
+import type * as BootNs from "#packages/Navigation_popups/src/boot.ts";
+import type * as CacheNs from "#packages/Navigation_popups/src/net/cache.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as InstaNs from "#packages/Navigation_popups/src/preview/insta.ts";
+import type * as LinksNs from "#packages/Navigation_popups/src/navlinks/links.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as QueriesNs from "#packages/Navigation_popups/src/api/queries.ts";
+import type * as SiteinfoNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as StateNs from "#packages/Navigation_popups/src/state.ts";
+import type { PopupState } from "#packages/Navigation_popups/src/state.ts";
+import type * as StringsNs from "#packages/Navigation_popups/src/core/strings.ts";
+import type * as StructuresNs from "#packages/Navigation_popups/src/core/structures.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Boot = typeof BootNs;
 type Cache = typeof CacheNs;
@@ -90,21 +90,21 @@ const fresh = async (options: FreshOptions = {}): Promise<Fresh> => {
         href: options.href ?? `https://${SITEBASE}/wiki/`,
     });
     const [boot, cache, events, htmlout, insta, links, namespaces, optionsMod, popup, queries, siteinfo, stateMod, strings, structures, title] = await Promise.all([
-        import("../../src/boot.ts"),
-        import("../../src/net/cache.ts"),
-        import("../../src/core/events.ts"),
-        import("../../src/core/htmlout.ts"),
-        import("../../src/preview/insta.ts"),
-        import("../../src/navlinks/links.ts"),
-        import("../../src/title/namespaces.ts"),
-        import("../../src/core/options.ts"),
-        import("../../src/core/popup.ts"),
-        import("../../src/api/queries.ts"),
-        import("../../src/api/siteinfo.ts"),
-        import("../../src/state.ts"),
-        import("../../src/core/strings.ts"),
-        import("../../src/core/structures.ts"),
-        import("../../src/title/title.ts"),
+        import("#packages/Navigation_popups/src/boot.ts"),
+        import("#packages/Navigation_popups/src/net/cache.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/preview/insta.ts"),
+        import("#packages/Navigation_popups/src/navlinks/links.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/api/queries.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/state.ts"),
+        import("#packages/Navigation_popups/src/core/strings.ts"),
+        import("#packages/Navigation_popups/src/core/structures.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
     ]);
     siteinfo.getMwApi();
     const api = assume(installed.apiInstances[0]);
@@ -172,7 +172,7 @@ const hostWithLink = (name: string): { content: HTMLElement; a: HTMLAnchorElemen
 };
 
 afterEach(async () => {
-    (await import("../../src/core/events.ts")).setupTooltips(undefined, true);
+    (await import("#packages/Navigation_popups/src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }
@@ -215,7 +215,7 @@ describe("boot（legacy run 等价）", () => {
     it("abortAll 缝接线：killPopup 中止在途下载", async () => {
         const f = await fresh();
         const { sent, instances } = installXhr(() => ({ status: 200, responseText: "{}", delay: 50 }));
-        const downloader = await import("../../src/net/downloader.ts");
+        const downloader = await import("#packages/Navigation_popups/src/net/downloader.ts");
         f.boot.boot();
         downloader.startDownload(`https://${SITEBASE}/api.php?slow=1`, 1, () => {
             // 回调内容无关紧要，本用例只验中止路径
@@ -300,7 +300,7 @@ describe("setupPopups 序列（legacy init.ts 15 步）", () => {
     it("初始化请求未完成时关闭弹窗，完成后也保持关闭", async () => {
         const f = await fresh();
         const { a } = hostWithLink("DisabledDuringSetup");
-        const links = await import("../../src/navlinks/links.ts");
+        const links = await import("#packages/Navigation_popups/src/navlinks/links.ts");
         const pending = f.boot.setupPopups();
         expect(f.boot.setupPopups.completed).not.toBe(true);
         links.disablePopups();

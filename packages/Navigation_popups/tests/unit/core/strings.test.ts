@@ -1,7 +1,7 @@
 // strings 模块：popupString 查表链、popupNoTranslation 缺译记录、
 // tprintf/simplePrintf 双占位符语义、萌百 localStorage 清理行的函数化等价。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { popupStrings as i18nTable } from "../../../src/i18n/popupStrings.ts";
+import { popupStrings as i18nTable } from "#packages/Navigation_popups/src/i18n/popupStrings.ts";
 import {
     cleanupLegacyNoTranslationStorage,
     englishStrings,
@@ -9,7 +9,7 @@ import {
     popupString,
     simplePrintf,
     tprintf,
-} from "../../../src/core/strings.ts";
+} from "#packages/Navigation_popups/src/core/strings.ts";
 
 beforeEach(() => {
     popupNoTranslation.clear();

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { startBatch } from "../src/batch.ts";
-import { DEFAULT_PREFS } from "../src/prefs.ts";
-import { createState } from "../src/state.ts";
+import { startBatch } from "#packages/Cat-a-lot/src/batch.ts";
+import { DEFAULT_PREFS } from "#packages/Cat-a-lot/src/prefs.ts";
+import { createState } from "#packages/Cat-a-lot/src/state.ts";
 import { installMw } from "./helpers/mw.ts";
 import type {
     ApiClient,
@@ -12,7 +12,7 @@ import type {
     EditMode,
     EditPageParams,
     PageWikitext,
-} from "../src/types.ts";
+} from "#packages/Cat-a-lot/src/types.ts";
 
 /** 构造页面 wikitext 查询结果。 */
 const page = (content: string, overrides: Partial<PageWikitext> = {}): PageWikitext => ({

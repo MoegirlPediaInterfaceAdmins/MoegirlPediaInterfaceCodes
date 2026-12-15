@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatApiError, notifyText } from "../src/localization.ts";
+import { formatApiError, notifyText } from "#packages/Cat-a-lot/src/localization.ts";
 import { installMw } from "./helpers/mw.ts";
 
 describe("localization", () => {

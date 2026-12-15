@@ -14,19 +14,19 @@
 // - 槽填充器经 core/structures 的注册表读取（模块求值时注册），装配路径用
 //   htmlout.popupHTML + fillEmptySpans 还原。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw, type InstalledMw } from "../../helpers/mockMw.ts";
-import { TITLEBASE, buildTitleWikiFixtures } from "../../helpers/wikiFixtures.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as LinksNs from "../../../src/navlinks/links.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as NavlinksNs from "../../../src/navlinks/navlinks.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as DiffpreviewNs from "../../../src/preview/diffpreview.ts";
-import type * as SiteNs from "../../../src/api/siteinfo.ts";
-import type * as StringsNs from "../../../src/core/strings.ts";
-import type * as StructuresNs from "../../../src/core/structures.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw, type InstalledMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { TITLEBASE, buildTitleWikiFixtures } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as LinksNs from "#packages/Navigation_popups/src/navlinks/links.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as NavlinksNs from "#packages/Navigation_popups/src/navlinks/navlinks.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as DiffpreviewNs from "#packages/Navigation_popups/src/preview/diffpreview.ts";
+import type * as SiteNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as StringsNs from "#packages/Navigation_popups/src/core/strings.ts";
+import type * as StructuresNs from "#packages/Navigation_popups/src/core/structures.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type EventsModule = typeof EventsNs;
 type HtmloutModule = typeof HtmloutNs;
@@ -78,17 +78,17 @@ const fresh = async (overrides: Record<string, unknown> = {}): Promise<Fresh> =>
     vi.resetModules();
     const installed = installMw();
     const [navlinks, links, diffpreview, namespaces, options, strings, title, events, site, structures, htmlout] = await Promise.all([
-        import("../../../src/navlinks/navlinks.ts"),
-        import("../../../src/navlinks/links.ts"),
-        import("../../../src/preview/diffpreview.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/strings.ts"),
-        import("../../../src/title/title.ts"),
-        import("../../../src/core/events.ts"),
-        import("../../../src/api/siteinfo.ts"),
-        import("../../../src/core/structures.ts"),
-        import("../../../src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/navlinks/navlinks.ts"),
+        import("#packages/Navigation_popups/src/navlinks/links.ts"),
+        import("#packages/Navigation_popups/src/preview/diffpreview.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/strings.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/core/structures.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
     ]);
     options.setOptions();
     buildTitleWikiFixtures(installed.mw, title.wiki, namespaces);

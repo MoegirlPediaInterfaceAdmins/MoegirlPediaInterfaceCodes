@@ -3,8 +3,8 @@
 // 由 title 模块的可注入 wiki 状态承载——本文件的 fixtures 按 legacy init.ts 的
 // setTitleBase/setMainRegex/setRegexps/setMisc 公式，用 mockMw 的萌百站形态构造。
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MockMw } from "../../helpers/mockMw.ts";
-import { installMw } from "../../helpers/mockMw.ts";
+import type { MockMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
 import {
     Stringwrapper,
     Title,
@@ -19,11 +19,11 @@ import {
     safeDecodeURI,
     stubCount,
     wiki,
-} from "../../../src/title/title.ts";
-import * as nsModuleRef from "../../../src/title/namespaces.ts";
+} from "#packages/Navigation_popups/src/title/title.ts";
+import * as nsModuleRef from "#packages/Navigation_popups/src/title/namespaces.ts";
 
-import type * as TitleModuleNs from "../../../src/title/title.ts";
-import type * as NamespacesModuleNs from "../../../src/title/namespaces.ts";
+import type * as TitleModuleNs from "#packages/Navigation_popups/src/title/title.ts";
+import type * as NamespacesModuleNs from "#packages/Navigation_popups/src/title/namespaces.ts";
 
 type TitleModule = typeof TitleModuleNs;
 type NamespacesModule = typeof NamespacesModuleNs;
@@ -747,8 +747,8 @@ describe("isPopupLink", () => {
 
     it("每次按当前容器判断 .nopopups，新插入或移动的链接也遵守", async () => {
         vi.resetModules();
-        const titleMod = await import("../../../src/title/title.ts");
-        const nsMod = await import("../../../src/title/namespaces.ts");
+        const titleMod = await import("#packages/Navigation_popups/src/title/title.ts");
+        const nsMod = await import("#packages/Navigation_popups/src/title/namespaces.ts");
         buildTitleWikiFixtures(globalThis.mw as unknown as MockMw, titleMod.wiki, nsMod);
         const first = anchor(`${TITLEBASE}Foo`);
         const span = document.createElement("span");
@@ -768,8 +768,8 @@ describe("isPopupLink", () => {
 
     it("popupOnlyArticleLinks=false 时 vector 菜单标题链排除", async () => {
         vi.resetModules();
-        const titleMod = await import("../../../src/title/title.ts");
-        const nsMod = await import("../../../src/title/namespaces.ts");
+        const titleMod = await import("#packages/Navigation_popups/src/title/title.ts");
+        const nsMod = await import("#packages/Navigation_popups/src/title/namespaces.ts");
         buildTitleWikiFixtures(globalThis.mw as unknown as MockMw, titleMod.wiki, nsMod);
         titleMod.wiki.getOption = (): unknown => false;
         const menu = document.createElement("div");

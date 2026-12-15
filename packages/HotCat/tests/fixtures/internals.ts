@@ -1,14 +1,14 @@
-import { HC } from "../../src/config/hotcat.ts";
-import { applyLocalization } from "../../src/config/i18n.ts";
-import { site, state } from "../../src/runtime.ts";
-import { changeCategory } from "../../src/wikitext/change.ts";
-import { findCategoryWikitext } from "../../src/wikitext/find.ts";
-import { autoLocalize, initLocalization, wikiTextBlank, wikiTextBlankOrBidi, wikiTextBlankRE } from "../../src/wikitext/patterns.ts";
-import { listCategorys } from "../../src/wikitext/list.ts";
-import { capitalize, escapeRE, param, replaceShortcuts, substitute, title, wikiPagePath } from "../../src/util/text.ts";
-import { evtKeys, evtKill } from "../../src/util/events.ts";
-import { filterAndSortTitles, suggestionConfigs, suggestionEngines } from "../../src/api/suggestions.ts";
-import type { SiteConfig } from "../../src/types.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { applyLocalization } from "#packages/HotCat/src/config/i18n.ts";
+import { site, state } from "#packages/HotCat/src/runtime.ts";
+import { changeCategory } from "#packages/HotCat/src/wikitext/change.ts";
+import { findCategoryWikitext } from "#packages/HotCat/src/wikitext/find.ts";
+import { autoLocalize, initLocalization, wikiTextBlank, wikiTextBlankOrBidi, wikiTextBlankRE } from "#packages/HotCat/src/wikitext/patterns.ts";
+import { listCategorys } from "#packages/HotCat/src/wikitext/list.ts";
+import { capitalize, escapeRE, param, replaceShortcuts, substitute, title, wikiPagePath } from "#packages/HotCat/src/util/text.ts";
+import { evtKeys, evtKill } from "#packages/HotCat/src/util/events.ts";
+import { filterAndSortTitles, suggestionConfigs, suggestionEngines } from "#packages/HotCat/src/api/suggestions.ts";
+import type { SiteConfig } from "#packages/HotCat/src/types.ts";
 
 /** 注入站点上下文 */
 const configureSite = (conf: SiteConfig, baseUrl: string): void => {

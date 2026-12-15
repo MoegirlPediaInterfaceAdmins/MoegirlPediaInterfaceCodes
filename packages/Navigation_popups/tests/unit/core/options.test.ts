@@ -1,8 +1,8 @@
 // options 模块：默认值全集、window.popupXxx 覆盖链（legacy defaultize 写法
 // 照搬——仅 null/undefined 触发默认化）、setDefault、shouldShow 门控。
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { popupStrings } from "../../../src/i18n/popupStrings.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { popupStrings } from "#packages/Navigation_popups/src/i18n/popupStrings.ts";
 import {
     popupFilterCountCategories,
     popupFilterCountImages,
@@ -12,7 +12,7 @@ import {
     popupFilterPageSize,
     popupFilterStubDetect,
     popupFilterWikibaseItem,
-} from "../../../src/preview/pageinfo.ts";
+} from "#packages/Navigation_popups/src/preview/pageinfo.ts";
 import {
     getValueOf,
     optionDefault,
@@ -21,7 +21,7 @@ import {
     setOptions,
     shouldShow,
     shouldShowNonSimple,
-} from "../../../src/core/options.ts";
+} from "#packages/Navigation_popups/src/core/options.ts";
 
 // 本文件里会被写到 window 上的选项覆盖，用例间统一摘除
 const WINDOW_OVERRIDES = ["popupDelay", "popupImages", "popupMaxWidth", "simplePopups", "popupPreviewDiffs"];

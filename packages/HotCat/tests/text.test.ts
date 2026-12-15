@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { site } from "../src/runtime.ts";
-import { capitalize, escapeRE, param, replaceShortcuts, substitute, wikiPagePath, title } from "../src/util/text.ts";
-import { evtKeys, evtKill } from "../src/util/events.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { site } from "#packages/HotCat/src/runtime.ts";
+import { capitalize, escapeRE, param, replaceShortcuts, substitute, wikiPagePath, title } from "#packages/HotCat/src/util/text.ts";
+import { evtKeys, evtKill } from "#packages/HotCat/src/util/events.ts";
 import { resetSite } from "./helpers/site.ts";
 
 beforeEach(() => {

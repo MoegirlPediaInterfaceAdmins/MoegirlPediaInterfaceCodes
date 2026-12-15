@@ -13,16 +13,16 @@
 // - firstBit 句界分隔符含尾随空格进结果、n 归零退出时保留超长首句
 // 注意：多处期望串以空格结尾（句子分隔符/insta 段落尾随空格），编辑勿误删。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { buildTitleWikiFixtures } from "../../helpers/wikiFixtures.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as InstaNs from "../../../src/preview/insta.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as PreviewmakerNs from "../../../src/preview/previewmaker.ts";
-import type * as StringsNs from "../../../src/core/strings.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { buildTitleWikiFixtures } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as InstaNs from "#packages/Navigation_popups/src/preview/insta.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as PreviewmakerNs from "#packages/Navigation_popups/src/preview/previewmaker.ts";
+import type * as StringsNs from "#packages/Navigation_popups/src/core/strings.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Htmlout = typeof HtmloutNs;
 type Insta = typeof InstaNs;
@@ -56,14 +56,14 @@ const fresh = async (overrides: Record<string, unknown> = {}, configOverrides: R
     vi.resetModules();
     const installed = installMw({ config: { wgArticlePath: "/wiki/$1", ...configOverrides } });
     const [previewmaker, insta, namespaces, options, htmlout, popup, strings, title] = await Promise.all([
-        import("../../../src/preview/previewmaker.ts"),
-        import("../../../src/preview/insta.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/htmlout.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/core/strings.ts"),
-        import("../../../src/title/title.ts"),
+        import("#packages/Navigation_popups/src/preview/previewmaker.ts"),
+        import("#packages/Navigation_popups/src/preview/insta.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/core/strings.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
     ]);
     namespaces.setNamespaces();
     options.setOptions();

@@ -1,6 +1,6 @@
 // log 模块：log/errlog 的 window.popupDebug 门控（legacy globals.ts 语义照搬）。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { errlog, log } from "../../../src/core/log.ts";
+import { errlog, log } from "#packages/Navigation_popups/src/core/log.ts";
 
 afterEach(() => {
     vi.restoreAllMocks();

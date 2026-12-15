@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPreviewParse } from "../src/api.ts";
+import { canPreviewParse } from "#packages/QuickRequest/src/api.ts";
 
 describe("canPreviewParse", () => {
     it("自动确认用户发起渲染预览请求", () => {
