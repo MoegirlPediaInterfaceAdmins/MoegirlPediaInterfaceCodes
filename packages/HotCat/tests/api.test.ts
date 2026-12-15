@@ -74,6 +74,15 @@ describe("setPage", () => {
         expect(HC.single_minor).toBe(true);
     });
 
+    it.each([1, "1", 0, "0", undefined])("读取以 %s 表示的监视和小编辑选项", (option) => {
+        const options = option === undefined ? {} : { watchcreations: option, watchdefault: option, minordefault: option };
+        setPage({ query: { userinfo: { options } } });
+        const enabled = option === 1 || option === "1";
+        expect(state.watchCreate).toBe(enabled);
+        expect(state.watchEdit).toBe(enabled);
+        expect(state.minorEdits).toBe(enabled);
+    });
+
     it("新页面按 -1 取 pages", () => {
         site.conf.wgArticleId = 0;
         setPage({ query: { pages: { "-1": { title: "TestPage", revisions: [{ slots: { main: { "*": "" } } }] } } } });
