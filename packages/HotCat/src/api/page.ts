@@ -5,6 +5,8 @@ import { getJson } from "./http.ts";
 import type { ApiPage, ApiResponse, FailureHandler } from "../types.ts";
 import type { CategoryEditor } from "../ui/editor.ts";
 
+const isEnabledOption = (value: string | number | undefined): boolean => value === 1 || value === "1";
+
 /** 把 action=query 响应写入运行时状态。 */
 const setPage = (json: ApiResponse | null): void => {
     let startTime: string | null = null;
@@ -56,11 +58,11 @@ const setPage = (json: ApiResponse | null): void => {
         state.serverTime = startTime;
         if (json.query.userinfo && json.query.userinfo.options) {
             const options = json.query.userinfo.options;
-            state.watchCreate = !HC.dont_add_to_watchlist && options.watchcreations === "1";
+            state.watchCreate = !HC.dont_add_to_watchlist && isEnabledOption(options.watchcreations);
             state.watchCreateExpiry = typeof options["watchcreations-expiry"] === "string" ? options["watchcreations-expiry"] : "";
-            state.watchEdit = !HC.dont_add_to_watchlist && options.watchdefault === "1";
+            state.watchEdit = !HC.dont_add_to_watchlist && isEnabledOption(options.watchdefault);
             state.watchDefaultExpiry = typeof options["watchdefault-expiry"] === "string" ? options["watchdefault-expiry"] : "";
-            state.minorEdits = options.minordefault === 1;
+            state.minorEdits = isEnabledOption(options.minordefault);
             if (state.minorEdits) {
                 HC.single_minor = true;
             }
