@@ -53,6 +53,8 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **组件依赖注册**：使用站内公共库、MediaWiki 核心模块（如 `mediawiki.api`、`oojs-ui`、`vue`、`@wikimedia/codex` 等）或其他小工具（如使用 `wgULS()` 须依赖 `ext.gadget.site-lib`，因其默认不加载）时，务必在对应小工具的 `definition.yaml`（`dependencies`；纯样式小工具的 CSS 同伴用 `peers`）中注册依赖，或通过 `mw.loader.using()` 按需加载，切勿假定模块已全局就绪。
 
+* **界面脚本加载**：不要在会部署到 `MediaWiki:` 的小工具、全站或用户组 JavaScript 中新增 `$.getScript` 或 `jQuery.getScript` 调用（站内滥用过滤器 #58 会拦截）。ResourceLoader 模块优先声明依赖，确需按需加载时用 `mw.loader.using()`；确需加载外部脚本时，复用仓库中适用的加载工具。
+
 ## Git 与 CI 约束
 
 * **Conventional Commits**：`<type>(<scope>): <subject>`（header ≤ 140 字符，`subject-case` 不限；**`<subject>` 推荐使用中文描述**，可混排英文专有名词）。
