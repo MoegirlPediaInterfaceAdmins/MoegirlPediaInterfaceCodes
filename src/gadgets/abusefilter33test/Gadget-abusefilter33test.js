@@ -75,6 +75,10 @@ $(() => (async () => {
     const whitespace = /[\s\u0085\u180E]/gu;
     const horizontal = /[\u0009\u0020\u00A0\u1680\u180E\u2000-\u200A\u202F\u205F\u3000]+/gu;
     const htmlComment = /<!--([\s\S]*?)-->/g;
+    /**
+     * @param {string} text Raw wikitext
+     * @returns {string} Wikitext without complete HTML comments
+     */
     const stripComments = (text) => text.replace(htmlComment, "");
     /**
      * @param {string} text Recorded source
@@ -209,6 +213,7 @@ $(() => (async () => {
         const normalizedRules = [18, 33, 70, 86].includes(filter) && /\bmatch_text\s*:=/.test(_rules)
             && markedRules.some(({ subject }) => /^match_text(?:_lc)?$/.test(subject ?? ""));
         const namedCount = filter === 141 && /\bold_wikitext\b/.test(_rules) && /\bnew_wikitext\b/.test(_rules)
+            && /\bname_\w+\s*:=\s*\/\* regex rule start \*\//.test(_rules)
             && markedRules.length > 0;
         const useStructured = totalCount || namedCount || normalizedRules;
         const stringRules = new Set(_stringRules);
