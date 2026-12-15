@@ -1,5 +1,6 @@
 import { canPreviewParse, parseWikitext } from "./api.ts";
 import { checkApplicationEligibility } from "./applicationEligibility.ts";
+import { applicationEligibilityPolicies } from "./applicationEligibilityPolicies.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
 import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT, WIKITEXT_REFRESH_DELAY_MS } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
@@ -403,13 +404,9 @@ class MainDialog extends OO.ui.ProcessDialog {
              */
             const refreshEligibilityNote = (): void => {
                 const id = this.currentVariant().id;
-                const notes = new Map([
-                    ["patroller", wgULS("编辑数量：中文站主空间、模板及分类 >200，共享站文件及分类 >25。", "編輯數量：中文站主空間、模板及分類 >200，共享站檔案及分類 >25。")],
-                    ["sysop", wgULS("编辑数量：中文站主空间、模板及分类 >600，共享站文件及分类 >50。", "編輯數量：中文站主空間、模板及分類 >600，共享站檔案及分類 >50。")],
-                    ["techEditor", wgULS("编辑数量：两站模板及模块合计 >200，或模块合计 >50。", "編輯數量：兩站模板及模組合計 >200，或模組合計 >50。")],
-                ]);
-                eligibilityNote.setLabel(notes.get(id) ?? "");
-                eligibilityNote.toggle(this.definition.id === "userGroup" && notes.has(id));
+                const policy = applicationEligibilityPolicies.get(id);
+                eligibilityNote.setLabel(policy ? resolveUIText(policy.note) : "");
+                eligibilityNote.toggle(this.definition.id === "userGroup" && policy !== undefined);
             };
             this.variantInput.on("change", () => {
                 this.rebuildParamArea(this.currentVariant());
@@ -740,7 +737,8 @@ class MainDialog extends OO.ui.ProcessDialog {
         }
 
         const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
-        if (variant === "patroller" || variant === "sysop" || variant === "techEditor") {
+        const policy = variant === null ? undefined : applicationEligibilityPolicies.get(variant);
+        if (variant !== null && policy) {
             const snapshot = JSON.stringify(values);
             /**
              * @returns Whether this operation still describes the current form
@@ -748,13 +746,13 @@ class MainDialog extends OO.ui.ProcessDialog {
             const isCurrent = (): boolean => this.activeSpec === spec
                 && this.currentVariant().id === variant
                 && JSON.stringify(this.collectValues()) === snapshot;
-            const nominee = variant === "techEditor" ? (values["1"] || "").trim() : "";
+            const nominee = policy.nomineeField === undefined ? "" : (values[policy.nomineeField] || "").trim();
             const eligibility = await checkApplicationEligibility(variant, nominee || this.context.userName);
             if (!isCurrent()) {
                 void showError(wgULS("申请内容已更改", "申請內容已更改"), wgULS("请重新预览或提交。", "請重新預覽或提交。"));
                 return null;
             }
-            if (eligibility === "below" && variant === "techEditor") {
+            if (eligibility === "below" && policy.enforcement === "required") {
                 void showError(
                     wgULS("编辑数量未达申请条件", "編輯數量未達申請條件"),
                     wgULS("已核对可见贡献记录，未达到本申请的编辑数量要求。", "已核對可見貢獻記錄，未達到本申請的編輯數量要求。"),
