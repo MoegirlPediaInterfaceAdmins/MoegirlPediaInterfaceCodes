@@ -36,7 +36,7 @@ const count = async (site: SiteId, user: string, criteria: readonly CountCriteri
                 ucuser: user,
                 ucnamespace: namespaces,
                 ucprop: "ids|title",
-                uclimit: 50,
+                uclimit: "max",
                 formatversion: 2,
                 ...cursor,
             }) as ContributionPage;

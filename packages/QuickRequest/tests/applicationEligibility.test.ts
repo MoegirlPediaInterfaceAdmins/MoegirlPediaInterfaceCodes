@@ -59,7 +59,7 @@ describe("权限申请可核对的贡献数量", () => {
         commons.mockResolvedValueOnce(page(20, 828)).mockResolvedValueOnce(page(21, 828));
         await expect(checkApplicationEligibility("techEditor", "Example")).resolves.toBe("below");
         await expect(checkApplicationEligibility("techEditor", "Example")).resolves.toBe("eligible");
-        expect(commons).toHaveBeenCalledWith(expect.objectContaining({ ucuser: "Example", ucnamespace: "10|828" }));
+        expect(commons).toHaveBeenCalledWith(expect.objectContaining({ ucuser: "Example", ucnamespace: "10|828", uclimit: "max" }));
     });
 
     it("按 API 续页核对维护姬，超过任意单站门槛后停止该站查询", async () => {

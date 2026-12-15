@@ -245,13 +245,15 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                 if (contributions === "unknown" || membership === "unknown") {
                     const choice = await confirmContinue(
                         wgULS("无法核实申请资格", "無法核實申請資格"),
-                        wgULS(
-                            "检查前置用户组失败，请确认是否提交。",
-                            "檢查前置使用者群組失敗，請確認是否提交。",
-                            undefined,
-                            undefined,
-                            "未能核查前置用戶組，請確認是否提交。",
-                        ),
+                        contributions === "unknown"
+                            ? wgULS("无法核实编辑次数，请确认是否提交。", "無法核實編輯次數，請確認是否提交。")
+                            : wgULS(
+                                "检查前置用户组失败，请确认是否提交。",
+                                "檢查前置使用者群組失敗，請確認是否提交。",
+                                undefined,
+                                undefined,
+                                "未能核查前置用戶組，請確認是否提交。",
+                            ),
                     );
                     if (choice !== "continue") {
                         hooks.setSending(false);
