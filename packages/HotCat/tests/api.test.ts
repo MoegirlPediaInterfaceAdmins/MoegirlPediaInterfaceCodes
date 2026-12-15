@@ -75,7 +75,7 @@ describe("setPage", () => {
     });
 
     it.each([1, "1", 0, "0", undefined])("读取以 %s 表示的监视和小编辑选项", (option) => {
-        const options = option === undefined ? {} : { watchcreations: option, watchdefault: option, minordefault: option };
+        const options: Record<string, string | number> = option === undefined ? {} : { watchcreations: option, watchdefault: option, minordefault: option };
         setPage({ query: { userinfo: { options } } });
         const enabled = option === 1 || option === "1";
         expect(state.watchCreate).toBe(enabled);
