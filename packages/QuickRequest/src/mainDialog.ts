@@ -1,4 +1,5 @@
-import { canPreviewParse, parseWikitext } from "./api.ts";
+import { canPreviewParse, isZhHost, parseWikitext } from "./api.ts";
+import { applicationEligibilityPolicies } from "./applicationEligibilityPolicies.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
 import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT, WIKITEXT_REFRESH_DELAY_MS } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
@@ -244,6 +245,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                                 ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
                                 ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
                                 ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                                ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                                 api: this.api,
                                 targetBase: this.targetBase,
                                 ...this.definition.warnings === undefined
@@ -317,6 +319,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                         // append 退回 nocreate、新用户讨论页建页失败
                         ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
                         ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                        ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                         api: this.api,
                         targetBase: this.targetBase,
                         ...this.definition.warnings === undefined
@@ -721,6 +724,17 @@ class MainDialog extends OO.ui.ProcessDialog {
             return null;
         }
 
+        const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
+        const policy = variant === null ? undefined : applicationEligibilityPolicies.get(variant);
+        const nominee = policy?.nomineeField === undefined ? "" : (values[policy.nomineeField] || "").trim();
+        const eligibilityCheck = variant !== null && policy !== undefined
+            ? {
+                variant,
+                applicant: nominee || this.context.userName,
+                currentUserGroups: !nominee && isZhHost() ? this.context.userGroups : [],
+            }
+            : undefined;
+
         const programmatic = this.definition.programmaticForm;
         let submittedText: string;
         if (programmatic) {
@@ -760,6 +774,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         return {
             targetPage,
             submittedText,
+            ...eligibilityCheck === undefined ? {} : { eligibilityCheck },
             ...getSectionTitle === undefined ? {} : { getSectionTitle },
             ...this.definition.postMode === undefined ? {} : { postMode: this.definition.postMode },
             ...this.definition.allowCreate === undefined ? {} : { allowCreate: this.definition.allowCreate },
