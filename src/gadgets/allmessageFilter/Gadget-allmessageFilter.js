@@ -19,7 +19,26 @@
             api = new mw.Api(),
             length = +$("#mw-table_pager_limit_label").val();
         let index = 0,
-            filter, rfilter, am;
+            filter, am, requestId = 0;
+        const appendHighlightedText = ($container, text, keyword) => {
+            if (!keyword) {
+                $container.append(document.createTextNode(text));
+                return;
+            }
+            const pattern = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+            let lastIndex = 0;
+            for (const match of text.matchAll(pattern)) {
+                const start = match.index;
+                if (start > lastIndex) {
+                    $container.append(document.createTextNode(text.slice(lastIndex, start)));
+                }
+                $container.append($("<span>").css("font-weight", "bold").text(match[0]));
+                lastIndex = start + match[0].length;
+            }
+            if (lastIndex < text.length) {
+                $container.append(document.createTextNode(text.slice(lastIndex)));
+            }
+        };
         const enablePrevLink = (b) => {
             if (!b) {
                 $(".TablePager_nav-prev div").removeClass("TablePager_nav-enabled").addClass("TablePager_nav-disabled");
@@ -63,10 +82,12 @@
                 const name = n.name, text = n["*"];
                 const row = $("<tr/>");
                 row.attr("id", name).append('<td class="am_title"></td><td class="am_default"></td>');
-                $("<a/>").addClass("external").attr({
+                const $titleLink = $("<a/>").addClass("external").attr({
                     href: `${location.origin}${mw.config.get("wgScriptPath")}/MediaWiki:${name}`,
                     rel: "nofollow",
-                }).html(name.replace(rfilter, `<span style="font-weight: bold;">${filter}</span>`)).appendTo(row.find(".am_title"));
+                });
+                appendHighlightedText($titleLink, name, filter);
+                $titleLink.appendTo(row.find(".am_title"));
                 row.find(".am_default").text(text);
                 list.append(row);
             });
@@ -112,10 +133,10 @@
             if (!input.val()) {
                 return oouiDialog.alert("请输入内容以搜索系统消息");
             }
+            const currentRequestId = ++requestId;
             $("#mw-allmessages-filter-status").remove();
             init();
             filter = input.val();
-            rfilter = RegExp(filter, "i");
             containter.append('<div id="mw-allmessages-filter-status">正在加载中……</div>');
             try {
                 const data = await api.post({
@@ -125,11 +146,17 @@
                     meta: "allmessages",
                     amfilter: filter,
                 });
+                if (currentRequestId !== requestId) {
+                    return;
+                }
                 am = data.query.allmessages;
                 index = 0;
                 $("#mw-allmessages-filter-status").remove();
                 load(am.slice(index, index + length));
             } catch (e) {
+                if (currentRequestId !== requestId) {
+                    return;
+                }
                 console.error(e);
                 $("#mw-allmessages-filter-status").remove();
                 containter.append('<div id="mw-allmessages-filter-status">发生错误，请重试！</div>');
