@@ -103,8 +103,17 @@ $(() => {
         app.mount(mount);
     };
 
-    mw.hook("ve.activationComplete").add(() => {
-        if (document.getElementById(linkId)) {
+    let inVisualEditor = false;
+    const syncPortletLink = () => {
+        const report = mw.config.get("wgPageParseReport");
+        const hasReport = [report?.limitreport, report?.scribunto].some((section) => section && Object.keys(section).length > 0);
+        const existingLink = document.getElementById(linkId);
+        if (!inVisualEditor && !hasReport) {
+            existingLink?.remove();
+            closeReport();
+            return;
+        }
+        if (existingLink) {
             return;
         }
         const link = mw.util.addPortletLink("p-tb", "#", title, linkId)
@@ -117,9 +126,17 @@ $(() => {
                 mw.notify(wgULS("无法打开解析器性能数据。", "無法開啟剖析器效能資料。"), { type: "error" });
             }
         });
+    };
+
+    mw.hook("wikipage.content").add(syncPortletLink);
+    mw.hook("ve.activationComplete").add(() => {
+        inVisualEditor = true;
+        syncPortletLink();
     });
     mw.hook("ve.deactivationComplete").add(() => {
-        document.getElementById(linkId)?.remove();
+        inVisualEditor = false;
         closeReport();
+        syncPortletLink();
     });
+    syncPortletLink();
 });
