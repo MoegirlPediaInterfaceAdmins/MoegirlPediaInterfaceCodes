@@ -73,7 +73,7 @@ $(() => (async () => {
     const symbolEnter = (str) => typeof str === "string" ? str.replace(/\n/g, "↵") : str;
     const resultLimit = 100;
     const whitespace = /[\s\u0085\u180E]/gu;
-    const horizontal = /[\u0009\u0020\u00A0\u1680\u180E\u2000-\u200A\u202F\u205F\u3000]+/gu;
+    const horizontal = /[\t\u0020\u00A0\u1680\u180E\u2000-\u200A\u202F\u205F\u3000]+/gu;
     const htmlComment = /<!--([\s\S]*?)-->/g;
     /**
      * @param {string} text Raw wikitext
@@ -267,19 +267,20 @@ $(() => (async () => {
                     const summary = typeof details.summary === "string" ? details.summary : "";
                     const raw = (typeof addedText === "string" ? addedText : "") + summary;
                     const clean = stripComments(raw);
-                    const subjects = {
-                        match_text: [raw.replace(whitespace, ""), clean.replace(whitespace, "")],
-                        line_text: [raw.replace(horizontal, filter === 86 ? " " : ""), clean.replace(horizontal, filter === 86 ? " " : "")],
-                        match_text_lc: [raw.toLowerCase(), clean.toLowerCase()],
-                    };
+                    const lineSeparator = filter === 86 ? " " : "";
+                    const subjects = new Map([
+                        ["match_text", [raw.replace(whitespace, ""), clean.replace(whitespace, "")]],
+                        ["line_text", [raw.replace(horizontal, lineSeparator), clean.replace(horizontal, lineSeparator)]],
+                        ["match_text_lc", [raw.toLowerCase(), clean.toLowerCase()]],
+                    ]);
                     unavailable = typeof addedText !== "string" || typeof details.summary !== "string";
                     if (typeof addedText === "string") {
-                        subjects.added_text = [addedText, stripComments(addedText)];
+                        subjects.set("added_text", [addedText, stripComments(addedText)]);
                     }
                     for (const { pattern, subject, insensitive } of markedRules) {
-                        if (Object.hasOwn(subjects, subject)) {
+                        if (subjects.has(subject)) {
                             const label = subject === "added_text" ? "正文新增行" : "正文新增行及编辑摘要";
-                            appendMatches(compileRule(pattern, insensitive), [], [subjects[subject].join("\n")], label);
+                            appendMatches(compileRule(pattern, insensitive), [], [subjects.get(subject).join("\n")], label);
                         } else {
                             unavailable = true;
                         }
