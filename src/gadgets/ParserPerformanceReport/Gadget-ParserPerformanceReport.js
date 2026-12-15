@@ -1,11 +1,6 @@
 "use strict";
 
 $(() => {
-    // “页面信息”不随页面提供解析报告；不为这个页面额外请求解析。
-    if (mw.config.get("wgAction") === "info") {
-        return;
-    }
-
     const title = wgULS("解析器性能数据", "剖析器效能資料");
     const linkId = "t-parser-performance-report";
     const limitLabels = {
@@ -108,17 +103,8 @@ $(() => {
         app.mount(mount);
     };
 
-    let inVisualEditor = false;
     const syncPortletLink = () => {
-        const report = mw.config.get("wgPageParseReport");
-        const hasReport = [report?.limitreport, report?.scribunto].some((section) => section && Object.keys(section).length > 0);
-        const existingLink = document.getElementById(linkId);
-        if (!inVisualEditor && !hasReport) {
-            existingLink?.remove();
-            closeReport();
-            return;
-        }
-        if (existingLink) {
+        if (document.getElementById(linkId)) {
             return;
         }
         const link = mw.util.addPortletLink("p-tb", "#", title, linkId)
@@ -134,12 +120,8 @@ $(() => {
     };
 
     mw.hook("wikipage.content").add(syncPortletLink);
-    mw.hook("ve.activationComplete").add(() => {
-        inVisualEditor = true;
-        syncPortletLink();
-    });
+    mw.hook("ve.activationComplete").add(syncPortletLink);
     mw.hook("ve.deactivationComplete").add(() => {
-        inVisualEditor = false;
         closeReport();
         syncPortletLink();
     });
