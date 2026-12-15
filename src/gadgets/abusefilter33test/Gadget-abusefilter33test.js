@@ -71,39 +71,95 @@ $(() => (async () => {
         return;
     }
     const symbolEnter = (str) => typeof str === "string" ? str.replace(/\n/g, "↵") : str;
+    const resultLimit = 100;
+    const whitespace = /[\s\u0085\u180E]/gu;
+    const horizontal = /[\u0009\u0020\u00A0\u1680\u180E\u2000-\u200A\u202F\u205F\u3000]+/gu;
+    const htmlComment = /<!--([\s\S]*?)-->/g;
+    const stripComments = (text) => text.replace(htmlComment, "");
     /**
-     * Return the normalized visible source and each complete HTML comment separately.
      * @param {string} text Recorded source
-     * @returns {string[]} Visible source followed by comment contents
+     * @param {boolean} lowercase Whether the rule lowercases input
+     * @returns {string[]} Visible text followed by each complete comment
      */
-    const normalizeCountSources = (text) => {
+    const normalizeCountSources = (text, lowercase) => {
         const comments = [];
-        const normalize = (value) => value.replace(/[\s\u0085\u180E]/gu, "").toLowerCase();
-        const visible = text.replace(/<!--([\s\S]*?)-->/g, (_match, content) => {
+        /**
+         * @param {string} value Raw fragment
+         * @returns {string} Normalized fragment
+         */
+        const normalize = (value) => {
+            const clean = value.replace(whitespace, "");
+            return lowercase ? clean.toLowerCase() : clean;
+        };
+        // This is normalization for matching, never HTML sanitization.
+        const visible = text.replace(htmlComment, (_match, content) => {
             comments.push(normalize(content));
             return "";
         });
         return [normalize(visible), ...comments];
     };
     /**
-     * Reproduce a per-term count comparison on the recorded sources.
-     * @param {string} rule A browser-compatible regular expression
-     * @param {string[]} before Normalized previous sources
-     * @param {string[]} after Normalized current sources
-     * @param {string} label Source label
-     * @returns {object[]} Matches for terms whose count increased
+     * @param {string} pattern AbuseFilter regular expression
+     * @param {boolean} insensitive Whether the source uses irlike
+     * @returns {RegExp|null} Global JavaScript matcher, or null if unsupported
      */
-    const compareCount = (rule, before, after, label) => {
-        const regex = new RegExp(rule, "g");
-        const count = (parts) => parts.reduce((total, part) => total + [...part.matchAll(regex)].length, 0);
-        const output = [];
+    const compileRule = (pattern, insensitive) => {
+        const flags = /^\(\?([is]+)\)/.exec(pattern);
+        const horizontalChars = "\\u0009\\u0020\\u00A0\\u1680\\u180E\\u2000-\\u200A\\u202F\\u205F\\u3000";
+        const compatible = pattern.slice(flags?.[0].length ?? 0)
+            .replace(/\[(?:\\.|[^\]\\])*\]|\\./g, (token) => {
+                if (token === "\\h") {
+                    return `[${horizontalChars}]`;
+                }
+                return token.startsWith("[")
+                    ? token.replace(/\\./g, (escape) => escape === "\\h" ? horizontalChars : escape)
+                    : token;
+            });
+        try {
+            return new RegExp(compatible, `gu${insensitive || flags?.[1].includes("i") ? "i" : ""}${flags?.[1].includes("s") ? "s" : ""}`);
+        } catch {
+            return null;
+        }
+    };
+    /**
+     * @param {string} rules Full versioned rule definition
+     * @returns {object[]} Tagged expression blocks and their subjects
+     */
+    const readMarkedRules = (rules) => [...rules.matchAll(/\/\* regex rule start \*\/([\s\S]+?)\/\* regex rule end \*\//g)].flatMap((block) => {
+        const context = /(\w+)\s+(i?rlike)\s*\(*\s*$/.exec(rules.slice(0, block.index));
+        const patterns = block[1].split("\n").map((line) => /^\s*"(.+)"\s*,?\s*$/.exec(line)?.[1]).filter(Boolean);
+        return patterns.map((pattern) => ({ pattern, subject: context?.[1], insensitive: context?.[2] === "irlike" }));
+    });
+    /**
+     * @param {RegExp} regex Browser-compatible regular expression
+     * @param {string[]} before Previous source parts
+     * @param {string[]} after Current source parts
+     * @param {string} label Source name
+     * @param {number} limit Maximum rows to allocate, not maximum occurrences to count
+     * @returns {{rows: object[], truncated: boolean}} Matching rows and display state
+     */
+    const compareCount = (regex, before, after, label, limit) => {
+        let oldCount = 0;
+        for (const part of before) {
+            for (const match of part.matchAll(regex)) {
+                if (match[0] !== undefined) {
+                    oldCount++;
+                }
+            }
+        }
+        const rows = [];
+        let newCount = 0;
         for (const [partIndex, part] of after.entries()) {
             for (const match of part.matchAll(regex)) {
+                newCount++;
+                if (rows.length >= limit) {
+                    continue;
+                }
                 const start = match.index;
-                output.push({
+                rows.push({
                     isRegex: true,
                     source: partIndex === 0 ? label : `${label}（注释）`,
-                    rule,
+                    rule: regex.source,
                     matchStart: start,
                     before: part.slice(Math.max(0, start - 20), start),
                     string: match[0],
@@ -112,8 +168,8 @@ $(() => (async () => {
                 });
             }
         }
-        // A net increase alone does not tell us which individual occurrence was added.
-        return output.length > count(before) ? output : [];
+        // Only normalized evidence is displayed; this is not a revision diff.
+        return newCount > oldCount ? { rows, truncated: newCount > limit } : { rows: [], truncated: false };
     };
     const api = new mw.Api();
     const pTable = $("<table/>");
@@ -148,7 +204,13 @@ $(() => (async () => {
             abfprop: "pattern",
         })).query.abusefilters[0].pattern.replace(/\r/g, "");
         const _stringRules = Array.from(_rules.match(/\/\* string rule start \*\/[\s\S]+?(?=\/\* string rule end \*\/)/g) || []).map((r) => r.replace(/\/\* regex rule start \*\//g, "").split("\n")).flat().map((r) => r.replace(/^ *"?/, "").replace(/"?,? *$/, "")).filter((r) => r !== "");
-        const totalCount = _rules.includes("/* v27 */");
+        const totalCount = filter === 27 && _rules.includes("/* v27 */");
+        const markedRules = readMarkedRules(_rules);
+        const normalizedRules = [18, 33, 70, 86].includes(filter) && /\bmatch_text\s*:=/.test(_rules)
+            && markedRules.some(({ subject }) => /^match_text(?:_lc)?$/.test(subject ?? ""));
+        const namedCount = filter === 141 && /\bold_wikitext\b/.test(_rules) && /\bnew_wikitext\b/.test(_rules)
+            && markedRules.length > 0;
+        const useStructured = totalCount || namedCount || normalizedRules;
         const stringRules = new Set(_stringRules);
         const _regexRules = Array.from(_rules.match(/\/\* regex rule start \*\/[\s\S]+?(?=\/\* regex rule end \*\/)/g) || []).map((r) => r.replace(/\/\* regex rule start \*\//g, "").split("\n") || []).flat().map((r) => r.replace(/^ *"?/, "").replace(/"?,? *$/, "")).filter((r) => r !== "");
         const regexRules = new Set(_regexRules);
@@ -175,38 +237,77 @@ $(() => (async () => {
             }
             const result = [];
             let unavailable = false;
-            if (totalCount) {
-                const compareSource = (before, after, label) => {
-                    const oldSources = normalizeCountSources(before);
-                    const newSources = normalizeCountSources(after);
-                    for (const match of compareCount([...regexRules].join("|"), oldSources, newSources, label)) {
-                        result.push(match);
+            let truncated = false;
+            const addedText = Array.isArray(details.added_lines) ? details.added_lines.join("\n") : details.added_lines;
+            if (useStructured) {
+                /**
+                 * @param {RegExp|null} regex Matcher
+                 * @param {string[]} before Old parts
+                 * @param {string[]} after New parts
+                 * @param {string} source Evidence source
+                 * @returns {void}
+                 */
+                const appendMatches = (regex, before, after, source) => {
+                    if (!regex) {
+                        unavailable = true;
+                        return;
                     }
+                    const rendered = compareCount(regex, before, after, source, resultLimit - result.length);
+                    for (const row of rendered.rows) {
+                        result.push(row);
+                    }
+                    truncated ||= rendered.truncated;
                 };
-                if (details.action === "edit") {
-                    const { old_wikitext: oldText, new_wikitext: newText } = details;
-                    if (typeof oldText === "string" && typeof newText === "string") {
-                        compareSource(oldText, newText, "正文");
-                    } else {
-                        unavailable = true;
+                if (normalizedRules) {
+                    const summary = typeof details.summary === "string" ? details.summary : "";
+                    const raw = (typeof addedText === "string" ? addedText : "") + summary;
+                    const clean = stripComments(raw);
+                    const subjects = {
+                        match_text: [raw.replace(whitespace, ""), clean.replace(whitespace, "")],
+                        line_text: [raw.replace(horizontal, filter === 86 ? " " : ""), clean.replace(horizontal, filter === 86 ? " " : "")],
+                        match_text_lc: [raw.toLowerCase(), clean.toLowerCase()],
+                    };
+                    unavailable = typeof addedText !== "string" || typeof details.summary !== "string";
+                    if (typeof addedText === "string") {
+                        subjects.added_text = [addedText, stripComments(addedText)];
                     }
-                } else if (details.action === "upload") {
-                    if (Array.isArray(details.added_lines) || typeof details.added_lines === "string") {
-                        compareSource("", body, "上传说明");
-                    } else {
-                        unavailable = true;
+                    for (const { pattern, subject, insensitive } of markedRules) {
+                        if (Object.hasOwn(subjects, subject)) {
+                            const label = subject === "added_text" ? "正文新增行" : "正文新增行及编辑摘要";
+                            appendMatches(compileRule(pattern, insensitive), [], [subjects[subject].join("\n")], label);
+                        } else {
+                            unavailable = true;
+                        }
                     }
                 } else {
-                    unavailable = true;
-                }
-                if (typeof details.summary === "string") {
-                    compareSource("", details.summary, "编辑摘要");
+                    const matchers = totalCount
+                        ? [compileRule([...regexRules].join("|"), false)]
+                        : markedRules.map(({ pattern, insensitive }) => compileRule(pattern, insensitive));
+                    for (const regex of matchers) {
+                        if (details.action === "edit") {
+                            const { old_wikitext: oldText, new_wikitext: newText } = details;
+                            if (typeof oldText === "string" && typeof newText === "string") {
+                                appendMatches(regex, normalizeCountSources(oldText, totalCount), normalizeCountSources(newText, totalCount), "正文");
+                            } else {
+                                unavailable = true;
+                            }
+                        } else if (totalCount && details.action === "upload" && typeof addedText === "string") {
+                            appendMatches(regex, [], normalizeCountSources(addedText, true), "上传说明");
+                        } else {
+                            unavailable = true;
+                        }
+                        if (typeof details.summary === "string") {
+                            appendMatches(regex, [], normalizeCountSources(details.summary, totalCount), "编辑摘要");
+                        } else {
+                            unavailable = true;
+                        }
+                    }
                 }
             }
 
             const table = $("<table/>").css("width", "100%").addClass("wikitable abusefiltertest").hide();
             pTable.after(table);
-            for (const { label: source, text } of totalCount ? [] : sources) {
+            for (const { label: source, text } of useStructured ? [] : sources) {
                 for (const sr of stringRules.values()) {
                     if (!text.includes(sr)) {
                         continue;
@@ -262,23 +363,31 @@ $(() => (async () => {
                 }
             }
             table.empty();
-            if (totalCount && result.length > 0) {
-                table.before($("<p/>").text("合计命中增加时，列出新文本中的全部匹配，不区分哪些是这次新增。位置与上下文按去除空白后的文本显示。"));
+            if ((totalCount || namedCount) && result.length > 0) {
+                table.before($("<p/>").text("命中次数增加时，列出新文本中的匹配，不区分哪些是这次新增。位置与上下文按规范化后的文本显示。"));
+            }
+            if (truncated || result.length > resultLimit) {
+                table.before($("<p/>").text(`匹配较多，仅显示前 ${resultLimit} 项。`));
             }
             if (unavailable) {
-                table.before($("<p/>").text("日志缺少正文比较所需的数据，无法核对正文命中。"));
+                table.before($("<p/>").text("日志缺少所需数据或含不受支持的规则，部分命中无法核对。"));
             }
             if (result.length > 0) {
                 table.append(`<caption style="font-weight: 700;">命中滥用过滤器${filter}的内容</caption><tr><th style="text-align: right;">规则（请勿泄漏！！！）</th><th style="text-align: center;">命中位置</th><th style="text-align: left;">命中字符串上下文</th></tr>`);
-                const sourceOrder = new Map(sources.map(({ label }, i) => [label, i]));
-                result.sort((a, b) => sourceOrder.get(a.source) - sourceOrder.get(b.source) || a.matchStart - b.matchStart);
+                if (useStructured) {
+                    const labels = ["正文", "正文（注释）", "正文新增行", "正文新增行及编辑摘要", "上传说明", "上传说明（注释）", "编辑摘要", "编辑摘要（注释）"];
+                    result.sort((a, b) => labels.indexOf(a.source) - labels.indexOf(b.source));
+                } else {
+                    const sourceOrder = new Map(sources.map(({ label }, i) => [label, i]));
+                    result.sort((a, b) => sourceOrder.get(a.source) - sourceOrder.get(b.source) || a.matchStart - b.matchStart);
+                }
                 const results = [];
                 result.forEach((r) => {
-                    if (totalCount || results.filter(({ source: s, isRegex, rule, matchStart }) => s === r.source && isRegex === r.isRegex && rule === r.rule && matchStart === r.matchStart).length === 0) {
+                    if (useStructured || results.filter(({ source: s, isRegex, rule, matchStart }) => s === r.source && isRegex === r.isRegex && rule === r.rule && matchStart === r.matchStart).length === 0) {
                         results.push(r);
                     }
                 });
-                results.forEach(({ isRegex, source, rule, before, string, after, start }) => {
+                results.slice(0, resultLimit).forEach(({ isRegex, source, rule, before, string, after, start }) => {
                     const tr = $("<tr/>");
                     const ruleCell = $("<td/>");
                     const ruleCode = $("<code/>");
@@ -337,8 +446,8 @@ $(() => (async () => {
     } catch (e) {
         $(".abusefiltertest").remove();
         pTable.empty();
-        if (filter === 33) {
-            pTable.append(`<tbody><tr><td style="text-align: ${typeof e === "string" ? "center" : "left"};">发生错误：${typeof e === "string" ? e : `${e} ${e.stack.split("\n")[1].trim()}`}</td></tr></tbody>`);
-        }
+        const message = typeof e === "string" ? e : "无法核对日志：规则格式不受支持或数据读取失败。";
+        const cell = $("<td/>").css("text-align", "center").text(message);
+        pTable.append($("<tbody/>").append($("<tr/>").append(cell)));
     }
 })());
