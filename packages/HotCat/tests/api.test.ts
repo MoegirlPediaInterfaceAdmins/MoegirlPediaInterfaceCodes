@@ -26,7 +26,7 @@ const PAGE_JSON = {
         userinfo: {
             options: {
                 watchcreations: "1",
-                " watchcreations-expiry": "1 week",
+                "watchcreations-expiry": "1 week",
                 watchdefault: "1",
                 "watchdefault-expiry": "1 month",
                 minordefault: 1,

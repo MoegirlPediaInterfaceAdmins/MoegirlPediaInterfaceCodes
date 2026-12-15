@@ -57,7 +57,7 @@ const setPage = (json: ApiResponse | null): void => {
         if (json.query.userinfo && json.query.userinfo.options) {
             const options = json.query.userinfo.options;
             state.watchCreate = !HC.dont_add_to_watchlist && options.watchcreations === "1";
-            state.watchCreateExpiry = typeof options[" watchcreations-expiry"] === "string" ? options[" watchcreations-expiry"] : "";
+            state.watchCreateExpiry = typeof options["watchcreations-expiry"] === "string" ? options["watchcreations-expiry"] : "";
             state.watchEdit = !HC.dont_add_to_watchlist && options.watchdefault === "1";
             state.watchDefaultExpiry = typeof options["watchdefault-expiry"] === "string" ? options["watchdefault-expiry"] : "";
             state.minorEdits = options.minordefault === 1;
