@@ -231,7 +231,13 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                         target: "_blank",
                         rel: "noopener noreferrer",
                     }).text(policyPage);
-                    const message = $("<span>").text(wgULS("疑似不符合用户组申请要求，请查看", "疑似不符合使用者群組申請要求，請查看"))
+                    const message = $("<span>").text(wgULS(
+                        "疑似不符合用户组申请要求，请查看",
+                        "疑似不符合使用者群組申請要求，請查看",
+                        undefined,
+                        undefined,
+                        "疑似不符合用戶組申請要求，請查閱",
+                    ))
                         .append(link, "。");
                     void showError(wgULS("无法提交申请", "無法提交申請"), message);
                     return;
@@ -239,7 +245,13 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                 if (contributions === "unknown" || membership === "unknown") {
                     const choice = await confirmContinue(
                         wgULS("无法核实申请资格", "無法核實申請資格"),
-                        wgULS("检查前置用户组失败，请确认是否提交。", "檢查前置使用者群組失敗，請確認是否提交。"),
+                        wgULS(
+                            "检查前置用户组失败，请确认是否提交。",
+                            "檢查前置使用者群組失敗，請確認是否提交。",
+                            undefined,
+                            undefined,
+                            "未能核查前置用戶組，請確認是否提交。",
+                        ),
                     );
                     if (choice !== "continue") {
                         hooks.setSending(false);
