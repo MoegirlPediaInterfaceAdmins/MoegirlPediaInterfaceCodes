@@ -295,7 +295,7 @@ $(() => (async () => {
         const stringRules = new Set(_stringRules);
         const _regexRules = Array.from(_rules.match(/\/\* regex rule start \*\/[\s\S]+?(?=\/\* regex rule end \*\/)/g) || []).map((r) => r.replace(/\/\* regex rule start \*\//g, "").split("\n") || []).flat().map((r) => r.replace(/^ *"?/, "").replace(/"?,? *$/, "")).filter((r) => r !== "");
         const regexRules = new Set(_regexRules);
-        if (stringRules.size + regexRules.size === 0) {
+        if (!totalCount && stringRules.size + regexRules.size === 0) {
             throw "无法找到符合格式的规则";
         }
         for (const { details } of _details) {
