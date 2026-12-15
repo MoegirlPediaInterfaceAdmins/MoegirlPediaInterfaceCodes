@@ -25,7 +25,14 @@ $(() => {
     const getCurrentHash = () => location.hash;
     const getCurrentDecodedHash = () => {
         const hash = getCurrentHash();
-        return hash ? decodeURIComponent(hash) : "";
+        if (!hash) {
+            return "";
+        }
+        try {
+            return decodeURIComponent(hash);
+        } catch {
+            return hash;
+        }
     };
     const buildShortlinkUrl = (search) => {
         const url = new URL(baseUrl);
