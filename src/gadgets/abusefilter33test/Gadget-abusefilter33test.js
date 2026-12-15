@@ -194,16 +194,106 @@ $(() => (async () => {
         return newCount > oldCount ? { rows, truncated: newCount > limit } : { rows: [], truncated: false };
     };
     /**
+     * @param {{label: string, text: string}[]} sources Log sources in display order
+     * @param {Set<string>} stringRules Legacy literal rules
+     * @param {Set<string>} regexRules Legacy regex rules
+     * @param {number} limit Maximum evidence rows
+     * @returns {{rows: object[], truncated: boolean}} Legacy matching result
+     */
+    const collectLegacyMatches = (sources, stringRules, regexRules, limit) => {
+        const rows = [];
+        let truncated = false;
+        for (const { label: source, text } of sources) {
+            const sourceRows = [];
+            const remaining = limit - rows.length;
+            /**
+             * Keep the earliest evidence for this source, including the original rule order for ties.
+             * @param {object} row Match row
+             * @returns {void}
+             */
+            const record = (row) => {
+                const last = sourceRows.at(-1);
+                if (sourceRows.length >= remaining && (!last || last.matchStart <= row.matchStart)) {
+                    truncated = true;
+                    return;
+                }
+                const next = sourceRows.findIndex(({ matchStart }) => matchStart > row.matchStart);
+                if (next === -1) {
+                    sourceRows.push(row);
+                } else {
+                    sourceRows.splice(next, 0, row);
+                }
+                if (sourceRows.length > remaining) {
+                    sourceRows.pop();
+                    truncated = true;
+                }
+            };
+            for (const rule of stringRules) {
+                let previousEnd = 0;
+                let matchStart = text.indexOf(rule);
+                while (matchStart !== -1) {
+                    const matchEnd = matchStart + rule.length;
+                    const next = text.indexOf(rule, matchEnd);
+                    const start = Math.max(0, matchStart - previousEnd - 20);
+                    record({
+                        isRegex: false,
+                        source,
+                        rule,
+                        matchStart,
+                        before: text.slice(previousEnd + start, matchStart),
+                        string: rule,
+                        after: text.slice(matchEnd, next === -1 ? matchEnd + 20 : Math.min(next, matchEnd + 20)),
+                        start,
+                    });
+                    previousEnd = matchEnd;
+                    matchStart = next;
+                }
+            }
+            for (const rule of regexRules) {
+                const regex = new RegExp(`.{0,20}${rule}.{0,20}`, "ig");
+                const findString = new RegExp(rule, "ig");
+                let lastFromIndex = 0;
+                for (const [context] of text.matchAll(regex)) {
+                    const string = context.match(findString)?.[0];
+                    if (string === undefined) {
+                        continue;
+                    }
+                    const split = context.split(string);
+                    const start = text.indexOf(string, lastFromIndex);
+                    lastFromIndex = start + string.length;
+                    record({
+                        isRegex: true,
+                        source,
+                        rule,
+                        matchStart: start,
+                        before: split[0],
+                        string,
+                        after: split.slice(1).join(string),
+                        start,
+                    });
+                }
+            }
+            rows.push(...sourceRows);
+        }
+        return { rows, truncated };
+    };
+    /**
      * @param {{regex: RegExp, before: string[], after: string[], source: string}[]} jobs Match inputs
+     * @param {{sources: {label: string, text: string}[], stringRules: Set<string>, regexRules: Set<string>}} [legacy] Legacy match inputs
      * @returns {Promise<{rows: object[], truncated: boolean}|null>} Results, or null if matching cannot finish
      */
-    const runMatchJobs = async (jobs) => {
-        if (jobs.length === 0) {
+    const runMatchJobs = async (jobs, legacy) => {
+        if (jobs.length === 0 && !legacy) {
             return { rows: [], truncated: false };
         }
         // Keep filter patterns and log data out of the worker source; send them as structured data.
         const source = `const compareCount = ${compareCount};\n`
-            + `self.onmessage = ({ data: { jobs, limit } }) => {
+            + `const collectLegacyMatches = ${collectLegacyMatches};\n`
+            + `self.onmessage = ({ data: { jobs, legacy, limit } }) => {
+                if (legacy) {
+                    self.postMessage(collectLegacyMatches(legacy.sources, legacy.stringRules, legacy.regexRules, limit));
+                    return;
+                }
                 const rows = [];
                 let truncated = false;
                 for (const job of jobs) {
@@ -230,7 +320,7 @@ $(() => (async () => {
                     worker.terminate();
                     resolve(output);
                 };
-                state.timer = setTimeout(() => finish(null), 2000);
+                state.timer = setTimeout(() => finish(null), 5000);
                 worker.onmessage = ({ data }) => finish(data);
                 worker.onerror = (event) => {
                     event.preventDefault();
@@ -238,7 +328,7 @@ $(() => (async () => {
                 };
                 worker.onmessageerror = () => finish(null);
                 try {
-                    worker.postMessage({ jobs, limit: resultLimit });
+                    worker.postMessage({ jobs, legacy, limit: resultLimit });
                 } catch {
                     finish(null);
                 }
@@ -385,74 +475,17 @@ $(() => (async () => {
                 }
             }
 
-            if (useStructured) {
-                const matched = await runMatchJobs(jobs);
-                if (matched) {
-                    result.push(...matched.rows);
-                    truncated = matched.truncated;
-                } else {
-                    unavailable = true;
-                }
-                // The structured contracts do not specify how additional string rules are combined.
-                unavailable ||= stringRules.size > 0;
+            const matched = await runMatchJobs(jobs, useStructured ? undefined : { sources, stringRules, regexRules });
+            if (matched) {
+                result.push(...matched.rows);
+                truncated = matched.truncated;
+            } else {
+                unavailable = true;
             }
+            // The structured contracts do not specify how additional string rules are combined.
+            unavailable ||= useStructured && stringRules.size > 0;
             const table = $("<table/>").css("width", "100%").addClass("wikitable abusefiltertest").hide();
             pTable.after(table);
-            for (const { label: source, text } of useStructured ? [] : sources) {
-                for (const sr of stringRules.values()) {
-                    if (!text.includes(sr)) {
-                        continue;
-                    }
-                    const splits = text.split(sr);
-                    let splitStart = 0;
-                    splits.forEach((str, i) => {
-                        if (i === splits.length - 1) {
-                            return;
-                        }
-                        const matchStart = splitStart + str.length;
-                        const next = splits[i + 1];
-                        const start = Math.max(0, str.length - 20);
-                        const end = Math.min(next.length, 20);
-                        result.push({
-                            isRegex: false,
-                            source,
-                            rule: sr,
-                            matchStart,
-                            before: str.substring(start, start + 20),
-                            string: sr,
-                            after: next.substring(0, end),
-                            start,
-                        });
-                        splitStart = matchStart + sr.length;
-                    });
-                }
-                for (const rr of regexRules.values()) {
-                    const regex = RegExp(`.{0,20}${rr}.{0,20}`, "ig");
-                    const findstring = RegExp(rr, "ig");
-                    if (regex.test(text)) {
-                        const splits = text.match(regex);
-                        let lastFromIndex = 0;
-                        splits.forEach((str) => {
-                            const string = str.match(findstring)[0];
-                            const split = str.split(string);
-                            const before = split[0];
-                            const after = split.slice(1).join(string);
-                            const start = text.indexOf(string, lastFromIndex);
-                            lastFromIndex = start + string.length;
-                            result.push({
-                                isRegex: true,
-                                source,
-                                rule: rr,
-                                matchStart: start,
-                                before,
-                                string,
-                                after,
-                                start,
-                            });
-                        });
-                    }
-                }
-            }
             table.empty();
             if ((totalCount || namedCount) && result.length > 0) {
                 table.before($("<p/>").text("命中次数增加时，列出新文本中的匹配，不区分哪些是这次新增。位置与上下文按规范化后的文本显示。"));
