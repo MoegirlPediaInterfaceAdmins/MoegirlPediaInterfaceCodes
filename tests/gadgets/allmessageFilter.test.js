@@ -11,11 +11,11 @@ afterEach(() => {
     currentWindow = undefined;
 });
 
-const load = async () => {
+const load = async (pageSize = "50") => {
     const window = new JSDOM(`
         <div class="mw-htmlform-ooui-wrapper"></div>
         <form id="mw-allmessages-form"></form>
-        <input id="mw-table_pager_limit_label" value="50">
+        <input id="mw-table_pager_limit_label" value="${pageSize}">
         <div class="TablePager_nav"><table><tr></tr></table></div>
         <table id="mw-allmessagestable"><thead><tr><td></td></tr></thead><tbody></tbody></table>
     `, { url: "https://zh.moegirl.org.cn/Special:消息", runScripts: "outside-only" }).window;
@@ -120,4 +120,29 @@ test("旧请求的结果或错误不覆盖新的搜索状态", async () => {
     await Promise.resolve();
     expect(rows(context.window)).toEqual(["Fourth"]);
     expect(context.window.document.querySelector("#mw-allmessages-filter-status")).toBeNull();
+});
+
+test("新搜索等待中或失败后，翻页仍高亮已显示结果的搜索词", async () => {
+    const context = await load("1");
+    const { window } = context;
+    const snapshot = () => [
+        ...rows(window),
+        [...window.document.querySelectorAll(".am_title a span")].map((span) => span.textContent),
+    ];
+    const first = await search(context, "old", 1);
+    first.resolve({ query: { allmessages: [{ name: "old-new-one" }, { name: "old-new-two" }] } });
+    await vi.waitFor(() => expect(snapshot()).toEqual(["old-new-one", ["old"]]));
+
+    const second = await search(context, "new", 2);
+    window.document.querySelector(".TablePager_nav-next div").click();
+    expect(snapshot()).toEqual(["old-new-two", ["old"]]);
+
+    second.reject(new Error("search failed"));
+    await vi.waitFor(() => expect(window.document.querySelector("#mw-allmessages-filter-status")?.textContent).toContain("发生错误"));
+    window.document.querySelector(".TablePager_nav-prev div").click();
+    expect(snapshot()).toEqual(["old-new-one", ["old"]]);
+
+    const third = await search(context, "new", 3);
+    third.resolve({ query: { allmessages: [{ name: "old-new-three" }] } });
+    await vi.waitFor(() => expect(snapshot()).toEqual(["old-new-three", ["new"]]));
 });

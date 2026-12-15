@@ -130,13 +130,13 @@
         $("<td/>").addClass("mw-input").append(submit).appendTo(table.find("tr:last"));
         const input = $("#mw-allmessages-filter");
         submit.on("click", async () => {
-            if (!input.val()) {
+            const keyword = input.val();
+            if (!keyword) {
                 return oouiDialog.alert("请输入内容以搜索系统消息");
             }
             const currentRequestId = ++requestId;
             $("#mw-allmessages-filter-status").remove();
             init();
-            filter = input.val();
             containter.append('<div id="mw-allmessages-filter-status">正在加载中……</div>');
             try {
                 const data = await api.post({
@@ -144,12 +144,13 @@
                     assertuser: mw.config.get("wgUserName"),
                     format: "json",
                     meta: "allmessages",
-                    amfilter: filter,
+                    amfilter: keyword,
                 });
                 if (currentRequestId !== requestId) {
                     return;
                 }
                 am = data.query.allmessages;
+                filter = keyword;
                 index = 0;
                 $("#mw-allmessages-filter-status").remove();
                 load(am.slice(index, index + length));
