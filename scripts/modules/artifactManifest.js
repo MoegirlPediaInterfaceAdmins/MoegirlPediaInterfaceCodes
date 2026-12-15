@@ -55,8 +55,8 @@ export const artifactManifest = async () => {
  * generateGadgetsDefinition 会把 definition.yaml `_files` 里的产物条目判为 unexist 而静默
  * 删除（gadget 注册丢失），本校验在构建链尾提前拦截。
  * 默认只校验「磁盘 ⊆ 清单」：单独执行 package:build 时磁盘上只有 packages 产物，
- * 「清单 ⊆ 磁盘」由全量构建链完整性保证。全量构建（buildArtifacts）传入 checkMissing
- * 时额外校验「清单 ⊆ 磁盘」，拦截声明了但未生成或已失效的产物条目。
+ * 「清单 ⊆ 磁盘」由全量构建链完整性保证。全量构建（buildArtifacts）会先清空产物目录，
+ * 再传入 checkMissing 额外校验「清单 ⊆ 磁盘」，拦截声明了但未生成或已失效的产物条目。
  * @param {{ checkMissing?: boolean }} [options] 是否同时校验清单中的产物都已落盘
  * @returns {Promise<void>} 存在未声明产物，或开启 checkMissing 时存在缺失产物，则抛错
  */
