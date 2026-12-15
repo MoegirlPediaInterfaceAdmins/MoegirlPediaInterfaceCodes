@@ -74,12 +74,34 @@ $(() => (async () => {
     const resultLimit = 100;
     const whitespace = /[\s\u0085\u180E]/gu;
     const horizontal = /[\t\u0020\u00A0\u1680\u180E\u2000-\u200A\u202F\u205F\u3000]+/gu;
-    const htmlComment = /<!--([\s\S]*?)-->/g;
     /**
+     * Split complete wikitext comment spans for matching only, never for rendering HTML.
      * @param {string} text Raw wikitext
-     * @returns {string} Wikitext without complete HTML comments
+     * @param {(content: string) => void} [onComment] Receives each complete comment body
+     * @returns {string} Text outside complete comment spans
      */
-    const stripComments = (text) => text.replace(htmlComment, "");
+    const stripComments = (text, onComment) => {
+        const open = "<!--";
+        const close = "-->";
+        const visible = [];
+        let offset = 0;
+        while (true) {
+            const start = text.indexOf(open, offset);
+            if (start === -1) {
+                break;
+            }
+            const contentStart = start + open.length;
+            const end = text.indexOf(close, contentStart);
+            if (end === -1) {
+                break;
+            }
+            visible.push(text.slice(offset, start));
+            onComment?.(text.slice(contentStart, end));
+            offset = end + close.length;
+        }
+        visible.push(text.slice(offset));
+        return visible.join("");
+    };
     /**
      * @param {string} text Recorded source
      * @param {boolean} lowercase Whether the rule lowercases input
@@ -95,11 +117,7 @@ $(() => (async () => {
             const clean = value.replace(whitespace, "");
             return lowercase ? clean.toLowerCase() : clean;
         };
-        // This is normalization for matching, never HTML sanitization.
-        const visible = text.replace(htmlComment, (_match, content) => {
-            comments.push(normalize(content));
-            return "";
-        });
+        const visible = stripComments(text, (content) => comments.push(normalize(content)));
         return [normalize(visible), ...comments];
     };
     /**
