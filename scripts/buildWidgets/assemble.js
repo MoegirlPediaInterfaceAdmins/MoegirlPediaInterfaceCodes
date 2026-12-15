@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import postcss from "postcss";
 import loadPostcssConfig from "postcss-load-config";
 import { minify } from "terser";
-import terserOptions from "../minification/options.js";
-import { browserBundleOptions, bundleWithRolldown } from "../modules/bundleWithRolldown.js";
+import terserOptions from "#scripts/minification/options.js";
+import { browserBundleOptions, bundleWithRolldown } from "#modules/bundleWithRolldown.js";
 
 import { guardWidgetAssets, readWidgetScope } from "./readme.js";
 

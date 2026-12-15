@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import console, { dump } from "../modules/console.js";
-import createCommit from "../modules/createCommit.js";
-import { readDocumentFile, syncSeq, writeDocumentFile } from "../modules/yamlModule.js";
+import console, { dump } from "#modules/console.js";
+import createCommit from "#modules/createCommit.js";
+import { readDocumentFile, syncSeq, writeDocumentFile } from "#modules/yamlModule.js";
 import { buildManagedLines, stripManagedBlocks } from "./linguist-generated-utils.js";
 console.info("Initialization done.");
 

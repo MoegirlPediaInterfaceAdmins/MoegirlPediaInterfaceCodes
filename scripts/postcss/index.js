@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 import { warning, startGroup, endGroup } from "@actions/core";
-import console from "../modules/console.js";
+import console from "#modules/console.js";
 import parseOutput from "./parseOutput.js";
 
 console.info("Start to run postcss...");

@@ -1,4 +1,4 @@
-import console, { prefixable } from "../modules/console.js";
+import console, { prefixable } from "#modules/console.js";
 
 const debugLoggingEnabled = [process.env.DEBUG_MODE, process.env.ACTIONS_RUNNER_DEBUG].includes("true");
 const debugConsole = new Proxy(console, {

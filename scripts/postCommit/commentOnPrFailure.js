@@ -1,9 +1,9 @@
-import console, { dump } from "../modules/console.js";
+import console, { dump } from "#modules/console.js";
 console.info("Initialization done.");
-import exitIf from "../modules/exitIf.js";
+import exitIf from "#modules/exitIf.js";
 import { startGroup, endGroup } from "@actions/core";
-import { isInGithubActions, octokit, octokitBaseOptions, workflowLink } from "../modules/octokit.js";
-import readWorkflowEvent from "../modules/workflowEvent.js";
+import { isInGithubActions, octokit, octokitBaseOptions, workflowLink } from "#modules/octokit.js";
+import readWorkflowEvent from "#modules/workflowEvent.js";
 import buildSection from "./buildSection.js";
 
 exitIf(!isInGithubActions, "Not running in github actions, exit.");

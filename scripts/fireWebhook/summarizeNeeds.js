@@ -1,4 +1,4 @@
-import console from "../modules/console.js";
+import console from "#modules/console.js";
 
 /**
  * 汇总 GHA `needs` 上下文里各 job 的执行结果：按枚举顺序逐个打印 job 结果，
