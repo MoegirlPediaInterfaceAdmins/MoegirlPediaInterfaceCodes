@@ -71,6 +71,50 @@ $(() => (async () => {
         return;
     }
     const symbolEnter = (str) => typeof str === "string" ? str.replace(/\n/g, "↵") : str;
+    /**
+     * Return the normalized visible source and each complete HTML comment separately.
+     * @param {string} text Recorded source
+     * @returns {string[]} Visible source followed by comment contents
+     */
+    const normalizeCountSources = (text) => {
+        const comments = [];
+        const normalize = (value) => value.replace(/[\s\u0085\u180E]/gu, "").toLowerCase();
+        const visible = text.replace(/<!--([\s\S]*?)-->/g, (_match, content) => {
+            comments.push(normalize(content));
+            return "";
+        });
+        return [normalize(visible), ...comments];
+    };
+    /**
+     * Reproduce a per-term count comparison on the recorded sources.
+     * @param {string} rule A browser-compatible regular expression
+     * @param {string[]} before Normalized previous sources
+     * @param {string[]} after Normalized current sources
+     * @param {string} label Source label
+     * @returns {object[]} Matches for terms whose count increased
+     */
+    const compareCount = (rule, before, after, label) => {
+        const regex = new RegExp(rule, "g");
+        const count = (parts) => parts.reduce((total, part) => total + [...part.matchAll(regex)].length, 0);
+        const output = [];
+        for (const [partIndex, part] of after.entries()) {
+            for (const match of part.matchAll(regex)) {
+                const start = match.index;
+                output.push({
+                    isRegex: true,
+                    source: partIndex === 0 ? label : label + "（注释）",
+                    rule,
+                    matchStart: start,
+                    before: part.slice(Math.max(0, start - 20), start),
+                    string: match[0],
+                    after: part.slice(start + match[0].length, start + match[0].length + 20),
+                    start,
+                });
+            }
+        }
+        // A net increase alone does not tell us which individual occurrence was added.
+        return output.length > count(before) ? output : [];
+    };
     const api = new mw.Api();
     const pTable = $("<table/>");
     $("#mw-content-text > fieldset > p:first").after(pTable.css("width", "100%").addClass("wikitable"));
@@ -92,7 +136,6 @@ $(() => (async () => {
         progress.text(1);
         const _details = Array.from(new Map(__details.filter(({ details: { timestamp } }) => timestampVar === timestamp).map((n) => [JSON.stringify(n.details), n])).values());
         if (_details.length === 0) {
-            console.info(__details);
             throw "无法找到对应时间戳的滥用过滤器日志";
         }
         progress.text(2);
@@ -105,6 +148,7 @@ $(() => (async () => {
             abfprop: "pattern",
         })).query.abusefilters[0].pattern.replace(/\r/g, "");
         const _stringRules = Array.from(_rules.match(/\/\* string rule start \*\/[\s\S]+?(?=\/\* string rule end \*\/)/g) || []).map((r) => r.replace(/\/\* regex rule start \*\//g, "").split("\n")).flat().map((r) => r.replace(/^ *"?/, "").replace(/"?,? *$/, "")).filter((r) => r !== "");
+        const perTermCount = _rules.includes("/* abuse-log per-term-count v2 */");
         const stringRules = new Set(_stringRules);
         const _regexRules = Array.from(_rules.match(/\/\* regex rule start \*\/[\s\S]+?(?=\/\* regex rule end \*\/)/g) || []).map((r) => r.replace(/\/\* regex rule start \*\//g, "").split("\n") || []).flat().map((r) => r.replace(/^ *"?/, "").replace(/"?,? *$/, "")).filter((r) => r !== "");
         const regexRules = new Set(_regexRules);
@@ -130,9 +174,41 @@ $(() => (async () => {
                 sources.push({ label: "编辑摘要", text: details.summary });
             }
             const result = [];
+            let unavailable = false;
+            if (perTermCount) {
+                const compareSource = (before, after, label) => {
+                    const oldSources = normalizeCountSources(before);
+                    const newSources = normalizeCountSources(after);
+                    for (const rule of regexRules) {
+                        for (const match of compareCount(rule, oldSources, newSources, label)) {
+                            result.push(match);
+                        }
+                    }
+                };
+                if (details.action === "edit") {
+                    const { old_wikitext: oldText, new_wikitext: newText } = details;
+                    if (typeof oldText === "string" && typeof newText === "string") {
+                        compareSource(oldText, newText, "正文");
+                    } else {
+                        unavailable = true;
+                    }
+                } else if (details.action === "upload") {
+                    if (Array.isArray(details.added_lines) || typeof details.added_lines === "string") {
+                        compareSource("", body, "上传说明");
+                    } else {
+                        unavailable = true;
+                    }
+                } else {
+                    unavailable = true;
+                }
+                if (typeof details.summary === "string") {
+                    compareSource("", details.summary, "编辑摘要");
+                }
+            }
+
             const table = $("<table/>").css("width", "100%").addClass("wikitable abusefiltertest").hide();
             pTable.after(table);
-            for (const { label: source, text } of sources) {
+            for (const { label: source, text } of (perTermCount ? [] : sources)) {
                 for (const sr of stringRules.values()) {
                     if (!text.includes(sr)) {
                         continue;
@@ -188,17 +264,22 @@ $(() => (async () => {
                 }
             }
             table.empty();
+            if (perTermCount && result.length > 0) {
+                table.before($("<p/>").text("按现有规则比较；列出净增规则在新文本中的全部命中。位置与上下文按去除空白后的文本显示。"));
+            }
+            if (unavailable) {
+                table.before($("<p/>").text("日志缺少正文比较所需的数据，无法核对正文命中。"));
+            }
             if (result.length > 0) {
                 table.append(`<caption style="font-weight: 700;">命中滥用过滤器${filter}的内容</caption><tr><th style="text-align: right;">规则（请勿泄漏！！！）</th><th style="text-align: center;">命中位置</th><th style="text-align: left;">命中字符串上下文</th></tr>`);
                 const sourceOrder = new Map(sources.map(({ label }, i) => [label, i]));
                 result.sort((a, b) => sourceOrder.get(a.source) - sourceOrder.get(b.source) || a.matchStart - b.matchStart);
                 const results = [];
                 result.forEach((r) => {
-                    if (results.filter(({ source: s, isRegex, rule, matchStart }) => s === r.source && isRegex === r.isRegex && rule === r.rule && matchStart === r.matchStart).length === 0) {
+                    if (perTermCount || results.filter(({ source: s, isRegex, rule, matchStart }) => s === r.source && isRegex === r.isRegex && rule === r.rule && matchStart === r.matchStart).length === 0) {
                         results.push(r);
                     }
                 });
-                console.info(results);
                 results.forEach(({ isRegex, source, rule, before, string, after, start }) => {
                     const tr = $("<tr/>");
                     const ruleCell = $("<td/>");
@@ -249,14 +330,13 @@ $(() => (async () => {
                     tr.append(input);
                     table.append(tr);
                 });
-            } else {
+            } else if (!unavailable) {
                 table.empty().append("<tbody><tr><td style=\"text-align: center;\">现有规则没有匹配项……</td></tr></tbody>");
             }
         }
         pTable.hide();
         $(".abusefiltertest").show();
     } catch (e) {
-        console.info("abusefiltertest", e);
         $(".abusefiltertest").remove();
         pTable.empty();
         if (filter === 33) {
