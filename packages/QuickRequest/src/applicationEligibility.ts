@@ -2,7 +2,7 @@ import { getApiForSite } from "./api.ts";
 import type { SiteId } from "./types.ts";
 
 type EligibilityResult = "eligible" | "below" | "unknown";
-type SupportedVariant = "techEditor" | "patroller";
+type SupportedVariant = "techEditor" | "patroller" | "sysop";
 
 interface ContributionPage {
     query?: { usercontribs?: Array<{ ns?: number }> };
@@ -29,7 +29,7 @@ const count = async (site: SiteId, user: string, namespaces: string, goal: numbe
     let modules = 0;
     let cursor: ContributionPage["continue"];
     try {
-        for (let batch = 0; batch < 12; batch++) {
+        for (let batch = 0; batch < 16; batch++) {
             const response = await getApiForSite(site).get({
                 action: "query",
                 list: "usercontribs",
@@ -73,15 +73,17 @@ const count = async (site: SiteId, user: string, namespaces: string, goal: numbe
  * @returns Result of the objective count check
  */
 const checkApplicationEligibility = async (variant: SupportedVariant, user: string): Promise<EligibilityResult> => {
-    if (variant === "patroller") {
+    if (variant !== "techEditor") {
+        const zhGoal = variant === "sysop" ? 601 : 201;
+        const commonsGoal = variant === "sysop" ? 51 : 26;
         const [zh, commons] = await Promise.all([
-            count("zh", user, "0|10|14", 201),
-            count("commons", user, "6|14", 26),
+            count("zh", user, "0|10|14", zhGoal),
+            count("commons", user, "6|14", commonsGoal),
         ]);
-        if (zh.total >= 201 && commons.total >= 26) {
+        if (zh.total >= zhGoal && commons.total >= commonsGoal) {
             return "eligible";
         }
-        return (zh.complete && zh.total < 201) || (commons.complete && commons.total < 26) ? "below" : "unknown";
+        return (zh.complete && zh.total < zhGoal) || (commons.complete && commons.total < commonsGoal) ? "below" : "unknown";
     }
     const [zh, commons] = await Promise.all([
         count("zh", user, "10|828", 201, 51),
