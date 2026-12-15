@@ -741,9 +741,17 @@ class MainDialog extends OO.ui.ProcessDialog {
 
         const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
         if (variant === "patroller" || variant === "sysop" || variant === "techEditor") {
+            const snapshot = JSON.stringify(values);
+            /**
+             * @returns Whether this operation still describes the current form
+             */
+            const isCurrent = (): boolean => this.activeSpec === spec
+                && this.currentVariant().id === variant
+                && JSON.stringify(this.collectValues()) === snapshot;
             const nominee = variant === "techEditor" ? (values["1"] || "").trim() : "";
             const eligibility = await checkApplicationEligibility(variant, nominee || this.context.userName);
-            if (this.activeSpec !== spec || this.currentVariant().id !== variant) {
+            if (!isCurrent()) {
+                void showError(wgULS("申请内容已更改", "申請內容已更改"), wgULS("请重新预览或提交。", "請重新預覽或提交。"));
                 return null;
             }
             if (eligibility === "below" && variant === "techEditor") {
@@ -759,7 +767,8 @@ class MainDialog extends OO.ui.ProcessDialog {
                     ? wgULS("可见编辑数量未达到一般申请条件。涉及恢复权限等例外时仍可继续，由审核人员确认。", "可見編輯數量未達到一般申請條件。涉及恢復權限等例外時仍可繼續，由審核人員確認。")
                     : wgULS("暂时无法核实编辑数量。仍可继续，资格请由审核人员确认。", "暫時無法核實編輯數量。仍可繼續，資格請由審核人員確認。");
                 await OO.ui.alert(message);
-                if (this.activeSpec !== spec || this.currentVariant().id !== variant) {
+                if (!isCurrent()) {
+                    void showError(wgULS("申请内容已更改", "申請內容已更改"), wgULS("请重新预览或提交。", "請重新預覽或提交。"));
                     return null;
                 }
             }
