@@ -236,6 +236,16 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                     void showError(wgULS("无法提交申请", "無法提交申請"), message);
                     return;
                 }
+                if (contributions === "unknown" || membership === "unknown") {
+                    const choice = await confirmContinue(
+                        wgULS("无法核实申请资格", "無法核實申請資格"),
+                        wgULS("检查前置用户组失败，请确认是否提交。", "檢查前置使用者群組失敗，請確認是否提交。"),
+                    );
+                    if (choice !== "continue") {
+                        hooks.setSending(false);
+                        return;
+                    }
+                }
             }
         }
         // 确认项逐条过：任何一条选择「返回修改」即中止，表单原样保留
