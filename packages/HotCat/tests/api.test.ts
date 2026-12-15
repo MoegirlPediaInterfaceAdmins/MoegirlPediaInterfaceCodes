@@ -74,13 +74,24 @@ describe("setPage", () => {
         expect(HC.single_minor).toBe(true);
     });
 
-    it.each([1, "1", 0, "0", undefined])("读取以 %s 表示的监视和小编辑选项", (option) => {
-        const options: Record<string, string | number> = option === undefined ? {} : { watchcreations: option, watchdefault: option, minordefault: option };
-        setPage({ query: { userinfo: { options } } });
-        const enabled = option === 1 || option === "1";
-        expect(state.watchCreate).toBe(enabled);
-        expect(state.watchEdit).toBe(enabled);
-        expect(state.minorEdits).toBe(enabled);
+    it.each([
+        { options: { watchcreations: 1, watchdefault: "0" }, expected: [true, false, false] },
+        { options: { watchdefault: 1, minordefault: "0" }, expected: [false, true, false] },
+        { options: { watchcreations: 0, minordefault: "1" }, expected: [false, false, true] },
+    ])("区分不同存储类型和字段：$options", ({ options, expected: [watchCreate, watchEdit, minorEdits] }) => {
+        state.watchCreate = !watchCreate;
+        state.watchEdit = !watchEdit;
+        state.minorEdits = !minorEdits;
+        const preferences: Record<string, string | number> = {};
+        for (const [key, value] of Object.entries(options)) {
+            if (value !== undefined) {
+                preferences[key] = value;
+            }
+        }
+        setPage({ query: { userinfo: { options: preferences } } });
+        expect(state.watchCreate).toBe(watchCreate);
+        expect(state.watchEdit).toBe(watchEdit);
+        expect(state.minorEdits).toBe(minorEdits);
     });
 
     it("新页面按 -1 取 pages", () => {
