@@ -1,5 +1,7 @@
 import type { ApiParseResponse } from "types-mediawiki-response";
 import { getApi } from "./api.ts";
+import { checkApplicationEligibility, checkApplicationMembership } from "./applicationEligibility.ts";
+import { applicationEligibilityPolicies } from "./applicationEligibilityPolicies.ts";
 import { CHANGE_TAG, DUPLICATE_SUBMIT_WINDOW_MS } from "./constants.ts";
 import { describeSendError, toErrorMessage } from "./errors.ts";
 import type { ApiRejectPayload } from "./errors.ts";
@@ -12,7 +14,7 @@ import {
 } from "./messageDialog.ts";
 import { addSubmissionRecord, getSubmissionRecords } from "./storage.ts";
 import { buildDuplicateNotice, findRecentDuplicate } from "./submissionHistory.ts";
-import type { SendResult, Warning } from "./types.ts";
+import type { ApplicationEligibilityCheck, SendResult, Warning } from "./types.ts";
 
 /** 发帖共用参数。 */
 interface BaseSendParams {
@@ -189,6 +191,7 @@ interface SubmitRequestParams {
     targetBase?: string;
     /** 提交前确认项的惰性提供者；缺省表示该类型无需确认 */
     getWarnings?: () => Promise<Warning[]>;
+    eligibilityCheck?: ApplicationEligibilityCheck;
 }
 
 /** 提交过程的界面回调；主对话框与预览对话框各自实现，发送编排据此驱动界面。 */
@@ -212,6 +215,29 @@ interface SubmitHooks {
 const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): Promise<void> => {
     hooks.setSending(true);
     try {
+        if (params.eligibilityCheck) {
+            const { variant, applicant, currentUserGroups } = params.eligibilityCheck;
+            const policy = applicationEligibilityPolicies.get(variant);
+            const policyPage = policy?.policyPage;
+            if (policy?.enforcement === "required" && policyPage) {
+                const [contributions, membership] = await Promise.all([
+                    checkApplicationEligibility(variant, applicant),
+                    checkApplicationMembership(policy.membership, applicant, currentUserGroups),
+                ]);
+                if (contributions === "below" || membership === "below") {
+                    hooks.setSending(false);
+                    const link = $("<a>").attr({
+                        href: `https://mzh.moegirl.org.cn/${encodeURIComponent(policyPage)}`,
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                    }).text(policyPage);
+                    const message = $("<span>").text(wgULS("疑似不符合用户组申请要求，请查看", "疑似不符合使用者群組申請要求，請查看"))
+                        .append(link, "。");
+                    void showError(wgULS("无法提交申请", "無法提交申請"), message);
+                    return;
+                }
+            }
+        }
         // 确认项逐条过：任何一条选择「返回修改」即中止，表单原样保留
         const warnings = params.getWarnings === undefined ? [] : await params.getWarnings();
         for (const warning of warnings) {

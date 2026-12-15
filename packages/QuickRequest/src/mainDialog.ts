@@ -1,5 +1,4 @@
 import { canPreviewParse, isZhHost, parseWikitext } from "./api.ts";
-import { checkApplicationEligibility, checkApplicationMembership } from "./applicationEligibility.ts";
 import { applicationEligibilityPolicies } from "./applicationEligibilityPolicies.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
 import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT, WIKITEXT_REFRESH_DELAY_MS } from "./constants.ts";
@@ -246,6 +245,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                                 ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
                                 ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
                                 ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                                ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                                 api: this.api,
                                 targetBase: this.targetBase,
                                 ...this.definition.warnings === undefined
@@ -319,6 +319,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                         // append 退回 nocreate、新用户讨论页建页失败
                         ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
                         ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                        ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                         api: this.api,
                         targetBase: this.targetBase,
                         ...this.definition.warnings === undefined
@@ -398,23 +399,10 @@ class MainDialog extends OO.ui.ProcessDialog {
                 value: variants[0]?.id,
                 $overlay: this.$overlay,
             });
-            const eligibilityNote = new OO.ui.LabelWidget();
-            /**
-             * Summarize the public count precheck for the selected application type.
-             */
-            const refreshEligibilityNote = (): void => {
-                const id = this.currentVariant().id;
-                const policy = applicationEligibilityPolicies.get(id);
-                eligibilityNote.setLabel(policy ? resolveUIText(policy.note) : "");
-                eligibilityNote.toggle(this.definition.id === "userGroup" && policy !== undefined);
-            };
             this.variantInput.on("change", () => {
                 this.rebuildParamArea(this.currentVariant());
-                refreshEligibilityNote();
             });
             this.fieldset.addItems([new OO.ui.FieldLayout(this.variantInput, { label: wgULS("申请类型", "申請類型"), align: "top" })]);
-            this.fieldset.$element.append(eligibilityNote.$element);
-            refreshEligibilityNote();
             initialSpec = variants[0];
         } else if (programmaticSpec) {
             initialSpec = programmaticSpec;
@@ -738,52 +726,14 @@ class MainDialog extends OO.ui.ProcessDialog {
 
         const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
         const policy = variant === null ? undefined : applicationEligibilityPolicies.get(variant);
-        if (variant !== null && policy) {
-            const snapshot = JSON.stringify(values);
-            /**
-             * @returns Whether this operation still describes the current form
-             */
-            const isCurrent = (): boolean => this.activeSpec === spec
-                && this.currentVariant().id === variant
-                && JSON.stringify(this.collectValues()) === snapshot;
-            const nominee = policy.nomineeField === undefined ? "" : (values[policy.nomineeField] || "").trim();
-            const applicant = nominee || this.context.userName;
-            const [eligibility, membership] = await Promise.all([
-                checkApplicationEligibility(variant, applicant),
-                checkApplicationMembership(policy.membership, applicant, !nominee && isZhHost() ? this.context.userGroups : []),
-            ]);
-            if (!isCurrent()) {
-                void showError(wgULS("申请内容已更改", "申請內容已更改"), wgULS("请重新预览或提交。", "請重新預覽或提交。"));
-                return null;
+        const nominee = policy?.nomineeField === undefined ? "" : (values[policy.nomineeField] || "").trim();
+        const eligibilityCheck = variant !== null && policy?.enforcement === "required"
+            ? {
+                variant,
+                applicant: nominee || this.context.userName,
+                currentUserGroups: !nominee && isZhHost() ? this.context.userGroups : [],
             }
-            if (eligibility === "below" && policy.enforcement === "required") {
-                void showError(
-                    wgULS("编辑数量未达申请条件", "編輯數量未達申請條件"),
-                    wgULS("已核对可见贡献记录，未达到本申请的编辑数量要求。", "已核對可見貢獻記錄，未達到本申請的編輯數量要求。"),
-                );
-                return null;
-            }
-            const advisories: string[] = [];
-            if (eligibility !== "eligible") {
-                // Reinstatement exceptions for administrators and patrollers require manual judgment.
-                const message = eligibility === "below"
-                    ? wgULS("可见编辑数量未达到一般申请条件。涉及恢复权限等例外时仍可继续，由审核人员确认。", "可見編輯數量未達到一般申請條件。涉及恢復權限等例外時仍可繼續，由審核人員確認。")
-                    : wgULS("暂时无法核实编辑数量。仍可继续，资格请由审核人员确认。", "暫時無法核實編輯數量。仍可繼續，資格請由審核人員確認。");
-                advisories.push(message);
-            }
-            if (membership === "below") {
-                advisories.push(wgULS("当前用户名不在适用资格名单内；如有政策例外，仍可提交供人工审核。", "目前使用者名稱不在適用資格名單內；如有政策例外，仍可提交供人工審核。"));
-            } else if (membership === "unknown") {
-                advisories.push(wgULS("无法从用户组名单确认任职资格。仍可继续，请由审核人员核对。", "無法從使用者群組名單確認任職資格。仍可繼續，請由審核人員核對。"));
-            }
-            if (advisories.length > 0) {
-                await OO.ui.alert(advisories.join("\n"));
-                if (!isCurrent()) {
-                    void showError(wgULS("申请内容已更改", "申請內容已更改"), wgULS("请重新预览或提交。", "請重新預覽或提交。"));
-                    return null;
-                }
-            }
-        }
+            : undefined;
 
         const programmatic = this.definition.programmaticForm;
         let submittedText: string;
@@ -824,6 +774,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         return {
             targetPage,
             submittedText,
+            ...eligibilityCheck === undefined ? {} : { eligibilityCheck },
             ...getSectionTitle === undefined ? {} : { getSectionTitle },
             ...this.definition.postMode === undefined ? {} : { postMode: this.definition.postMode },
             ...this.definition.allowCreate === undefined ? {} : { allowCreate: this.definition.allowCreate },

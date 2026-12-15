@@ -250,7 +250,14 @@ interface MainDialogData {
 }
 
 /** 预览对话框的打开数据。 */
+interface ApplicationEligibilityCheck {
+    variant: string;
+    applicant: string;
+    currentUserGroups: readonly string[];
+}
+
 interface PreviewDialogData {
+    eligibilityCheck?: ApplicationEligibilityCheck;
     /** 对话框标题。OO.ui.Dialog 会读取打开数据里的 title 覆写静态标题。 */
     title: string;
     /** action=parse 渲染出的 HTML */
@@ -339,6 +346,7 @@ export type {
     MainDialogResult,
     ParamType,
     PreviewDialogCloseResult,
+    ApplicationEligibilityCheck,
     PreviewDialogData,
     PreviewSubmission,
     ProgrammaticForm,
