@@ -74,21 +74,17 @@ describe("setPage", () => {
         expect(HC.single_minor).toBe(true);
     });
 
-    it.each([
+    const preferenceCases: { options: Record<string, string | number>; expected: [boolean, boolean, boolean] }[] = [
         { options: { watchcreations: 1, watchdefault: "0" }, expected: [true, false, false] },
         { options: { watchdefault: 1, minordefault: "0" }, expected: [false, true, false] },
         { options: { watchcreations: 0, minordefault: "1" }, expected: [false, false, true] },
-    ])("区分不同存储类型和字段：$options", ({ options, expected: [watchCreate, watchEdit, minorEdits] }) => {
+    ];
+
+    it.each(preferenceCases)("区分不同存储类型和字段：$options", ({ options, expected: [watchCreate, watchEdit, minorEdits] }) => {
         state.watchCreate = !watchCreate;
         state.watchEdit = !watchEdit;
         state.minorEdits = !minorEdits;
-        const preferences: Record<string, string | number> = {};
-        for (const [key, value] of Object.entries(options)) {
-            if (value !== undefined) {
-                preferences[key] = value;
-            }
-        }
-        setPage({ query: { userinfo: { options: preferences } } });
+        setPage({ query: { userinfo: { options } } });
         expect(state.watchCreate).toBe(watchCreate);
         expect(state.watchEdit).toBe(watchEdit);
         expect(state.minorEdits).toBe(minorEdits);
