@@ -19,6 +19,7 @@ $(() => {
         "limitreport-memusage": wgULS("Lua 内存占用（字节）", "Lua 記憶體用量（位元組）"),
     };
     let closeDialog;
+    let editorSession = 0;
 
     const closeReport = () => {
         closeDialog?.();
@@ -26,9 +27,10 @@ $(() => {
     };
 
     const showReport = async (link) => {
+        const session = editorSession;
         const require = await mw.loader.using(["vue", "@wikimedia/codex"]);
         // 编辑器可能在模块加载完成之前关闭。
-        if (!link.isConnected || closeDialog) {
+        if (session !== editorSession || !link.isConnected || closeDialog) {
             return;
         }
 
@@ -130,6 +132,7 @@ $(() => {
     mw.hook("wikipage.content").add(syncPortletLink);
     mw.hook("ve.activationComplete").add(syncPortletLink);
     mw.hook("ve.deactivationComplete").add(() => {
+        editorSession++;
         closeReport();
         syncPortletLink();
     });
