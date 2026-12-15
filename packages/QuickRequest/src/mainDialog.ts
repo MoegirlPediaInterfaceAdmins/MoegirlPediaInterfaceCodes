@@ -1,4 +1,5 @@
 import { canPreviewParse, parseWikitext } from "./api.ts";
+import { checkApplicationEligibility } from "./applicationEligibility.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
 import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT, WIKITEXT_REFRESH_DELAY_MS } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
@@ -396,10 +397,24 @@ class MainDialog extends OO.ui.ProcessDialog {
                 value: variants[0]?.id,
                 $overlay: this.$overlay,
             });
+            const eligibilityNote = new OO.ui.LabelWidget();
+            /**
+             * Summarize the public count precheck for the selected application type.
+             */
+            const refreshEligibilityNote = (): void => {
+                const id = this.currentVariant().id;
+                eligibilityNote.setLabel(id === "patroller"
+                    ? wgULS("提交前核对：中文站有效命名空间编辑 >200，且共享站文件及分类编辑 >25；其余条件人工审核。", "提交前核對：中文站有效命名空間編輯 >200，且共享站檔案及分類編輯 >25；其餘條件人工審核。")
+                    : wgULS("提交前核对：两站模板与模块编辑合计 >200，或模块编辑合计 >50；其余条件人工审核。", "提交前核對：兩站模板與模組編輯合計 >200，或模組編輯合計 >50；其餘條件人工審核。"));
+                eligibilityNote.toggle(this.definition.id === "userGroup" && (id === "patroller" || id === "techEditor"));
+            };
             this.variantInput.on("change", () => {
                 this.rebuildParamArea(this.currentVariant());
+                refreshEligibilityNote();
             });
             this.fieldset.addItems([new OO.ui.FieldLayout(this.variantInput, { label: wgULS("申请类型", "申請類型"), align: "top" })]);
+            this.fieldset.$element.append(eligibilityNote.$element);
+            refreshEligibilityNote();
             initialSpec = variants[0];
         } else if (programmaticSpec) {
             initialSpec = programmaticSpec;
@@ -719,6 +734,28 @@ class MainDialog extends OO.ui.ProcessDialog {
         if (validationError !== null) {
             void showError(wgULS("无法发起请求", "無法發起請求"), validationError);
             return null;
+        }
+
+        const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
+        if (variant === "patroller" || variant === "techEditor") {
+            const nominee = variant === "techEditor" ? values["1"]?.trim() : "";
+            const eligibility = await checkApplicationEligibility(variant, nominee || this.context.userName);
+            if (this.activeSpec !== spec || this.currentVariant().id !== variant) {
+                return null;
+            }
+            if (eligibility === "below") {
+                void showError(
+                    wgULS("编辑数量未达申请条件", "編輯數量未達申請條件"),
+                    wgULS("已核对可见贡献记录，未达到本申请的编辑数量要求。", "已核對可見貢獻記錄，未達到本申請的編輯數量要求。"),
+                );
+                return null;
+            }
+            if (eligibility === "unknown") {
+                await OO.ui.alert(wgULS("暂时无法核实编辑数量。仍可继续，资格请由审核人员确认。", "暫時無法核實編輯數量。仍可繼續，資格請由審核人員確認。"));
+                if (this.activeSpec !== spec || this.currentVariant().id !== variant) {
+                    return null;
+                }
+            }
         }
 
         const programmatic = this.definition.programmaticForm;
