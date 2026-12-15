@@ -233,6 +233,45 @@ test("PhotransButton2 兼容已初始化的折叠面板", async () => {
     expect(target.classList.contains("mw-collapsed")).toBe(false);
 });
 
+test("PhotransButton2 为已初始化的折叠面板提供键盘控制并同步 aria-expanded", async () => {
+    const window = createWindow(`
+        <div class="photrans-button"><span class="mw-collapsible">photrans</span></div>
+        <div id="initialized">body</div>
+    `);
+    const makeCollapsible = installMakeCollapsible(window);
+    const target = window.document.querySelector("#initialized");
+    window.$(target).makeCollapsible();
+    makeCollapsible.mockClear();
+    window.mw = {
+        loader: {
+            using: vi.fn().mockResolvedValue(undefined),
+        },
+    };
+    window.eval(await widgetSource("PhotransButton2"));
+    await window.RLQ[0][1]();
+
+    const trigger = window.document.querySelector(".photrans-button .mw-collapsible");
+    expect(makeCollapsible).not.toHaveBeenCalled();
+    expect(trigger.getAttribute("role")).toBe("button");
+    expect(trigger.getAttribute("tabindex")).toBe("0");
+    expect(trigger.getAttribute("aria-controls")).toBe("initialized");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+    const enter = window.$.Event("keydown", { key: "Enter" });
+    window.$(trigger).trigger(enter);
+    expect(enter.isDefaultPrevented()).toBe(true);
+    expect(target.classList.contains("mw-collapsed")).toBe(true);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    window.$(trigger).trigger(window.$.Event("keydown", { key: " " }));
+    expect(target.classList.contains("mw-collapsed")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+    target.classList.add("mw-collapsed");
+    window.$(target).trigger("afterCollapse.mw-collapsible");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
 test("TracklistSongLengthCalc 按包含小时的完整时长计算总时长", async () => {
     const window = createWindow(`
         <div class="tracklist">

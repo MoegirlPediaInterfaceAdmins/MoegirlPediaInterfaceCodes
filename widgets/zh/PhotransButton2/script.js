@@ -42,7 +42,20 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
             if (!collapsible) {
                 continue;
             }
-            $target.children(".mw-collapsible-toggle-default").hide();
+            const syncExpanded = () => {
+                $collapsible.attr("aria-expanded", $target.hasClass("mw-collapsed") ? "false" : "true");
+            };
+            $collapsible.attr({
+                role: "button",
+                tabindex: "0",
+                "aria-controls": targetId,
+            });
+            syncExpanded();
+            $target.on("afterExpand.mw-collapsible afterCollapse.mw-collapsible", (event) => {
+                if (event.target === $target[0]) {
+                    syncExpanded();
+                }
+            });
             if (!$collapsible.data("photrans-button-bound")) {
                 $collapsible.data("photrans-button-bound", true).on("click keydown", (event) => {
                     if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") {
@@ -57,8 +70,11 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
                     } else {
                         collapsible.collapse();
                     }
+                    syncExpanded();
                 });
             }
+            // 替代触发器完成可聚焦语义与状态初始化后，再隐藏原生折叠按钮。
+            $target.children(".mw-collapsible-toggle-default").hide();
             continue;
         }
 
