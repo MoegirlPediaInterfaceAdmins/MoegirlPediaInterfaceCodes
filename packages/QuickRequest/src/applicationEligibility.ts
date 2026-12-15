@@ -1,5 +1,5 @@
 import { getApiForSite } from "./api.ts";
-import { applicationEligibilityPolicies, type ApplicationEligibilityPolicy, type CountCriterion } from "./applicationEligibilityPolicies.ts";
+import { APPLICATION_MEMBERSHIP_SOURCE, applicationEligibilityPolicies, type ApplicationEligibilityPolicy, type CountCriterion } from "./applicationEligibilityPolicies.ts";
 import type { SiteId } from "./types.ts";
 
 type EligibilityResult = "eligible" | "below" | "unknown";
@@ -75,6 +75,9 @@ const count = async (site: SiteId, user: string, criteria: readonly CountCriteri
  * @returns Result of the objective count check
  */
 const checkCounts = async ({ count: spec }: ApplicationEligibilityPolicy, user: string, canContinue: () => boolean): Promise<EligibilityResult> => {
+    if (!spec) {
+        return "eligible";
+    }
     if (spec.mode === "allSites") {
         const results = await Promise.all(spec.sites.map(async (criterion) => {
             const { totals, complete } = await count(criterion.site, user, [criterion], canContinue);
@@ -95,15 +98,10 @@ const checkCounts = async ({ count: spec }: ApplicationEligibilityPolicy, user: 
 
 /**
  * Bound the overall check, not just individual API requests.
- * @param variant Application type
- * @param user Applicant or nominee
+ * @param run Check to start within the deadline
  * @returns The count verdict, or unknown when the deadline expires
  */
-const checkApplicationEligibility = async (variant: string, user: string): Promise<EligibilityResult> => {
-    const policy = applicationEligibilityPolicies.get(variant);
-    if (!policy) {
-        return "unknown";
-    }
+const withDeadline = async (run: (canContinue: () => boolean) => Promise<EligibilityResult>): Promise<EligibilityResult> => {
     let expired = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<EligibilityResult>((resolve) => {
@@ -113,10 +111,76 @@ const checkApplicationEligibility = async (variant: string, user: string): Promi
         }, ELIGIBILITY_TIMEOUT_MS);
     });
     try {
-        return await Promise.race([checkCounts(policy, user, () => !expired), timeout]);
+        return await Promise.race([run(() => !expired), timeout]);
     } finally {
         clearTimeout(timer);
     }
 };
 
-export { checkApplicationEligibility };
+/**
+ * Check visible contribution counts.
+ * @param variant Application type
+ * @param user Applicant or nominee
+ * @returns Whether the configured counts could be verified
+ */
+const checkApplicationEligibility = async (variant: string, user: string): Promise<EligibilityResult> => {
+    const policy = applicationEligibilityPolicies.get(variant);
+    return policy ? withDeadline((canContinue) => checkCounts(policy, user, canContinue)) : "unknown";
+};
+
+/**
+ * Check current membership against the official JSON lists, never assuming missing lists are empty.
+ * @param policy Configured membership criterion
+ * @param user Applicant or nominee
+ * @param currentUserGroups Authoritative groups for the current applicant only, if available
+ * @returns Whether the group criterion can be confirmed
+ */
+const checkApplicationMembership = async (
+    policy: ApplicationEligibilityPolicy["membership"],
+    user: string,
+    currentUserGroups: readonly string[],
+): Promise<EligibilityResult> => {
+    if (!policy) {
+        return "eligible";
+    }
+    if (policy.currentUserFallback !== undefined && currentUserGroups.includes(policy.currentUserFallback)) {
+        return "eligible";
+    }
+    return withDeadline(async () => {
+        try {
+            const response = await getApiForSite("zh").get({
+                action: "query",
+                prop: "revisions",
+                titles: APPLICATION_MEMBERSHIP_SOURCE,
+                rvprop: "content",
+                rvslots: "main",
+                formatversion: 2,
+            }) as { query?: { pages?: { revisions?: { slots?: { main?: { content?: string } } }[] }[] } };
+            const content = response.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content;
+            if (typeof content !== "string") {
+                return "unknown";
+            }
+            const parsed: unknown = JSON.parse(content);
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+                return "unknown";
+            }
+            const lists = parsed as Record<string, unknown>;
+            let complete = true;
+            for (const group of policy.groups) {
+                const members = Object.hasOwn(lists, group) ? lists[group] : undefined;
+                if (!Array.isArray(members) || !members.every((member) => typeof member === "string")) {
+                    complete = false;
+                    continue;
+                }
+                if (members.includes(user.replace(/_/g, " "))) {
+                    return "eligible";
+                }
+            }
+            return complete ? "below" : "unknown";
+        } catch {
+            return "unknown";
+        }
+    });
+};
+
+export { checkApplicationEligibility, checkApplicationMembership };
