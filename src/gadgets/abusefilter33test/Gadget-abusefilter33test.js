@@ -202,7 +202,7 @@ $(() => (async () => {
      */
     const collectLegacyMatches = (sources, stringRules, regexRules, limit) => {
         const rows = [];
-        let truncated = false;
+        const state = { truncated: false };
         for (const { label: source, text } of sources) {
             const sourceRows = [];
             const remaining = limit - rows.length;
@@ -214,7 +214,7 @@ $(() => (async () => {
             const record = (row) => {
                 const last = sourceRows.at(-1);
                 if (sourceRows.length >= remaining && (!last || last.matchStart <= row.matchStart)) {
-                    truncated = true;
+                    state.truncated = true;
                     return;
                 }
                 const next = sourceRows.findIndex(({ matchStart }) => matchStart > row.matchStart);
@@ -225,7 +225,7 @@ $(() => (async () => {
                 }
                 if (sourceRows.length > remaining) {
                     sourceRows.pop();
-                    truncated = true;
+                    state.truncated = true;
                 }
             };
             for (const rule of stringRules) {
@@ -275,7 +275,7 @@ $(() => (async () => {
             }
             rows.push(...sourceRows);
         }
-        return { rows, truncated };
+        return { rows, truncated: state.truncated };
     };
     /**
      * @param {{regex: RegExp, before: string[], after: string[], source: string}[]} jobs Match inputs
