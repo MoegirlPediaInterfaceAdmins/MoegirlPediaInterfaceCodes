@@ -457,6 +457,7 @@
 @media screen {
     :is(html.dark, html.skin-theme-clientpref-night) .tab .Tabs {
         --tab-label-background-color: #252525;
+        --tab-text-background-color: #252525;
     }
 
     :is(html.dark, html.skin-theme-clientpref-night) .tab .Tabs:is(.purple, .green, .red, .blue, .yellow, .orange, .black) {
@@ -476,6 +477,7 @@
 @media screen and (prefers-color-scheme: dark) {
     html.skin-theme-clientpref-os .tab .Tabs {
         --tab-label-background-color: #252525;
+        --tab-text-background-color: #252525;
     }
 
     html.skin-theme-clientpref-os .tab .Tabs:is(.purple, .green, .red, .blue, .yellow, .orange, .black) {
