@@ -175,6 +175,61 @@ $(() => (async () => {
         // Only normalized evidence is displayed; this is not a revision diff.
         return newCount > oldCount ? { rows, truncated: newCount > limit } : { rows: [], truncated: false };
     };
+    /**
+     * @param {{regex: RegExp, before: string[], after: string[], source: string}[]} jobs Match inputs
+     * @returns {Promise<{rows: object[], truncated: boolean}|null>} Results, or null if matching cannot finish
+     */
+    const runMatchJobs = async (jobs) => {
+        if (jobs.length === 0) {
+            return { rows: [], truncated: false };
+        }
+        // Keep filter patterns and log data out of the worker source; send them as structured data.
+        const source = `const compareCount = ${compareCount};\n`
+            + `self.onmessage = ({ data: { jobs, limit } }) => {
+                const rows = [];
+                let truncated = false;
+                for (const job of jobs) {
+                    const matched = compareCount(job.regex, job.before, job.after, job.source, limit - rows.length);
+                    for (const row of matched.rows) {
+                        rows.push(row);
+                    }
+                    truncated ||= matched.truncated;
+                }
+                self.postMessage({ rows, truncated });
+            };`;
+        const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+        try {
+            const worker = new Worker(url);
+            return await new Promise((resolve) => {
+                const state = { timer: null };
+                /**
+                 * @param {{rows: object[], truncated: boolean}|null} output Match result
+                 * @returns {void}
+                 */
+                const finish = (output) => {
+                    clearTimeout(state.timer);
+                    worker.terminate();
+                    resolve(output);
+                };
+                state.timer = setTimeout(() => finish(null), 2000);
+                worker.onmessage = ({ data }) => finish(data);
+                worker.onerror = (event) => {
+                    event.preventDefault();
+                    finish(null);
+                };
+                worker.onmessageerror = () => finish(null);
+                try {
+                    worker.postMessage({ jobs, limit: resultLimit });
+                } catch {
+                    finish(null);
+                }
+            });
+        } catch {
+            return null;
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    };
     const api = new mw.Api();
     const pTable = $("<table/>");
     $("#mw-content-text > fieldset > p:first").after(pTable.css("width", "100%").addClass("wikitable"));
@@ -241,6 +296,7 @@ $(() => (async () => {
                 sources.push({ label: "编辑摘要", text: details.summary });
             }
             const result = [];
+            const jobs = [];
             let unavailable = false;
             let truncated = false;
             const addedText = Array.isArray(details.added_lines) ? details.added_lines.join("\n") : details.added_lines;
@@ -257,11 +313,7 @@ $(() => (async () => {
                         unavailable = true;
                         return;
                     }
-                    const rendered = compareCount(regex, before, after, source, resultLimit - result.length);
-                    for (const row of rendered.rows) {
-                        result.push(row);
-                    }
-                    truncated ||= rendered.truncated;
+                    jobs.push({ regex, before, after, source });
                 };
                 if (normalizedRules) {
                     const summary = typeof details.summary === "string" ? details.summary : "";
@@ -311,6 +363,17 @@ $(() => (async () => {
                 }
             }
 
+            if (useStructured) {
+                const matched = await runMatchJobs(jobs);
+                if (matched) {
+                    result.push(...matched.rows);
+                    truncated = matched.truncated;
+                } else {
+                    unavailable = true;
+                }
+                // The structured contracts do not specify how additional string rules are combined.
+                unavailable ||= stringRules.size > 0;
+            }
             const table = $("<table/>").css("width", "100%").addClass("wikitable abusefiltertest").hide();
             pTable.after(table);
             for (const { label: source, text } of useStructured ? [] : sources) {
@@ -376,7 +439,7 @@ $(() => (async () => {
                 table.before($("<p/>").text(`匹配较多，仅显示前 ${resultLimit} 项。`));
             }
             if (unavailable) {
-                table.before($("<p/>").text("日志缺少所需数据或含不受支持的规则，部分命中无法核对。"));
+                table.before($("<p/>").text("日志缺少所需数据、规则不受支持或匹配未能完成，部分命中无法核对。"));
             }
             if (result.length > 0) {
                 table.append(`<caption style="font-weight: 700;">命中滥用过滤器${filter}的内容</caption><tr><th style="text-align: right;">规则（请勿泄漏！！！）</th><th style="text-align: center;">命中位置</th><th style="text-align: left;">命中字符串上下文</th></tr>`);
