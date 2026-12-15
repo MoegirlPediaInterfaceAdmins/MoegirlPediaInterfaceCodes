@@ -102,7 +102,7 @@ $(() => (async () => {
                 const start = match.index;
                 output.push({
                     isRegex: true,
-                    source: partIndex === 0 ? label : label + "（注释）",
+                    source: partIndex === 0 ? label : `${label}（注释）`,
                     rule,
                     matchStart: start,
                     before: part.slice(Math.max(0, start - 20), start),
@@ -206,7 +206,7 @@ $(() => (async () => {
 
             const table = $("<table/>").css("width", "100%").addClass("wikitable abusefiltertest").hide();
             pTable.after(table);
-            for (const { label: source, text } of (totalCount ? [] : sources)) {
+            for (const { label: source, text } of totalCount ? [] : sources) {
                 for (const sr of stringRules.values()) {
                     if (!text.includes(sr)) {
                         continue;
