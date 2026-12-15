@@ -353,14 +353,15 @@ $(() => (async () => {
                     for (const { pattern, subject, insensitive } of markedRules) {
                         if (subjects.has(subject)) {
                             const label = subject === "added_text" ? "正文新增行" : "正文新增行及编辑摘要";
-                            appendMatches(compileRule(pattern, insensitive), [], [subjects.get(subject).join("\n")], label);
+                            const values = [...new Set(subjects.get(subject))];
+                            appendMatches(compileRule(pattern, insensitive), [], [values.join("\n")], label);
                         } else {
                             unavailable = true;
                         }
                     }
                 } else {
                     const matchers = totalCount
-                        ? [compileRule([...regexRules].join("|"), false)]
+                        ? [regexRules.size > 0 ? compileRule([...regexRules].join("|"), false) : null]
                         : markedRules.map(({ pattern, insensitive }) => compileRule(pattern, insensitive));
                     for (const regex of matchers) {
                         if (details.action === "edit") {
