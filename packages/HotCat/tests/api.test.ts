@@ -74,6 +74,22 @@ describe("setPage", () => {
         expect(HC.single_minor).toBe(true);
     });
 
+    const preferenceCases: { options: Record<string, string | number>; expected: [boolean, boolean, boolean] }[] = [
+        { options: { watchcreations: 1, watchdefault: "0" }, expected: [true, false, false] },
+        { options: { watchdefault: 1, minordefault: "0" }, expected: [false, true, false] },
+        { options: { watchcreations: 0, minordefault: "1" }, expected: [false, false, true] },
+    ];
+
+    it.each(preferenceCases)("区分不同存储类型和字段：$options", ({ options, expected: [watchCreate, watchEdit, minorEdits] }) => {
+        state.watchCreate = !watchCreate;
+        state.watchEdit = !watchEdit;
+        state.minorEdits = !minorEdits;
+        setPage({ query: { userinfo: { options } } });
+        expect(state.watchCreate).toBe(watchCreate);
+        expect(state.watchEdit).toBe(watchEdit);
+        expect(state.minorEdits).toBe(minorEdits);
+    });
+
     it("新页面按 -1 取 pages", () => {
         site.conf.wgArticleId = 0;
         setPage({ query: { pages: { "-1": { title: "TestPage", revisions: [{ slots: { main: { "*": "" } } }] } } } });
