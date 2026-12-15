@@ -227,7 +227,7 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                 if (contributions === "below" || membership === "below") {
                     hooks.setSending(false);
                     const link = $("<a>").attr({
-                        href: `https://mzh.moegirl.org.cn/${encodeURIComponent(policyPage)}`,
+                        href: `/${encodeURIComponent(policyPage)}`,
                         target: "_blank",
                         rel: "noopener noreferrer",
                     }).text(policyPage);
