@@ -403,10 +403,13 @@ class MainDialog extends OO.ui.ProcessDialog {
              */
             const refreshEligibilityNote = (): void => {
                 const id = this.currentVariant().id;
-                eligibilityNote.setLabel(id === "patroller"
-                    ? wgULS("提交前核对：中文站有效命名空间编辑 >200，且共享站文件及分类编辑 >25；其余条件人工审核。", "提交前核對：中文站有效命名空間編輯 >200，且共享站檔案及分類編輯 >25；其餘條件人工審核。")
-                    : wgULS("提交前核对：两站模板与模块编辑合计 >200，或模块编辑合计 >50；其余条件人工审核。", "提交前核對：兩站模板與模組編輯合計 >200，或模組編輯合計 >50；其餘條件人工審核。"));
-                eligibilityNote.toggle(this.definition.id === "userGroup" && (id === "patroller" || id === "techEditor"));
+                const notes = new Map([
+                    ["patroller", wgULS("编辑数量：中文站主空间、模板及分类 >200，共享站文件及分类 >25。", "編輯數量：中文站主空間、模板及分類 >200，共享站檔案及分類 >25。")],
+                    ["sysop", wgULS("编辑数量：中文站主空间、模板及分类 >600，共享站文件及分类 >50。", "編輯數量：中文站主空間、模板及分類 >600，共享站檔案及分類 >50。")],
+                    ["techEditor", wgULS("编辑数量：两站模板及模块合计 >200，或模块合计 >50。", "編輯數量：兩站模板及模組合計 >200，或模組合計 >50。")],
+                ]);
+                eligibilityNote.setLabel(notes.get(id) ?? "");
+                eligibilityNote.toggle(this.definition.id === "userGroup" && notes.has(id));
             };
             this.variantInput.on("change", () => {
                 this.rebuildParamArea(this.currentVariant());
@@ -737,21 +740,25 @@ class MainDialog extends OO.ui.ProcessDialog {
         }
 
         const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
-        if (variant === "patroller" || variant === "techEditor") {
+        if (variant === "patroller" || variant === "sysop" || variant === "techEditor") {
             const nominee = variant === "techEditor" ? values["1"]?.trim() : "";
             const eligibility = await checkApplicationEligibility(variant, nominee || this.context.userName);
             if (this.activeSpec !== spec || this.currentVariant().id !== variant) {
                 return null;
             }
-            if (eligibility === "below") {
+            if (eligibility === "below" && variant === "techEditor") {
                 void showError(
                     wgULS("编辑数量未达申请条件", "編輯數量未達申請條件"),
                     wgULS("已核对可见贡献记录，未达到本申请的编辑数量要求。", "已核對可見貢獻記錄，未達到本申請的編輯數量要求。"),
                 );
                 return null;
             }
-            if (eligibility === "unknown") {
-                await OO.ui.alert(wgULS("暂时无法核实编辑数量。仍可继续，资格请由审核人员确认。", "暫時無法核實編輯數量。仍可繼續，資格請由審核人員確認。"));
+            if (eligibility !== "eligible") {
+                // Reinstatement exceptions for administrators and patrollers require manual judgment.
+                const message = eligibility === "below"
+                    ? wgULS("可见编辑数量未达到一般申请条件。涉及恢复权限等例外时仍可继续，由审核人员确认。", "可見編輯數量未達到一般申請條件。涉及恢復權限等例外時仍可繼續，由審核人員確認。")
+                    : wgULS("暂时无法核实编辑数量。仍可继续，资格请由审核人员确认。", "暫時無法核實編輯數量。仍可繼續，資格請由審核人員確認。");
+                await OO.ui.alert(message);
                 if (this.activeSpec !== spec || this.currentVariant().id !== variant) {
                     return null;
                 }
