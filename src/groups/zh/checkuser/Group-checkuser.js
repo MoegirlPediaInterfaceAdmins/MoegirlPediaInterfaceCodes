@@ -1,6 +1,19 @@
 "use strict";
 (async () => {
+    await $.ready;
+    await mw.loader.using("ext.gadget.site-lib");
     /* 函数定义体 */
+    const message = {
+        copyUsername: wgULS("复制用户名", "複製使用者名稱"),
+        copied: wgULS("复制成功", "複製成功"),
+        copyFailed: wgULS("复制失败，请查看控制台", "複製失敗，請查看控制台"),
+        copyUserlist: wgULS("复制用户列表", "複製使用者列表"),
+        copiedList: wgULS("复制列表成功", "複製列表成功"),
+    };
+    const wgArticlePath = mw.config.get("wgArticlePath");
+    const articlePathPrefix = typeof wgArticlePath === "string" && wgArticlePath.includes("$1")
+        ? wgArticlePath.slice(0, wgArticlePath.indexOf("$1"))
+        : "";
     /**
      * 从站内用户链接中识别用户页标题。
      * @param {HTMLAnchorElement} anchor
@@ -8,13 +21,29 @@
      */
     const getUserNameFromLink = (anchor) => {
         try {
+            const rawHref = anchor.getAttribute("href");
+            if (!rawHref || rawHref.startsWith("#")) {
+                return "";
+            }
             const url = new URL(anchor.href, location.origin);
             if (url.origin !== location.origin) {
                 return "";
             }
-            const pathname = decodeURIComponent(url.pathname).substring(1);
-            const title = /^user:/i.test(pathname) ? pathname : url.searchParams.get("title");
-            return typeof title === "string" && /^user:/i.test(title) ? title.replace(/_/g, " ") : "";
+            let title = url.searchParams.get("title");
+            if (title === null) {
+                title = decodeURIComponent(url.pathname);
+                if (articlePathPrefix && title.startsWith(articlePathPrefix)) {
+                    title = title.slice(articlePathPrefix.length);
+                } else {
+                    title = title.replace(/^\/+/, "");
+                }
+            }
+            if (typeof title !== "string" || !/^user:/i.test(title)) {
+                return "";
+            }
+            const normalizedTitle = title.replace(/_/g, " ").trim();
+            const subpageIndex = normalizedTitle.indexOf("/", 5);
+            return subpageIndex === -1 ? normalizedTitle : normalizedTitle.slice(0, subpageIndex);
         } catch {
             return "";
         }
@@ -24,7 +53,7 @@
         /**
          * @type { HTMLAnchorElement[] }
          */
-        const nodes = document.querySelector("#mw-content-text")?.querySelectorAll('a[href*="user:" i]') || [];
+        const nodes = document.querySelector("#mw-content-text")?.querySelectorAll('a[href*="user:" i], a[href*="user%3a" i]') || [];
         for (const usernameNode of nodes) {
             const username = getUserNameFromLink(usernameNode);
             if (!username) {
@@ -32,17 +61,25 @@
             }
             const node = document.createElement("button");
             node.classList.add("copyUsername");
-            node.textContent = "复制用户名";
+            node.textContent = message.copyUsername;
             node.dataset.username = username;
+            let clickId = 0;
             node.addEventListener("click", async () => {
+                const currentClickId = ++clickId;
                 try {
                     await navigator.clipboard.writeText(username);
-                    node.textContent = "复制成功";
+                    if (currentClickId === clickId) {
+                        node.textContent = message.copied;
+                    }
                 } catch (e) {
                     console.error("copyUsername", e);
-                    node.textContent = "复制失败，请查看控制台";
+                    if (currentClickId === clickId) {
+                        node.textContent = message.copyFailed;
+                    }
                 } finally {
-                    node.dataset.timestamp = Date.now();
+                    if (currentClickId === clickId) {
+                        node.dataset.timestamp = Date.now();
+                    }
                 }
             });
             usernameNode.after(node);
@@ -53,7 +90,7 @@
                 const { dataset: { timestamp } } = node;
                 if (now >= +timestamp + 3000) {
                     node.removeAttribute("data-timestamp");
-                    node.textContent = "复制用户名";
+                    node.textContent = message.copyUsername;
                 }
             }
         }, 1000);
@@ -76,7 +113,7 @@
 
             const $bar = $(section.getElementsByClassName("mw-editsection")[0]);
             const $divider = $('<span class="mw-editsection-divider"> | </span>');
-            const $copyButton = $(`<a class="section-username-list" title="共${userlist.length}个用户名">复制用户列表</a>`);
+            const $copyButton = $(`<a class="section-username-list" title="${wgULS(`共${userlist.length}个用户名`, `共${userlist.length}個使用者名稱`)}">${message.copyUserlist}</a>`);
             $bar.find(".mw-editsection-bracket").first().after($divider).after($copyButton);
 
             let clickId = 0;
@@ -84,22 +121,27 @@
                 const currentClickId = ++clickId;
                 try {
                     await navigator.clipboard.writeText(userlist.join("\n"));
-                    $copyButton.text("复制列表成功");
+                    if (currentClickId === clickId) {
+                        $copyButton.text(message.copiedList);
+                    }
                 } catch (e) {
                     console.error("copyUserlist", e);
-                    $copyButton.text("复制失败，请查看控制台");
+                    if (currentClickId === clickId) {
+                        $copyButton.text(message.copyFailed);
+                    }
                 } finally {
-                    setTimeout(() => {
-                        if (currentClickId === clickId) {
-                            $copyButton.text("复制用户列表");
-                        }
-                    }, 2000);
+                    if (currentClickId === clickId) {
+                        setTimeout(() => {
+                            if (currentClickId === clickId) {
+                                $copyButton.text(message.copyUserlist);
+                            }
+                        }, 2000);
+                    }
                 }
             });
         });
     };
 
-    await $.ready;
     const wgArticleId = mw.config.get("wgArticleId");
     const wgIsArticle = mw.config.get("wgIsArticle");
     // 一键复制用户名
