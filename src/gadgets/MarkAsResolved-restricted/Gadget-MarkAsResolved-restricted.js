@@ -13,6 +13,9 @@ $(() => {
     const $body = $("body");
     $("#mw-notification-area").appendTo($body);
     const api = new mw.Api();
+    const pageid = mw.config.get("wgArticleId");
+    const baserevid = mw.config.get("wgRevisionId");
+    const staleSectionMessage = wgULS("页面已更新，请刷新后重新选择讨论串。", "頁面已更新，請重新整理後再選擇討論串。");
 
     /**
      * @type { { [key: string]: { status: string | undefined, archiveOffset: number, precomment: string, comment: string } } }
@@ -175,19 +178,22 @@ $(() => {
                     if (!this.status) {
                         throw new OO.ui.Error(wgULS("请选择一个状态", "請選擇一個狀態"));
                     }
-                    const toclist = Object.fromEntries((await api.post({
+                    const { parse } = await api.post({
                         action: "parse",
                         assertuser: mw.config.get("wgUserName"),
                         format: "json",
-                        pageid: mw.config.get("wgArticleId"),
-                        prop: "sections",
-                    })).parse.sections.map(({ anchor, index }) => [anchor, index]));
-                    if (!Reflect.has(toclist, this.sectionTitle)) {
+                        pageid,
+                        prop: "revid|sections",
+                    });
+                    if (!baserevid || parse.revid !== baserevid) {
+                        throw new OO.ui.Error(staleSectionMessage, { recoverable: false });
+                    }
+                    const section = parse.sections.find(({ anchor }) => anchor === this.sectionTitle)?.index;
+                    if (!section || !/^[1-9]\d*$/.test(section)) {
                         throw new OO.ui.Error(wgULS("小工具无法根据段落标题找到该段落，请移除该段落标题内的模板后再行操作……", "小工具無法根據段落標題找到該段落，請移除該段落標題內的模板後再行操作……"), {
                             recoverable: false,
                         });
                     }
-                    const section = toclist[this.sectionTitle];
                     try {
                         await this.markAsResolved({ section });
                         this.close({ action });
@@ -199,6 +205,9 @@ $(() => {
                         setTimeout(() => location.reload(), 730);
                     } catch (e) {
                         console.error("[MarkAsResolved] Error:", e);
+                        if (e === "editconflict" || e === "nosuchsection") {
+                            throw new OO.ui.Error(staleSectionMessage, { recoverable: false });
+                        }
                         throw new OO.ui.Error(e);
                     }
                 })()).promise(), this);
@@ -206,16 +215,35 @@ $(() => {
             return super.getActionProcess(action);
         }
         async markAsResolved({ section }) {
+            // appendtext 会从编辑时的最新版本读取段落，需改用同一基准版本的原始文本。
+            const { query } = await api.post({
+                action: "query",
+                assertuser: mw.config.get("wgUserName"),
+                format: "json",
+                formatversion: 2,
+                prop: "revisions",
+                revids: baserevid,
+                rvprop: "ids|content",
+                rvslots: "main",
+                rvsection: section,
+            });
+            const page = query?.pages?.[0];
+            const revision = page?.revisions?.[0];
+            const source = revision?.slots?.main?.content;
+            if (page?.pageid !== pageid || revision?.revid !== baserevid || typeof source !== "string") {
+                throw "nosuchsection";
+            }
             const d = await api.postWithToken("csrf", {
                 action: "edit",
                 assertuser: mw.config.get("wgUserName"),
-                pageid: mw.config.get("wgArticleId"),
+                pageid,
                 section,
+                baserevid,
                 summary: `标记讨论串「/* ${this.sectionTitle} */」状态为【${this.statusLabel}】`,
                 tags: "Automation tool",
                 nocreate: true,
                 watchlist: "nochange",
-                appendtext: `${this.precomment.length > 0 ? `\n:${this.precomment}——~~~~` : ""}\n\n{{MarkAsResolved|time={{subst:#timel:Ymd}}|status=${this.status}|archive-offset=${this.archiveOffset}|comment=${this.comment}|sign=~~~~}}`,
+                text: `${source}${this.precomment.length > 0 ? `\n:${this.precomment}——~~~~` : ""}\n\n{{MarkAsResolved|time={{subst:#timel:Ymd}}|status=${this.status}|archive-offset=${this.archiveOffset}|comment=${this.comment}|sign=~~~~}}`,
             });
             if (d.error) {
                 throw d.error.code;
