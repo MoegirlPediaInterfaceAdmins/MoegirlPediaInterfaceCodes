@@ -230,7 +230,7 @@ $(() => {
                 const checkPreviousMove = () => {
                     const previous = this.moves.get(section);
                     if (previous) {
-                        throw new Error(previous.message);
+                        throw new Error(previous);
                     }
                 };
                 checkPreviousMove();
@@ -266,8 +266,7 @@ $(() => {
                     `无法确认「${target}」是否已保存此讨论串。请检查目标页和原页面，不要直接重试移动。`,
                     `無法確認「${target}」是否已儲存此討論串。請檢查目標頁和原頁面，不要直接重試移動。`,
                 );
-                const move = { message: needsVerification };
-                this.moves.set(section, move);
+                this.moves.set(section, needsVerification);
                 // Move to target
                 console.log("[QuickMoveThread] Moving thread to target page");
                 const destinationEdit = await api.postWithToken("csrf", {
@@ -279,7 +278,7 @@ $(() => {
                     text: original,
                     summary: `/* ${anchor} */ 移动讨论串自[[${fromAnchor}]] !nobot!`,
                     tags: "Automation tool",
-                }).then(undefined, (error) => {
+                }).catch((error) => {
                     // 仅对明确拒绝写入的 API 错误放行重试，不把超时等当成未保存。
                     if (["editconflict", "protectedpage", "permissiondenied", "abusefilter-disallowed", "abusefilter-warning"].includes(error)) {
                         this.moves.delete(section);
@@ -292,10 +291,12 @@ $(() => {
                     throw new Error(needsVerification);
                 }
 
-                move.message = wgULS(
+                const copyConfirmed = wgULS(
                     `讨论串已复制到「${target}」，但无法确认原页面已完成更新。请检查两个页面，必要时手动处理原讨论串，不要再次移动。`,
                     `討論串已複製到「${target}」，但無法確認原頁面已完成更新。請檢查兩個頁面，必要時手動處理原討論串，不要再次移動。`,
                 );
+
+                this.moves.set(section, copyConfirmed);
 
                 // Remove original
                 console.log("[QuickMoveThread] Removing original thread");
@@ -311,19 +312,21 @@ $(() => {
                     summary: `/* ${anchor} */ 移动讨论串至[[${toAnchor}]] !nobot!`,
                     tags: "Automation tool",
                 }).catch((error) => {
+                    let message = copyConfirmed;
                     if (error === "editconflict") {
-                        move.message = wgULS(
+                        message = wgULS(
                             `讨论串已复制到「${target}」，但因编辑冲突未能更新原页面。请检查两个页面后手动处理原讨论串，不要再次移动。`,
                             `討論串已複製到「${target}」，但因編輯衝突未能更新原頁面。請檢查兩個頁面後手動處理原討論串，不要再次移動。`,
                         );
+                        this.moves.set(section, message);
                     }
                     console.error("[QuickMoveThread] Source edit error:", error);
-                    throw new Error(move.message);
+                    throw new Error(message);
                 });
                 if (sourceEdit?.edit?.result !== "Success") {
-                    throw new Error(move.message);
+                    throw new Error(copyConfirmed);
                 }
-                move.message = wgULS("此讨论串已移动，请刷新页面。", "此討論串已移動，請重新整理頁面。");
+                this.moves.set(section, wgULS("此讨论串已移动，请刷新页面。", "此討論串已移動，請重新整理頁面。"));
             }
         }
 
