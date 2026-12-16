@@ -68,6 +68,14 @@ describe("changeCategoryWikitext：删除", () => {
         expect(changeCategory("[[Category:Foo|a]]\n[[Category:Foo|b]]", "Foo", null, null).text).toBe("");
     });
 
+    it("仅删除定位到的重复分类，保留其间和末尾的受保护原文", () => {
+        const comment = "<!-- [[Category:Foo|a]] -->";
+        const nowiki = "<nowiki>[[Category:Foo]]</nowiki><NoWiki>[[Category:Foo|b]]</NoWiki>";
+        const text = `[[Category:Foo|a]]\n${comment}[[Category:Foo|b]]${nowiki}[[Category:Foo]]${comment}`;
+        expect(changeCategory(text, "Foo", null, null).text).toBe(comment + nowiki + comment);
+        expect(changeCategory(text, "Foo", "Bar", null).text).toBe(`[[Category:Bar|a]]\n${comment}${nowiki}${comment}`);
+    });
+
     it("找不到分类时返回错误", () => {
         expect(changeCategory("text", "Foo", null, null).error).toBe("分类“Foo”未找到");
     });

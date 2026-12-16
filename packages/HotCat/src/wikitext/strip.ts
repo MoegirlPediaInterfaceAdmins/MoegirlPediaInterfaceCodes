@@ -6,7 +6,7 @@ import { replaceByBlanks } from "./patterns.ts";
  * （Preprocessor_Hash.php 与 Parsoid 的词法都只向后搜索 -->）。
  */
 const htmlCommentRE = /<!--[\s\S]*?(?:-->|$)/g;
-const nowikiRE = /<nowiki>[\s\S]*?<\/nowiki>/g;
+const nowikiRE = /<nowiki>[\s\S]*?<\/nowiki>/gi;
 
 /**
  * 剥除 HTML 注释与 nowiki，供扫描 wikitext 前清理不参与语法解析的部分。
