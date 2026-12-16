@@ -16,8 +16,17 @@ $(() => {
     const api = new mw.Api();
     const retryableRejections = new Set(["editconflict", "ratelimited", "readonly"]);
     const definiteRejections = new Set([
-        ...retryableRejections, "protectedpage", "assertuserfailed", "articleexists", "missingtitle",
-        "spamblacklist", "abusefilter-disallowed", "blocked", "cascadeprotected", "permissiondenied", "badtoken",
+        ...retryableRejections,
+        "protectedpage",
+        "assertuserfailed",
+        "articleexists",
+        "missingtitle",
+        "spamblacklist",
+        "abusefilter-disallowed",
+        "blocked",
+        "cascadeprotected",
+        "permissiondenied",
+        "badtoken",
     ]);
 
     class Log {
