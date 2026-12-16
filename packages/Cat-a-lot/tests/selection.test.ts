@@ -7,8 +7,8 @@ import {
     markPageDone,
     syncSelectedTitles,
     toggleAll,
-} from "../src/selection.ts";
-import { createState } from "../src/state.ts";
+} from "#packages/Cat-a-lot/src/selection.ts";
+import { createState } from "#packages/Cat-a-lot/src/state.ts";
 import { installMw } from "./helpers/mw.ts";
 
 // vitest 的 unstubGlobals 会在每个 test 运行前清掉 setupFiles 里注册的全局，

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { changeCategory } from "../src/wikitext/change.ts";
-import { findCategoryWikitext } from "../src/wikitext/find.ts";
-import { listCategorys } from "../src/wikitext/list.ts";
-import { site, state } from "../src/runtime.ts";
-import { initLocalization } from "../src/wikitext/patterns.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { changeCategory } from "#packages/HotCat/src/wikitext/change.ts";
+import { findCategoryWikitext } from "#packages/HotCat/src/wikitext/find.ts";
+import { listCategorys } from "#packages/HotCat/src/wikitext/list.ts";
+import { site, state } from "#packages/HotCat/src/runtime.ts";
+import { initLocalization } from "#packages/HotCat/src/wikitext/patterns.ts";
 import { resetSite } from "./helpers/site.ts";
 
 beforeEach(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runPool } from "../../../scripts/modules/runPool.js";
+import { runPool } from "#modules/runPool.js";
 
 describe("runPool", () => {
     it("全部任务成功时返回空失败列表", async () => {

@@ -15,21 +15,21 @@
 // 落槽」的两种形态（append 开：hr+重定向至；关：绕过重定向链接）。
 import { afterEach, describe, expect, it, vi } from "vitest";
 import moment from "moment";
-import { installMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import { buildTitleWikiFixtures } from "../../helpers/wikiFixtures.ts";
-import { assume } from "../../../src/core/tools.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as ImagesNs from "../../../src/preview/images.ts";
-import type * as InstaNs from "../../../src/preview/insta.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as NetNs from "../../../src/net/downloader.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as PipelineNs from "../../../src/preview/pipeline.ts";
-import type * as PreviewmakerNs from "../../../src/preview/previewmaker.ts";
-import type * as SiteinfoNs from "../../../src/api/siteinfo.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import { buildTitleWikiFixtures } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import { assume } from "#packages/Navigation_popups/src/core/tools.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as ImagesNs from "#packages/Navigation_popups/src/preview/images.ts";
+import type * as InstaNs from "#packages/Navigation_popups/src/preview/insta.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as NetNs from "#packages/Navigation_popups/src/net/downloader.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as PipelineNs from "#packages/Navigation_popups/src/preview/pipeline.ts";
+import type * as PreviewmakerNs from "#packages/Navigation_popups/src/preview/previewmaker.ts";
+import type * as SiteinfoNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Htmlout = typeof HtmloutNs;
 type Images = typeof ImagesNs;
@@ -59,7 +59,7 @@ interface Fresh {
 
 // queries 域占位打桩：分派断言只看调用参数，不走真实查询
 const loadAPIPreviewMock = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/api/queries.ts", () => ({ loadAPIPreview: loadAPIPreviewMock }));
+vi.mock("#packages/Navigation_popups/src/api/queries.ts", () => ({ loadAPIPreview: loadAPIPreviewMock }));
 
 // legacy options.ts 的选项默认值（本域消费的正则源）
 const DAB_REGEXP_SOURCE = "disambiguation\\}\\}|\\{\\{\\s*(d(ab|isamb(ig(uation)?)?)|(((geo|hn|road?|school|number)dis)|[234][lc][acw]|(road|ship)index))\\s*(\\|[^}]*)?\\}\\}|is a .*disambiguation.*page";
@@ -82,17 +82,17 @@ const fresh = async (overrides: Record<string, unknown> = {}): Promise<Fresh> =>
     // 站点运行时由站点注入全局 moment；测试用 node_modules 里的真 moment
     vi.stubGlobal("moment", moment);
     const [pipeline, images, htmlout, insta, namespaces, net, options, popup, previewmaker, siteinfo, title] = await Promise.all([
-        import("../../../src/preview/pipeline.ts"),
-        import("../../../src/preview/images.ts"),
-        import("../../../src/core/htmlout.ts"),
-        import("../../../src/preview/insta.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/net/downloader.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/preview/previewmaker.ts"),
-        import("../../../src/api/siteinfo.ts"),
-        import("../../../src/title/title.ts"),
+        import("#packages/Navigation_popups/src/preview/pipeline.ts"),
+        import("#packages/Navigation_popups/src/preview/images.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/preview/insta.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/net/downloader.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/preview/previewmaker.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
     ]);
     namespaces.setNamespaces();
     namespaces.setRedirs();
@@ -356,7 +356,7 @@ describe("loadPreviewFromRedir", () => {
         const f = await fresh();
         // 槽填充器注册：与 pipeline 同代模块注册表（fresh 的 resetModules 之后
         // 动态 import 取到同一实例）；下一用例 fresh 后注册表随模块重载清空
-        const structures = await import("../../../src/core/structures.ts");
+        const structures = await import("#packages/Navigation_popups/src/core/structures.ts");
         structures.registerSlotFiller("original.popupTitle", (x) => x.article.toString());
         slotDivs(1, ["popupWarnRedir", "popupTitle", "popupRedirTitle"]);
         const navpop = ownerWith(f, "Foo#Section");
@@ -406,7 +406,7 @@ describe("loadPreviewFromRedir", () => {
         const f = await fresh();
         // 槽填充器注册：与 pipeline 同代模块注册表（fresh 的 resetModules 之后
         // 动态 import 取到同一实例）
-        const structures = await import("../../../src/core/structures.ts");
+        const structures = await import("#packages/Navigation_popups/src/core/structures.ts");
         structures.registerSlotFiller("original.popupTitle", (x) => x.article.toString());
         slotDivs(1, ["popupWarnRedir", "popupTitle", "popupRedirTitle"]);
         const navpop = ownerWith(f, "Foo");

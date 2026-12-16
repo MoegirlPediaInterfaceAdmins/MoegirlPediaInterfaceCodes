@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import options from "../../../scripts/minification/options.js";
+import options from "#scripts/minification/options.js";
 
 describe("minification options", () => {
     it("顶层结构恰为 ecma / compress / mangle / format 四节", () => {

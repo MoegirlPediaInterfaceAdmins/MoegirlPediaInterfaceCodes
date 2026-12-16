@@ -1,6 +1,6 @@
 import { warning } from "@actions/core";
 import path from "node:path";
-import console from "../modules/console.js";
+import console from "#modules/console.js";
 
 // 围栏字符串与正则中的路径指向入口脚本 scripts/postCommit/linguist-generated.js；
 // 已落盘的 .gitattributes 中写着这个路径，改动字面量会让旧围栏无法被识别、从此剥离不掉。

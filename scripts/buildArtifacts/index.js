@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import console from "../modules/console.js";
-import spawnAsync from "../modules/spawnAsync.js";
-import { assertGeneratedArtifactsDeclared } from "../modules/artifactManifest.js";
+import console from "#modules/console.js";
+import spawnAsync from "#modules/spawnAsync.js";
+import { assertGeneratedArtifactsDeclared } from "#modules/artifactManifest.js";
 console.info("Initialization done.");
 
 // 三类产物（browserify / vendor / packages）统一产出到 dist/_generated/gadgets（gitignore

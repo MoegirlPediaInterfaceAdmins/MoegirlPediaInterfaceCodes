@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHANGE_TAG } from "../src/constants.ts";
-import { confirmAmbiguousRetry, confirmContinue, confirmDuplicateSubmit, confirmRetry, showError } from "../src/messageDialog.ts";
-import { appendTopic, postTopic, submitRequest } from "../src/send.ts";
-import { addSubmissionRecord, getSubmissionRecords } from "../src/storage.ts";
-import type { SubmissionRecord } from "../src/types.ts";
+import { CHANGE_TAG } from "#packages/QuickRequest/src/constants.ts";
+import { confirmAmbiguousRetry, confirmContinue, confirmDuplicateSubmit, confirmRetry, showError } from "#packages/QuickRequest/src/messageDialog.ts";
+import { appendTopic, postTopic, submitRequest } from "#packages/QuickRequest/src/send.ts";
+import { addSubmissionRecord, getSubmissionRecords } from "#packages/QuickRequest/src/storage.ts";
+import type { SubmissionRecord } from "#packages/QuickRequest/src/types.ts";
 
 // submitRequest 的发送编排依赖确认/提示对话框；整模块桩掉，测试无需 OOUI / openWindow 运行时
-vi.mock("../src/messageDialog.ts", () => ({
+vi.mock("#packages/QuickRequest/src/messageDialog.ts", () => ({
     confirmAmbiguousRetry: vi.fn((): Promise<"retry" | "close"> => Promise.resolve("close")),
     confirmContinue: vi.fn((): Promise<"continue" | "close"> => Promise.resolve("continue")),
     confirmDuplicateSubmit: vi.fn((): Promise<"resubmit" | "close"> => Promise.resolve("close")),
@@ -15,7 +15,7 @@ vi.mock("../src/messageDialog.ts", () => ({
 }));
 
 // 发送编排还会读写提交记录（重复提交检测）；整模块桩掉，测试无需 LocalObjectStorage 运行时
-vi.mock("../src/storage.ts", () => ({
+vi.mock("#packages/QuickRequest/src/storage.ts", () => ({
     addSubmissionRecord: vi.fn(),
     getPreference: vi.fn((): string | null => null),
     getSubmissionRecords: vi.fn((): SubmissionRecord[] => []),

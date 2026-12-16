@@ -23,7 +23,7 @@ vi.mock("node:fs", () => ({
 }));
 
 const yamlState = vi.hoisted(() => ({ files: {} }));
-vi.mock("../../../scripts/modules/yamlModule.js", async (importOriginal) => {
+vi.mock("#modules/yamlModule.js", async (importOriginal) => {
     const { parseDocument } = await import("yaml");
     const { syncSeq } = await importOriginal();
     const readDocumentFile = vi.fn((filePath) => {
@@ -51,7 +51,7 @@ vi.mock("../../../scripts/modules/yamlModule.js", async (importOriginal) => {
 
 // buildManagedLines 返回固定产物（其自身行为由 linguist-generated-utils.test.js 覆盖），
 // stripManagedBlocks 保持真实实现（脚本用它剥离旧生成段）
-vi.mock("../../../scripts/postCommit/linguist-generated-utils.js", async (importOriginal) => ({
+vi.mock("#scripts/postCommit/linguist-generated-utils.js", async (importOriginal) => ({
     ...await importOriginal(),
     buildManagedLines: vi.fn(() => ({
         managedLines: ["# From fixtures", "src/gadgets/Foo/x.css linguist-generated=true"],
@@ -61,14 +61,14 @@ vi.mock("../../../scripts/postCommit/linguist-generated-utils.js", async (import
 }));
 
 const createCommitMock = vi.hoisted(() => ({}));
-vi.mock("../../../scripts/modules/createCommit.js", () => {
+vi.mock("#modules/createCommit.js", () => {
     createCommitMock.fn = vi.fn(() => Promise.resolve(false));
     return { "default": createCommitMock.fn };
 });
 
 const importScript = async () => {
     try {
-        await import("../../../scripts/postCommit/linguist-generated.js");
+        await import("#scripts/postCommit/linguist-generated.js");
         return null;
     } catch (error) {
         return error;

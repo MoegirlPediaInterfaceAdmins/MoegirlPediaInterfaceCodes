@@ -1,14 +1,14 @@
 import browserify from "browserify";
 import fs from "node:fs";
 import path from "node:path";
-import console, { dump } from "../modules/console.js";
-import exec from "../modules/exec.js";
-import { buildGeneratedFileHeader, writeGadgetArtifact } from "../modules/gadgetArtifact.js";
+import console, { dump } from "#modules/console.js";
+import exec from "#modules/exec.js";
+import { buildGeneratedFileHeader, writeGadgetArtifact } from "#modules/gadgetArtifact.js";
 import buildInputCode from "./buildInputCode.js";
-import minifyStream from "../modules/minify-stream.js";
-import { mkdlocaltmp } from "../modules/mkdtmp.js";
-import modulePath from "../modules/modulePath.js";
-import yamlModule from "../modules/yamlModule.js";
+import minifyStream from "#modules/minify-stream.js";
+import { mkdlocaltmp } from "#modules/mkdtmp.js";
+import modulePath from "#modules/modulePath.js";
+import yamlModule from "#modules/yamlModule.js";
 console.info("Initialization done.");
 
 /**

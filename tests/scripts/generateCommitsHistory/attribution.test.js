@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 // mailmap 是「import 即读 .mailmap」的模块；vi.mock 会被提升到模块加载之前执行，
 // 被测模块拿到的是这份固定映射而非真实文件，行为从而可确定
-vi.mock("../../../scripts/modules/mailmap.js", () => ({
+vi.mock("#modules/mailmap.js", () => ({
     "default": {
         "mapped@example.com": "MappedUser",
     },
 }));
 
-import { isFromGithubWebInterface, parseCoAuthor, removeSplitter } from "../../../scripts/generateCommitsHistory/attribution.js";
+import { isFromGithubWebInterface, parseCoAuthor, removeSplitter } from "#scripts/generateCommitsHistory/attribution.js";
 
 describe("isFromGithubWebInterface", () => {
     const webCommit = {

@@ -7,16 +7,16 @@
 // try/catch 在主文档正常路径永不触发、jsdom 不可构造——按「不过度防御」
 // 删除并登记 semantic-notes（待阶段 5 重写）。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { buildTitleWikiFixtures, TITLEBASE } from "../../helpers/wikiFixtures.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as InstaNs from "../../../src/preview/insta.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as SelectionNs from "../../../src/core/selection.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { buildTitleWikiFixtures, TITLEBASE } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as InstaNs from "#packages/Navigation_popups/src/preview/insta.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as SelectionNs from "#packages/Navigation_popups/src/core/selection.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
 
 type Events = typeof EventsNs;
 type Htmlout = typeof HtmloutNs;
@@ -43,14 +43,14 @@ let windowOptionKeys: string[] = [];
 const fresh = async (overrides: Record<string, unknown> = {}): Promise<Fresh> => {
     vi.resetModules();
     const [selection, events, htmlout, insta, options, popup, title, namespaces] = await Promise.all([
-        import("../../../src/core/selection.ts"),
-        import("../../../src/core/events.ts"),
-        import("../../../src/core/htmlout.ts"),
-        import("../../../src/preview/insta.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/title/title.ts"),
-        import("../../../src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/selection.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/preview/insta.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
     ]);
     const installed = installMw();
     buildTitleWikiFixtures(installed.mw, title.wiki, namespaces);

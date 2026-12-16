@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
 // vi.resetModules() + 重新动态 import 来驱动；雷模块的处理惯例见 createCommit.test.js
 const createCommitMock = vi.hoisted(() => ({}));
-vi.mock("../../../scripts/modules/createCommit.js", () => {
+vi.mock("#modules/createCommit.js", () => {
     createCommitMock.fn = vi.fn(() => ({ commit: "abc1234" }));
     return { "default": createCommitMock.fn };
 });
 
 // jsonModule 若不 mock，成功路径会真实读写 .vscode/json-schemas/ 下的仓库文件
 const jsonModuleMock = vi.hoisted(() => ({}));
-vi.mock("../../../scripts/modules/jsonModule.js", () => {
+vi.mock("#modules/jsonModule.js", () => {
     jsonModuleMock.writeFile = vi.fn();
     return {
         "default": {
@@ -22,7 +22,7 @@ vi.mock("../../../scripts/modules/jsonModule.js", () => {
 });
 
 // getUpstream 是 import 即执行 git rev-parse 的雷模块；两个用例都需要它放行
-vi.mock("../../../scripts/modules/getUpstream.js", () => ({ "default": true }));
+vi.mock("#modules/getUpstream.js", () => ({ "default": true }));
 
 // 用抛哨兵异常代替真实退出，使动态 import 以该异常 reject，退出码可从异常上断言
 class ExitSentinel extends Error {
@@ -48,7 +48,7 @@ afterEach(() => {
 
 const importScript = async () => {
     try {
-        await import("../../../scripts/generateUserRightsSchema/index.js");
+        await import("#scripts/generateUserRightsSchema/index.js");
         return null;
     } catch (error) {
         return error;

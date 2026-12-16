@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import sortModule, { sortWithLowerFirstCharacter, toLowerFirstCharacter } from "../../../scripts/modules/sortWithLowerFirstCharacter.js";
+import sortModule, { sortWithLowerFirstCharacter, toLowerFirstCharacter } from "#modules/sortWithLowerFirstCharacter.js";
 
 describe("toLowerFirstCharacter", () => {
     it("首字符转小写其余保持原样", () => {

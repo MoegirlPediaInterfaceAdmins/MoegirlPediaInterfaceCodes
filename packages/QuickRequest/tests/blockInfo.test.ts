@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getApi } from "../src/api.ts";
-import type * as ApiModule from "../src/api.ts";
-import { fetchBlockInfoText, formatBlockInfo } from "../src/blockInfo.ts";
+import { getApi } from "#packages/QuickRequest/src/api.ts";
+import type * as ApiModule from "#packages/QuickRequest/src/api.ts";
+import { fetchBlockInfoText, formatBlockInfo } from "#packages/QuickRequest/src/blockInfo.ts";
 
 // fetchBlockInfoText 依赖 mw.Api；只桩掉 getApi，其余导出保持原实现
-vi.mock("../src/api.ts", async (importOriginal) => {
+vi.mock("#packages/QuickRequest/src/api.ts", async (importOriginal) => {
     const actual = await importOriginal<typeof ApiModule>();
     return { ...actual, getApi: vi.fn() };
 });

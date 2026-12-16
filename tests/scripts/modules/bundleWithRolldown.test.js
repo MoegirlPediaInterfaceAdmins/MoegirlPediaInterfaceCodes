@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { buildGadget } from "../../../scripts/modules/bundleWithRolldown.js";
+import { buildGadget } from "#modules/bundleWithRolldown.js";
 
 describe("bundleWithRolldown", () => {
     it("按静态导入顺序输出 CSS，并保留独立、可运行的 JS", async ({ onTestFinished }) => {

@@ -1,11 +1,11 @@
-import console, { dump } from "../modules/console.js";
+import console, { dump } from "#modules/console.js";
 console.info("Initialization done.");
 import fs from "node:fs";
 import path from "node:path";
-import { artifactManifest } from "../modules/artifactManifest.js";
-import createCommit from "../modules/createCommit.js";
-import { sortWithLowerFirstCharacter } from "../modules/sortWithLowerFirstCharacter.js";
-import { readDocumentFile, syncSeq, writeDocumentFile } from "../modules/yamlModule.js";
+import { artifactManifest } from "#modules/artifactManifest.js";
+import createCommit from "#modules/createCommit.js";
+import { sortWithLowerFirstCharacter } from "#modules/sortWithLowerFirstCharacter.js";
+import { readDocumentFile, syncSeq, writeDocumentFile } from "#modules/yamlModule.js";
 import reconcileDefinitionFiles from "./reconcileDefinitionFiles.js";
 
 const gadgetBaseRoot = "src/gadgets";

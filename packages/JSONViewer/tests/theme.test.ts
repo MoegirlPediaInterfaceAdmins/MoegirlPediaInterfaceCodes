@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isDarkTheme } from "../src/theme";
+import { isDarkTheme } from "#packages/JSONViewer/src/theme.ts";
 
 /** 以指定 skin 桩掉 mw 全局（theme 惰性读取，桩只影响本次调用） */
 const stubSkin = (skin: string): void => {

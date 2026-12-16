@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fixZero from "../../../scripts/modules/fixZero.js";
+import fixZero from "#modules/fixZero.js";
 
 describe("fixZero", () => {
     it("个位数补齐前导零", () => {

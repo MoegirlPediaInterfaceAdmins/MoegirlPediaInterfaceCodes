@@ -1,6 +1,6 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { pipeFiltered, resolveForceColor } from "../../../scripts/v8r/childOutput.js";
+import { pipeFiltered, resolveForceColor } from "#scripts/v8r/childOutput.js";
 
 // 用 PassThrough 模拟子进程 stdout：手动分块写入，收集目标流收到的内容
 const collectPiped = async (chunks) => {

@@ -1,10 +1,10 @@
 import jQuery from "jquery";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CategoryEditor } from "../src/ui/editor.ts";
-import { HC } from "../src/config/hotcat.ts";
-import { state } from "../src/runtime.ts";
+import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { state } from "#packages/HotCat/src/runtime.ts";
 import { CATLINKS_HTML, resetSite } from "./helpers/site.ts";
-import type { TitleList } from "../src/types.ts";
+import type { TitleList } from "#packages/HotCat/src/types.ts";
 
 const titles = (...items: string[]): TitleList => [...items] as TitleList;
 

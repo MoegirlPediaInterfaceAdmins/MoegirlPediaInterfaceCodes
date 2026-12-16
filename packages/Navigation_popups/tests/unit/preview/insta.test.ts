@@ -10,7 +10,7 @@
 // 注意：期望串常以尾随空格结尾（legacy 对每个段行追加一个空格），编辑时勿
 // 误删。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as InstaNs from "../../../src/preview/insta.ts";
+import type * as InstaNs from "#packages/Navigation_popups/src/preview/insta.ts";
 
 type Insta = typeof InstaNs;
 
@@ -18,7 +18,7 @@ type Insta = typeof InstaNs;
 // 互不渗漏（约束 9）
 const load = async (): Promise<Insta> => {
     vi.resetModules();
-    const insta = await import("../../../src/preview/insta.ts");
+    const insta = await import("#packages/Navigation_popups/src/preview/insta.ts");
     insta.setupLivePreview({
         articlePath: "/wiki",
         interwiki: "en|ja",
@@ -366,7 +366,7 @@ describe("导出面与配置注入", () => {
 
     it("本地化 File/Category 别名参与链接删除与块级图片识别", async () => {
         vi.resetModules();
-        const insta = await import("../../../src/preview/insta.ts");
+        const insta = await import("#packages/Navigation_popups/src/preview/insta.ts");
         insta.setupLivePreview({
             articlePath: "/wiki",
             interwiki: "en|ja",

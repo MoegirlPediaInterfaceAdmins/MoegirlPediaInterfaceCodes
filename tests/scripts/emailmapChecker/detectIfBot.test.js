@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 // mailmap 是「import 即读 .mailmap」的模块；vi.mock 提升到模块加载前执行，
 // 被测模块拿到的是这份固定映射，isMapped 的查询结果从而可确定
-vi.mock("../../../scripts/modules/mailmap.js", () => ({
+vi.mock("#modules/mailmap.js", () => ({
     "default": {
         "mapped@example.com": "MappedUser",
         "other@example.com": "OtherUser",
     },
 }));
 
-import { detectIfBot, isMapped } from "../../../scripts/emailmapChecker/detectIfBot.js";
+import { detectIfBot, isMapped } from "#scripts/emailmapChecker/detectIfBot.js";
 
 describe("detectIfBot", () => {
     it("姓名以 [bot] 结尾时判定为 bot", () => {

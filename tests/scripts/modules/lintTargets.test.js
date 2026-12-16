@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nodeLintTargets } from "../../../scripts/modules/lintTargets.js";
+import { nodeLintTargets } from "#modules/lintTargets.js";
 
 describe("nodeLintTargets", () => {
     it("包含 eslint.config.js 与 scripts/eslint 共用的全部关键路径模式", () => {

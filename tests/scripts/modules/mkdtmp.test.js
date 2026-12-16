@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import mkdtmp, { mkdlocaltmp } from "../../../scripts/modules/mkdtmp.js";
+import mkdtmp, { mkdlocaltmp } from "#modules/mkdtmp.js";
 
 // 收集每次创建出的临时目录，统一清理，避免测试中断时遗留
 const createdDirs = [];

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../scripts/modules/exec.js", () => ({
+vi.mock("#modules/exec.js", () => ({
     "default": vi.fn(() => Promise.resolve("https://registry.npmjs.org/")),
 }));
 
@@ -19,7 +19,7 @@ const errorResponse = (status, statusText = "Error") => ({
     statusText,
     text: () => Promise.resolve("error body"),
 });
-const importModule = async () => (await import("../../../scripts/modules/fetchNPMPackageInfo.js")).default;
+const importModule = async () => (await import("#modules/fetchNPMPackageInfo.js")).default;
 
 beforeEach(() => {
     vi.resetModules();

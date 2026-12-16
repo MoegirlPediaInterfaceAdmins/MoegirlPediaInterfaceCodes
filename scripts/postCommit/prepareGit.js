@@ -1,8 +1,8 @@
 import { exportVariable } from "@actions/core";
-import console from "../modules/console.js";
-import exitIf from "../modules/exitIf.js";
-import git from "../modules/git.js";
-import { isInGithubActions } from "../modules/octokit.js";
+import console from "#modules/console.js";
+import exitIf from "#modules/exitIf.js";
+import git from "#modules/git.js";
+import { isInGithubActions } from "#modules/octokit.js";
 console.info("Initialization done.");
 
 exitIf(!isInGithubActions, "Not running in github actions, exit.");

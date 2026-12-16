@@ -5,17 +5,17 @@
 // 行为基准 = legacy src/modules/images.ts（commit 02c8dec）；期望值按萌百
 // popupStrings 译文与 legacy init.ts setRegexps 的正则公式手工推导。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import { buildTitleWikiFixtures } from "../../helpers/wikiFixtures.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as ImagesNs from "../../../src/preview/images.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as SiteinfoNs from "../../../src/api/siteinfo.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import { buildTitleWikiFixtures } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as ImagesNs from "#packages/Navigation_popups/src/preview/images.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as SiteinfoNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Events = typeof EventsNs;
 type Htmlout = typeof HtmloutNs;
@@ -50,14 +50,14 @@ const fresh = async (overrides: Record<string, unknown> = {}, mwConfig: Record<s
     vi.resetModules();
     const installed = installMw({ config: { wgArticlePath: "/wiki/$1", ...mwConfig } });
     const [images, events, htmlout, namespaces, options, popup, siteinfo, title] = await Promise.all([
-        import("../../../src/preview/images.ts"),
-        import("../../../src/core/events.ts"),
-        import("../../../src/core/htmlout.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/api/siteinfo.ts"),
-        import("../../../src/title/title.ts"),
+        import("#packages/Navigation_popups/src/preview/images.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
     ]);
     namespaces.setNamespaces();
     options.setOptions();
@@ -210,7 +210,7 @@ describe("loadImage", () => {
 
     it("重渲染后上一代过期图片回调不扣减新一代 pending 也不写入旧图", async () => {
         const f = await fresh({ popupLazyDownloads: false });
-        const { resetNavpopTasks } = await import("../../../src/preview/pipeline.ts");
+        const { resetNavpopTasks } = await import("#packages/Navigation_popups/src/preview/pipeline.ts");
         const { img } = imageSlots(13, false);
         installXhr((req) => ({
             status: 200,
@@ -381,7 +381,7 @@ describe("popupsInsertImage（经 loadImage 全链）", () => {
         const f = await fresh({ popupLazyDownloads: false, popupDebug: true });
         // XHR 路径的 responseText 恒为字符串，构造不出 data 缺省形态；改走
         // 缓存命中：条目在但 data 为 undefined，fakeDownload 原样回调
-        const cache = await import("../../../src/net/cache.ts");
+        const cache = await import("#packages/Navigation_popups/src/net/cache.ts");
         const url = `${APIBASE}?format=json&formatversion=2&action=query&prop=imageinfo&iiprop=url|mime&iiurlwidth=200&titles=File:a.png`;
         cache.pages.push({ url, data: undefined, lastModified: null });
         const { img } = imageSlots(16, false);

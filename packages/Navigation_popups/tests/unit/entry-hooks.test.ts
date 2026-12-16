@@ -1,12 +1,12 @@
 // 入口层验证委托容器、局部刷新、Echo 浮层和初始化顺序。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw, type MockApi, type MockMw } from "../helpers/mockMw.ts";
-import { SPECIAL_PAGE_ALIASES, SITEBASE, TITLEBASE } from "../helpers/wikiFixtures.ts";
-import { assume } from "../../src/core/tools.ts";
-import type * as BootNs from "../../src/boot.ts";
-import type * as EventsNs from "../../src/core/events.ts";
-import type * as PopupNs from "../../src/core/popup.ts";
-import type * as StateNs from "../../src/state.ts";
+import { installMw, type MockApi, type MockMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { SPECIAL_PAGE_ALIASES, SITEBASE, TITLEBASE } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import { assume } from "#packages/Navigation_popups/src/core/tools.ts";
+import type * as BootNs from "#packages/Navigation_popups/src/boot.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as StateNs from "#packages/Navigation_popups/src/state.ts";
 
 type Boot = typeof BootNs;
 type Events = typeof EventsNs;
@@ -67,11 +67,11 @@ const fresh = async (options: FreshOptions = {}): Promise<Fresh> => {
     }
     Reflect.deleteProperty(window, "pg");
     const [boot, events, popup, siteinfo, stateMod] = await Promise.all([
-        import("../../src/boot.ts"),
-        import("../../src/core/events.ts"),
-        import("../../src/core/popup.ts"),
-        import("../../src/api/siteinfo.ts"),
-        import("../../src/state.ts"),
+        import("#packages/Navigation_popups/src/boot.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/state.ts"),
     ]);
     currentPopup = popup;
     // mw.Api 单例在 fetchSpecialPageNames 内惰性创建，故先取句柄再编程响应
@@ -90,7 +90,7 @@ const fresh = async (options: FreshOptions = {}): Promise<Fresh> => {
     }
     options.beforeEntry?.(installed.mw);
     // entry 的 ready 回调（boot 调度 + hook 装配）在 import 之后的宏任务里执行
-    await import("../../src/entry.ts");
+    await import("#packages/Navigation_popups/src/entry.ts");
     await tick();
     return { boot, events, mw: installed.mw, popup, state: stateMod, api, resolveGet };
 };
@@ -146,7 +146,7 @@ const boundNavpop = (f: Fresh, id: number): BoundNavpopup => {
 };
 
 afterEach(async () => {
-    (await import("../../src/core/events.ts")).setupTooltips(undefined, true);
+    (await import("#packages/Navigation_popups/src/core/events.ts")).setupTooltips(undefined, true);
     currentPopup?.Navpopup.tracker.disable();
     currentPopup = null;
     $(window).off("load");

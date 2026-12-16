@@ -41,7 +41,7 @@ afterEach(() => {
 
 describe("octokit/createIssue", () => {
     it("paginate 显式携带 owner/repo（paginate 内部先归一化 URL，request 钩子补不上）", async () => {
-        const { createIssue } = await import("../../../scripts/modules/octokit.js");
+        const { createIssue } = await import("#modules/octokit.js");
         await createIssue("Some title", "Some body", ["ci:some-label"]);
         expect(octokitMocks.instance.paginate).toHaveBeenCalledOnce();
         const paginateOptions = octokitMocks.instance.paginate.mock.calls[0][1];
@@ -54,7 +54,7 @@ describe("octokit/createIssue", () => {
     });
 
     it("查无已有 issue 时创建新 issue 并回复", async () => {
-        const { createIssue } = await import("../../../scripts/modules/octokit.js");
+        const { createIssue } = await import("#modules/octokit.js");
         const issueNumber = await createIssue("Some title", "Some body", ["ci:some-label"]);
         expect(octokitMocks.instance.rest.issues.create).toHaveBeenCalledWith(expect.objectContaining({
             title: "Some title",

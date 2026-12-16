@@ -3,9 +3,9 @@
 // popupDraggable/popupDragHandle 选项与 150ms 延迟绑定。行为基准 =
 // legacy domdrag.ts 的 Drag 类 + actions.ts simplePopupContent 的内联装配。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Drag, setupDraggable } from "../../../src/core/drag.ts";
-import type { DragHandle } from "../../../src/core/drag.ts";
-import { optionStore } from "../../../src/core/options.ts";
+import { Drag, setupDraggable } from "#packages/Navigation_popups/src/core/drag.ts";
+import type { DragHandle } from "#packages/Navigation_popups/src/core/drag.ts";
+import { optionStore } from "#packages/Navigation_popups/src/core/options.ts";
 
 // init() 把拖拽状态装饰到元素上（上游惯例的 ad-hoc 属性面），测试侧经此取回
 const handleOf = (el: HTMLElement): DragHandle => el as DragHandle;

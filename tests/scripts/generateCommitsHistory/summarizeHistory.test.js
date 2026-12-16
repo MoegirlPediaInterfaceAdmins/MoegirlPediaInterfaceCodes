@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import summarizeHistory from "../../../scripts/generateCommitsHistory/summarizeHistory.js";
+import summarizeHistory from "#scripts/generateCommitsHistory/summarizeHistory.js";
 
 // 与 Gadget-queryContributions 的展示一致：每个范围覆盖「生成时刻所在日（北京时间）
 // 往前推 N 天」的 0 点至今

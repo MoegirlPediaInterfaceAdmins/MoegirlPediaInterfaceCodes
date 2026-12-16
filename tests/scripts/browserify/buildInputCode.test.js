@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import buildInputCode from "../../../scripts/browserify/buildInputCode.js";
+import buildInputCode from "#scripts/browserify/buildInputCode.js";
 
 describe("buildInputCode", () => {
     it("未指定导出形式时用默认导入并挂载", () => {

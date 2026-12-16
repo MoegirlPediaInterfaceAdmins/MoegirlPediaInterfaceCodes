@@ -7,7 +7,7 @@ import {
     sameCategory,
     validateCategoryTitle,
     verifyCommittedOnServer,
-} from "../src/wikitext.ts";
+} from "#packages/Cat-a-lot/src/wikitext.ts";
 import { installMw } from "./helpers/mw.ts";
 
 beforeEach(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import prefixedConsole, { dump, originalConsole, prefixable, split } from "../../../scripts/modules/console.js";
+import prefixedConsole, { dump, originalConsole, prefixable, split } from "#modules/console.js";
 import { endGroup, startGroup } from "@actions/core";
 
 // mock 掉 @actions/core：dump 的分组命令在非 Actions 环境会向 stdout 打印命令文本，且需断言其调用与顺序

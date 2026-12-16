@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import errorToString from "../../../scripts/modules/errorToString.js";
+import errorToString from "#modules/errorToString.js";
 
 describe("errorToString", () => {
     it("普通 Error 原样返回其 stack", () => {

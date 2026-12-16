@@ -5,8 +5,8 @@
 // 行为基准 = legacy htmloutput.ts（commit 02c8dec）；legacy 直调 navlinks/
 // mouseout/actions 域函数之处，重写版经注册缝解耦，本文件以 stub 注册者锁行为。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MockMw } from "../../helpers/mockMw.ts";
-import { installMw } from "../../helpers/mockMw.ts";
+import type { MockMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
 import {
     fillEmptySpans,
     imageHTML,
@@ -18,10 +18,10 @@ import {
     setPopupIdNumber,
     setPopupTipsAndHTML,
     setPopupTrailer,
-} from "../../../src/core/htmlout.ts";
-import { registerSlotFiller, type PopupLike, type StructureContext } from "../../../src/core/structures.ts";
-import { optionDefault, optionStore, setOptions } from "../../../src/core/options.ts";
-import { Title, wiki } from "../../../src/title/title.ts";
+} from "#packages/Navigation_popups/src/core/htmlout.ts";
+import { registerSlotFiller, type PopupLike, type StructureContext } from "#packages/Navigation_popups/src/core/structures.ts";
+import { optionDefault, optionStore, setOptions } from "#packages/Navigation_popups/src/core/options.ts";
+import { Title, wiki } from "#packages/Navigation_popups/src/title/title.ts";
 
 const SITEBASE = "zh.moegirl.org.cn";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import countCommitChanges from "../../../scripts/generateCommitsHistory/countCommitChanges.js";
+import countCommitChanges from "#scripts/generateCommitsHistory/countCommitChanges.js";
 
 describe("countCommitChanges", () => {
     it("src/ 文件有权改动计入 changedFiles 并置 touchedSrc", () => {

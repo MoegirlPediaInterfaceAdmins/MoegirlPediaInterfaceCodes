@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // 各用例内 env 保持稳定，故行为与「以该 env 启动的真实进程」等价。
 const { listCommitsFn, paginateFn } = vi.hoisted(() => ({ listCommitsFn: vi.fn(), paginateFn: vi.fn() }));
 
-vi.mock("../../../scripts/modules/octokit.js", () => ({
+vi.mock("#modules/octokit.js", () => ({
     get isPush() {
         return process.env.GITHUB_EVENT_NAME === "push";
     },
@@ -37,12 +37,12 @@ vi.mock("../../../scripts/modules/octokit.js", () => ({
 // 每个用例注入不同的事件载荷
 const readWorkflowEventFn = vi.hoisted(() => vi.fn());
 
-vi.mock("../../../scripts/modules/workflowEvent.js", () => ({
+vi.mock("#modules/workflowEvent.js", () => ({
     "default": readWorkflowEventFn,
     readWorkflowEvent: readWorkflowEventFn,
 }));
 
-import getWorkflowCommits from "../../../scripts/modules/getWorkflowCommits.js";
+import getWorkflowCommits from "#modules/getWorkflowCommits.js";
 
 let exitSpy;
 

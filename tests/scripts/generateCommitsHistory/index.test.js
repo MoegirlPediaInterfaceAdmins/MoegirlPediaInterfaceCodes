@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
 // vi.resetModules() + 重新动态 import 来驱动；雷模块的处理惯例见 createCommit.test.js。
 // 保留真实的归属和计数逻辑，用固定的 mailmap 测试映射与未映射的作者。
-vi.mock("../../../scripts/modules/octokit.js", () => ({
+vi.mock("#modules/octokit.js", () => ({
     isInGithubActions: false,
     isInMasterBranch: true,
     isInMoegirlPediaInterfaceCodes: true,
@@ -34,7 +34,7 @@ vi.mock("node:child_process", async (importOriginal) => {
 });
 
 const gitState = vi.hoisted(() => ({ commits: [] }));
-vi.mock("../../../scripts/modules/git.js", () => ({
+vi.mock("#modules/git.js", () => ({
     "default": {
         log: vi.fn(() => Promise.resolve({ all: gitState.commits })),
         raw: vi.fn(),
@@ -42,7 +42,7 @@ vi.mock("../../../scripts/modules/git.js", () => ({
     },
 }));
 
-vi.mock("../../../scripts/modules/mkdtmp.js", () => ({
+vi.mock("#modules/mkdtmp.js", () => ({
     "default": () => Promise.resolve("/tmp/mgp-fake"),
 }));
 
@@ -62,7 +62,7 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 const jsonState = vi.hoisted(() => ({ previous: null, writeCalls: [] }));
-vi.mock("../../../scripts/modules/jsonModule.js", () => ({
+vi.mock("#modules/jsonModule.js", () => ({
     "default": {
         readFile: vi.fn(() => Promise.resolve(jsonState.previous)),
         writeFile: vi.fn((...args) => {
@@ -72,19 +72,19 @@ vi.mock("../../../scripts/modules/jsonModule.js", () => ({
     },
 }));
 
-vi.mock("../../../scripts/modules/createCommit.js", () => ({
+vi.mock("#modules/createCommit.js", () => ({
     "default": vi.fn(() => Promise.resolve()),
 }));
 
 const botsState = vi.hoisted(() => ({ bots: [] }));
-vi.mock("../../../scripts/modules/yamlModule.js", () => ({
+vi.mock("#modules/yamlModule.js", () => ({
     "default": {
         // bots.yaml 顶层就是数组
         readFile: () => Promise.resolve(botsState.bots),
     },
 }));
 
-vi.mock("../../../scripts/modules/mailmap.js", () => ({
+vi.mock("#modules/mailmap.js", () => ({
     "default": {
         "author@example.com": "A",
         "committer@example.com": "A",
@@ -131,7 +131,7 @@ const entryOf = (history, username) => history.users[username];
 
 const importScript = async () => {
     try {
-        await import("../../../scripts/generateCommitsHistory/index.js");
+        await import("#scripts/generateCommitsHistory/index.js");
         return null;
     } catch (error) {
         return error;
@@ -222,7 +222,7 @@ it("界面与 Widget 贡献分别计数；同目录多文件只计一次，部�
 it("合并提交仅归属与所有父提交不同的 Widget 源码", async () => {
     gitState.commits[0].parents = "first second";
     gitState.commits[0].diff = null;
-    const { "default": git } = await import("../../../scripts/modules/git.js");
+    const { "default": git } = await import("#modules/git.js");
     git.raw.mockResolvedValueOnce("2\t1\twidgets/zh/BatchEdit/script.js\n2\t1\twidgets/zh/AlreadyCounted/readme.wiki\n")
         .mockResolvedValueOnce("3\t2\twidgets/zh/BatchEdit/script.js\n");
     expect(await importScript()).toBeNull();
@@ -242,7 +242,7 @@ it.each([
         parents: "first second",
         diff: null,
     });
-    const { "default": git } = await import("../../../scripts/modules/git.js");
+    const { "default": git } = await import("#modules/git.js");
     // 只相对第一父有差异的 JS，也不能让 JSON 合并提交计入专项。
     git.raw.mockResolvedValueOnce(`2\t1\t${file}\n2\t1\tsrc/global/zh/AlreadyCounted.js\n`)
         .mockResolvedValueOnce(`3\t2\t${file}\n`);

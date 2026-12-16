@@ -1,7 +1,7 @@
 // i18n 萌百翻译表的完整性守卫：这是必须原样保留的萌百定制资产
 // （.zcode/rewrite-plan.md §2），键的增删都应在这里被测试拦住。
 import { describe, expect, it } from "vitest";
-import { popupStrings } from "../../src/i18n/popupStrings.ts";
+import { popupStrings } from "#packages/Navigation_popups/src/i18n/popupStrings.ts";
 
 // 「以下内容由 [[User:AnnAngela]] 补正」段的萌百独有键（legacy 存档逐键核对）
 const MOEGIRL_ADDED_KEYS = [

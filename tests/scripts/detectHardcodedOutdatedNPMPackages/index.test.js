@@ -19,21 +19,21 @@ vi.mock("node:fs", () => ({
     },
 }));
 
-vi.mock("../../../scripts/modules/readDir.js", () => ({
+vi.mock("#modules/readDir.js", () => ({
     "default": () => state.readDirFiles,
 }));
 
-vi.mock("../../../scripts/modules/yamlModule.js", () => ({
+vi.mock("#modules/yamlModule.js", () => ({
     "default": { readFile: () => ({ whitelist: state.whitelist }) },
 }));
 
 const fetchNPMPackageInfo = vi.hoisted(() => vi.fn());
-vi.mock("../../../scripts/modules/fetchNPMPackageInfo.js", () => ({
+vi.mock("#modules/fetchNPMPackageInfo.js", () => ({
     "default": fetchNPMPackageInfo,
 }));
 
 const octokitMocks = vi.hoisted(() => ({}));
-vi.mock("../../../scripts/modules/octokit.js", () => {
+vi.mock("#modules/octokit.js", () => {
     octokitMocks.createIssue = vi.fn();
     return {
         createIssue: octokitMocks.createIssue,
@@ -43,7 +43,7 @@ vi.mock("../../../scripts/modules/octokit.js", () => {
 
 const importScript = async () => {
     try {
-        await import("../../../scripts/detectHardcodedOutdatedNPMPackages/index.js");
+        await import("#scripts/detectHardcodedOutdatedNPMPackages/index.js");
         return null;
     } catch (error) {
         return error;

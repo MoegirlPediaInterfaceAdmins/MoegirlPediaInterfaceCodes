@@ -1,9 +1,9 @@
-import console, { dump } from "../modules/console.js";
+import console, { dump } from "#modules/console.js";
 console.info("Initialization done.");
-import exitIf from "../modules/exitIf.js";
-import git from "../modules/git.js";
-import getWorkflowCommits from "../modules/getWorkflowCommits.js";
-import { isInGithubActions } from "../modules/octokit.js";
+import exitIf from "#modules/exitIf.js";
+import git from "#modules/git.js";
+import getWorkflowCommits from "#modules/getWorkflowCommits.js";
+import { isInGithubActions } from "#modules/octokit.js";
 import { detectIfBot, isMapped } from "./detectIfBot.js";
 
 /**

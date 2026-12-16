@@ -16,19 +16,19 @@
 //   URL 与目标仅差 fragment——jsdom 对同文档 fragment 导航会真实更新
 //   location.hash，以 hash 值钉住写入的 URL（见对应用例注释）。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw, type InstalledMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import { TITLEBASE, buildTitleWikiFixtures } from "../../helpers/wikiFixtures.ts";
-import type * as CacheNs from "../../../src/net/cache.ts";
-import type * as DownloaderNs from "../../../src/net/downloader.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as LinksNs from "../../../src/navlinks/links.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as SiteNs from "../../../src/api/siteinfo.ts";
-import type * as StringsNs from "../../../src/core/strings.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw, type InstalledMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import { TITLEBASE, buildTitleWikiFixtures } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as CacheNs from "#packages/Navigation_popups/src/net/cache.ts";
+import type * as DownloaderNs from "#packages/Navigation_popups/src/net/downloader.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as LinksNs from "#packages/Navigation_popups/src/navlinks/links.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as SiteNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as StringsNs from "#packages/Navigation_popups/src/core/strings.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Cache = typeof CacheNs;
 type DownloaderModule = typeof DownloaderNs;
@@ -107,16 +107,16 @@ const fresh = async (overrides: Record<string, unknown> = {}): Promise<Fresh> =>
     vi.resetModules();
     const installed = installMw();
     const [links, namespaces, options, strings, title, events, site, downloader, cache, popup] = await Promise.all([
-        import("../../../src/navlinks/links.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/strings.ts"),
-        import("../../../src/title/title.ts"),
-        import("../../../src/core/events.ts"),
-        import("../../../src/api/siteinfo.ts"),
-        import("../../../src/net/downloader.ts"),
-        import("../../../src/net/cache.ts"),
-        import("../../../src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/navlinks/links.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/strings.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/net/downloader.ts"),
+        import("#packages/Navigation_popups/src/net/cache.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
     ]);
     namespaces.setNamespaces();
     options.setOptions();

@@ -1,4 +1,4 @@
-import { debugConsole } from "../modules/debugLog.js";
+import { debugConsole } from "#modules/debugLog.js";
 import { getChangeUnitKey, renamePathValidator } from "./pathValidators.js";
 
 /**

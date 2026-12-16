@@ -1,7 +1,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import modulePath from "../../../scripts/modules/modulePath.js";
+import modulePath from "#modules/modulePath.js";
 
 describe("modulePath", () => {
     it("工作目录内的嵌套文件返回相对路径", () => {

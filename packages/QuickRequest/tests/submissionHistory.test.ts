@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DUPLICATE_SUBMIT_WINDOW_MS } from "../src/constants.ts";
-import { buildDuplicateNotice, findRecentDuplicate, formatElapsed } from "../src/submissionHistory.ts";
-import type { SubmissionRecord } from "../src/types.ts";
+import { DUPLICATE_SUBMIT_WINDOW_MS } from "#packages/QuickRequest/src/constants.ts";
+import { buildDuplicateNotice, findRecentDuplicate, formatElapsed } from "#packages/QuickRequest/src/submissionHistory.ts";
+import type { SubmissionRecord } from "#packages/QuickRequest/src/types.ts";
 
 describe("submissionHistory.ts 的同键命中判断", () => {
     it("窗口边界：600000−1 命中、600001 不命中", () => {

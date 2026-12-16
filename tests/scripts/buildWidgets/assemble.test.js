@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
 import { expect, onTestFinished, test } from "vitest";
-import { assembleWidget, isWidgetAsset } from "../../../scripts/buildWidgets/assemble.js";
-import { buildWidgets } from "../../../scripts/buildWidgets/index.js";
+import { assembleWidget, isWidgetAsset } from "#scripts/buildWidgets/assemble.js";
+import { buildWidgets } from "#scripts/buildWidgets/index.js";
 
 const documentation = (purpose) => `Purpose:\n${purpose}\n\nFor:\n* [[Template:Widget]]\n`;
 
