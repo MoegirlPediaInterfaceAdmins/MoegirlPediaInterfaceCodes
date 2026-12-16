@@ -135,6 +135,45 @@ $(() => (async () => {
             return `${error}`;
         }
     };
+    const getErrorCode = (error) => {
+        if (typeof error === "string") {
+            return error;
+        }
+        if (typeof error?.code === "string") {
+            return error.code;
+        }
+        if (typeof error?.error?.code === "string") {
+            return error.error.code;
+        }
+        return "";
+    };
+    const getTargetSnapshot = async (target) => {
+        const response = await api.get({
+            action: "query",
+            prop: "revisions",
+            rvprop: "ids|content",
+            rvslots: "main",
+            rvlimit: 1,
+            titles: target.title,
+            formatversion: 2,
+        });
+        const page = response?.query?.pages?.[0];
+        if (!page) {
+            throw new Error(wgULS(`无法读取 ${target.title} 的版本信息`, `無法讀取 ${target.title} 的版本資訊`));
+        }
+        if (page.invalid !== undefined) {
+            throw new Error(wgULS(`${target.title} 不是有效的页面标题`, `${target.title} 不是有效的頁面標題`));
+        }
+        if (page.missing !== undefined) {
+            return { exists: false, revid: null, content: null };
+        }
+        const revision = page.revisions?.[0];
+        const content = revision?.slots?.main?.content;
+        if (!Number.isSafeInteger(revision?.revid) || typeof content !== "string") {
+            throw new Error(wgULS(`无法读取 ${target.title} 的当前内容`, `無法讀取 ${target.title} 的目前內容`));
+        }
+        return { exists: true, revid: revision.revid, content };
+    };
 
     class AIVCWindow extends OO.ui.ProcessDialog {
         static static = {
@@ -176,6 +215,7 @@ $(() => (async () => {
             this.config = config.data.config;
             this.prepopContent = config.data.prepopContent;
             this.editResults = new Map();
+            this.targetBaselines = new Map();
             this.saveStatusList = undefined;
         }
         initialize() {
@@ -291,6 +331,7 @@ $(() => (async () => {
                     }
                     this.textInputs = {};
                     this.editResults = new Map();
+                    this.targetBaselines = new Map();
                     this.saveStatusList = undefined;
                     this.confirmPanel.$element.empty();
                     try {
@@ -340,11 +381,19 @@ $(() => (async () => {
         }
         getEditTargets() {
             const targets = [];
+            const titles = new Set();
+            const addTarget = (target) => {
+                if (titles.has(target.title)) {
+                    return;
+                }
+                titles.add(target.title);
+                targets.push(target);
+            };
             this.config.main.forEach((variant) => {
                 if (variant === "(main)") {
                     return;
                 }
-                targets.push({
+                addTarget({
                     id: `main:${variant}`,
                     title: variantPage(variant),
                     getText: () => this.textInputs[variant].getValue(),
@@ -352,7 +401,7 @@ $(() => (async () => {
                 });
             });
             Object.entries(this.config.dependent).forEach(([variant, parent]) => {
-                targets.push({
+                addTarget({
                     id: `dependent:${variant}`,
                     title: variantPage(variant),
                     getText: () => this.textInputs[parent].getValue(),
@@ -376,6 +425,7 @@ $(() => (async () => {
                     : `${wgULS("保存失败", "儲存失敗")}${result.error ? `（${result.error}）` : ""}`;
                 this.saveStatusList.append($("<li>").text(`${result.title}：${statusText}`));
             });
+            this.updateSize();
         }
         addVariant(variant, text) {
             this.textInputs[variant] = new OO.ui.MultilineTextInputWidget({
@@ -447,27 +497,82 @@ $(() => (async () => {
                 this.addVariant(variant, restored);
             }
         }
+        async saveTarget(target) {
+            let snapshot;
+            try {
+                snapshot = await getTargetSnapshot(target);
+            } catch (error) {
+                return { title: target.title, status: "failed", error: formatSaveError(error) };
+            }
+            const text = target.getText();
+            if (snapshot.exists && snapshot.content === text) {
+                this.targetBaselines.set(target.id, { exists: true, revid: snapshot.revid });
+                return { title: target.title, status: "success", savedText: text };
+            }
+            const baseline = this.targetBaselines.get(target.id);
+            const changedExternally = baseline && (baseline.exists !== snapshot.exists || baseline.exists && baseline.revid !== snapshot.revid);
+            if (changedExternally) {
+                return {
+                    title: target.title,
+                    status: "failed",
+                    error: wgULS("目标页面已被其他编辑者修改，请返回重新生成", "目標頁面已被其他編輯者修改，請返回重新生成"),
+                };
+            }
+            if (!baseline) {
+                this.targetBaselines.set(target.id, { exists: snapshot.exists, revid: snapshot.revid });
+            }
+            const params = {
+                action: "edit",
+                assertuser: wgUserName,
+                title: target.title,
+                text,
+                summary: target.summary,
+                tags: "VariantConverter|Automation tool",
+                watchlist: this.config.watchlist,
+            };
+            if (snapshot.exists) {
+                params.baserevid = snapshot.revid;
+            } else {
+                params.createonly = true;
+            }
+            try {
+                const response = await api.postWithToken("csrf", params);
+                const edit = response?.edit;
+                if (edit?.result !== "Success") {
+                    const detail = edit?.info || edit?.result || wgULS("编辑结果未确认", "編輯結果未確認");
+                    return { title: target.title, status: "failed", error: `${detail}` };
+                }
+                const nextRevid = edit.newrevid ?? edit.oldrevid ?? (snapshot.exists ? snapshot.revid : undefined);
+                if (Number.isSafeInteger(nextRevid)) {
+                    this.targetBaselines.set(target.id, { exists: true, revid: nextRevid });
+                } else {
+                    this.targetBaselines.delete(target.id);
+                }
+                return { title: target.title, status: "success", savedText: text };
+            } catch (error) {
+                if (getErrorCode(error) === "nochange") {
+                    if (snapshot.exists) {
+                        this.targetBaselines.set(target.id, { exists: true, revid: snapshot.revid });
+                    } else {
+                        this.targetBaselines.delete(target.id);
+                    }
+                    return { title: target.title, status: "success", savedText: text };
+                }
+                return { title: target.title, status: "failed", error: formatSaveError(error) };
+            }
+        }
         async saveChanges() {
             const targets = this.getEditTargets();
-            const pendingTargets = targets.filter((target) => this.editResults.get(target.id)?.status !== "success");
-            const settled = await Promise.allSettled(pendingTargets.map(async (target) => {
-                await api.postWithToken("csrf", {
-                    action: "edit",
-                    assertuser: wgUserName,
-                    title: target.title,
-                    text: target.getText(),
-                    summary: target.summary,
-                    tags: "VariantConverter|Automation tool",
-                    watchlist: this.config.watchlist,
-                });
-            }));
+            const pendingTargets = targets.filter((target) => {
+                const result = this.editResults.get(target.id);
+                return result?.status !== "success" || result.savedText !== target.getText();
+            });
+            const settled = await Promise.allSettled(pendingTargets.map((target) => this.saveTarget(target)));
             settled.forEach((result, index) => {
                 const target = pendingTargets[index];
-                if (result.status === "fulfilled") {
-                    this.editResults.set(target.id, { title: target.title, status: "success" });
-                } else {
-                    this.editResults.set(target.id, { title: target.title, status: "failed", error: formatSaveError(result.reason) });
-                }
+                this.editResults.set(target.id, result.status === "fulfilled"
+                    ? result.value
+                    : { title: target.title, status: "failed", error: formatSaveError(result.reason) });
             });
             this.renderSaveResults();
             const failed = [...this.editResults.values()].filter((result) => result.status === "failed").length;
