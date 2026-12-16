@@ -284,17 +284,66 @@
             return rest === normalizedUser || rest.startsWith(`${normalizedUser}/`);
         };
 
-        // 带重试的 API POST 请求
-        const postApiWithRetry = async (params, retryCount = 15) => {
-            let lastErr = null;
-            for (let i = 0; i <= retryCount; i++) {
+        // 带重试的 API POST 请求：仅对前缀查询的临时限流或数据库延迟退避，不重试删除或编辑。
+        const queryPrefix = async (params) => {
+            for (let attempt = 0; ; attempt++) {
                 try {
-                    return await api.post(params);
+                    const res = await api.post({ ...params, action: "query", list: "allpages", format: "json", formatversion: "2", aplimit: "max" });
+                    return res?.data ?? res;
                 } catch (err) {
-                    lastErr = err;
+                    if (attempt >= 2 || !["maxlag", "ratelimited"].includes(err?.code ?? err)) {
+                        throw err;
+                    }
+                    await new Promise((resolve) => {
+                        setTimeout(resolve, 5000 * 2 ** attempt);
+                    });
                 }
             }
-            throw lastErr;
+        };
+
+        const collectPrefixPages = async (titles, apfilterredir) => {
+            const maxPages = 2000;
+            const maxQueries = 50;
+            let queries = 0;
+            const pages = new Set();
+            for (const title of titles) {
+                const { main, ns } = normalizeTitleForPrefix(title);
+                if (!main) {
+                    continue;
+                }
+                const seen = new Set();
+                let next;
+                do {
+                    if (++queries > maxQueries) {
+                        throw new Error(uls(
+                            `查询超过 ${maxQueries} 批，请减少前缀或缩小范围后重试。`,
+                            `查詢超過 ${maxQueries} 批，請減少前綴或縮小範圍後重試。`,
+                        ));
+                    }
+                    const result = await queryPrefix({ ...next, apprefix: main, apnamespace: ns, apfilterredir });
+                    const rows = result?.query?.allpages;
+                    if (!Array.isArray(rows) || rows.some((row) => typeof row?.title !== "string" || !row.title)) {
+                        throw new Error(uls("页面列表无效", "頁面列表無效"));
+                    }
+                    for (const row of rows) {
+                        pages.add(row.title);
+                        if (pages.size > maxPages) {
+                            throw new Error(uls(
+                                `匹配页面超过 ${maxPages} 个，请缩小前缀范围后重试。`,
+                                `符合的頁面超過 ${maxPages} 個，請縮小前綴範圍後重試。`,
+                            ));
+                        }
+                    }
+                    next = result.continue;
+                    if (next !== undefined) {
+                        if (typeof next?.apcontinue !== "string" || !next.apcontinue || seen.has(next.apcontinue)) {
+                            throw new Error(uls("分页参数无效或重复", "分頁參數無效或重複"));
+                        }
+                        seen.add(next.apcontinue);
+                    }
+                } while (next);
+            }
+            return [...pages];
         };
 
         const navigationLinks = [
@@ -602,29 +651,7 @@
                     this.isFetchingPrefix = true;
                     try {
                         const apfilterredir = this.apfilterredir || "all";
-                        const fetchedPages = await Promise.all(
-                            titles.map(async (title) => {
-                                const norm = normalizeTitleForPrefix(title);
-                                if (!norm.main) {
-                                    return [];
-                                }
-                                const res = await postApiWithRetry(
-                                    {
-                                        action: "query",
-                                        format: "json",
-                                        formatversion: "2",
-                                        list: "allpages",
-                                        apprefix: norm.main,
-                                        apnamespace: norm.ns,
-                                        apfilterredir,
-                                        aplimit: "max",
-                                    },
-                                    15,
-                                );
-                                const allpages = res?.data?.query?.allpages || res?.query?.allpages || [];
-                                return allpages.map(({ title: pageTitle }) => pageTitle).filter(Boolean);
-                            }),
-                        ).then((result) => [...new Set(result.flat())]);
+                        const fetchedPages = await collectPrefixPages(titles, apfilterredir);
 
                         if (fetchedPages.length === 0) {
                             await this.showAlert(
@@ -766,7 +793,7 @@
                     return { ok: false, message: `[${finalCode}] ${finalInfo}` };
                 },
                 async runBatchTask(targetRows, forceSelfDelete = null) {
-                    if (this.isRunning) {
+                    if (this.isRunning || this.isFetchingPrefix) {
                         return;
                     }
                     if (targetRows.length === 0) {
@@ -846,7 +873,7 @@
                             `請確認是否要執行【${actionName}】？\n本次共涉及 ${targetRows.length} 個頁面。`,
                         );
 
-                    const confirmed = await this.showConfirm(confirmText);
+                    const confirmed = await this.showConfirm(`${confirmText}\n\n${targetRows.map(({ title }) => title).join("\n")}`);
                     if (!confirmed) {
                         return;
                     }
@@ -1058,7 +1085,7 @@
                                     :action="isSysopOrStaff ? 'destructive' : 'progressive'"
                                     weight="primary"
                                     type="button"
-                                    :disabled="isRunning"
+                                    :disabled="isRunning || isFetchingPrefix"
                                     @click="submitAll"
                                 >
                                     {{ isRunning
@@ -1069,7 +1096,7 @@
                                             ? uls("提交自助删除", "提交自助刪除")
                                             : uls("提交批量挂删", "提交批量掛刪") }}
                                 </cdx-button>
-                                <cdx-button v-if="!isRunning && failedCount > 0" type="button" @click="retryFailed">{{ uls("重试失败页面", "重試失敗頁面") }}</cdx-button>
+                                <cdx-button v-if="!isRunning && failedCount > 0" type="button" :disabled="isFetchingPrefix" @click="retryFailed">{{ uls("重试失败页面", "重試失敗頁面") }}</cdx-button>
                             </div>
                             <div class="bd-hint">{{ policyHintText }}</div>
                         </div>
