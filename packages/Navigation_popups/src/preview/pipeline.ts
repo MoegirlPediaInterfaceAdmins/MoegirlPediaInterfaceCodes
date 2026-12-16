@@ -183,15 +183,29 @@ const insertArticlePreview = (download: Downloader, art: Title, navpop: Navpopup
 };
 
 export const prepPreviewmaker = (data: string, article: Title, navpop: Navpopup): Previewmaker => {
-    const d = anchorize(data, article.anchorString());
+    // 先匹配字面锚点，再仅解码 UTF-8，最后兼容旧式 ASCII 点编码。
+    const literal = article.anchor;
+    let d = anchorize(data, literal);
+    if (d === null) {
+        const utf8 = article.anchorString();
+        if (utf8 !== literal) {
+            d = anchorize(data, utf8);
+        }
+        if (d === null) {
+            const legacy = article.anchorString(true);
+            if (legacy !== literal && legacy !== utf8) {
+                d = anchorize(data, legacy);
+            }
+        }
+    }
     const urlBase = joinPath([siteState.articlebase, article.urlString()]);
     // PreviewOwner.article 是 Title | undefined；Navpopup 侧因 events 域模块
     // 增广并了 null（见 popup.ts 字段注释）——运行时同一对象，类型收窄经 as
-    const p = new Previewmaker(d, urlBase, navpop as PreviewOwner);
+    const p = new Previewmaker(d ?? data, urlBase, navpop as PreviewOwner);
     return p;
 };
 
-const anchorize = (d: string, anch: string): string => {
+const anchorize = (d: string, anch: string): string | null => {
     if (!anch) {
         return d;
     }
@@ -207,5 +221,5 @@ const anchorize = (d: string, anch: string): string => {
             return d.split("\n").slice(i).join("\n").replace(RegExp("^[^=]*"), "");
         }
     }
-    return d;
+    return null;
 };
