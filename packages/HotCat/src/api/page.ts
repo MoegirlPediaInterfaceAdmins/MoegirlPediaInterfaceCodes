@@ -102,23 +102,19 @@ const initiateEdit = async (doEdit: (failure: FailureHandler) => void, failure: 
 };
 
 /** 回填隐藏状态、图标与解析结果。 */
-const resolveOne = (page: ApiPage, toResolve: CategoryEditor[]): void => {
+const resolveOne = (page: ApiPage, toResolve: CategoryEditor[], normalized?: ReadonlyMap<string, string>): void => {
+    const pageTitle = page.title.substring(page.title.indexOf(":") + 1);
+    const editors = toResolve.filter(({ dabInputCleaned }) => (normalized?.get(dabInputCleaned) ?? dabInputCleaned) === pageTitle);
     const cats = page.categories;
     const lks = page.links;
     const is_hidden = Boolean(page.categoryinfo && typeof page.categoryinfo.hidden === "string");
     const is_missing = typeof page.missing === "string";
-    const pageTitle = page.title;
-    const pageTitleWithoutNs = pageTitle.substring(pageTitle.indexOf(":") + 1);
     let is_dab = false;
     let is_redir = typeof page.redirect === "string";
-    let i;
-    for (i = 0; i < toResolve.length; i++) {
-        if (i && toResolve[i].dabInputCleaned !== pageTitleWithoutNs) {
-            continue;
-        }
-        toResolve[i].currentHidden = is_hidden;
-        toResolve[i].inputExists = !is_missing;
-        toResolve[i].icon.src = is_missing ? HC.existsNo : HC.existsYes;
+    for (const editor of editors) {
+        editor.currentHidden = is_hidden;
+        editor.inputExists = !is_missing;
+        editor.icon.src = is_missing ? HC.existsNo : HC.existsYes;
     }
     if (is_missing) {
         return;
@@ -145,7 +141,7 @@ const resolveOne = (page: ApiPage, toResolve: CategoryEditor[]): void => {
         return;
     }
     const titles: string[] = [];
-    for (i = 0; i < lks.length; i++) {
+    for (let i = 0; i < lks.length; i++) {
         const linkTitle = lks[i].title;
         if (lks[i].ns === 14 && linkTitle && linkTitle.length) {
             const match = linkTitle.substring(linkTitle.indexOf(":") + 1);
@@ -157,17 +153,12 @@ const resolveOne = (page: ApiPage, toResolve: CategoryEditor[]): void => {
     if (!titles.length) {
         return;
     }
-    for (i = 0; i < toResolve.length; i++) {
-        if (i && toResolve[i].dabInputCleaned !== pageTitleWithoutNs) {
-            continue;
-        }
-        toResolve[i].inputExists = true;
-        toResolve[i].icon.src = HC.existsYes;
+    for (const editor of editors) {
         if (titles.length > 1) {
-            toResolve[i].dab = titles;
+            editor.dab = titles;
         } else {
-            const currentKey = toResolve[i].currentKey;
-            toResolve[i].text.value = titles[0] + (currentKey !== null ? `|${currentKey}` : "");
+            const currentKey = editor.currentKey;
+            editor.text.value = titles[0] + (currentKey !== null ? `|${currentKey}` : "");
         }
     }
 };
@@ -176,8 +167,15 @@ const resolveRedirects = (toResolve: CategoryEditor[], params: ApiResponse | nul
     if (!params || !params.query || !params.query.pages) {
         return;
     }
-    for (const p in params.query.pages) {
-        resolveOne(params.query.pages[p]!, toResolve);
+    // API 可能同时规范化分类名和命名空间，且 pages 顺序与输入顺序无关。
+    const normalized = new Map<string, string>();
+    for (const { from, to } of params.query.normalized ?? []) {
+        normalized.set(from.substring(from.indexOf(":") + 1), to.substring(to.indexOf(":") + 1));
+    }
+    for (const page of Object.values(params.query.pages)) {
+        if (page) {
+            resolveOne(page, toResolve, normalized);
+        }
     }
 };
 

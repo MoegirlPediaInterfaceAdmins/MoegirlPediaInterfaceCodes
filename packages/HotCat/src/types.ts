@@ -70,6 +70,10 @@ interface ApiQuery {
     userinfo?: {
         options?: Record<string, string | number>;
     };
+    normalized?: {
+        from: string;
+        to: string;
+    }[];
     converted?: {
         from: string;
         to: string;
