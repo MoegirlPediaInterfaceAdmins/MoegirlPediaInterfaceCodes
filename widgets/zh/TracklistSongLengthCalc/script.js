@@ -11,8 +11,15 @@
             if (!target) {
                 continue;
             }
+            const lengths = element.querySelectorAll(".tracklist-length");
+            // Retain the legacy calculation for cached markup, nested lists and formatted values.
+            if (target.closest(".tracklist") === element
+                && target.dataset.tracklistCount === `${lengths.length}`
+                && target.dataset.tracklistTotal === target.textContent) {
+                continue;
+            }
             let total = 0;
-            for (const songElement of element.querySelectorAll(".tracklist-length")) {
+            for (const songElement of lengths) {
                 const text = songElement.textContent.trim();
                 const match = text.match(/(?:(\d+):)?(\d+):(\d+)/);
                 if (!match) {

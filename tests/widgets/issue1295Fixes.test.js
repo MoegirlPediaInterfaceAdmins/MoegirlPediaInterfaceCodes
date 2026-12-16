@@ -284,3 +284,43 @@ test("TracklistSongLengthCalc 按包含小时的完整时长计算总时长", as
     await window.RLQ[0][1]();
     expect(window.document.querySelector(".total_length").textContent).toBe("65:48");
 });
+
+test("TracklistSongLengthCalc 保留与曲目数一致的模块结果", async () => {
+    const window = createWindow(`
+        <div class="tracklist">
+            <span class="tracklist-length">3:09</span>
+            <span class="tracklist-length">4:55</span>
+            <span class="total_length" data-tracklist-count="2" data-tracklist-total="8:04">8:04</span>
+        </div>
+    `);
+    const target = window.document.querySelector(".total_length");
+    const originalText = target.firstChild;
+    window.eval(await widgetSource("TracklistSongLengthCalc"));
+    await window.RLQ[0][1]();
+    expect(target.textContent).toBe("8:04");
+    expect(target.firstChild).toBe(originalText);
+});
+
+test("TracklistSongLengthCalc 对带格式曲长和嵌套曲目沿用旧算法", async () => {
+    const window = createWindow(`
+        <div class="tracklist">
+            <span class="tracklist-length"><small>3:</small>05</span>
+            <span class="tracklist-length">未知</span>
+            <span class="total_length" data-tracklist-count="2" data-tracklist-total="3:05">3:05</span>
+            <div class="tracklist">
+                <span class="tracklist-length">约 2:00</span>
+                <span class="total_length" data-tracklist-count="1" data-tracklist-total="2:00">2:00</span>
+            </div>
+        </div>
+        <div class="tracklist">
+            <span class="tracklist-length">0:01</span>
+            <div class="tracklist">
+                <span class="tracklist-length">0:02</span>
+                <span class="total_length" data-tracklist-count="1" data-tracklist-total="0:02">0:02</span>
+            </div>
+        </div>
+    `);
+    window.eval(await widgetSource("TracklistSongLengthCalc"));
+    await window.RLQ[0][1]();
+    expect([...window.document.querySelectorAll(".total_length")].map((target) => target.textContent)).toEqual(["5:05", "2:00", "0:02"]);
+});

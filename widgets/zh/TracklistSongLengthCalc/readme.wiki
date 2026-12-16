@@ -1,5 +1,5 @@
 Purpose:
-计算曲目列表中的时长合计。
+在 Module:Tracklist 无法预先计算总时长时，按曲目列表中渲染后的时长文本补算合计。
 
 For:
 * [[Template:Tracklist]]
