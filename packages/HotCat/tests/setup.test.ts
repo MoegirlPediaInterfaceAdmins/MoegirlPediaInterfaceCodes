@@ -1,6 +1,5 @@
 import jQuery from "jquery";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HC } from "#packages/HotCat/src/config/hotcat.ts";
 import { state } from "#packages/HotCat/src/runtime.ts";
 import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
 import { closeForm, createCommitForm, getState, setState, setup, setupUpload } from "#packages/HotCat/src/ui/setup.ts";
@@ -195,17 +194,5 @@ describe("setupUpload", () => {
         const handler = form.onsubmit as unknown as (this: HTMLFormElement, evt: Event) => boolean;
         Reflect.apply(handler, form, [new Event("submit")]);
         expect(textarea.value).toBe("<!--[[Category:Foo]]--!>\n[[Category:Foo]]");
-    });
-});
-
-describe("隐藏分类与模板分类的展示差异", () => {
-    it("模板分类不生成「修改」链接（仍保留「移除」）", () => {
-        HC.template_categories = { Foo: "Foo" };
-        document.body.innerHTML = CATLINKS_HTML;
-        state.pageText = "[[Category:Foo]]";
-        setup();
-        const editor = state.editors.find((item) => item.originalCategory === "Foo")!;
-        expect(editor.normalLinks.querySelector(`a[title="${HC.tooltips.change}"]`)).toBeNull();
-        expect(editor.normalLinks.querySelector(`a[title="${HC.tooltips.remove}"]`)).not.toBeNull();
     });
 });

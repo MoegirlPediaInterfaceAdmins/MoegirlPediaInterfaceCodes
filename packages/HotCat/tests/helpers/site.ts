@@ -12,7 +12,6 @@ export const TEST_CONF: SiteConfig = {
     wgArticlePath: "/wiki/$1",
     wgCanonicalSpecialPageName: false,
     wgCurRevisionId: 100,
-    wgDBname: "moegirl",
     skin: "moeskin",
     wgFormattedNamespaces: { 0: "", 2: "User", 10: "Template", 14: "Category" },
     wgIsArticle: true,
@@ -109,7 +108,6 @@ export const resetSite = (overrides: Partial<SiteConfig> = {}): void => {
 
     HC.capitalizePageNames = null;
     HC.shortcuts = null;
-    HC.template_categories = {};
     HC.capitalizePageNames = true;
     HC.listSize = 5;
     HC.suggestions = "combined";

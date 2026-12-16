@@ -177,32 +177,30 @@ class CategoryEditor {
             this.normalLinks.appendChild(make(" ", true));
             this.normalLinks.appendChild(lk);
         }
-        if (!HC.template_categories[this.originalCategory]) {
+        lk = make("a");
+        lk.href = "#catlinks";
+        lk.onclick = this.open.bind(this);
+        lk.appendChild(make(HC.links.change, true));
+        lk.title = HC.tooltips.change;
+        this.normalLinks.appendChild(make(" ", true));
+        this.normalLinks.appendChild(lk);
+        if (!state.noSuggestions && HC.use_up_down) {
+            this.upDownLinks = make("span");
             lk = make("a");
             lk.href = "#catlinks";
-            lk.onclick = this.open.bind(this);
-            lk.appendChild(make(HC.links.change, true));
-            lk.title = HC.tooltips.change;
-            this.normalLinks.appendChild(make(" ", true));
-            this.normalLinks.appendChild(lk);
-            if (!state.noSuggestions && HC.use_up_down) {
-                this.upDownLinks = make("span");
-                lk = make("a");
-                lk.href = "#catlinks";
-                lk.onclick = this.down.bind(this);
-                lk.appendChild(make(HC.links.down, true));
-                lk.title = HC.tooltips.down;
-                this.upDownLinks.appendChild(make(" ", true));
-                this.upDownLinks.appendChild(lk);
-                lk = make("a");
-                lk.href = "#catlinks";
-                lk.onclick = this.up.bind(this);
-                lk.appendChild(make(HC.links.up, true));
-                lk.title = HC.tooltips.up;
-                this.upDownLinks.appendChild(make(" ", true));
-                this.upDownLinks.appendChild(lk);
-                this.normalLinks.appendChild(this.upDownLinks);
-            }
+            lk.onclick = this.down.bind(this);
+            lk.appendChild(make(HC.links.down, true));
+            lk.title = HC.tooltips.down;
+            this.upDownLinks.appendChild(make(" ", true));
+            this.upDownLinks.appendChild(lk);
+            lk = make("a");
+            lk.href = "#catlinks";
+            lk.onclick = this.up.bind(this);
+            lk.appendChild(make(HC.links.up, true));
+            lk.title = HC.tooltips.up;
+            this.upDownLinks.appendChild(make(" ", true));
+            this.upDownLinks.appendChild(lk);
+            this.normalLinks.appendChild(this.upDownLinks);
         }
         this.linkSpan = make("span");
         this.linkSpan.className = "noprint nopopups hotcatlink";

@@ -49,9 +49,6 @@ const initLocalization = (): void => {
     const formattedNamespaces = site.conf.wgFormattedNamespaces;
     HC.category_canonical = formattedNamespaces[14];
     HC.category_regexp = autoLocalize(14, "category");
-    if (formattedNamespaces[10]) {
-        HC.template_regexp = autoLocalize(10, "template");
-    }
     findCatsRE = new RegExp(`\\[\\[${wikiTextBlankOrBidi}(?:${HC.category_regexp})${wikiTextBlankOrBidi}:[^\\]]+\\]\\]`, "g");
 };
 

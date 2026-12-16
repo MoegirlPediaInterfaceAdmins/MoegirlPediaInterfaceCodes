@@ -17,8 +17,6 @@ interface HotCat {
     wikitextContentModels: string[];
     existsYes: string;
     existsNo: string;
-    /** 分类名 → 模板名 */
-    template_categories: Record<string, string>;
     engine_names: Record<string, string>;
     /** 首字母大写站点为 true；null 表示未判定 */
     capitalizePageNames: boolean | null;
@@ -40,7 +38,6 @@ interface HotCat {
     // 本地化阶段写入
     category_canonical: string;
     category_regexp: string;
-    template_regexp: string;
     // 一次性标记
     started?: boolean;
     runWhenReady?: (callback: () => void) => void;
@@ -49,7 +46,6 @@ interface HotCat {
 const HC: HotCat = {
     messages: {
         cat_removed: "移除[[分类:$1]]",
-        template_removed: "移除{{[[分类:$1]]}}",
         cat_added: "添加[[分类:$1]]",
         cat_keychange: "为[[分类:$1]]设定新索引：“$2”",
         cat_notFound: "分类“$1”未找到",
@@ -107,7 +103,6 @@ const HC: HotCat = {
     wikitextContentModels: ["wikitext"],
     existsYes: "https://storage.moegirl.org.cn/moegirl/commons/b/be/P_yes.svg",
     existsNo: "https://storage.moegirl.org.cn/moegirl/commons/4/42/P_no.svg",
-    template_categories: {},
     engine_names: {
         searchindex: "搜索索引",
         pagelist: "页面列表",
@@ -155,7 +150,6 @@ const HC: HotCat = {
     // 本地化阶段写入
     category_canonical: "",
     category_regexp: "",
-    template_regexp: "",
 };
 
 export { HC };

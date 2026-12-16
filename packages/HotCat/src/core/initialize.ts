@@ -40,9 +40,7 @@ const initialize = (): void => {
     HC.bg_changed = toText(window.hotcat_changed_background || configValue("HotCatChangedBackground"), HC.bg_changed);
     HC.use_up_down = window.hotcat_use_category_links !== undefined ? toBool(window.hotcat_use_category_links) : configValue("HotCatUseCategoryLinks") !== undefined ? toBool(configValue("HotCatUseCategoryLinks")) : HC.use_up_down;
     HC.listSize = parseInt(toNumberSource(window.hotcat_list_size || configValue("HotCatListSize") || HC.listSize), 10);
-    if (site.conf.wgDBname !== "commonswiki") {
-        HC.changeTag = toText(configValue("HotCatChangeTag"), "");
-    }
+    HC.changeTag = toText(configValue("HotCatChangeTag"), "");
     if (HC.changeTag) {
         const eForm = getEditForm();
         const catRegExp = new RegExp(`^\\[\\[(${HC.category_regexp}):`);

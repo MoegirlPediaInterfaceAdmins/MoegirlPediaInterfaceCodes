@@ -1,6 +1,5 @@
 interface HotCatMessages {
     cat_removed: string;
-    template_removed: string;
     cat_added: string;
     cat_keychange: string;
     cat_notFound: string;

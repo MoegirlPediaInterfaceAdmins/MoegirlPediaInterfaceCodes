@@ -19,7 +19,6 @@ interface JSconfigGlobal {
 declare global {
     interface Window {
         HotCat?: HotCat & { nodeName?: string };
-        hotcat_translations_from_commons: boolean;
         hotcat_no_autocommit?: boolean;
         hotcat_del_needs_diff?: boolean;
         hotcat_dont_add_to_watchlist?: boolean;

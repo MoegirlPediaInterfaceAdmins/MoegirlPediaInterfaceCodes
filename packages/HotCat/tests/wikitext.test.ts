@@ -87,13 +87,21 @@ describe("changeCategoryWikitext：删除", () => {
         expect(changeCategory("text", "Foo", null, null).error).toBe("分类“Foo”未找到");
     });
 
-    it("模板形式的分类给出 template_removed 摘要", () => {
-        HC.template_categories = { Foo: "Foo" };
-        expect(changeCategory("{{Foo}}\ntext", "Foo", null, null)).toEqual({
-            text: "text",
-            summary: ["移除{{[[分类:Foo]]}}"],
-            error: null,
+    it("没有显式分类链接时不把模板调用当作分类", () => {
+        const text = "{{Foo}}\n{{Template:Foo|key}}";
+        expect(changeCategory(text, "Foo", null, null)).toEqual({
+            text,
+            summary: [],
+            error: "分类“Foo”未找到",
         });
+        expect(changeCategory(text, null, "Foo", null).text).toBe(`${text}\n\n[[Category:Foo]]`);
+    });
+
+    it("删除和重命名只修改显式分类链接，不改同名模板", () => {
+        const transclusions = "{{Foo}}\n{{Template:Foo|key}}";
+        const text = `${transclusions}\n[[Category:Foo]]`;
+        expect(changeCategory(text, "Foo", null, null).text).toBe(transclusions);
+        expect(changeCategory(text, "Foo", "Bar", null).text).toBe(`${transclusions}\n[[Category:Bar]]`);
     });
 });
 

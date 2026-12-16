@@ -6,9 +6,6 @@ import { initLocalization } from "./wikitext/patterns.ts";
 import { closeForm, getState, setState } from "./ui/setup.ts";
 import { run } from "./core/run.ts";
 
-// 禁止从共享资源获取翻译
-window.hotcat_translations_from_commons = false;
-
 const bootstrap = async (): Promise<void> => {
     await $.ready;
     const conf = mw.config.get();
