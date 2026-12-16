@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import createOutput from "../../../scripts/hooks/createOutput.js";
+import createOutput from "#scripts/hooks/createOutput.js";
 
 describe("createOutput", () => {
     it("continue 为 true 时返回基础输出且不携带 stopReason 与 systemMessage", () => {

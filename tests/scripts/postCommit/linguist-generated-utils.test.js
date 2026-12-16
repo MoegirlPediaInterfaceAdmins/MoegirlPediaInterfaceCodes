@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildManagedLines, compareByCodePoint, stripManagedBlocks } from "../../../scripts/postCommit/linguist-generated-utils.js";
+import { buildManagedLines, compareByCodePoint, stripManagedBlocks } from "#scripts/postCommit/linguist-generated-utils.js";
 
 // 围栏字面量与 .gitattributes 中已落盘的保持一致，改动会导致旧围栏无法被识别。
 const START = "# >>> managed by scripts/postCommit/linguist-generated.js >>>";

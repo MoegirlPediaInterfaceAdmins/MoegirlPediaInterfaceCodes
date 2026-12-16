@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import spawnAsync, { commandForPlatform } from "../modules/spawnAsync.js";
+import spawnAsync, { commandForPlatform } from "#modules/spawnAsync.js";
 
 const execFileAsync = promisify(execFile);
 const packageLockFile = "package-lock.json";

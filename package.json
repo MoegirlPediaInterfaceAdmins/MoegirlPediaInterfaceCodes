@@ -7,7 +7,10 @@
     "type": "module",
     "private": true,
     "imports": {
-        "#build/rolldown": "./scripts/modules/bundleWithRolldown.js"
+        "#build/rolldown": "./scripts/modules/bundleWithRolldown.js",
+        "#modules/*": "./scripts/modules/*",
+        "#scripts/*": "./scripts/*",
+        "#packages/*": "./packages/*"
     },
     "engines": {
         "node": "^26.13"

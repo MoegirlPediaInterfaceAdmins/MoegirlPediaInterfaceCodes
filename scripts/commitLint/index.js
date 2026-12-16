@@ -1,11 +1,11 @@
-import console from "../modules/console.js";
+import console from "#modules/console.js";
 console.info("Initialization done.");
-import exitIf from "../modules/exitIf.js";
+import exitIf from "#modules/exitIf.js";
 import lintMessage from "./lintMessage.js";
 import normalizeEmptySubject from "./normalizeEmptySubject.js";
-import { isInGithubActions, isPullRequest } from "../modules/octokit.js";
-import readWorkflowEvent from "../modules/workflowEvent.js";
-import getWorkflowCommits from "../modules/getWorkflowCommits.js";
+import { isInGithubActions, isPullRequest } from "#modules/octokit.js";
+import readWorkflowEvent from "#modules/workflowEvent.js";
+import getWorkflowCommits from "#modules/getWorkflowCommits.js";
 
 const modes = ["commits", "title"];
 const mode = process.argv[2];

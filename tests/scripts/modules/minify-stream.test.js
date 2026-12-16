@@ -1,7 +1,7 @@
 import { PassThrough, Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { describe, expect, it } from "vitest";
-import createMinifyStream from "../../../scripts/modules/minify-stream.js";
+import createMinifyStream from "#modules/minify-stream.js";
 
 /**
  * 把分块源文本经被测流压缩并收集完整输出。

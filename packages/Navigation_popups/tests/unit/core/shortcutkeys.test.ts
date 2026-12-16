@@ -6,13 +6,13 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- keypress/keyCode/window.event
    是本特性测试的上游契约面（src/core/shortcutkeys.ts 同款豁免） */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as ShortcutkeysNs from "../../../src/core/shortcutkeys.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as ShortcutkeysNs from "#packages/Navigation_popups/src/core/shortcutkeys.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
 
 type Events = typeof EventsNs;
 type Shortcutkeys = typeof ShortcutkeysNs;
@@ -35,12 +35,12 @@ interface Fresh {
 
 const fresh = async (options: Record<string, unknown> = {}): Promise<Fresh> => {
     vi.resetModules();
-    const events = await import("../../../src/core/events.ts");
-    const shortcutkeys = await import("../../../src/core/shortcutkeys.ts");
-    const optionsMod = await import("../../../src/core/options.ts");
-    const title = await import("../../../src/title/title.ts");
-    const namespaces = await import("../../../src/title/namespaces.ts");
-    const popup = await import("../../../src/core/popup.ts");
+    const events = await import("#packages/Navigation_popups/src/core/events.ts");
+    const shortcutkeys = await import("#packages/Navigation_popups/src/core/shortcutkeys.ts");
+    const optionsMod = await import("#packages/Navigation_popups/src/core/options.ts");
+    const title = await import("#packages/Navigation_popups/src/title/title.ts");
+    const namespaces = await import("#packages/Navigation_popups/src/title/namespaces.ts");
+    const popup = await import("#packages/Navigation_popups/src/core/popup.ts");
     const installed = installMw();
     // isPopupLink/Title.fromURL 所需的最小 wiki 基址装配
     namespaces.setNamespaces();
@@ -100,7 +100,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    (await import("../../../src/core/events.ts")).setupTooltips(undefined, true);
+    (await import("#packages/Navigation_popups/src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }

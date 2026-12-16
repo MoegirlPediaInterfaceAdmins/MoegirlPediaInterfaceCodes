@@ -1,5 +1,5 @@
 import { ESLint } from "eslint";
-import { nodeLintTargets } from "../modules/lintTargets.js";
+import { nodeLintTargets } from "#modules/lintTargets.js";
 
 // 只保留 `--format` 这一个参数（CI 用它切换 GitHub Actions 注解格式），
 // 其余原先写在 package.json 里的 flag 都成为本脚本的固定策略。

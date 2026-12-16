@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, readlink, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isWidgetName, readWidgetEntries, widgetSites } from "../modules/widgetEntries.js";
+import { isWidgetName, readWidgetEntries, widgetSites } from "#modules/widgetEntries.js";
 import { assembleWidget, isWidgetAsset } from "./assemble.js";
 
 const outputExtension = ".wiki";

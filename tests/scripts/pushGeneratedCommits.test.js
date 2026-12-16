@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import pushGeneratedCommits from "../../scripts/postCommit/pushGeneratedCommits.js";
+import pushGeneratedCommits from "#scripts/postCommit/pushGeneratedCommits.js";
 
 const upstream = "origin/master";
 const base = "base";

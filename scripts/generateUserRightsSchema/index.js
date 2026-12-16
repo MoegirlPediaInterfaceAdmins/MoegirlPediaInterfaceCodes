@@ -1,11 +1,11 @@
-import console, { dump } from "../modules/console.js";
-import createCommit from "../modules/createCommit.js";
-import errorToString from "../modules/errorToString.js";
-import exitIf from "../modules/exitIf.js";
-import upstream from "../modules/getUpstream.js";
-import jsonModule from "../modules/jsonModule.js";
-import "../modules/setupFetchUserAgent.js";
-import { sortWithLowerFirstCharacter } from "../modules/sortWithLowerFirstCharacter.js";
+import console, { dump } from "#modules/console.js";
+import createCommit from "#modules/createCommit.js";
+import errorToString from "#modules/errorToString.js";
+import exitIf from "#modules/exitIf.js";
+import upstream from "#modules/getUpstream.js";
+import jsonModule from "#modules/jsonModule.js";
+import "#modules/setupFetchUserAgent.js";
+import { sortWithLowerFirstCharacter } from "#modules/sortWithLowerFirstCharacter.js";
 console.info("Initialization done.");
 
 exitIf(!upstream, "HEAD does not point to a branch, exit.");

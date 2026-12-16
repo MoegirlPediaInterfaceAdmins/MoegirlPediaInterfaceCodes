@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import console, { dump } from "../modules/console.js";
-import { buildGeneratedFileHeader, writeGadgetArtifact } from "../modules/gadgetArtifact.js";
-import modulePath from "../modules/modulePath.js";
-import yamlModule from "../modules/yamlModule.js";
+import console, { dump } from "#modules/console.js";
+import { buildGeneratedFileHeader, writeGadgetArtifact } from "#modules/gadgetArtifact.js";
+import modulePath from "#modules/modulePath.js";
+import yamlModule from "#modules/yamlModule.js";
 console.info("Initialization done.");
 
 // vendor 产物只服务构建链：统一写到 dist/_generated/gadgets（gitignore 覆盖，不进入仓库，

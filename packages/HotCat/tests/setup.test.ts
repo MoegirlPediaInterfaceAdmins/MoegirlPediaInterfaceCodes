@@ -1,8 +1,8 @@
 import jQuery from "jquery";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { state } from "../src/runtime.ts";
-import { CategoryEditor } from "../src/ui/editor.ts";
-import { closeForm, createCommitForm, getState, setState, setup, setupUpload } from "../src/ui/setup.ts";
+import { state } from "#packages/HotCat/src/runtime.ts";
+import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
+import { closeForm, createCommitForm, getState, setState, setup, setupUpload } from "#packages/HotCat/src/ui/setup.ts";
 import { CATLINKS_HTML, hydrateNamedControls, resetSite } from "./helpers/site.ts";
 
 /** 让 setup 里的 converted-titles 请求立即返回空转换表 */

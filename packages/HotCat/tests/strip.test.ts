@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stripCommentsAndNowiki } from "../src/wikitext/strip.ts";
+import { stripCommentsAndNowiki } from "#packages/HotCat/src/wikitext/strip.ts";
 
 describe("stripCommentsAndNowiki：HTML 注释", () => {
     it("成对注释整段剥除", () => {

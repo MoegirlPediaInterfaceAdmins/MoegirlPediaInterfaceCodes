@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveUIText } from "../src/uitext.ts";
+import { resolveUIText } from "#packages/QuickRequest/src/uitext.ts";
 
 // setup.ts 的 wgULS 直通桩返回第一个参数（简体），故对象形态在此断言 hans 侧；
 // hant 侧的正确性由 site-lib 的 wgULS 运行时保证

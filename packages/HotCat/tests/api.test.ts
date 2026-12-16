@@ -1,9 +1,9 @@
 import jQuery from "jquery";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { site, state } from "../src/runtime.ts";
-import { CategoryEditor } from "../src/ui/editor.ts";
-import { initiateEdit, resolveMulti, resolveOne, setPage } from "../src/api/page.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { site, state } from "#packages/HotCat/src/runtime.ts";
+import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
+import { initiateEdit, resolveMulti, resolveOne, setPage } from "#packages/HotCat/src/api/page.ts";
 import { resetSite } from "./helpers/site.ts";
 
 const PAGE_JSON = {

@@ -8,15 +8,15 @@ const mocks = vi.hoisted(() => ({
     rm: vi.fn(),
 }));
 
-vi.mock("../../../scripts/modules/console.js", () => ({
+vi.mock("#modules/console.js", () => ({
     "default": {
         info: mocks.info,
     },
 }));
-vi.mock("../../../scripts/modules/spawnAsync.js", () => ({
+vi.mock("#modules/spawnAsync.js", () => ({
     "default": mocks.spawnAsync,
 }));
-vi.mock("../../../scripts/modules/artifactManifest.js", () => ({
+vi.mock("#modules/artifactManifest.js", () => ({
     assertGeneratedArtifactsDeclared: mocks.assertGeneratedArtifactsDeclared,
 }));
 vi.mock("node:fs", () => ({
@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 it("在运行生成器前清空旧产物，结束后再做产物清单双向核对", async () => {
-    await import("../../../scripts/buildArtifacts/index.js");
+    await import("#scripts/buildArtifacts/index.js");
 
     expect(mocks.rm).toHaveBeenCalledWith(path.join("dist", "_generated", "gadgets"), { recursive: true, force: true });
     expect(mocks.spawnAsync.mock.calls).toEqual([

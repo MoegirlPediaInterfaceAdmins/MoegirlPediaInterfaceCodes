@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import extractHardcodedPackages from "../../../scripts/detectHardcodedOutdatedNPMPackages/extractHardcodedPackages.js";
+import extractHardcodedPackages from "#scripts/detectHardcodedOutdatedNPMPackages/extractHardcodedPackages.js";
 
 describe("extractHardcodedPackages", () => {
     it("提取 npm.elemecdn.com URL 中的包名与版本", () => {

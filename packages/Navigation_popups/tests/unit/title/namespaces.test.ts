@@ -2,7 +2,7 @@
 // （commit 02c8dec），含萌百 interwiki 定制（zh→en|ja、en→zh|ja、ja→zh|en）
 // 与 30+ 语言的重定向关键字表（zh 分支含「重定向」）。
 import { beforeEach, describe, expect, it } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
 import {
     nsRe,
     nsReImage,
@@ -11,7 +11,7 @@ import {
     setNamespaces,
     setRedirs,
     upcaseFirst,
-} from "../../../src/title/namespaces.ts";
+} from "#packages/Navigation_popups/src/title/namespaces.ts";
 
 // nsState 是模块级单例；各用例按需重置回「装配前」形态再触发 setter
 // （id 为硬编码常量初值即终值，重置其余装配态即可）

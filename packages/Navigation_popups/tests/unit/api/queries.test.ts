@@ -12,19 +12,19 @@
 // linkList → wikiLink → generalLink 的 innerText 依赖见下方原型补齐说明。
 import moment from "moment";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi, type Mock } from "vitest";
-import { installMw, type InstalledMw, type MockMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import type * as CacheNs from "../../../src/net/cache.ts";
-import type * as DownloaderNs from "../../../src/net/downloader.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as InstaNs from "../../../src/preview/insta.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as QueriesNs from "../../../src/api/queries.ts";
-import type * as SiteNs from "../../../src/api/siteinfo.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw, type InstalledMw, type MockMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import type * as CacheNs from "#packages/Navigation_popups/src/net/cache.ts";
+import type * as DownloaderNs from "#packages/Navigation_popups/src/net/downloader.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as InstaNs from "#packages/Navigation_popups/src/preview/insta.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as QueriesNs from "#packages/Navigation_popups/src/api/queries.ts";
+import type * as SiteNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Cache = typeof CacheNs;
 type DownloaderModule = typeof DownloaderNs;
@@ -56,7 +56,7 @@ Reflect.defineProperty(HTMLElement.prototype, "innerText", {
 // 用 spy: true 而非 async 工厂：异步工厂（importActual 透传）与 fresh() 的
 // Promise.all 并行 import 存在注册竞态——首个用例之后 queries 域会拿到真实
 // 函数，spy 断言全数失联（实测 12 个 URL 装配用例全红）
-vi.mock("../../../src/net/cache.ts", { spy: true });
+vi.mock("#packages/Navigation_popups/src/net/cache.ts", { spy: true });
 
 interface Fresh {
     queries: Queries;
@@ -90,17 +90,17 @@ const fresh = async (opts: FreshOptions = {}): Promise<Fresh> => {
         ...opts.config ? { config: opts.config } : {},
     });
     const [queries, cache, site, options, namespaces, title, htmlout, popup, downloader, events, insta] = await Promise.all([
-        import("../../../src/api/queries.ts"),
-        import("../../../src/net/cache.ts"),
-        import("../../../src/api/siteinfo.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/title/title.ts"),
-        import("../../../src/core/htmlout.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/net/downloader.ts"),
-        import("../../../src/core/events.ts"),
-        import("../../../src/preview/insta.ts"),
+        import("#packages/Navigation_popups/src/api/queries.ts"),
+        import("#packages/Navigation_popups/src/net/cache.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/net/downloader.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/preview/insta.ts"),
     ]);
     namespaces.setNamespaces();
     namespaces.setRedirs();
@@ -354,7 +354,7 @@ describe("loadAPIPreview · XHR 完整回调链", () => {
     it("任务代次推进或弹窗销毁后忽略过期 loadAPIPreview 与 showAPIPreview 结果", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         f.cache.clearPages();
-        const { resetNavpopTasks } = await import("../../../src/preview/pipeline.ts");
+        const { resetNavpopTasks } = await import("#packages/Navigation_popups/src/preview/pipeline.ts");
         installXhr(() => ({
             status: 200,
             responseText: JSON.stringify({ query: { pages: { 1: { title: "StaleHistoryPage", revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "fix" }] } } } }),

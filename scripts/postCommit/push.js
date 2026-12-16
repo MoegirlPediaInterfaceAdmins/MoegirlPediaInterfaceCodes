@@ -1,8 +1,8 @@
-import console from "../modules/console.js";
-import exitIf from "../modules/exitIf.js";
-import upstream from "../modules/getUpstream.js";
-import git from "../modules/git.js";
-import { isInGithubActions, isInMasterBranch, octokit } from "../modules/octokit.js";
+import console from "#modules/console.js";
+import exitIf from "#modules/exitIf.js";
+import upstream from "#modules/getUpstream.js";
+import git from "#modules/git.js";
+import { isInGithubActions, isInMasterBranch, octokit } from "#modules/octokit.js";
 import pushGeneratedCommits from "./pushGeneratedCommits.js";
 
 exitIf(!isInGithubActions, "Not running in github actions, exit.");

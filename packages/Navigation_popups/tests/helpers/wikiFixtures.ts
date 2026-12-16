@@ -3,8 +3,8 @@
 // 捕获序契约：wiki.re.main 的组1=前缀、组2=title、组3=锚点
 // （Title.fromURL 按 m[2]/m[3] 取值，前缀组必须是捕获组）。
 import type { MockMw } from "./mockMw.ts";
-import type * as TitleNs from "../../src/title/title.ts";
-import type * as NamespacesNs from "../../src/title/namespaces.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
 
 // namespace import 不能直接作类型（TS2709），先经 typeof 取模块类型
 type Title = typeof TitleNs;

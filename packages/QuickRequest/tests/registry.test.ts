@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { REQUEST_TYPES } from "../src/registry.ts";
-import type { QuickRequestContext } from "../src/types.ts";
+import { REQUEST_TYPES } from "#packages/QuickRequest/src/registry.ts";
+import type { QuickRequestContext } from "#packages/QuickRequest/src/types.ts";
 
 const moveDefinition = REQUEST_TYPES.move;
 if (moveDefinition === undefined) {

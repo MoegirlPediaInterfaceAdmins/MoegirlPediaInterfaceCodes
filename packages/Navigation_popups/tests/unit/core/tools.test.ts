@@ -3,10 +3,10 @@
 // pg.unescapeQuotesHTML 挂载均按「顶层零副作用」原则函数化为导出函数；
 // upcaseFirst/simplePrintf/parenSplit 已分别归属 title/strings 域，不在此测。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
 
 // 类型静态引入、值每用例动态 import（fresh 模块图约定）
-import type * as ToolsNs from "../../../src/core/tools.ts";
+import type * as ToolsNs from "#packages/Navigation_popups/src/core/tools.ts";
 
 type Tools = typeof ToolsNs;
 
@@ -22,7 +22,7 @@ describe("tools 域", () => {
         // getJsObj 的 log/errlog 仅在 window.popupDebug 真值时落到 console
         window.popupDebug = true;
         installMw();
-        tools = await import("../../../src/core/tools.ts");
+        tools = await import("#packages/Navigation_popups/src/core/tools.ts");
     });
 
     afterEach(() => {

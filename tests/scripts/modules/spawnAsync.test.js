@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import spawnAsync, { commandForPlatform } from "../../../scripts/modules/spawnAsync.js";
+import spawnAsync, { commandForPlatform } from "#modules/spawnAsync.js";
 
 describe("commandForPlatform", () => {
     // process.platform 的描述符是 writable:false / configurable:true，

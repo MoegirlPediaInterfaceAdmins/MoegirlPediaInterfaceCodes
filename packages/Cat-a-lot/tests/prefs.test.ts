@@ -3,7 +3,7 @@ import {
     DEFAULT_PANEL_HEIGHT,
     HEIGHT_STORAGE_KEY,
     PREFS_STORAGE_KEY,
-} from "../src/constants.ts";
+} from "#packages/Cat-a-lot/src/constants.ts";
 import {
     DEFAULT_PREFS,
     loadPanelHeight,
@@ -11,8 +11,8 @@ import {
     sanitizePrefs,
     savePanelHeight,
     savePrefs,
-} from "../src/prefs.ts";
-import type { CatALotPrefs } from "../src/types.ts";
+} from "#packages/Cat-a-lot/src/prefs.ts";
+import type { CatALotPrefs } from "#packages/Cat-a-lot/src/types.ts";
 import { installMw } from "./helpers/mw.ts";
 
 beforeEach(() => {

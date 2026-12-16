@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TemplateSpec, TypeConfig } from "../src/types.ts";
-import { buildSubmitText, buildTemplateWikitext, toSubst } from "../src/wikitext.ts";
+import type { TemplateSpec, TypeConfig } from "#packages/QuickRequest/src/types.ts";
+import { buildSubmitText, buildTemplateWikitext, toSubst } from "#packages/QuickRequest/src/wikitext.ts";
 
 const editType: TemplateSpec & Pick<TypeConfig, "requireAnyOf"> = {
     template: "Template:编辑请求",

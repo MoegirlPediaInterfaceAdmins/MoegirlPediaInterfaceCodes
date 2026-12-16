@@ -14,7 +14,7 @@ vi.mock("node:fs", () => ({
 }));
 
 const yamlState = vi.hoisted(() => ({ files: {} }));
-vi.mock("../../../scripts/modules/yamlModule.js", async (importOriginal) => {
+vi.mock("#modules/yamlModule.js", async (importOriginal) => {
     const { parseDocument } = await import("yaml");
     const { syncSeq } = await importOriginal();
     // default 与 named 两种导入形态都会被用到（artifactManifest 走 default，index 走 named），
@@ -48,14 +48,14 @@ vi.mock("../../../scripts/modules/yamlModule.js", async (importOriginal) => {
 });
 
 const createCommitMock = vi.hoisted(() => ({}));
-vi.mock("../../../scripts/modules/createCommit.js", () => {
+vi.mock("#modules/createCommit.js", () => {
     createCommitMock.fn = vi.fn();
     return { "default": createCommitMock.fn };
 });
 
 const importScript = async () => {
     try {
-        await import("../../../scripts/generateGadgetsDefinition/index.js");
+        await import("#scripts/generateGadgetsDefinition/index.js");
         return null;
     } catch (error) {
         return error;

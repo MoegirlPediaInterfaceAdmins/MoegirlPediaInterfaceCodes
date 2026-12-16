@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import prettyBytes from "pretty-bytes";
 import { minify } from "terser";
-import console from "../modules/console.js";
+import console from "#modules/console.js";
 import options from "./options.js";
 console.info("Initialization done.");
 

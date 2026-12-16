@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { findTypeConfig, isGroupSatisfied, parseConfig } from "../src/config.ts";
+import { findTypeConfig, isGroupSatisfied, parseConfig } from "#packages/QuickRequest/src/config.ts";
 
 const rawConfig = JSON.stringify({
     types: {

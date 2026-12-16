@@ -2,16 +2,16 @@
 // 网络并回填缓存与 owner.downloads）、aborted 跳过。行为基准 = legacy
 // getpage.ts（commit 02c8dec；pg.cache.pages 域状态改模块自持）。
 import { describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import type * as CacheNs from "../../../src/net/cache.ts";
-import type { DownloadOwner, Downloader } from "../../../src/net/downloader.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import type * as CacheNs from "#packages/Navigation_popups/src/net/cache.ts";
+import type { DownloadOwner, Downloader } from "#packages/Navigation_popups/src/net/downloader.ts";
 
 type Cache = typeof CacheNs;
 
 const fresh = async (): Promise<Cache> => {
     vi.resetModules();
-    return await import("../../../src/net/cache.ts");
+    return await import("#packages/Navigation_popups/src/net/cache.ts");
 };
 
 const makeOwner = (idNumber: number): DownloadOwner & { idNumber: number } => ({

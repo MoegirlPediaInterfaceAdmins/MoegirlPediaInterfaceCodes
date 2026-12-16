@@ -8,23 +8,23 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- killPopup/快捷键衔接用例读写 document.onkeypress，
    这是快捷键特性的上游契约面（src/core/shortcutkeys.ts 同款豁免） */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { buildTitleWikiFixtures, TITLEBASE } from "../../helpers/wikiFixtures.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as QueriesNs from "../../../src/api/queries.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as StringsNs from "../../../src/core/strings.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { buildTitleWikiFixtures, TITLEBASE } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as QueriesNs from "#packages/Navigation_popups/src/api/queries.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as StringsNs from "#packages/Navigation_popups/src/core/strings.ts";
 
 // 预览分派段落位后，nonsimplePopupContent 会真实调用 queries 域的
 // loadAPIPreview。本文件只锁事件流域行为，网络层在此整体打桩（分派走向与参数
 // 由 tests/unit/preview/dispatch.test.ts 覆盖），避免真实 XHR 触网与 pending
 // 记账串扰事件域断言
 const loadAPIPreviewMock = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/api/queries.ts", async (importOriginal) => {
+vi.mock("#packages/Navigation_popups/src/api/queries.ts", async (importOriginal) => {
     const actual = await importOriginal<typeof QueriesNs>();
     return { ...actual, loadAPIPreview: loadAPIPreviewMock };
 });
@@ -51,13 +51,13 @@ interface Fresh {
 const fresh = async (): Promise<Fresh> => {
     vi.resetModules();
     loadAPIPreviewMock.mockReset();
-    const events = await import("../../../src/core/events.ts");
-    const options = await import("../../../src/core/options.ts");
-    const title = await import("../../../src/title/title.ts");
-    const namespaces = await import("../../../src/title/namespaces.ts");
-    const popup = await import("../../../src/core/popup.ts");
-    const htmlout = await import("../../../src/core/htmlout.ts");
-    const strings = await import("../../../src/core/strings.ts");
+    const events = await import("#packages/Navigation_popups/src/core/events.ts");
+    const options = await import("#packages/Navigation_popups/src/core/options.ts");
+    const title = await import("#packages/Navigation_popups/src/title/title.ts");
+    const namespaces = await import("#packages/Navigation_popups/src/title/namespaces.ts");
+    const popup = await import("#packages/Navigation_popups/src/core/popup.ts");
+    const htmlout = await import("#packages/Navigation_popups/src/core/htmlout.ts");
+    const strings = await import("#packages/Navigation_popups/src/core/strings.ts");
     const installed = installMw();
     buildTitleWikiFixtures(installed.mw, title.wiki, namespaces);
     options.setOptions();
@@ -115,7 +115,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    (await import("../../../src/core/events.ts")).setupTooltips(undefined, true);
+    (await import("#packages/Navigation_popups/src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }

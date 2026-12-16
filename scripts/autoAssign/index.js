@@ -1,9 +1,9 @@
-import console, { dump } from "../modules/console.js";
+import console, { dump } from "#modules/console.js";
 console.info("Initialization done.");
-import exitIf from "../modules/exitIf.js";
-import yamlModule from "../modules/yamlModule.js";
-import { isInGithubActions, octokit } from "../modules/octokit.js";
-import readWorkflowEvent from "../modules/workflowEvent.js";
+import exitIf from "#modules/exitIf.js";
+import yamlModule from "#modules/yamlModule.js";
+import { isInGithubActions, octokit } from "#modules/octokit.js";
+import readWorkflowEvent from "#modules/workflowEvent.js";
 
 exitIf(!isInGithubActions, "Not in github actions, exit.");
 const event = await readWorkflowEvent();

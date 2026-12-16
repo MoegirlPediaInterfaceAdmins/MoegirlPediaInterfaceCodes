@@ -1,4 +1,4 @@
-import mailmap from "../modules/mailmap.js";
+import mailmap from "#modules/mailmap.js";
 
 // GitHub API 的 commit.commit.author / committer 类型是 nullable-git-user，其 name / email 也可能缺失，
 // 故这里与 isMapped 都对缺值做兜底：缺失时按「未映射」上报，而不是抛 TypeError 让整个检查崩溃。

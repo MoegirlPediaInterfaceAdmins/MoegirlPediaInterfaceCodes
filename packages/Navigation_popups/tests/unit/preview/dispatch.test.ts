@@ -12,19 +12,19 @@
 // wiki 基址、正则与命名空间按 tests/helpers/wikiFixtures 装配（legacy init.ts
 // 公式），选项默认值经 options.setOptions()。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { buildTitleWikiFixtures, TITLEBASE } from "../../helpers/wikiFixtures.ts";
-import type * as DispatchNs from "../../../src/preview/dispatch.ts";
-import type * as EventsNs from "../../../src/core/events.ts";
-import type * as HtmloutNs from "../../../src/core/htmlout.ts";
-import type * as ImagesNs from "../../../src/preview/images.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PipelineNs from "../../../src/preview/pipeline.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as QueriesNs from "../../../src/api/queries.ts";
-import type * as SelectionNs from "../../../src/core/selection.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { buildTitleWikiFixtures, TITLEBASE } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as DispatchNs from "#packages/Navigation_popups/src/preview/dispatch.ts";
+import type * as EventsNs from "#packages/Navigation_popups/src/core/events.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as ImagesNs from "#packages/Navigation_popups/src/preview/images.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PipelineNs from "#packages/Navigation_popups/src/preview/pipeline.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as QueriesNs from "#packages/Navigation_popups/src/api/queries.ts";
+import type * as SelectionNs from "#packages/Navigation_popups/src/core/selection.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Dispatch = typeof DispatchNs;
 type Events = typeof EventsNs;
@@ -37,18 +37,18 @@ type TitleModule = typeof TitleNs;
 
 // diff 域（并行重写中）：整模块打桩——本文件只钉分派参数，不加载其实现
 const loadDiffMock = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/preview/diffpreview.ts", () => ({ loadDiff: loadDiffMock }));
+vi.mock("#packages/Navigation_popups/src/preview/diffpreview.ts", () => ({ loadDiff: loadDiffMock }));
 
 // queries 域：loadAPIPreview 打桩，其余导出保持真实（pipeline 等域仍 import）
 const loadAPIPreviewMock = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/api/queries.ts", async (importOriginal) => {
+vi.mock("#packages/Navigation_popups/src/api/queries.ts", async (importOriginal) => {
     const actual = await importOriginal<typeof QueriesNs>();
     return { ...actual, loadAPIPreview: loadAPIPreviewMock };
 });
 
 // images 域：loadImage 打桩（真实实现会发 imageinfo 查询）
 const loadImageMock = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/preview/images.ts", async (importOriginal) => {
+vi.mock("#packages/Navigation_popups/src/preview/images.ts", async (importOriginal) => {
     const actual = await importOriginal<typeof ImagesNs>();
     return { ...actual, loadImage: loadImageMock };
 });
@@ -56,7 +56,7 @@ vi.mock("../../../src/preview/images.ts", async (importOriginal) => {
 // pipeline 域：startArticlePreview 打桩（revision 查询内部由 pipeline.test.ts
 // 覆盖；此处只断言分派把 (article, oldid, navpop) 交给了它）
 const startArticlePreviewMock = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/preview/pipeline.ts", async (importOriginal) => {
+vi.mock("#packages/Navigation_popups/src/preview/pipeline.ts", async (importOriginal) => {
     const actual = await importOriginal<typeof PipelineNs>();
     return { ...actual, startArticlePreview: startArticlePreviewMock };
 });
@@ -81,14 +81,14 @@ const fresh = async (overrides: Record<string, unknown> = {}): Promise<Fresh> =>
     loadImageMock.mockReset();
     startArticlePreviewMock.mockReset();
     const [dispatch, events, htmlout, namespaces, options, popup, selection, title] = await Promise.all([
-        import("../../../src/preview/dispatch.ts"),
-        import("../../../src/core/events.ts"),
-        import("../../../src/core/htmlout.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/core/selection.ts"),
-        import("../../../src/title/title.ts"),
+        import("#packages/Navigation_popups/src/preview/dispatch.ts"),
+        import("#packages/Navigation_popups/src/core/events.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/core/selection.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
     ]);
     const installed = installMw();
     buildTitleWikiFixtures(installed.mw, title.wiki, namespaces);
@@ -151,7 +151,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    (await import("../../../src/core/events.ts")).setupTooltips(undefined, true);
+    (await import("#packages/Navigation_popups/src/core/events.ts")).setupTooltips(undefined, true);
     for (const key of windowOptionKeys) {
         Reflect.deleteProperty(window, key);
     }

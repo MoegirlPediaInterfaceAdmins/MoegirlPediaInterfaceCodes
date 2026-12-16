@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import exec from "../../../scripts/modules/exec.js";
+import exec from "#modules/exec.js";
 
 describe("exec", () => {
     it("命令成功时 resolve 去除首尾空白后的 stdout", async () => {

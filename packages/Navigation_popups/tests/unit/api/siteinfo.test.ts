@@ -4,12 +4,12 @@
 // setUserInfo（popupReview 的 canReview）、getMwApi（单例 + Api-User-Agent）。
 // 行为基准 = legacy init.ts（commit 02c8dec）。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import type * as SiteNs from "../../../src/api/siteinfo.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import type * as SiteNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
 
 type Site = typeof SiteNs;
 type Title = typeof TitleNs;
@@ -26,10 +26,10 @@ interface Fresh {
 
 const fresh = async (): Promise<Fresh> => {
     vi.resetModules();
-    const site = await import("../../../src/api/siteinfo.ts");
-    const title = await import("../../../src/title/title.ts");
-    const namespaces = await import("../../../src/title/namespaces.ts");
-    const options = await import("../../../src/core/options.ts");
+    const site = await import("#packages/Navigation_popups/src/api/siteinfo.ts");
+    const title = await import("#packages/Navigation_popups/src/title/title.ts");
+    const namespaces = await import("#packages/Navigation_popups/src/title/namespaces.ts");
+    const options = await import("#packages/Navigation_popups/src/core/options.ts");
     const installed = installMw();
     options.setOptions();
     namespaces.setNamespaces();
@@ -226,7 +226,7 @@ describe("fetchSpecialPageNames / setUserInfo / getMwApi", () => {
 
     it("getMwApi：单例、Api-User-Agent 构造、同步 downloader UA", async () => {
         const { site, apiInstances } = await fresh();
-        const downloader = await import("../../../src/net/downloader.ts");
+        const downloader = await import("#packages/Navigation_popups/src/net/downloader.ts");
         const client1 = site.getMwApi();
         const client2 = site.getMwApi();
         expect(client1).toBe(client2);

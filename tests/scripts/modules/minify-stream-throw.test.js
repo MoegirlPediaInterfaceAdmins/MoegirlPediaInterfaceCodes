@@ -13,7 +13,7 @@ vi.mock("uglify-js", () => {
     return { "default": { minify: minifyMock.fn } };
 });
 
-import createMinifyStream from "../../../scripts/modules/minify-stream.js";
+import createMinifyStream from "#modules/minify-stream.js";
 
 describe("minify-stream 异常路径", () => {
     it("uglify.minify 直接抛异常时以流错误传出，而非未捕获异常", async () => {

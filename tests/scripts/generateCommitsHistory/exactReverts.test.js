@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { findExactRevertPairs } from "../../../scripts/generateCommitsHistory/exactReverts.js";
+import { findExactRevertPairs } from "#scripts/generateCommitsHistory/exactReverts.js";
 
 const base = "0".repeat(40);
 const original = "a".repeat(40);

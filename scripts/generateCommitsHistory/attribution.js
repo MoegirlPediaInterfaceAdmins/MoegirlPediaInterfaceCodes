@@ -1,4 +1,4 @@
-import mailmap from "../modules/mailmap.js";
+import mailmap from "#modules/mailmap.js";
 
 const githubWebInterfaceCommitter = {
     committerName: "GitHub",

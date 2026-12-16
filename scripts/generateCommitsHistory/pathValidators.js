@@ -1,4 +1,4 @@
-import { isWidgetName, widgetSites } from "../modules/widgetEntries.js";
+import { isWidgetName, widgetSites } from "#modules/widgetEntries.js";
 
 const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\.yaml$|rollup\.config\.js$)/;
 

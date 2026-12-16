@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { API_TIMEOUT_MS } from "../src/constants.ts";
-import { createApi } from "../src/api.ts";
-import type { EditPageParams, PageWikitext } from "../src/types.ts";
+import { API_TIMEOUT_MS } from "#packages/Cat-a-lot/src/constants.ts";
+import { createApi } from "#packages/Cat-a-lot/src/api.ts";
+import type { EditPageParams, PageWikitext } from "#packages/Cat-a-lot/src/types.ts";
 
 /** mw.Api.post 的 mock。 */
 let postMock = vi.fn<(

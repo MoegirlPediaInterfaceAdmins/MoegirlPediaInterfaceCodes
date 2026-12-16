@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import buildSection from "../../../scripts/postCommit/buildSection.js";
+import buildSection from "#scripts/postCommit/buildSection.js";
 
 describe("buildSection", () => {
     it("以「### <job名> 失败」标题开头", () => {

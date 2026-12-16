@@ -1,11 +1,11 @@
 import { endGroup, startGroup } from "@actions/core";
-import console from "../modules/console.js";
-import exitIf from "../modules/exitIf.js";
-import assertResponseOk from "../modules/assertResponseOk.js";
-import generateHMACSignature from "../modules/generateHMACSignature.js";
-import git from "../modules/git.js";
-import { isInGithubActions, isInMasterBranch, workflowLink } from "../modules/octokit.js";
-import readWorkflowEvent from "../modules/workflowEvent.js";
+import console from "#modules/console.js";
+import exitIf from "#modules/exitIf.js";
+import assertResponseOk from "#modules/assertResponseOk.js";
+import generateHMACSignature from "#modules/generateHMACSignature.js";
+import git from "#modules/git.js";
+import { isInGithubActions, isInMasterBranch, workflowLink } from "#modules/octokit.js";
+import readWorkflowEvent from "#modules/workflowEvent.js";
 import summarizeNeeds from "./summarizeNeeds.js";
 exitIf(!isInGithubActions, "Not running in github actions, exit.");
 exitIf(!isInMasterBranch, "Not running in non-master branch, exit.");

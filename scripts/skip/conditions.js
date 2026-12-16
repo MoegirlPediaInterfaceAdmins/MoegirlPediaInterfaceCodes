@@ -1,4 +1,4 @@
-import console from "../modules/console.js";
+import console from "#modules/console.js";
 
 /**
  * 按 `.` 分隔的点路径从对象取值，如 ("commit.author.name", obj)。
