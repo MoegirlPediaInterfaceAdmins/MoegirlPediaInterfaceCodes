@@ -1,8 +1,3 @@
-const siteHosts = {
-    commons: ["commons.moegirl.org.cn"],
-    zh: ["zh.moegirl.org.cn", "mzh.moegirl.org.cn", "moegirl.org.cn"],
-};
-
 const usageHeader = /^(Only for|For):$/;
 const guardedLink = /^\* \[\[:?([^[\]#|]+)\]\]$/;
 const unrestrictedLink = /^\* \[\[(?:Template|MediaWiki):[^[\]#|]+\]\]$/;
@@ -40,16 +35,8 @@ export const readWidgetScope = (readme) => {
     });
 };
 
-export const guardWidgetAssets = ({ name, scope, site, css, script }) => {
-    const hosts = siteHosts[site];
-    if (!hosts) {
-        throw new Error("Only for: unknown Widget site");
-    }
-    return `(() => {
+export const guardWidgetAssets = ({ name, scope, css, script }) => `(() => {
         "use strict";
-        if (!${JSON.stringify(hosts)}.includes(location.hostname)) {
-            return;
-        }
         const mount = document.currentScript;
         const scope = ${JSON.stringify(scope)};
         const applyAssets = () => {
@@ -95,4 +82,3 @@ export const guardWidgetAssets = ({ name, scope, site, css, script }) => {
             (window.RLQ ||= []).push(["mediawiki.base", start]);
         }
     })();`;
-};

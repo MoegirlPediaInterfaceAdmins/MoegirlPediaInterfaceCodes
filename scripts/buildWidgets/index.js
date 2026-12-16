@@ -22,7 +22,7 @@ const compileWidget = async (site, name, directory, fallback) => {
     const assetDirectory = assets.length === 0 && fallback ? fallback : directory;
     const sources = assetDirectory === directory ? assets : await readAssets(assetDirectory);
     try {
-        return await assembleWidget({ site, name, readme, sources, directory: assetDirectory });
+        return await assembleWidget({ name, readme, sources, directory: assetDirectory });
     } catch (error) {
         throw new Error(`${site}:Widget:${name}: ${error.message}`, { cause: error });
     }
