@@ -55,7 +55,7 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **界面脚本加载**：不要在会部署到 `MediaWiki:` 的小工具、全站或用户组 JavaScript 中新增 `$.getScript` 或 `jQuery.getScript` 调用（站内滥用过滤器 #58 会拦截）。ResourceLoader 模块优先声明依赖，确需按需加载时用 `mw.loader.using()`；确需加载外部脚本时，复用仓库中适用的加载工具。
 
-* **仓库内的模块导入**：跨目录引用仓库内的模块时使用根 `package.json` 的 `imports` 说明符，不写 `../`——`scripts/modules/` 下的模块写作 `#modules/<文件>`，`scripts/` 下的其他脚本写作 `#scripts/<路径>`，`packages/<包名>/` 下的文件写作 `#packages/<包名>/<路径>`。说明符要写完整的扩展名（模式键不推断扩展名）。除根 `package.json` 与 `src/package.json`（标记 CommonJS）外不要再添加嵌套的 `package.json`：`imports` 只在最近的 `package.json` 作用域内生效。`packages/*/src` 内部保留相对导入（Navigation_popups 与 HotCat 按上游逐句移植，需要与上游对照）。`tests/imports/noParentRelativeImports.test.js` 会检查这两条约定。
+* **仓库内的模块导入**：跨目录引用仓库内的模块时使用根 `package.json` 的 `imports` 说明符，不写 `../`——`scripts/modules/` 下的模块写作 `#modules/<文件>`，`scripts/` 下的其他脚本写作 `#scripts/<路径>`，`packages/<包名>/` 下的文件写作 `#packages/<包名>/<路径>`。说明符要写完整的扩展名（模式键不推断扩展名）。除根 `package.json` 与 `src/package.json`（标记 CommonJS）外不要再添加嵌套的 `package.json`：`imports` 只在最近的 `package.json` 作用域内生效。`packages/*/src` 内部保留相对导入（Navigation_popups 与 HotCat 按上游逐句移植，需要与上游对照）。`tests/imports/noParentRelativeImports.test.js` 会检查仓库内没有 `../` 导入。
 
 ## Git 与 CI 约束
 
