@@ -4,12 +4,14 @@
  * @param {string} jobName job 名称
  * @param {string[]} failedSteps 已格式化的失败步骤行
  * @param {string} logTail 日志末尾文本，可为空字符串
+ * @param {string|null} [jobLink] 失败 job 的直达链接
  * @returns {string} markdown 段落
  */
-export default (jobName, failedSteps, logTail) => {
+export default (jobName, failedSteps, logTail, jobLink = null) => {
     const lines = [
         `### ${jobName} 失败`,
         "",
+        ...jobLink ? [`[查看失败作业](${jobLink})`, ""] : [],
         "失败步骤：",
         "",
         ...failedSteps.length > 0 ? failedSteps : ["- （无法获取失败步骤）"],

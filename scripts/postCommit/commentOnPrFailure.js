@@ -55,18 +55,28 @@ const getLogTail = async (jobId, maxLines = 200) => {
 };
 
 startGroup("Collecting failure details:");
-const { data: { jobs } } = await octokit.rest.actions.listJobsForWorkflowRun({
-    owner,
-    repo,
-    run_id: runId,
-});
+let jobs = [];
+try {
+    jobs = await octokit.paginate(octokit.rest.actions.listJobsForWorkflowRun, {
+        owner,
+        repo,
+        run_id: runId,
+        per_page: 100,
+    });
+} catch (error) {
+    console.warn("[listJobsForWorkflowRun]", "Failed to get workflow jobs:", error);
+}
+
 const sections = [];
-for (const job of jobs.filter(({ name }) => failedJobNames.includes(name))) {
-    const failedSteps = (job.steps ?? [])
+for (const jobName of failedJobNames) {
+    const job = jobs.find(({ name, conclusion }) => name === jobName && conclusion === "failure");
+    const failedSteps = (job?.steps ?? [])
         .filter(({ conclusion }) => conclusion === "failure")
         .map((step) => `- \`#${step.number}\` ${step.name}`);
-    const logTail = await getLogTail(job.id);
-    sections.push(buildSection(job.name, failedSteps, logTail));
+    const jobId = job?.id;
+    const jobLink = Number.isSafeInteger(jobId) && jobId > 0 ? `${runLink}/job/${jobId}` : null;
+    const logTail = jobLink ? await getLogTail(jobId) : "";
+    sections.push(buildSection(jobName, failedSteps, logTail, jobLink));
 }
 endGroup();
 
