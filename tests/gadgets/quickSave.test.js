@@ -10,7 +10,7 @@ afterEach(() => {
     currentWindow = undefined;
 });
 
-const load = async ({ page = 1, revid = 42, latest = 42 } = {}) => {
+const load = async ({ page = 1, revid = 42, latest = 42, header = true } = {}) => {
     const { window } = new JSDOM("", { url: "https://example.org/", runScripts: "outside-only" });
     currentWindow = window;
     const $ = jQueryFactory(window);
@@ -22,9 +22,12 @@ const load = async ({ page = 1, revid = 42, latest = 42 } = {}) => {
             case "wikitext":
                 return { parse: { wikitext: { "*": "==Topic==\nBody" } } };
             case "info":
-                return { query: { pages: { [page]: { lastrevid: latest } } } };
-            case "templates":
-                return { query: { pages: { 10: { templates: [{}] } } } };
+                return { query: { pages: { [page]: { lastrevid: typeof latest === "function" ? latest() : latest } } } };
+            case "revisions|templates":
+                return { query: { pages: [{
+                    templates: (typeof header === "function" ? header() : header) ? [{}] : [],
+                    revisions: [{ revid: 100, slots: { main: { content: "archive" } } }],
+                }] } };
             default:
                 throw new Error(prop);
         }
@@ -60,7 +63,12 @@ const load = async ({ page = 1, revid = 42, latest = 42 } = {}) => {
                         this.result = Promise.resolve(promise);
                     }
                 },
-                Error,
+                Error: class extends Error {
+                    constructor(message, { recoverable = true } = {}) {
+                        super(message);
+                        this.recoverable = recoverable;
+                    }
+                },
                 WindowManager: class {
                     addWindows = ([instance]) => {
                         dialog = instance;
@@ -91,7 +99,8 @@ test("rejects a stale selection before archiving", async () => {
 });
 
 test("does not edit a changed source or append again on retry", async () => {
-    const { submit, edit } = await load({ latest: 43 });
+    let reads = 0;
+    const { submit, edit } = await load({ latest: () => ++reads === 2 ? 43 : 42 });
     await expect(submit()).rejects.toThrow("存档已写入");
     await expect(submit()).rejects.toThrow("已阻止重复追加");
     expect(edit).toHaveBeenCalledTimes(1);
@@ -116,6 +125,45 @@ test("an ambiguous append stops before the source edit and blocks retries", asyn
 test("a non-success edit response does not count as a confirmed archive", async () => {
     const { submit, edit } = await load();
     edit.mockResolvedValueOnce({ edit: { result: "Failure" } });
-    await expect(submit()).rejects.toThrow("未能确认存档结果");
+    await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("存档编辑被拒绝"), recoverable: true });
     expect(edit).toHaveBeenCalledTimes(1);
+    await submit();
+    expect(edit).toHaveBeenCalledTimes(3);
+});
+
+test("does not append when the source changes before the first write", async () => {
+    const { submit, edit } = await load({ latest: 43 });
+    await expect(submit()).rejects.toThrow("原页已变化");
+    expect(edit).not.toHaveBeenCalled();
+});
+
+test("read failures can be retried in the dialog", async () => {
+    const { submit, post, edit } = await load();
+    const originalPost = post.getMockImplementation();
+    post.mockImplementationOnce(originalPost).mockRejectedValueOnce("http");
+    await expect(submit()).rejects.toMatchObject({ recoverable: true });
+    expect(edit).not.toHaveBeenCalled();
+    await submit();
+    expect(edit).toHaveBeenCalledTimes(2);
+});
+
+test("does not append again if the archive header is unconfirmed", async () => {
+    const { submit, edit } = await load({ header: false });
+    edit.mockResolvedValueOnce({ edit: { result: "Success" } })
+        .mockResolvedValueOnce({ edit: { result: "Success" } })
+        .mockRejectedValueOnce("http");
+    await expect(submit()).rejects.toThrow("存档与原页均已更新");
+    await expect(submit()).rejects.toThrow("已阻止重复追加");
+    expect(edit).toHaveBeenCalledTimes(3);
+});
+
+test("checks the header again on a guarded edit conflict", async () => {
+    let reads = 0;
+    const { submit, edit } = await load({ header: () => ++reads > 1 });
+    edit.mockResolvedValueOnce({ edit: { result: "Success" } })
+        .mockResolvedValueOnce({ edit: { result: "Success" } })
+        .mockRejectedValueOnce("editconflict");
+    await submit();
+    expect(edit).toHaveBeenCalledTimes(3);
+    expect(edit.mock.calls[2][1]).toMatchObject({ baserevid: 100, nocreate: true, text: "{{Template:讨论版页顶/档案馆}}\narchive" });
 });

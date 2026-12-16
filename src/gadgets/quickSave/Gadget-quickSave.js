@@ -14,6 +14,7 @@ $(() => {
     const $body = $("body");
     $("#mw-notification-area").appendTo($body);
     const api = new mw.Api();
+    const definiteRejections = new Set(["editconflict", "ratelimited", "protectedpage", "assertuserfailed", "articleexists", "missingtitle"]);
 
     class Log {
         static statusTexts = {
@@ -143,6 +144,10 @@ $(() => {
         }
 
         progress = new Progress(6, this);
+
+        get pendingKey() {
+            return `AnnTools_QuickSave:${wgArticleId}:${this.sectionTitle}`;
+        }
         progressBarFieldLayout = new OO.ui.FieldLayout(this.progress.progressBarWidget, {
             label: QSWindow.bolbLabel(wgULS("执行进度", "執行進度")),
             align: "top",
@@ -178,25 +183,26 @@ $(() => {
             }
             if (action === "submit") {
                 return new OO.ui.Process($.when((async () => {
+                    this.progress.cleanUp();
                     this.showProgress();
-                    this.progress.log(wgULS("开始检测段落标题……", "開始檢測段落標題……"));
-                    const { parse: { sections, revid } } = await api.post({
-                        action: "parse",
-                        assertuser: wgUserName,
-                        format: "json",
-                        pageid: wgArticleId,
-                        prop: "sections|revid",
-                    });
-                    if (!Number.isSafeInteger(revid) || revid <= 0 || revid !== wgRevisionId) {
-                        throw new OO.ui.Error(wgULS("原页已变化，请刷新后重新选择段落。", "原頁已變化，請重新整理後重新選擇段落。"), { recoverable: false });
-                    }
-                    const section = sections.find(({ anchor }) => anchor === this.sectionTitle)?.index;
-                    if (!/^[1-9]\d*$/.test(section)) {
-                        throw new OO.ui.Error(wgULS("小工具无法根据段落标题找到该段落，请移除该段落标题内的模板后再行操作……", "小工具無法根據段落標題找到該段落，請移除該段落標題內的模板後再行操作……"), {
-                            recoverable: false,
-                        });
-                    }
                     try {
+                        this.progress.log(wgULS("开始检测段落标题……", "開始檢測段落標題……"));
+                        const { parse: { sections, revid } } = await api.post({
+                            action: "parse",
+                            assertuser: wgUserName,
+                            format: "json",
+                            pageid: wgArticleId,
+                            prop: "sections|revid",
+                        });
+                        if (!Number.isSafeInteger(revid) || revid <= 0 || revid !== wgRevisionId) {
+                            throw new OO.ui.Error(wgULS("原页已变化，请刷新后重新选择段落。", "原頁已變化，請重新整理後重新選擇段落。"), { recoverable: false });
+                        }
+                        const section = sections.find(({ anchor }) => anchor === this.sectionTitle)?.index;
+                        if (!/^[1-9]\d*$/.test(section)) {
+                            throw new OO.ui.Error(wgULS("小工具无法根据段落标题找到该段落，请移除该段落标题内的模板后再行操作……", "小工具無法根據段落標題找到該段落，請移除該段落標題內的模板後再行操作……"), {
+                                recoverable: false,
+                            });
+                        }
                         await this.quickSave({ section, revid });
                         mw.notify(wgULS("即将刷新……", "即將重新整理……"), {
                             title: wgULS("存档成功", "存檔成功"),
@@ -206,7 +212,11 @@ $(() => {
                         setTimeout(() => location.reload(), 730);
                     } catch (e) {
                         console.error("[QuickSave] Error:", e);
-                        throw new OO.ui.Error(String(e), { recoverable: false });
+                        if (e instanceof OO.ui.Error) {
+                            throw e;
+                        }
+                        this.progress.error(wgULS("操作未完成。", "操作未完成。"));
+                        throw new OO.ui.Error(String(e));
                     }
                 })()).promise(), this);
             }
@@ -230,13 +240,14 @@ $(() => {
             } else {
                 sectionTitleRaw = this.sectionTitle;
             }
+            await this.checkSourceRevision(revid);
             this.progress.nextStep();
             this.progress.log(wgULS("正在存档该段落内容……", "正在存檔該段落內容……"));
             // 先记录再发请求：断网时无法判断追加是否已落库，刷新后也不能盲目重试。
-            const key = `AnnTools_QuickSave:${wgArticleId}:${this.sectionTitle}`;
+            const key = this.pendingKey;
             const pending = sessionStorage.getItem(key);
             if (pending) {
-                throw new Error(wgULS("请先人工核对原页和存档，已阻止重复追加：", "請先人工核對原頁和存檔，已阻止重複追加：") + pending);
+                throw new OO.ui.Error(wgULS("请先人工核对原页和存档，已阻止重复追加：", "請先人工核對原頁和存檔，已阻止重複追加：") + pending, { recoverable: false });
             }
             sessionStorage.setItem(key, this.savePageTitle);
             try {
@@ -252,29 +263,36 @@ $(() => {
                     summary: `快速存档讨论串：/* ${this.sectionTitle} */`,
                 });
             } catch (error) {
-                throw new Error(wgULS("未能确认存档结果，未修改原页，请人工核对：", "未能確認存檔結果，未修改原頁，請人工核對：") + this.savePageTitle, { cause: error });
+                if (definiteRejections.has(error) || error?.message === "Edit rejected") {
+                    sessionStorage.removeItem(key);
+                    throw new Error(wgULS("存档编辑被拒绝，未修改原页：", "存檔編輯被拒絕，未修改原頁：") + String(error), { cause: error });
+                }
+                console.error("[QuickSave] Archive edit could not be confirmed:", error);
+                throw new OO.ui.Error(wgULS("未能确认存档结果，未修改原页，请人工核对：", "未能確認存檔結果，未修改原頁，請人工核對：") + this.savePageTitle, { recoverable: false });
             }
             this.progress.nextStep();
             try {
                 await this.updateSource({ section, revid, sectionTitleRaw });
             } catch (error) {
-                throw new Error(wgULS("存档已写入，原页更新失败或未确认，请人工核对，勿重复存档：", "存檔已寫入，原頁更新失敗或未確認，請人工核對，勿重複存檔：") + this.savePageTitle, { cause: error });
+                console.error("[QuickSave] Source edit failed:", error);
+                throw new OO.ui.Error(wgULS("存档已写入，原页更新失败或未确认，请人工核对，勿重复存档：", "存檔已寫入，原頁更新失敗或未確認，請人工核對，勿重複存檔：") + this.savePageTitle, { recoverable: false });
             }
-            sessionStorage.removeItem(key);
             this.progress.nextStep();
             try {
                 await this.ensureArchiveHeader();
+                sessionStorage.removeItem(key);
             } catch (error) {
-                throw new Error(wgULS("存档与原页均已更新，请人工检查档案馆模板：", "存檔與原頁均已更新，請人工檢查檔案館模板：") + this.savePageTitle, { cause: error });
+                console.error("[QuickSave] Archive header check failed:", error);
+                throw new OO.ui.Error(wgULS("存档与原页均已更新，请人工检查档案馆模板：", "存檔與原頁均已更新，請人工檢查檔案館模板：") + this.savePageTitle, { recoverable: false });
             }
         }
         edit = async (params) => {
             const { edit } = await api.postWithToken("csrf", params);
             if (edit?.result !== "Success") {
-                throw new Error(edit?.result ?? "Unknown edit result");
+                throw new Error(edit?.result === "Failure" ? "Edit rejected" : "Unknown edit result");
             }
         };
-        async updateSource({ section, revid, sectionTitleRaw }) {
+        checkSourceRevision = async (revid) => {
             const { query: { pages } } = await api.post({
                 action: "query",
                 assertuser: wgUserName,
@@ -283,8 +301,11 @@ $(() => {
                 prop: "info",
             });
             if (pages[wgArticleId]?.lastrevid !== revid) {
-                throw new Error("editconflict");
+                throw new OO.ui.Error(wgULS("原页已变化，请刷新后重新选择段落。", "原頁已變化，請重新整理後重新選擇段落。"), { recoverable: false });
             }
+        };
+        async updateSource({ section, revid, sectionTitleRaw }) {
+            await this.checkSourceRevision(revid);
             let text = "";
             if (wgArticleId === 543140) { // 群组信息
                 this.progress.log(wgULS("无需添加已存档标记，正在清空段落……", "無需添加已存檔標記，正在清空段落……"));
@@ -309,32 +330,56 @@ $(() => {
                 tags: "快速存档讨论串|Automation tool",
             });
         }
-        async ensureArchiveHeader() {
-            this.progress.log(wgULS("正在检查存档页面是否带有档案馆模板……", "正在檢查存檔頁面是否帶有檔案館模板……"));
-            const listResult = await api.post({
+        async getArchiveHeaderState() {
+            const { query: { pages: [page] } } = await api.post({
                 action: "query",
                 assertuser: wgUserName,
                 format: "json",
-                prop: "templates",
+                formatversion: 2,
+                prop: "revisions|templates",
                 titles: this.savePageTitle,
-                tltemplates: "Template:讨论版页顶/档案馆",
+                rvprop: "ids|content",
+                rvslots: "main",
+                tltemplates: this.template,
             });
-            if (Array.isArray(Object.values(listResult.query.pages)[0].templates) && Object.values(listResult.query.pages)[0].templates.length > 0) {
+            return page;
+        }
+        async ensureArchiveHeader() {
+            this.progress.log(wgULS("正在检查存档页面是否带有档案馆模板……", "正在檢查存檔頁面是否帶有檔案館模板……"));
+            const page = await this.getArchiveHeaderState();
+            if (page.templates?.length) {
                 this.progress.log(wgULS("模板存在！", "模板存在！"));
                 this.progress.finish();
                 return;
             }
             this.progress.nextStep();
             this.progress.log(wgULS("正在向存档页添加档案馆模板……", "正在向存檔頁添加檔案館模板……"));
-            await this.edit({
-                action: "edit",
-                assertuser: wgUserName,
-                format: "json",
-                title: this.savePageTitle,
-                prependtext: `{{${this.template}}}\n`,
-                tags: "快速存档讨论串|Automation tool",
-                summary: "添加档案馆模板",
-            });
+            const revision = page.revisions?.[0];
+            const content = revision?.slots?.main?.content;
+            if (typeof content !== "string" || !Number.isSafeInteger(revision.revid) || revision.revid <= 0) {
+                throw new Error("Invalid archive revision");
+            }
+            if (content.startsWith(`{{${this.template}}}\n`)) {
+                this.progress.finish();
+                return;
+            }
+            try {
+                await this.edit({
+                    action: "edit",
+                    assertuser: wgUserName,
+                    format: "json",
+                    title: this.savePageTitle,
+                    baserevid: revision.revid,
+                    nocreate: true,
+                    text: `{{${this.template}}}\n${content}`,
+                    tags: "快速存档讨论串|Automation tool",
+                    summary: "添加档案馆模板",
+                });
+            } catch (error) {
+                if (!(await this.getArchiveHeaderState()).templates?.length) {
+                    throw error;
+                }
+            }
             this.progress.finish();
             return;
         }
