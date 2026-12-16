@@ -4,8 +4,8 @@ $(() => {
     const title = wgULS("解析器性能数据", "剖析器效能資料");
     const linkId = "t-parser-performance-report";
     const limitLabels = {
-        cputime: wgULS("CPU 时间", "CPU 時間"),
-        walltime: wgULS("实际用时", "實際用時"),
+        cputime: wgULS("CPU 时间（秒）", "CPU 時間（秒）"),
+        walltime: wgULS("实际用时（秒）", "實際用時（秒）"),
         ppvisitednodes: wgULS("预处理器访问的节点数", "預處理器存取的節點數"),
         postexpandincludesize: wgULS("展开后嵌入大小（字节）", "展開後嵌入大小（位元組）"),
         templateargumentsize: wgULS("模板参数大小（字节）", "模板參數大小（位元組）"),
