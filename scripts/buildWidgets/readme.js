@@ -35,8 +35,7 @@ export const readWidgetScope = (readme) => {
     });
 };
 
-export const guardWidgetAssets = ({ name, scope, css, script }) => {
-    return `(() => {
+export const guardWidgetAssets = ({ name, scope, css, script }) => `(() => {
         "use strict";
         const mount = document.currentScript;
         const scope = ${JSON.stringify(scope)};
@@ -83,4 +82,3 @@ export const guardWidgetAssets = ({ name, scope, css, script }) => {
             (window.RLQ ||= []).push(["mediawiki.base", start]);
         }
     })();`;
-};
