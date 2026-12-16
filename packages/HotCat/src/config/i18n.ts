@@ -5,7 +5,6 @@ import type { HotCat } from "./hotcat.ts";
 const hant: Pick<HotCat, "messages" | "categories" | "disambig_category" | "redir_category" | "tooltips" | "engine_names" | "multi_tooltip"> = {
     messages: {
         cat_removed: "移除[[分類:$1]]",
-        template_removed: "移除{{[[分類:$1]]}}",
         cat_added: "添加[[分類:$1]]",
         cat_keychange: "為[[分類:$1]]設定新索引：“$2”",
         cat_notFound: "分類“$1”未找到",

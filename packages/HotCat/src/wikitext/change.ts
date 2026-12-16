@@ -98,11 +98,7 @@ const changeCategory = (_wikitext: string, toRemove: string | null | undefined, 
         }
         wikitext = before + after;
         if (!keyChange) {
-            if (HC.template_categories[toRemove]) {
-                summary.push(HC.messages.template_removed.replace(/\$1/g, toRemove));
-            } else {
-                summary.push(HC.messages.cat_removed.replace(/\$1/g, toRemove));
-            }
+            summary.push(HC.messages.cat_removed.replace(/\$1/g, toRemove));
         }
     }
     if (toAdd && toAdd.length) {

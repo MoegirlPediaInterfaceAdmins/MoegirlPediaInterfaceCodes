@@ -90,7 +90,7 @@ node packages/HotCat/scripts/terser-check.js  # 部署链等价门禁
 
 | 文件 | 覆盖对象 |
 | --- | --- |
-| `tests/wikitext.test.ts` | 分类增删改（含插入点、跨语言链接、隐藏分类、模板分类）、`find_category`（once/批量、注释/nowiki、中文别名） |
+| `tests/wikitext.test.ts` | 分类增删改（含插入点、跨语言链接、隐藏分类、保留同名模板调用）、`find_category`（once/批量、注释/nowiki、中文别名） |
 | `tests/text.test.ts` | `substitute` / `replaceShortcuts` / `capitalize` / `escapeRE` / `param` / `title` / `wikiPagePath` / `evtKeys` / `evtKill` |
 | `tests/config.test.ts` | HC 默认值、`disable()` / `isSupportedContentModel()`、中文覆盖、`addShortcuts`、`initialize` 的 window 覆盖与 changeTag 兼容段 |
 | `tests/suggestions.test.ts` | 五个建议引擎的解析、`filterAndSortTitles`（黑名单/前缀优先/去重/排除当前页） |

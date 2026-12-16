@@ -176,13 +176,14 @@ describe("initialize：window 覆盖与边界", () => {
 });
 
 describe("initialize：changeTag 分支", () => {
-    it("非 commons 站点无配置时清空 changeTag", () => {
+    it("无配置时清空 changeTag", () => {
         HC.changeTag = "HotCat";
         initialize();
         expect(HC.changeTag).toBe("");
     });
 
-    it("JSconfig 配置的 changeTag 会保留", () => {
+    it.each(["//zh.moegirl.org.cn", "//commons.moegirl.org.cn"])("在 %s 读取 JSconfig 的 changeTag", (server) => {
+        site.conf.wgServer = server;
         window.JSconfig = { keys: { HotCatChangeTag: "HC" } };
         initialize();
         expect(HC.changeTag).toBe("HC");
