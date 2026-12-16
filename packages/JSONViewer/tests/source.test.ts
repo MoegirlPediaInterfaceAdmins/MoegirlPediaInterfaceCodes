@@ -1,35 +1,61 @@
-import { describe, expect, it } from "vitest";
-import { parseDiffParam } from "#packages/JSONViewer/src/source.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { pageSource, renderedRevisionId } from "#packages/JSONViewer/src/source.ts";
 
-describe("parseDiffParam", () => {
-    it("无版本参数时返回 undefined", () => {
-        expect(parseDiffParam("")).toBeUndefined();
-        expect(parseDiffParam("?action=view")).toBeUndefined();
+describe("renderedRevisionId", () => {
+    it("使用 MediaWiki 渲染的当前版本或单独查看的旧版本", () => {
+        expect(renderedRevisionId(999, null)).toBe(999);
+        expect(renderedRevisionId(123, undefined)).toBe(123);
     });
 
-    it("取 diff 参数", () => {
-        expect(parseDiffParam("?diff=123")).toBe(123);
+    it("使用 MediaWiki 解析出的新版，而不是猜测 diff=prev/next/cur 或数字参数", () => {
+        expect(renderedRevisionId(123, 123)).toBe(123);
     });
 
-    it("diff 缺失时回退到 oldid", () => {
-        expect(parseDiffParam("?oldid=456")).toBe(456);
+    it("没有有效版本号或差异页的新版与渲染版本不一致时不增强", () => {
+        expect(renderedRevisionId(0, 123)).toBeUndefined();
+        expect(renderedRevisionId(123, 456)).toBeUndefined();
+        expect(renderedRevisionId(123, 0)).toBeUndefined();
+        expect(renderedRevisionId(Number.NaN, undefined)).toBeUndefined();
+    });
+});
+
+describe("pageSource", () => {
+    const mockResponse = (response: unknown) => {
+        const post = vi.fn().mockResolvedValue(response);
+        vi.stubGlobal("mw", { Api: class { public post = post; } });
+        return post;
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("只查询指定版本，读到该版本的内容才替换", async () => {
+        const content = '{"historical":true}';
+        const post = mockResponse({ query: { pages: [{ revisions: [{ revid: 123, slots: { main: { content } } }] }] } });
+
+        await expect(pageSource(123)).resolves.toBe(content);
+        expect(post).toHaveBeenCalledExactlyOnceWith({
+            action: "query",
+            prop: "revisions",
+            formatversion: "2",
+            revids: 123,
+            rvprop: "ids|content",
+            rvslots: "main",
+        });
     });
 
-    it("diff 与 oldid 并存时 diff 优先", () => {
-        expect(parseDiffParam("?diff=123&oldid=456")).toBe(123);
+    it("返回最新版本而非请求版本时拒绝使用其内容", async () => {
+        mockResponse({ query: { pages: [{ revisions: [{ revid: 999, slots: { main: { content: "{}" } } }] }] } });
+        await expect(pageSource(123)).resolves.toBeUndefined();
     });
 
-    it("非数字参数返回 undefined", () => {
-        expect(parseDiffParam("?diff=abc")).toBeUndefined();
+    it("指定版本不可读时不回退到最新版本", async () => {
+        const post = mockResponse({ query: { pages: [{ revisions: [{ revid: 123, texthidden: true }] }] } });
+        await expect(pageSource(123)).resolves.toBeUndefined();
+        expect(post).toHaveBeenCalledTimes(1);
     });
 
-    it('空字符串参数返回 undefined（+"" 得到 0 而不是 NaN，不能误传给 API）', () => {
-        expect(parseDiffParam("?diff=")).toBeUndefined();
-        expect(parseDiffParam("?oldid=")).toBeUndefined();
-    });
-
-    it("零与负数返回 undefined", () => {
-        expect(parseDiffParam("?diff=0")).toBeUndefined();
-        expect(parseDiffParam("?diff=-5")).toBeUndefined();
+    it("找不到指定版本时保留原内容", async () => {
+        mockResponse({ query: { badrevids: { 123: { revid: 123 } } } });
+        await expect(pageSource(123)).resolves.toBeUndefined();
     });
 });

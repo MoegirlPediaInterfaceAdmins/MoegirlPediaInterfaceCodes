@@ -3,7 +3,7 @@ import React, { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { initConfigStore } from "./config";
 import JSONViewer from "./JSONViewer";
-import { pageSource, parseDiffParam } from "./source";
+import { pageSource, renderedRevisionId } from "./source";
 import "./index.css";
 
 // 安装 window 配置的响应式访问器（见 ./config），使配置读取不受脚本加载顺序影响
@@ -37,16 +37,12 @@ $(() => (async () => {
 
     try {
         if (contentModel === "json" && jsonElement) {
-            const diff = parseDiffParam(window.location.search);
-            const source = await pageSource(
-                mw.config.get("wgPageName"),
-                diff
-                    ? {
-                        rvstartid: diff,
-                        rvendid: diff,
-                    }
-                    : undefined,
-            );
+            // 使用 MediaWiki 实际渲染的版本，不从 diff/oldid URL 参数猜测。
+            const revisionId = renderedRevisionId(mw.config.get("wgRevisionId"), mw.config.get("wgDiffNewId"));
+            if (revisionId === undefined) {
+                return;
+            }
+            const source = await pageSource(revisionId);
             if (source === undefined) {
                 return;
             }
