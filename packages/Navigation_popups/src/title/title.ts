@@ -160,11 +160,12 @@ export class Title extends Stringwrapper {
     override toString(omitAnchor?: unknown): string {
         return String(this.value) + (!omitAnchor && this.anchor ? `#${this.anchorString()}` : "");
     }
-    anchorString(): string {
+    anchorString(legacy = false): string {
         if (!this.anchor) {
             return "";
         }
-        const split = parenSplit(this.anchor, /((?:[.][0-9A-F]{2})+)/);
+        // 展示时只解码 UTF-8 高位字节，避免把版本号、日期中的 .43、.03 等当成 ASCII。
+        const split = parenSplit(this.anchor, legacy ? /((?:[.][0-9A-F]{2})+)/ : /((?:[.][89A-F][0-9A-F])+)/);
         const len = split.length;
         let value: string;
         for (let j = 1; j < len; j += 2) {

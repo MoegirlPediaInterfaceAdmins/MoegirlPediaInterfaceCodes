@@ -183,15 +183,22 @@ const insertArticlePreview = (download: Downloader, art: Title, navpop: Navpopup
 };
 
 export const prepPreviewmaker = (data: string, article: Title, navpop: Navpopup): Previewmaker => {
-    const d = anchorize(data, article.anchorString());
+    // HTML5 锚点优先，原文未命中时才尝试旧式点编码。
+    let d = anchorize(data, article.anchor);
+    if (d === null) {
+        const legacy = article.anchorString(true);
+        if (legacy !== article.anchor) {
+            d = anchorize(data, legacy);
+        }
+    }
     const urlBase = joinPath([siteState.articlebase, article.urlString()]);
     // PreviewOwner.article 是 Title | undefined；Navpopup 侧因 events 域模块
     // 增广并了 null（见 popup.ts 字段注释）——运行时同一对象，类型收窄经 as
-    const p = new Previewmaker(d, urlBase, navpop as PreviewOwner);
+    const p = new Previewmaker(d ?? data, urlBase, navpop as PreviewOwner);
     return p;
 };
 
-const anchorize = (d: string, anch: string): string => {
+const anchorize = (d: string, anch: string): string | null => {
     if (!anch) {
         return d;
     }
@@ -207,5 +214,5 @@ const anchorize = (d: string, anch: string): string => {
             return d.split("\n").slice(i).join("\n").replace(RegExp("^[^=]*"), "");
         }
     }
-    return d;
+    return null;
 };

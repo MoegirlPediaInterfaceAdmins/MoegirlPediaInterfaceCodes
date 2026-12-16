@@ -591,6 +591,28 @@ describe("prepPreviewmaker / anchorize", () => {
         expect(p.originalData).toBe("== Section ==\nbody");
     });
 
+    it("版本号和日期中的点号保留原样并定位章节", async () => {
+        const f = await fresh();
+        const section = "关于MediaWiki1.43部分新功能启用的通告(2026.03.27)";
+        const article = new f.title.Title(`萌娘百科:管理员通告版#${section}`);
+        expect(article.anchorString()).toBe(section);
+        const target = `== ${section} ==\nbody`;
+        expect(f.pipeline.prepPreviewmaker(`intro\n${target}`, article, ownerWith(f, "Foo")).originalData).toBe(target);
+    });
+
+    it.each([
+        ["A.43", "AC", "A.43"],
+        [".E4.B8.83", "Other", "七"],
+        ["A.2FB", "Other", "A/B"],
+    ])("锚点 %s 优先匹配原文，未命中才尝试旧式点编码", async (anchor, first, section) => {
+        const f = await fresh();
+        const article = new f.title.Title(`Foo#${anchor}`);
+        const target = `== ${section} ==\nbody`;
+        const data = `== ${first} ==\n${target}`;
+        expect(f.pipeline.prepPreviewmaker(data, article, ownerWith(f, "Foo")).originalData).toBe(target);
+        expect(article.urlAnchor()).toBe(anchor);
+    });
+
     it("{{anchor|…}} 模板命中：从模板起截断", async () => {
         const f = await fresh();
         const navpop = ownerWith(f, "Foo");
