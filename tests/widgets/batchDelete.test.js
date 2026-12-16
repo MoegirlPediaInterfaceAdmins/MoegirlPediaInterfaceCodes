@@ -16,6 +16,7 @@ const loadWidget = async () => {
     const createMwApp = vi.fn(() => ({ component: () => {}, mount: () => {} }));
     Object.assign(window, {
         $,
+        wgULS: (hans) => hans,
         mw: {
             Api: class {
                 post = post;
@@ -23,7 +24,7 @@ const loadWidget = async () => {
             },
             config: { get: (name) => ({ wgPageName: "MediaWiki:BatchDelete", wgUserGroups: ["sysop"] })[name] },
             loader: {
-                getState: (name) => name === "ext.gadget.site-lib" ? null : "ready",
+                getState: () => "ready",
                 using: (_modules, ready) => ready((name) => name === "vue" ? { createMwApp } : {}),
             },
             notify: vi.fn(),
@@ -31,7 +32,9 @@ const loadWidget = async () => {
         },
     });
     window.eval(source);
-    await window.RLQ[0][1]();
+    const [[modules, initialize]] = window.RLQ;
+    expect(modules).toContain("ext.gadget.site-lib");
+    await initialize();
     const { data, methods } = createMwApp.mock.calls[0][0];
     const app = { ...data(), ...methods, pagesText: "A/", globalReason: "test", showAlert: vi.fn(), showConfirm: vi.fn().mockResolvedValue(false) };
     post.mockClear();
