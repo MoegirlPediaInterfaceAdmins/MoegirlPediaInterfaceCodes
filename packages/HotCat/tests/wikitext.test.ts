@@ -76,6 +76,13 @@ describe("changeCategoryWikitext：删除", () => {
         expect(changeCategory(text, "Foo", "Bar", null).text).toBe(`[[Category:Bar|a]]\n${comment}${nowiki}${comment}`);
     });
 
+    it("保留带属性的 nowiki 内容，自闭合标签之后的分类仍可删除", () => {
+        const block = '<NoWiki class="example">[[Category:Foo|示例]]</NoWiki >';
+        const selfClosing = '<nowiki class="example"/>';
+        const text = `${selfClosing}[[Category:Foo]]${block}[[Category:Foo|排序]]`;
+        expect(changeCategory(text, "Foo", null, null).text).toBe(`${selfClosing} ${block}`);
+    });
+
     it("找不到分类时返回错误", () => {
         expect(changeCategory("text", "Foo", null, null).error).toBe("分类“Foo”未找到");
     });

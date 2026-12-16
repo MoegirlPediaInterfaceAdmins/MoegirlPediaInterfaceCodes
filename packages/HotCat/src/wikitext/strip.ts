@@ -6,7 +6,8 @@ import { replaceByBlanks } from "./patterns.ts";
  * （Preprocessor_Hash.php 与 Parsoid 的词法都只向后搜索 -->）。
  */
 const htmlCommentRE = /<!--[\s\S]*?(?:-->|$)/g;
-const nowikiRE = /<nowiki>[\s\S]*?<\/nowiki>/gi;
+// MediaWiki 允许带属性的开始标签及带空白的结束标签；自闭合标签不保护后续文本。
+const nowikiRE = /<nowiki(?:\s[^>]*)?(?<!\/)>[\s\S]*?<\/nowiki\s*>/gi;
 
 /**
  * 剥除 HTML 注释与 nowiki，供扫描 wikitext 前清理不参与语法解析的部分。
