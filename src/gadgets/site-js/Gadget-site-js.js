@@ -459,33 +459,128 @@
         }
     };
     // 列表侧边距
-    const listMarginLeft = () => {
-        $(".mw-parser-output ul:not(.margin-left-set), .mw-parser-output ol:not(.margin-left-set), #mw-content-text > pre.prettyprint ul:not(.margin-left-set), #mw-content-text > pre.prettyprint ol:not(.margin-left-set)").each((_, ele) => {
-            const $ele = $(ele);
-            if (/none.+none/i.test($ele.css("list-style")) || $ele.is(".gallery")) {
-                if ($ele.parent().is("li") && $ele.parent().parent().is("ul, ol")) {
-                    $ele.css("margin-left", "1.2em");
-                } else {
-                    $ele.css("margin-left", "0.2em");
-                }
-            } else if ($ele.is("ol")) {
-                const li = $ele.children("li");
-                const start = $ele.attr("start");
-                let max = /^\d+$/.test(start) ? +start : 0;
-                li.each((_, e) => {
-                    const value = $(e).attr("value");
-                    if (/^\d+$/.test(value)) {
-                        max = Math.max(max, +value);
-                    } else {
-                        max++;
-                    }
-                });
-                $ele.attr("data-last-margin-left-max-length", max).css("margin-left", `${`${max}`.length * 0.5 + 1.2}em`);
-            } else {
+    const setListMarginLeft = (ele) => {
+        const $ele = $(ele);
+        if (/none.+none/i.test($ele.css("list-style")) || $ele.is(".gallery")) {
+            if ($ele.parent().is("li") && $ele.parent().parent().is("ul, ol")) {
                 $ele.css("margin-left", "1.2em");
+            } else {
+                $ele.css("margin-left", "0.2em");
             }
-            $ele.addClass("margin-left-set");
+        } else if ($ele.is("ol")) {
+            const li = $ele.children("li");
+            const start = $ele.attr("start");
+            let max = /^\d+$/.test(start) ? +start : 0;
+            li.each((_, e) => {
+                const value = $(e).attr("value");
+                if (/^\d+$/.test(value)) {
+                    max = Math.max(max, +value);
+                } else {
+                    max++;
+                }
+            });
+            $ele.attr("data-last-margin-left-max-length", max).css("margin-left", `${`${max}`.length * 0.5 + 1.2}em`);
+        } else {
+            $ele.css("margin-left", "1.2em");
+        }
+        $ele.addClass("margin-left-set");
+    };
+    const legacyImageSelector = 'img[src*="//img.moegirl.org/"], img[src*="//commons.moegirl.org/"]';
+    const listMarginSelector = ".mw-parser-output ul:not(.margin-left-set), .mw-parser-output ol:not(.margin-left-set), #mw-content-text > pre.prettyprint ul:not(.margin-left-set), #mw-content-text > pre.prettyprint ol:not(.margin-left-set)";
+    const scanSelector = `${legacyImageSelector}, ${listMarginSelector}`;
+    const fixLegacyImage = (image) => {
+        try {
+            const url = new URL(image.src);
+            if (["img.moegirl.org", "commons.moegirl.org"].includes(url.hostname)) {
+                url.hostname += ".cn";
+                image.src = url;
+                image.classList.add("org-changed");
+            }
+        } catch { }
+    };
+    const initContentFixes = () => {
+        const initialized = Symbol.for("ext.gadget.site-js.contentFixes");
+        if (document[initialized]) {
+            return;
+        }
+        const processedOrderedLists = new WeakSet();
+        const fixElement = (element) => {
+            if (element.matches(legacyImageSelector)) {
+                fixLegacyImage(element);
+            } else if (element.matches(listMarginSelector)) {
+                setListMarginLeft(element);
+                if (element.matches("ol")) {
+                    processedOrderedLists.add(element);
+                }
+            }
+        };
+        const scan = (root) => {
+            if (root.matches(scanSelector)) {
+                fixElement(root);
+            }
+            root.querySelectorAll(scanSelector).forEach(fixElement);
+        };
+        const observer = new MutationObserver((records) => {
+            const roots = new Set();
+            const changedLists = new Set();
+            const queueOrderedList = (list) => {
+                if (processedOrderedLists.has(list) && list.isConnected && list.matches(".mw-parser-output ol, #mw-content-text > pre.prettyprint ol")) {
+                    changedLists.add(list);
+                }
+            };
+            records.forEach((record) => {
+                const target = record.target;
+                if (record.type === "childList") {
+                    if (processedOrderedLists.has(target) && [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === Node.ELEMENT_NODE && node.matches("li"))) {
+                        queueOrderedList(target);
+                    }
+                    record.addedNodes.forEach((node) => {
+                        if (node.nodeType === Node.ELEMENT_NODE && node.isConnected) {
+                            roots.add(node);
+                        }
+                    });
+                } else if (record.attributeName === "start") {
+                    queueOrderedList(target);
+                } else if (record.attributeName === "value" && target.matches("li")) {
+                    queueOrderedList(target.parentElement);
+                } else if (target.isConnected && record.attributeName === "src") {
+                    if (target.matches(legacyImageSelector)) {
+                        fixLegacyImage(target);
+                    }
+                } else if (target.isConnected && record.attributeName === "class") {
+                    // 只处理刚成为列表容器的元素，忽略本脚本添加的标记。
+                    const oldClasses = (record.oldValue || "").split(/\s+/);
+                    const newParserOutput = target.matches(".mw-parser-output") && !oldClasses.includes("mw-parser-output");
+                    const newPrettyprint = target.matches("#mw-content-text > pre.prettyprint") && !oldClasses.includes("prettyprint");
+                    if (newParserOutput || newPrettyprint) {
+                        roots.add(target);
+                    } else if (target.matches(listMarginSelector)) {
+                        fixElement(target);
+                    }
+                } else if (record.attributeName === "id" && target.isConnected && target.id === "mw-content-text") {
+                    roots.add(target);
+                }
+            });
+            roots.forEach((root) => {
+                for (let parent = root.parentElement; parent; parent = parent.parentElement) {
+                    if (roots.has(parent)) {
+                        return;
+                    }
+                }
+                scan(root);
+            });
+            changedLists.forEach(setListMarginLeft);
         });
+        scan(document.body);
+        // 监听稳定的祖先，切换页面内容容器后也能处理新内容。
+        observer.observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["src", "class", "id", "start", "value"],
+            attributeOldValue: true,
+        });
+        document[initialized] = true;
     };
     // 页面历史表单、日志部分按钮改为 post
     const historyForm = () => {
@@ -549,19 +644,6 @@
     await $.ready;
 
     tabs();
-    // 图片地址
-    setInterval(() => {
-        $(document.querySelectorAll('img[src*="//img.moegirl.org/"]:not(.org-changed), img[src*="//commons.moegirl.org/"]:not(.org-changed)')).each((_, ele) => {
-            try {
-                const url = new URL(ele.src);
-                if (["img.moegirl.org", "commons.moegirl.org"].includes(url.hostname)) {
-                    url.hostname += ".cn";
-                    ele.src = url;
-                }
-                ele.classList.add("org-changed");
-            } catch { }
-        });
-    }, 200);
     // 修复错误嵌套模板
     document.querySelectorAll(".mw-parser-output").forEach((content) => templateFix($(content)));
     mw.hook("wikipage.content").add(templateFix);
@@ -611,8 +693,8 @@
         }
     });
     $window.triggerHandler("hashchange.hashchange");
-    // 列表侧边距
-    setInterval(listMarginLeft, 200);
+    // 图片地址与列表侧边距
+    initContentFixes();
     const mailAtAction = () => {
         $(".mailSymbol").replaceWith('<span title="Template:Mail@">@</span>');
     };
