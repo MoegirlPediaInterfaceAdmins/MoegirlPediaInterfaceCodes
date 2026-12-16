@@ -85,3 +85,45 @@ test("an explicit destination rejection allows selecting a new destination", asy
     await dialog.doMove();
     assert.deepEqual(writes.map(({ title }) => title), ["Talk:Target", "Talk:Other", "Talk:Source"]);
 });
+
+test("an explicit edit Failure does not update the source and permits a manual retry", async () => {
+    const { dialog, writes } = setup(async ({ title }) => title === "Talk:Target" ? { edit: { result: "Failure" } } : success);
+
+    await assert.rejects(dialog.doMove(), /目标页拒绝保存讨论串，原页面未更改/);
+    assert.deepEqual(writes.map(({ title }) => title), ["Talk:Target"]);
+    dialog.target = "Talk:Other";
+    await dialog.doMove();
+    assert.deepEqual(writes.map(({ title }) => title), ["Talk:Target", "Talk:Other", "Talk:Source"]);
+});
+
+test("permission to create a target can be denied without blocking another destination", async () => {
+    const { dialog, writes } = setup(async ({ title }) => {
+        if (title === "Talk:Target") {
+            throw "cantcreate";
+        }
+        return success;
+    });
+
+    await assert.rejects(dialog.doMove(), (error) => error === "cantcreate");
+    dialog.target = "Talk:Other";
+    await dialog.doMove();
+    assert.deepEqual(writes.map(({ title }) => title), ["Talk:Target", "Talk:Other", "Talk:Source"]);
+});
+
+test("an unrecognized edit response still blocks a retry", async () => {
+    const { dialog, writes } = setup(async () => ({ edit: {} }));
+
+    await assert.rejects(dialog.doMove(), /无法确认「Talk:Target」是否已保存/);
+    await assert.rejects(dialog.doMove(), /无法确认「Talk:Target」是否已保存/);
+    assert.equal(writes.length, 1);
+});
+
+test("overlapping moves in the same dialog append only one copy", async () => {
+    const { dialog, writes } = setup(async () => success);
+
+    const first = dialog.doMove();
+    const second = dialog.doMove();
+    await assert.rejects(second, /无法确认「Talk:Target」是否已保存/);
+    await first;
+    assert.deepEqual(writes.map(({ title }) => title), ["Talk:Target", "Talk:Source"]);
+});

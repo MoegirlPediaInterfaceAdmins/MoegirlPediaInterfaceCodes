@@ -280,13 +280,30 @@ $(() => {
                     tags: "Automation tool",
                 }).catch((error) => {
                     // 仅对明确拒绝写入的 API 错误放行重试，不把超时等当成未保存。
-                    if (["editconflict", "protectedpage", "permissiondenied", "abusefilter-disallowed", "abusefilter-warning"].includes(error)) {
+                    if ([
+                        "editconflict",
+                        "protectedpage",
+                        "permissiondenied",
+                        "abusefilter-disallowed",
+                        "abusefilter-warning",
+                        "cantcreate",
+                        "noedit",
+                        "writeapidenied",
+                        "invalidtitle",
+                        "spamdetected",
+                        "blocked",
+                        "ratelimited",
+                    ].includes(error)) {
                         this.moves.delete(section);
                         throw error;
                     }
                     console.error("[QuickMoveThread] Destination edit error:", error);
                     throw new Error(needsVerification);
                 });
+                if (destinationEdit?.edit?.result === "Failure") {
+                    this.moves.delete(section);
+                    throw new Error(wgULS("目标页拒绝保存讨论串，原页面未更改。", "目標頁拒絕儲存討論串，原頁面未更改。"));
+                }
                 if (destinationEdit?.edit?.result !== "Success") {
                     throw new Error(needsVerification);
                 }
