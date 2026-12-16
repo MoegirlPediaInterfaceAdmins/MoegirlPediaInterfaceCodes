@@ -35,7 +35,12 @@
             });
             if ($(".AbuseFilterNeedHidden")[0]) {
                 mw.loader.addStyleTag("body.AbuseFilterHidden .AbuseFilterNeedHidden { display: none; } ");
-                const lastStatus = localStorage.getItem("AnnTools-abuseLog-hidden") === "true";
+                let lastStatus = false;
+                try {
+                    lastStatus = localStorage.getItem("AnnTools-abuseLog-hidden") === "true";
+                } catch (error) {
+                    console.error("[Group-sysop] 读取滥用日志显隐偏好失败", error);
+                }
                 const body = $("body");
                 const input = $("<input/>", {
                     val: lastStatus ? "显示" : "隐藏",
@@ -45,14 +50,14 @@
                 });
                 input.on({
                     click: () => {
-                        if ($("body").hasClass("AbuseFilterHidden")) {
-                            input.val("隐藏");
-                            localStorage.getItem("AnnTools-abuseLog-hidden", "false");
-                        } else {
-                            input.val("显示");
-                            localStorage.getItem("AnnTools-abuseLog-hidden", "true");
+                        const hidden = !body.hasClass("AbuseFilterHidden");
+                        input.val(hidden ? "显示" : "隐藏");
+                        body.toggleClass("AbuseFilterHidden", hidden);
+                        try {
+                            localStorage.setItem("AnnTools-abuseLog-hidden", String(hidden));
+                        } catch (error) {
+                            console.error("[Group-sysop] 保存滥用日志显隐偏好失败", error);
                         }
-                        body.toggleClass("AbuseFilterHidden");
                     },
                 });
                 $('form[action="/Special:%E6%BB%A5%E7%94%A8%E6%97%A5%E5%BF%97"] > fieldset').append("<p/>").find("p").append($("<span/>", {
