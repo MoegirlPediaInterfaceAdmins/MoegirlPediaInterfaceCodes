@@ -47,7 +47,7 @@ $(() => {
                         if (currentAttempt !== copyAttempt) {
                             return;
                         }
-                        $permanentLink.text(wgULS("复制成功", "復製成功"));
+                        $permanentLink.text(wgULS("复制成功", "複製成功"));
                     } catch (error) {
                         if (currentAttempt !== copyAttempt) {
                             return;
