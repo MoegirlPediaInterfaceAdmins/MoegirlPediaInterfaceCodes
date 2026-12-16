@@ -75,7 +75,7 @@ console.log("debugLoggingEnabled:", debugLoggingEnabled);
 console.info("workflowLink:", workflowLink);
 console.log("octokitBaseOptions:", octokitBaseOptions);
 console.log("isInMoegirlPediaInterfaceCodes:", isInMoegirlPediaInterfaceCodes);
-console.log("authType:", auth?.type);
+console.log("auth:", auth);
 endGroup();
 /**
  * @param {string} issueTitle
