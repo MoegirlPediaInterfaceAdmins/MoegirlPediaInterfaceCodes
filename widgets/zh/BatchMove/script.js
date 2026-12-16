@@ -75,7 +75,6 @@
                 || userGroups.includes("patroller");
         const isBotOrFlood = userGroups.includes("flood") || userGroups.includes("bot");
 
-        // 按需加载可选语言库
         // 加载原生 Vue 与 Codex
         let Vue = null;
         let Codex = null;
