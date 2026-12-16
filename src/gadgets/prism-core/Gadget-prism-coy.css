@@ -32,9 +32,10 @@ div#mw-content-text pre[class*="language-"] {
     border: none;
 }
 
-/* 表格按原有宽度布局，长行在内层 code 中横向滚动 */
+/* 保留代码的固有首选宽度，同时允许列收窄，让长行在内层 code 中滚动 */
 #mw-content-text table pre[class*="language-"] {
-    contain: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 #mw-content-text pre[class*="language-"]>code {
