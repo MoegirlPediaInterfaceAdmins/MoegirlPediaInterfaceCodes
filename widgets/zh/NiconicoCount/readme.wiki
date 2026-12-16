@@ -1,0 +1,8 @@
+Purpose:
+显示 Niconico 视频的统计数据。
+
+For:
+* [[Template:NiconicoCount]]
+
+{{Template:NiconicoCollectorSetting}}
+{{Template:NiconicoCollectorStat}}

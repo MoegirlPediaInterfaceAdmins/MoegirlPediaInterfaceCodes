@@ -1,6 +1,6 @@
 "use strict";
 
-(() => {
+(async () => {
     const isLoadedNext = mw.loader.getState("ext.gadget.inpageedit-next") === "ready" || window[Symbol.for("InPageEdit#autoload")] !== void 0;
     if (isLoadedNext) {
         mw.notify("无法同时安装 InPageEdit v2 和 InPageEdit NEXT，请卸载其中之一。", {
@@ -8,7 +8,12 @@
         });
         return;
     }
-    mw.loader.load("https://testingcf.jsdelivr.net/npm/mediawiki-inpageedit@latest");
+    try {
+        // V2 官方安装说明使用 cdn.jsdelivr.net。
+        await libCachedCode.loadFirst(libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/mediawiki-inpageedit@14.5.4/dist/InPageEdit.min.js"), (url) => mw.loader.getScript(url));
+    } catch (error) {
+        console.error("[InPageEdit-v2] 加载失败", error);
+    }
 })();
 
 // Add edit button

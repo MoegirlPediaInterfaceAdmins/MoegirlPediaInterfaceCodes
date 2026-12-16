@@ -33,6 +33,86 @@ export interface PreviewOwner extends Navpopup {
     article?: Title;
 }
 
+// 中文语言变体回退链（仅保留站内实际使用的 hans/hant/tw/hk/cn）
+const VARIANT_FALLBACKS: Record<string, readonly string[]> = {
+    "zh-cn": ["zh-cn", "zh-hans", "zh"],
+    "zh-tw": ["zh-tw", "zh-hant", "zh-hk", "zh"],
+    "zh-hk": ["zh-hk", "zh-hant", "zh-tw", "zh"],
+    "zh-hans": ["zh-hans", "zh-cn", "zh"],
+    "zh-hant": ["zh-hant", "zh-hk", "zh-tw", "zh"],
+};
+
+const DEFAULT_VARIANT_ORDER: readonly string[] = [
+    "zh",
+    "zh-cn",
+    "zh-hans",
+    "zh-tw",
+    "zh-hant",
+    "zh-hk",
+];
+
+const resolveConverterRule = (rawInner: string, userVariant: string): string => {
+    if (rawInner === "") {
+        return "";
+    }
+    let flags = "";
+    let body = rawInner;
+    const pipeIdx = rawInner.indexOf("|");
+    if (pipeIdx !== -1) {
+        const maybeFlags = rawInner.slice(0, pipeIdx);
+        // 只有已知标志或中文变体列表才占用第一个管道符；普通文字与内链原样保留。
+        if (/^\s*[ADHNRST+-](?:\s*;\s*[ADHNRST+-])*\s*;?\s*$/i.test(maybeFlags)) {
+            flags = maybeFlags.toUpperCase();
+            body = rawInner.slice(pipeIdx + 1);
+        } else if (/^\s*zh(?:-(?:cn|tw|hk|hans|hant))?(?:\s*;\s*zh(?:-(?:cn|tw|hk|hans|hant))?)*\s*$/i.test(maybeFlags)) {
+            return rawInner.slice(pipeIdx + 1);
+        }
+    }
+    // H / T / - / + 为隐藏或全局规则标志（未显式附带 S 时不产生行内输出）
+    if (/[HT\-+]/.test(flags) && !flags.includes("S")) {
+        return "";
+    }
+    // R / N 标志按原文直出，不拆解冒号规则
+    if (flags.includes("R") || flags.includes("N")) {
+        return body;
+    }
+    // 仅在分号后紧跟新一条转换规则（[原词=>]zh[-xxx]:）时切分，保留值内的 HTML 实体与普通分号
+    const parts = body.split(/;(?=\s*(?:[^:;=>]+=>)?zh(?:-[a-z]+)?\s*:)/i);
+    const map = new Map<string, string>();
+    let firstValue: string | undefined;
+    for (let i = 0; i < parts.length; i++) {
+        let part = parts[i];
+        // 末尾可选分号不是 HTML 实体的结束分号。
+        if (i === parts.length - 1 && !/&(?:[a-z][a-z0-9]*|#(?:\d+|x[\da-f]+));\s*$/i.test(part)) {
+            part = part.replace(/;\s*$/, "");
+        }
+        const m = /^\s*(?:[^:;=>]+=>)?(zh(?:-[a-z]+)?)\s*:\s*([\s\S]*)$/i.exec(part);
+        if (m) {
+            const variant = m[1].toLowerCase();
+            const value = m[2];
+            if (!map.has(variant)) {
+                map.set(variant, value);
+            }
+            firstValue ??= value;
+        }
+    }
+    if (firstValue === undefined) {
+        return body;
+    }
+    const exact = map.get(userVariant);
+    if (exact !== undefined) {
+        return exact;
+    }
+    const order = VARIANT_FALLBACKS[userVariant] ?? DEFAULT_VARIANT_ORDER;
+    for (const v of order) {
+        const hit = map.get(v);
+        if (hit !== undefined) {
+            return hit;
+        }
+    }
+    return firstValue;
+};
+
 export class Previewmaker {
     maxCharacters = +(getValueOf("popupMaxPreviewCharacters") as string | number);
     maxSentences = +(getValueOf("popupMaxPreviewSentences") as string | number);
@@ -45,6 +125,9 @@ export class Previewmaker {
     data!: string;
     html?: string;
     fullLength = 0;
+    private minInputSize = 1e4;
+    private dataTruncated = false;
+    private truncatedConverter = false;
 
     constructor(wikiText: string, baseUrl: string | Title, owner?: PreviewOwner) {
         this.originalData = wikiText;
@@ -56,8 +139,10 @@ export class Previewmaker {
     setData(): void {
         // 截断下限 1e4：短上限时也要保留足够上下文给 anchorize 定位与
         // more... 扩容重算（legacy 同款取 max）
-        const maxSize = Math.max(1e4, 2 * this.maxCharacters);
+        const maxSize = Math.max(this.minInputSize, 2 * this.maxCharacters);
         this.data = this.originalData.substring(0, maxSize);
+        this.dataTruncated = this.data.length < this.originalData.length;
+        this.truncatedConverter = false;
     }
 
     killComments(): void {
@@ -186,16 +271,18 @@ export class Previewmaker {
         this.kill(/<ref\b[^/>]*?>/i, /<\/ref>/i);
         // 行首（可带空格）的标签行整行折叠为换行：该行余文一并丢弃（legacy
         // 原样）；自闭合 <ref .../> 不匹配上方 kill 的开标记（[^/>] 排除 /），
-        // 由下方标签清空兜住
-        this.data = this.data.replace(/(^|\n) *<.*/g, "\n");
+        // 由下方标签清空兜住；nowiki 边界须保留给转换清洗和 wiki2html。
+        this.data = this.data.replace(/(^|\n) *<(?!\/?nowiki\s*>).*/gi, "\n");
         // 捕获组切出 <...> 形态的片段（|$/|(?=<) 让未闭合标签也成段）；白名单
         // 外的标签清空、内容保留
         const splitted = parenSplit(this.data, /(<[\w\W]*?(?:>|$|(?=<)))/);
         const len = splitted.length;
         for (let i = 1; i < len; i = i + 2) {
+            if (/^<\/?nowiki\s*>$/i.test(splitted[i])) {
+                splitted[i] = splitted[i].toLowerCase().replace(/\s+>$/, ">");
+                continue;
+            }
             switch (splitted[i]) {
-                case "<nowiki>":
-                case "</nowiki>":
                 case "<blockquote>":
                 case "</blockquote>":
                     break;
@@ -204,6 +291,81 @@ export class Previewmaker {
             }
         }
         this.data = splitted.join("");
+    }
+
+    killLanguageConverter(): void {
+        const userVariant = (mw.config.get("wgUserVariant") ?? "").toLowerCase();
+        const source = this.data;
+        const output: string[] = [];
+        const parents: string[][] = [];
+        let parts = output;
+        let offset = 0;
+        let nowikiDepth = 0;
+        let nowikiStart = 0;
+        const protectedSpans: string[] = [];
+        // 用原文中不存在的分隔符遮蔽 nowiki，避免内部管道符或分号影响外层规则。
+        let separator = "\0";
+        while (source.includes(separator)) {
+            separator += "\0";
+        }
+        const appendNowiki = (end: number): void => {
+            const span = source.slice(nowikiStart, end);
+            if (parents.length === 0) {
+                parts.push(span);
+            } else {
+                parts.push(`${separator}${String(protectedSpans.push(span) - 1)}${separator}`);
+            }
+        };
+        // 只扫一遍原文；闭合内层时立即交回父层，不限制嵌套轮数。
+        for (const match of source.matchAll(/<\/?nowiki\s*>|-\{|\}-/gi)) {
+            const token = match[0];
+            const end = match.index + token.length;
+            if (nowikiDepth > 0) {
+                if (/^<nowiki/i.test(token)) {
+                    nowikiDepth++;
+                } else if (/^<\/nowiki/i.test(token) && --nowikiDepth === 0) {
+                    appendNowiki(end);
+                    offset = end;
+                }
+                continue;
+            }
+            parts.push(source.slice(offset, match.index));
+            offset = end;
+            if (/^<nowiki/i.test(token)) {
+                nowikiStart = match.index;
+                nowikiDepth = 1;
+            } else if (token === "-{") {
+                parents.push(parts);
+                parts = [];
+            } else if (token === "}-" && parents.length > 0) {
+                const value = resolveConverterRule(parts.join(""), userVariant);
+                parts = assume(parents.pop());
+                parts.push(value);
+            } else {
+                parts.push(token);
+            }
+        }
+        if (nowikiDepth > 0) {
+            appendNowiki(source.length);
+        } else {
+            parts.push(source.slice(offset));
+        }
+        // 数据截断发生在规则中间时，丢掉尚未闭合的规则，留给“更多”扩容后重算。
+        // 未截断的原文如果本来就不闭合，则保留字面开标记。
+        if (parents.length > 0) {
+            if (this.dataTruncated) {
+                this.truncatedConverter = true;
+            } else {
+                for (const parent of parents.slice(1)) {
+                    output.push("-{", ...parent);
+                }
+                output.push("-{", ...parts);
+            }
+        }
+        this.data = output.join("").replace(
+            new RegExp(`${separator}(\\d+)${separator}`, "g"),
+            (_match, index: string) => protectedSpans[+index],
+        );
     }
 
     killChunks(): void {
@@ -304,6 +466,7 @@ export class Previewmaker {
             this.killTables();
             this.killImages();
             this.killHTML();
+            this.killLanguageConverter();
             this.killChunks();
             this.mopup();
             this.firstBit();
@@ -377,15 +540,15 @@ export class Previewmaker {
         this.makePreview();
         // legacy 此处曾有 `typeof html !== typeof ""` 提前返回：makePreview 后
         // html 恒为 string（唯一赋值点是 wiki2html 的返回值），该分支不可达，
-        // 按「不过度防御」删除；空串由下方空白正则同等拦截
-        if (RegExp("^\\s*$").test(assume(this.html))) {
+        // 按「不过度防御」删除；只有还有截断的转换规则可展开时才保留空预览。
+        if (RegExp("^\\s*$").test(assume(this.html)) && !this.truncatedConverter) {
             return;
         }
         setPopupHTML("<hr />", "popupPrePreviewSep", this.owner?.idNumber);
         // exactOptionalPropertyTypes 下显式 undefined 不能进可选属性：
         // owner 缺省时传 undefined（消费方读 popData?.owner，两形态等价）
         setPopupTipsAndHTML(this.html, "popupPreview", this.owner?.idNumber, this.owner ? ({ owner: this.owner } as PopData) : undefined);
-        const more = this.fullLength > this.data.length ? this.moreLink() : "";
+        const more = this.truncatedConverter || this.fullLength > this.data.length ? this.moreLink() : "";
         setPopupHTML(more, "popupPreviewMore", this.owner?.idNumber);
     }
 
@@ -394,7 +557,11 @@ export class Previewmaker {
         a.className = "popupMoreLink";
         a.innerHTML = popupString("more...");
         a.onclick = () => {
-            // more...：扩容 +2000 字符 / +20 句后从头重算重渲
+            // more...：扩容 +2000 字符 / +20 句后从头重算重渲。
+            // 转换规则跨过输入上限时，即使仍低于默认下限，点击也要增加读取范围。
+            if (this.truncatedConverter) {
+                this.minInputSize = Math.max(this.minInputSize, 2 * this.maxCharacters) + 2e3;
+            }
             this.maxCharacters += 2e3;
             this.maxSentences += 20;
             this.setData();

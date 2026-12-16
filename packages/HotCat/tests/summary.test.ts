@@ -1,12 +1,12 @@
 import jQuery from "jquery";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { site, state } from "../src/runtime.ts";
-import { CategoryEditor } from "../src/ui/editor.ts";
-import { createCommitForm, setup } from "../src/ui/setup.ts";
-import { currentTimestamp, multiChangeMsg, performChanges } from "../src/api/summary.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { site, state } from "#packages/HotCat/src/runtime.ts";
+import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
+import { createCommitForm, setup } from "#packages/HotCat/src/ui/setup.ts";
+import { currentTimestamp, multiChangeMsg, performChanges } from "#packages/HotCat/src/api/summary.ts";
 import { hydrateNamedControls, resetSite } from "./helpers/site.ts";
-import type { CommitForm } from "../src/types.ts";
+import type { CommitForm } from "#packages/HotCat/src/types.ts";
 
 /** 装配一页并按需把编辑器推进到指定状态 */
 const setupPage = (pageText: string): CategoryEditor[] => {

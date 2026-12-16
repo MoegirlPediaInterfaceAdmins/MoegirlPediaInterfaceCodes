@@ -81,21 +81,12 @@ $(async () => {
         },
     );
 
-    const panelLayout = new OO.ui.PanelLayout({
-        expanded: false,
-        classes: ["gadget-displayname-query-panel"],
-    });
+    actionLayout.$element.append(statusLabel.$element);
 
-    panelLayout.$element.append(
-        actionLayout.$element,
-        statusLabel.$element,
-    );
-
-    // mediawiki.htmlform 的表单增强会整体替换字段布局节点（内含目标输入框），
-    // 面板不能插在布局内部，否则会随布局替换被一并丢弃；插在布局节点之后可避免，
-    // 找不到布局节点时回退为插在输入框之后。
+    // 作为原生用户名字段的同级 OOUI 字段，沿用表单的间距、宽度和主题。
+    // 不插入用户名字段内部，避免 mediawiki.htmlform 增强控件时一起替换掉昵称查询。
     const $anchorLayout = $targetInputWidget.closest(".oo-ui-fieldLayout");
-    ($anchorLayout.length ? $anchorLayout : $targetInputWidget).after(panelLayout.$element);
+    ($anchorLayout.length ? $anchorLayout : $targetInputWidget).after(actionLayout.$element);
 
     /**
      * 更新状态提示文本及样式

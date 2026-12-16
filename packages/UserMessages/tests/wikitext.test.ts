@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TemplateEntry } from "../src/types.ts";
-import { buildPresetWikitext, buildSubmitText, stripNoInclude, toSubst } from "../src/wikitext.ts";
+import type { TemplateEntry } from "#packages/UserMessages/src/types.ts";
+import { buildPresetWikitext, buildSubmitText, stripNoInclude, toSubst } from "#packages/UserMessages/src/wikitext.ts";
 
 const template: TemplateEntry = {
     title: "可收录页面打回",

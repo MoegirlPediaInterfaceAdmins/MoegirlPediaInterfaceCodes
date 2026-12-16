@@ -184,12 +184,22 @@ $(() => {
                         if (!this.target) {
                             throw new OO.ui.Error(wgULS("请填写目标页面", "請填寫目標頁面"));
                         }
-                        if (this.target === wgPageName) {
+                        // 先经 mw.Title 规范化再判定：手输「萌娘百科 talk:…」（空格而非下划线）、
+                        // 命名空间别名或繁简差异都会绕过纯字符串比较，导致对当前页自我移动
+                        const targetTitle = mw.Title.newFromText(this.target);
+                        if (!targetTitle) {
+                            throw new OO.ui.Error(wgULS("目标页面不是有效标题", "目標頁面不是有效標題"));
+                        }
+                        if (targetTitle.getFragment() !== null) {
+                            throw new OO.ui.Error(wgULS("目标页面不得包含锚点", "目標頁面不得包含錨點"));
+                        }
+                        if (targetTitle.getPrefixedDb() === mw.Title.newFromText(wgPageName)?.getPrefixedDb()) {
                             throw new OO.ui.Error(wgULS("目标页面不得与当前页面相同", "目標頁面不得與當前頁面相同"));
                         }
-                        if (!/talk|[讨討][论論]|[对對][话話]/i.test(this.target)) {
+                        if (!targetTitle.isTalkPage()) {
                             throw new OO.ui.Error(wgULS("目标页面必须为讨论页面", "目標頁面必須為討論頁面"));
                         }
+                        this.target = targetTitle.getPrefixedText();
                         try {
                             await this.doMove();
                             this.close({ action });
@@ -210,6 +220,11 @@ $(() => {
             }
             async doMove() {
                 const api = new mw.Api();
+                // 兜底：入口注入与提交之间 data.section 可能缺失，section=0 会被 MediaWiki 当作首段，
+                // 把正文当讨论串搬走，因此这里再断言一次
+                if (!Number.isInteger(this.section) || this.section <= 0) {
+                    throw new Error(wgULS("无法确定章节编号，已中止移动", "無法確定章節編號，已中止移動"));
+                }
                 // 摘要链接与模板参数需按各自解析链路转义（两个转义函数的注释说明了分层机制）
                 const fromAnchor = `${wgPageName}#${escapeAnchorForSummaryLink(this.anchor)}`;
                 const toAnchor = `${this.target}#${escapeAnchorForSummaryLink(this.anchor)}`;
@@ -282,8 +297,17 @@ $(() => {
                 if (!$ele.find(".mw-editsection")[0] || $ele.find(".lr-qmt-link")[0] || $ele.next(".movedToNotice, .movedFromNotice, .saveNotice")[0]) {
                     return;
                 }
-                const section = +new URL($ele.find('.mw-editsection a[href*="action=edit"][href*="section="]').attr("href"), location.origin).searchParams.get("section");
                 const anchor = $(ele).attr("id");
+                const editHref = $ele.find('.mw-editsection a[href*="action=edit"][href*="section="]').attr("href");
+                // 链接缺失时 +null 会得到 0（首段），编号非法时得到 NaN，都会让移动落到错误的章节，
+                // 无法确定就宁可不显示入口
+                if (!anchor || !editHref) {
+                    return;
+                }
+                const section = +new URL(editHref, location.origin).searchParams.get("section");
+                if (!Number.isInteger(section) || section <= 0) {
+                    return;
+                }
                 const button = $("<a>").attr("href", "#").prop("draggable", false).addClass("lr-qmt-link").text(wgULS("移动", "移動")).on("click", (e) => {
                     e.preventDefault();
                     windowManager.openWindow(qmtDialog, { section, anchor });

@@ -1,0 +1,5 @@
+Purpose:
+为带 <code>heading</code> 类名的小节生成目录。
+
+For:
+* [[Template:HeadingTOC]]

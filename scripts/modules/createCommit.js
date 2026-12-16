@@ -1,8 +1,8 @@
-import console from "../modules/console.js";
-import git from "../modules/git.js";
+import console from "#modules/console.js";
+import git from "#modules/git.js";
 import { exportVariable } from "@actions/core";
-import { isInGithubActions } from "../modules/octokit.js";
-import upstream from "../modules/getUpstream.js";
+import { isInGithubActions } from "#modules/octokit.js";
+import upstream from "#modules/getUpstream.js";
 
 /**
  * @param { string } message

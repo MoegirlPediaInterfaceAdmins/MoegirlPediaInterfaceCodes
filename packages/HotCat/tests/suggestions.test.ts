@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { filterAndSortTitles, suggestionConfigs, suggestionEngines } from "../src/api/suggestions.ts";
-import { state } from "../src/runtime.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { filterAndSortTitles, suggestionConfigs, suggestionEngines } from "#packages/HotCat/src/api/suggestions.ts";
+import { state } from "#packages/HotCat/src/runtime.ts";
 import { resetSite } from "./helpers/site.ts";
-import type { TitleList } from "../src/types.ts";
+import type { TitleList } from "#packages/HotCat/src/types.ts";
 
 const titles = (...items: string[]): TitleList => [...items] as TitleList;
 

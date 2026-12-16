@@ -31,6 +31,7 @@ const fileSpec = {
     browser: {
         files: [
             "src/**/*",
+            "widgets/**/*",
         ],
         ignores: [
             ...ignores,
@@ -81,7 +82,7 @@ const packageGlobals = {
     // JSONViewer 入口把整段逻辑包在 $(() => …) 中（jQuery ready 简写），不能删
     $: false,
     jQuery: false,
-    // 由 esbuild define 注入的编译期常量，见 packages/JSONViewer/src/env.d.ts
+    // 由 Rolldown define 注入的编译期常量，见 packages/JSONViewer/src/env.d.ts
     __DEV__: false,
     // 由 wikEd gadget 在运行时提供（该小工具存在时）
     wikEdUseWikEd: false,

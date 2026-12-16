@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { parse } from "acorn";
 import { minify } from "terser";
-import options from "../../../scripts/minification/options.js";
+import options from "#scripts/minification/options.js";
 
 const execFileAsync = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

@@ -1,6 +1,6 @@
 import { endGroup, startGroup } from "@actions/core";
-import console from "../modules/console.js";
-import exec from "../modules/exec.js";
+import console from "#modules/console.js";
+import exec from "#modules/exec.js";
 
 const registryBaseUrl = (await exec("npm config get registry --global")).trim();
 console.info("npm config get registry --global:", registryBaseUrl);

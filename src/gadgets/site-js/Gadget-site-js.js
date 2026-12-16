@@ -580,7 +580,12 @@
         location.hash = originHash;
     }
     $window.on("hashchange.hashchange", () => {
-        const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+        let hash;
+        try {
+            hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+        } catch {
+            return;
+        }
         if (hash.length > 0) {
             const target = document.getElementById(hash);
             if (target) {

@@ -1,0 +1,7 @@
+Purpose:
+加载哔哩哔哩视频播放器。
+
+For:
+* [[Template:BilibiliVideo]]
+
+{{BilibiliVideo/doc/copyright}}

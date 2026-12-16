@@ -1,0 +1,13 @@
+#mgp10an p ~ p {
+    text-indent: 2em;
+}
+
+#mgp10an_idlist {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+#mgp10an_idlist span {
+    display: block;
+    flex-shrink: 0;
+}

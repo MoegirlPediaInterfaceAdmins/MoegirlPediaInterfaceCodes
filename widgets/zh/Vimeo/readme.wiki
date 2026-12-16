@@ -1,0 +1,5 @@
+Purpose:
+加载 Vimeo 视频播放器。
+
+For:
+* [[Template:VimeoVideo]]

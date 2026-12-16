@@ -1,12 +1,12 @@
-import console, { dump } from "../modules/console.js";
+import console, { dump } from "#modules/console.js";
 console.info("Initialization done.");
-import readDir from "../modules/readDir.js";
-import yamlModule from "../modules/yamlModule.js";
+import readDir from "#modules/readDir.js";
+import yamlModule from "#modules/yamlModule.js";
 import fs from "node:fs";
 import path from "node:path";
-import fetchNPMPackageInfo from "../modules/fetchNPMPackageInfo.js";
+import fetchNPMPackageInfo from "#modules/fetchNPMPackageInfo.js";
 import semver from "semver";
-import { createIssue, octokitBaseOptions } from "../modules/octokit.js";
+import { createIssue, octokitBaseOptions } from "#modules/octokit.js";
 import extractHardcodedPackages from "./extractHardcodedPackages.js";
 const { owner, repo } = octokitBaseOptions;
 

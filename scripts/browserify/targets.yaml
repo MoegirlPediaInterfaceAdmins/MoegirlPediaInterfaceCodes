@@ -1,4 +1,5 @@
 # @file 在这里添加lib之前记得先`npm i`安装一下，否则会报错“找不到库”
+# 字段说明见同目录 README.md。修改本文件（增删条目或改字段）后，须同步更新 README.md 的「当前配置」表格。
 
 - module: hash-wasm
   entry: hashwasm

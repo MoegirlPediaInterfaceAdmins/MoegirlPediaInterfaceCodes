@@ -1,4 +1,5 @@
-import { build as esbuildBuild, context } from "esbuild";
+import { watch } from "rolldown";
+import { browserBundleOptions, browserOutput, buildGadget } from "#build/rolldown";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,10 +10,7 @@ const repoRoot = path.resolve(root, "..", "..");
 // 目录层级与 src/ 下一致，由 tsconfig.artifacts.json（js）与 build:css 第二段（css）编入部署链
 const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "JSONViewer");
 
-// esbuild 以入口文件名给产物命名（index.js / index.css），写入磁盘时再改成 on-wiki 需要的 gadget 名
 const ENTRY = "src/index.tsx";
-const JS_OUTPUT = "index.js";
-const CSS_OUTPUT = "index.css";
 const JS_NAME = "Gadget-JSONViewer.js";
 const CSS_NAME = "Gadget-JSONViewer.css";
 
@@ -24,47 +22,29 @@ const CSS_NAME = "Gadget-JSONViewer.css";
  */
 const cssInjectPlugin = {
     name: "dev-css-inject",
-    setup: (pluginBuild) => {
-        pluginBuild.onLoad({ filter: /\.css$/ }, async (args) => {
-            const css = await fs.promises.readFile(args.path, "utf8");
-            const contents = `const css = ${JSON.stringify(css)};
+    load: async (id) => {
+        if (!id.endsWith(".css")) {
+            return null;
+        }
+        const css = await fs.promises.readFile(id, "utf8");
+        const code = `const css = ${JSON.stringify(css)};
 const style = document.createElement("style");
 style.textContent = css;
 document.head.append(style);`;
-            return { contents, loader: "js" };
-        });
+        return { code, moduleType: "js" };
     },
 };
 
-/**
- * esbuild 公共构建选项。产物保持未压缩：唯一的压缩发生在界面库部署侧的 terser，
- * 避免同一份代码被压缩两次。format esm 输出裸顶层语句、不带 IIFE 包裹：
- * gadget 经 mw.loader.implement 下发，其函数作用域已经隔离顶层名。
- * CSS 的浏览器前缀与 stylelint 由界面库自身的 postcss 构建与 lint 流程处理
- * （做法同 Navigation_popups），生产模式只产出 esbuild 的原始输出。
- * __DEV__ 按构建形态区分：发布构建取 false，配合 minifySyntax 使入口中为 safemode
- * 调试写的 mw.loader.using 分支整段消除；dev watch 取 true 时保留该分支。
- * 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
- * 这里不再自带 banner。
- */
-const buildOptions = (dev = false) => ({
-    entryPoints: [path.join(root, ENTRY)],
-    bundle: true,
-    format: "esm",
-    target: "es2020",
-    // classic JSX runtime，与源码中的显式 React import 及 tsconfig 的 "jsx": "react" 对应
-    jsx: "transform",
-    outdir: dev ? path.join(root, "dist", "dev") : path.join(root, "dist"),
-    // 仅做语法级优化，不压缩空白与标识符，产物保持可读。
-    minifySyntax: true,
-    define: { __DEV__: dev ? "true" : "false" },
-    ...dev
-        ? { plugins: [cssInjectPlugin], sourcemap: "inline" }
-        : {},
+// 监听模式保留 safemode 调试分支；正式构建在 buildGadget 中关闭。
+const watchOptions = () => browserBundleOptions({
+    input: path.join(root, ENTRY),
+    jsx: "react",
+    define: { __DEV__: "true" },
+    plugins: [cssInjectPlugin],
 });
 
 /**
- * 去掉 esbuild 残留在产物正文里的整行 eslint 指令注释：它们来自依赖源码
+ * 去掉 Rolldown 残留在产物正文里的整行 eslint 指令注释：它们来自依赖源码
  * （如 preact/compat/client.mjs 的裸 `// eslint-disable-next-line`），指向的规则
  * 只在依赖源码的 lint 配置里存在，对打包后的产物没有作用，故将指令行整体剔除。
  */
@@ -86,25 +66,13 @@ const artifacts = [
     [CSS_NAME, path.join(gadgetDir, CSS_NAME)],
 ];
 
-/** 单次构建（write: false 在内存产出），执行产物门禁，返回两份产物的字节内容 */
+/** 单次构建（在内存产出），执行产物门禁，返回两份产物的字节内容 */
 const buildOnce = async () => {
-    const result = await esbuildBuild({ ...buildOptions(), write: false, metafile: true });
-    // 断言：metafile 中 esbuild 产出必须恰为 index.js 与 index.css，防止意外的 code-split 或附加产物
-    const outputs = Object.keys(result.metafile.outputs).map((file) => path.basename(file)).sort();
-    const expected = [CSS_OUTPUT, JS_OUTPUT].sort();
-    if (outputs.length !== expected.length || outputs.some((name, index) => name !== expected[index])) {
-        throw new Error(`产物清单异常：期望 [${expected.join(", ")}]，实际 [${outputs.join(", ")}]`);
-    }
-    const js = result.outputFiles.find((file) => file.path.endsWith(JS_OUTPUT));
-    const css = result.outputFiles.find((file) => file.path.endsWith(CSS_OUTPUT));
-    if (!js || !css) {
-        throw new Error("产物文件缺失：未在 outputFiles 中找到 JS 或 CSS");
-    }
-    const jsText = stripInlineDirectives(Buffer.from(js.contents).toString("utf8"));
-    const cssText = Buffer.from(css.contents).toString("utf8");
+    const { js, css } = await buildGadget(path.join(root, ENTRY), { css: true, jsx: "react", define: { __DEV__: "false" } });
+    const jsText = stripInlineDirectives(js);
     assertArtifact(JS_NAME, jsText, false);
-    assertArtifact(CSS_NAME, cssText, true);
-    return { js: Buffer.from(jsText, "utf8"), css: Buffer.from(cssText, "utf8") };
+    assertArtifact(CSS_NAME, css, true);
+    return { js: Buffer.from(jsText, "utf8"), css: Buffer.from(css, "utf8") };
 };
 
 /** 产物写入文件头部注释的构建链暂存区 dist/_generated/gadgets/JSONViewer，交给部署链继续处理 */
@@ -123,8 +91,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         if (process.argv.includes("--watch")) {
             // dev 产物：未压缩 + inline sourcemap，CSS 以 <style> 注入打包进单个 JS 文件，
             // 写入包内 dist/dev/（已被 .gitignore 的 dist 覆盖），与写入仓库 dist/_generated 的正式构建互不影响。
-            const ctx = await context(buildOptions(true));
-            await ctx.watch();
+            const watcher = watch({
+                ...watchOptions(),
+                output: { ...browserOutput, dir: path.join(root, "dist", "dev"), sourcemap: "inline" },
+            });
+            watcher.on("event", (event) => {
+                if (event.code === "ERROR") {
+                    console.error(event.error);
+                }
+                if (event.code === "BUNDLE_END" || event.code === "ERROR") {
+                    return event.result?.close();
+                }
+            });
             console.log(`${ENTRY} -> packages/JSONViewer/dist/dev/（未压缩 + inline sourcemap + CSS 内联），监听改动中，Ctrl+C 退出`);
         } else if (process.argv.includes("--check-idempotent")) {
             const first = await buildOnce();

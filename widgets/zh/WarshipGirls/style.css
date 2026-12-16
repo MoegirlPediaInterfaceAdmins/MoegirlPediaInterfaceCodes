@@ -1,0 +1,12 @@
+body.skin-vector {
+    background: url("//storage.moegirl.org.cn/moegirl/commons/9/9d/WarshipGirlsHomeportSpring.jpg") no-repeat center bottom fixed;
+    background-size: cover;
+}
+
+#mw-panel {
+    background: rgb(255 255 255 / 70%);
+}
+
+#mw-panel #p-logo .mw-wiki-logo {
+    background-image: url("//img.moegirl.org.cn/logo/zhMoegirl15.2.png");
+}

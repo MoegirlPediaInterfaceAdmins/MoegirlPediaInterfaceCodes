@@ -1,0 +1,5 @@
+Purpose:
+通过控件切换目标内容的配色。
+
+For:
+* [[Template:ColorToggle]]

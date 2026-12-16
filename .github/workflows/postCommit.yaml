@@ -5,17 +5,24 @@ on:
     paths:
       - scripts/**/*.js
       - scripts/**/*.yaml
+      - scripts/**/*.json
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.js"
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
-      - tests/gadgets/**/*.js
+      - tests/**/*.js
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json
+      - src/**/*.ts
       - "!src/global/zh/GHIAHistory.json"
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
+      - widgets/**
+      - tsconfig.widgets.json
+      - tsconfig.json
+      - tsconfig.production.json
+      - tsconfig.artifacts.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
       - .vscode/json-schemas/gadget-definition-per-site.json
@@ -23,9 +30,11 @@ on:
       - .swcrc
       - .*.yaml
       - package-lock.json
+      - package.json
       # `npm run lint:scripts` 的检查目标（见 scripts/modules/lintTargets.js）：
       # 只改这些文件时也必须触发，否则 linter_test 里的该步骤不会运行。
       - eslint.config.js
+      - vitest.config.js
       - commitlint.config.mjs
       - .husky/**
   merge_group:
@@ -33,26 +42,35 @@ on:
     paths:
       - scripts/**/*.js
       - scripts/**/*.yaml
+      - scripts/**/*.json
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.js"
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
-      - tests/gadgets/**/*.js
+      - tests/**/*.js
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json
+      - src/**/*.ts
       - "!src/global/zh/GHIAHistory.json"
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
+      - widgets/**
+      - tsconfig.widgets.json
+      - tsconfig.json
+      - tsconfig.production.json
+      - tsconfig.artifacts.json
       - .github/workflows/postCommit.yaml
       - .vscode/json-schemas/gadget-definition.json
       - .vscode/json-schemas/gadget-definition-per-site.json
       - .browserslistrc
       - .*.yaml
       - package-lock.json
+      - package.json
       # `npm run lint:scripts` 的检查目标（见 scripts/modules/lintTargets.js）：
       # 只改这些文件时也必须触发，否则 linter_test 里的该步骤不会运行。
       - eslint.config.js
+      - vitest.config.js
       - commitlint.config.mjs
       - .husky/**
   workflow_dispatch:
@@ -66,23 +84,18 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   ANNBOT_USER_AGENT: ${{ secrets.ANNBOT_USER_AGENT }}
 
+# 默认只读：写权限按作业分别授予（脚本用到的 API 见各作业下的注释），
+# 避免「拉取并执行 PR 代码」的步骤继承全量写权限
 permissions:
-  actions: write
-  checks: read
-  contents: write
-  deployments: read
-  issues: write
-  discussions: read
-  packages: read
-  pages: read
-  pull-requests: write
-  repository-projects: read
-  security-events: write
-  statuses: write
+  contents: read
 
 jobs:
   skipCI:
     runs-on: ubuntu-latest
+    # scripts/skip/index.js 需要读取排队中的工作流记录
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -102,13 +115,21 @@ jobs:
       skip: ${{ steps.skip.outputs.skip }}
   postCommit:
     runs-on: ubuntu-latest
+    # push.js 需要回推自动生成的提交，并在基线过期或显式要求时重新派发工作流
+    permissions:
+      actions: write
+      contents: write
     needs:
       - skipCI
-    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true'
+    # 只在非 PR 事件运行：本作业持有 contents/actions 写权限并执行检出的代码，
+    # 而 PR 事件的代码来自提案分支，不应拿到写 token；PR 的校验由 linter_test 负责
+    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true' && github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v7.0.1
         name: Checkout main repo
         with:
+          # 排队的 master 作业必须基于当前分支生成，不能用触发时的旧快照。
+          ref: ${{ github.ref == 'refs/heads/master' && github.ref || '' }}
           fetch-depth: 0
           show-progress: false
       - name: Use Node.js
@@ -122,7 +143,7 @@ jobs:
       - name: Git config
         run: node scripts/postCommit/prepareGit.js
       - name: Expose GitHub Runtime
-        uses: crazy-max/ghaction-github-runtime@v4.0.0
+        uses: crazy-max/ghaction-github-runtime@v4.1.0
       - name: Gadgets-definition Generator
         run: node scripts/generateGadgetsDefinition/index.js
       - name: Conventional Commits scopes generator
@@ -135,6 +156,8 @@ jobs:
         run: node scripts/postCommit/linguist-generated.js
       - name: Show git status & push
         run: node scripts/postCommit/push.js
+        env:
+          REGENERATE_STALE_POSTCOMMIT: 'true'
   linter_test:
     runs-on: ubuntu-latest
     needs:
@@ -188,6 +211,8 @@ jobs:
         run: npm run test:tsc
       - name: Run unit test
         run: npm run test:unit
+      - name: Build and validate widgets
+        run: npm run test:tsc:widgets && npm run build:widgets
       # 产物不入库后由构建链生成：先在本检出内生成到 dist/_generated，
       # package:test 的幂等对比与 postcss 产物检查才有输入。
       # 本 job 无 git 身份（prepareGit 仅 postCommit job 执行）且权限只读，
@@ -198,11 +223,25 @@ jobs:
         run: npm run package:test
       - name: Run postcss test
         run: node scripts/postcss/index.js
+      # 依赖 dist/_generated 的检查全部完成后再验证生产 JS 构建；
+      # build:js 的 postbuild 会清理 dist/_generated 与 dist/_compiled。
+      - name: Build production JavaScript
+        run: npm run build:js
       - name: Check .mailmap
-        if: needs.postCommit.result == 'success'
+        # postCommit 在 PR 上被跳过（避免 PR 代码拿到写权限），此时仍要校验提交邮箱
+        if: needs.postCommit.result == 'success' || needs.postCommit.result == 'skipped'
         run: node scripts/emailmapChecker/index.js
   notifyPrFailure:
     runs-on: ubuntu-latest
+    # scripts/postCommit/commentOnPrFailure.js 需要读取作业与日志、并在 PR 上评论
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      # 评论走 issues.createComment，但目标是 PR：实测只给 issues: write 时
+      # 会 403 Resource not accessible by integration，必须同时具备 pull requests 写权限；
+      # 该权限同时覆盖 listPullRequestsAssociatedWithCommit 的读取需求
+      pull-requests: write
     needs:
       - skipCI
       - postCommit

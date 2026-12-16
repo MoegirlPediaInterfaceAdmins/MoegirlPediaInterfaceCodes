@@ -29,7 +29,8 @@ peers: []
 
 dependencies:
   - ext.gadget.site-lib
-  - ext.gadget.libRequestAnimationFrame
+  - mediawiki.api
+  - mediawiki.util
   - oojs-ui-core
 
 _sites:

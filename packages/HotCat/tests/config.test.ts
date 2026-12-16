@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { applyLocalization } from "../src/config/i18n.ts";
-import { site } from "../src/runtime.ts";
-import { initialize } from "../src/core/initialize.ts";
-import { suggestionConfigs } from "../src/api/suggestions.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { applyLocalization } from "#packages/HotCat/src/config/i18n.ts";
+import { site } from "#packages/HotCat/src/runtime.ts";
+import { initialize } from "#packages/HotCat/src/core/initialize.ts";
+import { suggestionConfigs } from "#packages/HotCat/src/api/suggestions.ts";
 import { resetSite } from "./helpers/site.ts";
 
 beforeEach(() => {

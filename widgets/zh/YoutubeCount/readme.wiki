@@ -1,0 +1,8 @@
+Purpose:
+显示 YouTube 视频的统计数据。
+
+For:
+* [[Template:YoutubeCount]]
+
+{{Template:YoutubeCollectorSetting}}
+{{Template:YoutubeCollectorStat}}

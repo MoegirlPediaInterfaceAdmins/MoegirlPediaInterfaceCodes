@@ -12,18 +12,18 @@
 // 预览、图片页 imagepagepreview+loadImage 双请求、两条惰性路径（下载/预览）。
 import moment from "moment";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { installMw, type MockMw } from "../helpers/mockMw.ts";
-import { installXhr, type MockXhrResponse } from "../helpers/mockXhr.ts";
-import { SITEBASE, SPECIAL_PAGE_ALIASES, TITLEBASE } from "../helpers/wikiFixtures.ts";
-import { assume } from "../../src/core/tools.ts";
-import type * as BootNs from "../../src/boot.ts";
-import type * as HtmloutNs from "../../src/core/htmlout.ts";
-import type * as ImagesNs from "../../src/preview/images.ts";
-import type * as PipelineNs from "../../src/preview/pipeline.ts";
-import type * as PopupNs from "../../src/core/popup.ts";
-import type * as QueriesNs from "../../src/api/queries.ts";
-import type * as SiteinfoNs from "../../src/api/siteinfo.ts";
-import type * as TitleNs from "../../src/title/title.ts";
+import { installMw, type MockMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr, type MockXhrResponse } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import { SITEBASE, SPECIAL_PAGE_ALIASES, TITLEBASE } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import { assume } from "#packages/Navigation_popups/src/core/tools.ts";
+import type * as BootNs from "#packages/Navigation_popups/src/boot.ts";
+import type * as HtmloutNs from "#packages/Navigation_popups/src/core/htmlout.ts";
+import type * as ImagesNs from "#packages/Navigation_popups/src/preview/images.ts";
+import type * as PipelineNs from "#packages/Navigation_popups/src/preview/pipeline.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as QueriesNs from "#packages/Navigation_popups/src/api/queries.ts";
+import type * as SiteinfoNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Boot = typeof BootNs;
 type Htmlout = typeof HtmloutNs;
@@ -94,14 +94,14 @@ const fresh = async (opts: FreshOptions = {}): Promise<Fresh> => {
     // 其 siteinfo 单例（getMwApi 的 apiClient）与本轮 fresh 的实例不是同一个
     // （boot.test.ts 同款形态）
     const [boot, htmlout, images, pipeline, popup, queries, siteinfo, title] = await Promise.all([
-        import("../../src/boot.ts"),
-        import("../../src/core/htmlout.ts"),
-        import("../../src/preview/images.ts"),
-        import("../../src/preview/pipeline.ts"),
-        import("../../src/core/popup.ts"),
-        import("../../src/api/queries.ts"),
-        import("../../src/api/siteinfo.ts"),
-        import("../../src/title/title.ts"),
+        import("#packages/Navigation_popups/src/boot.ts"),
+        import("#packages/Navigation_popups/src/core/htmlout.ts"),
+        import("#packages/Navigation_popups/src/preview/images.ts"),
+        import("#packages/Navigation_popups/src/preview/pipeline.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/api/queries.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
     ]);
     // mw.Api 单例在 fetchSpecialPageNames 内惰性创建：先取句柄再编程响应
     // （boot.test.ts 同款），随后跑 boot 的完整 15 步初始化序列——站点元数据、

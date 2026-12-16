@@ -2,7 +2,7 @@
 
 [萌娘百科](https://zh.moegirl.org.cn/)小工具 `Gadget-QuickRequest`：统一承载全部「发帖式请求」——填表单、预览、把请求发到对应版面或讨论页。阶段 1 覆盖编辑请求（含转换表变体）、移动请求、创建请求；阶段 2 覆盖用户组申请/提名（14 个申请类型变体）；阶段 3 覆盖封禁申诉；阶段 4 将 requestDeletion 并入为删除请求（zh 站与共享站）；阶段 5 覆盖反破坏举报申请、用户查核记录、技术编辑请求（见 PR #1153 的方案 §6）。
 
-源码为 TypeScript（`src/`），经 **esbuild** 打包为单文件产物，构建期生成到 `dist/`（构建产物不进入仓库）；仓库内 [`src/gadgets/QuickRequest/`](../../src/gadgets/QuickRequest/) 只保留 `definition.yaml` 与手写配置页 `Gadget-QuickRequest.json`。
+源码为 TypeScript（`src/`），经 **Rolldown** 打包为单文件产物，构建期生成到 `dist/`（构建产物不进入仓库）；仓库内 [`src/gadgets/QuickRequest/`](../../src/gadgets/QuickRequest/) 只保留 `definition.yaml` 与手写配置页 `Gadget-QuickRequest.json`。
 
 > [!WARNING]
 > **产物是编译生成的，请勿手改；产物不在仓库内。**
@@ -20,7 +20,7 @@
 - **封禁申诉（阶段 3）**：封禁提示屏（`MediaWiki:Blockedtext*` → `Template:BlockedUserHelp`，服务端渲染 `<div id="BlockedUserHelp">`）上追加「寻求帮助」按钮。点击时以现行 `Widget:BlockedUserHelp` 的同一条查询（`list=users&usprop=blockinfo`）现查封禁详情，按其逐字格式拼出「封禁信息」文本，经 `open("banAppeal", { 1: 封禁信息 })` 预填进只读字段；用户只填「求助理由」。在此之上补查 `list=blocks&bkusers=` 列出同账号并行的其余封禁（部分封禁可多条并存，blockinfo 只报一条；查询失败或为空不影响主信息；IP 侧自动封禁在客户端拿不到自身 IP，不在覆盖内）。正文模板 `Template:BlockedUserHelp/request` 同样以 `== 用户被封禁而寻求帮助 ==` 开头（标题由模板生成），故发帖走 **append 模式**，目标为 `User_talk:<用户名>`——新用户的讨论页可能不存在，append 以 `allowCreate` 放开 `nocreate`，与现行 `section=new` 直接建页的行为一致；提交时不应用 `Automation tool|QuickRequest` 编辑标签（`applyTag: false`）。现行 Widget 注入的同名表单与本按钮并存，替换需站内配合（去掉模板里的 `{{#Widget:BlockedUserHelp}}`），列入部署前置事项。
 - **删除请求（阶段 4，requestDeletion 并入）**：`open("delete")` 打开「请求删除」对话框——理由下拉（选项打开时从 `MediaWiki:Filedelete-reason-dropdown`（File 命名空间）/ `MediaWiki:Deletereason-dropdown` 的渲染 HTML 解析，失败降级为只有「其他」）+ 详情 + 批量提删（勾选后展开页面清单，一行一个；仅持有 autopatrol 权限的用户可见）+「按回车提交」偏好（持久化到 LocalObjectStorage，读取时回退旧 `AnnTools-requestDeletion` 键）。正文为手工拼装的纯文本（非模板调用，走程序化表单、不经配置页），标题「请求删除页面：[[页面]] - 用户 - 日期」/批量「批量删除请求 - 用户 - 日期」，格式与旧工具逐字一致；批量清单解析（`cm:`/`zhmoe:` 前缀分流、去重、非法行报错）与重定向检测（按站点分批查询，重定向页以 `{{NoRedirectLink}}` 链接）在预览前完成。入口为「提出删除请求」按钮：MoeSkin 下挂在皮肤的页面工具列（`moeskin.pagetools` 扩展点，与 report、shortlink 等小工具一致），其余皮肤挂在 p-cactions（zh 站与共享站相同），守卫沿用旧工具：页面已存在且非特殊命名空间、讨论版各级版面自身与已挂 `{{will2Be2Deleted}}` 的页面不显示、巡查员/管理员默认不显示（`?AnnTools-debug=requestDeletion` 调试开关保留）。共享站发起时发帖至主站版面：被申请删除的页面名自动加 `cm:` 前缀，预览解析、发帖、锚点回读经 `mw.ForeignApi` 在主站执行，成功后跳转带主站基址；编辑标签随之从旧工具的 `Automation tool` 换为 `Automation tool|QuickRequest`（部署前置事项）。
 - **反破坏举报申请（阶段 5）**：`open("vandalReport", { 1: 用户名 })`——收位置参数 1=被举报者用户名、2=申请理由。正文模板 `Template:编辑请求/反破坏举报申请` 以 `==提请将[[User:…]]列入破坏者列表==` 开头（标题由模板生成），走 **append 模式**。**无自有入口**（第五轮评审决定）：站内挂载方调用 `open("vandalReport", …)` 自行决定入口位置（部署前置事项）；open 层守卫对齐版面 `萌娘百科_talk:长期破坏者` 自身的编辑保护（autoconfirmed）——能手动发提请帖的就能用表单，提请环节无用户组限制（反破坏方针限制的是 Abuse 的认定环节）。发帖版面缺省 `萌娘百科_talk:长期破坏者`——模板 doc 标注「目前是」，实际以配置页 `targetPage` 为准。
-- **用户查核记录（阶段 5）**：`open("checkuserRecord")`——收 日期/申请者/执行人/被查核对象/事由/结果/备注/reason 命名参数。正文模板 `Template:编辑请求/用户查核记录` 以 `== 新增查核记录 - … ==` 开头（标题含 subst 魔法字、存盘时替换），走 **append 模式**，发到记录页的讨论页（`萌娘百科_talk:用户查核记录`——记录页自身受 patrolleredit 保护，真实话题均在讨论页）。**无自有入口**（第五轮评审决定）：站内挂载方调用 `open("checkuserRecord")`（部署前置事项）；open 层守卫为查核员（记录由执行查核的查核员发起增补）。
+- **用户查核记录（阶段 5）**：`open("checkuserRecord")`——收 日期/申请者/执行人/被查核对象/事由/结果/备注/reason 命名参数。正文模板 `Template:编辑请求/用户查核记录` 以 `== 新增查核记录 - … ==` 开头（标题含 subst 魔法字、存盘时替换），走 **append 模式**，发到记录页的讨论页（`萌娘百科_talk:用户查核记录`——记录页自身受 patrolleredit 保护，真实话题均在讨论页）。**无自有入口**（第五轮评审决定）：站内挂载方调用 `open("checkuserRecord")`（部署前置事项）；open 层守卫为自动确认用户（autoconfirmed，非查核员亦可提请增补记录）。
 - **技术编辑请求（阶段 5）**：`open("editTech")`——收 sandbox / test（选填）/ reason。正文模板 `Template:编辑请求/技术` 不带章节标题（区别于其余编辑请求族变体），走 addtopic，章节标题沿用版面既有的「编辑请求 - 用户 - 日期」（真实用例核实）。入口由 pageInfo 在技术页面（模板命名空间或 JS/CSS/JSON 内容模型）的保护信息里、普通编辑请求旁追加「提出技术编辑请求」。
 - **提交前确认**：edit 类型带方针修改提醒（editRequestWarning 的迁移）——当前页属于「萌娘百科方针 / 萌娘百科指引」分类且用户不在跳过名单（patroller / sysop / techeditor / interface-admin / staff）时，主对话框打开即以横幅提示，提交前再逐条确认。分类优先读 `mw.config` 的 `wgCategories`（零请求）；Gadget-edit 的入口在编辑视图上，而 `action=edit` 不渲染页面、`wgCategories` 为空——此时回退为按标题查分类（`prop=categories&clcategories=` 只列方针/指引两项的轻查询，失败按未命中处理）。
 - **失败处理**：登录失效、限流、页面保护、滥用过滤器等给出中文说明，可在同一对话框内「重试」，已填内容不丢。
@@ -111,7 +111,7 @@ tests/
 ├── api.test.ts        # 渲染预览能力判断（canPreviewParse：自动确认用户才发起 parse）
 └── setup.ts           # wgULS / libPrefixNumber 直通实现（node 环境没有 site-lib，且 errors.ts 的文案表在模块求值时调用它）
 artifacts.yaml         # 本包产物文件名清单（供 definition.yaml 的 _files 对账；产物不入库）
-scripts/build.js       # esbuild 打包（产物写 dist/_generated/gadgets/QuickRequest）+ 完整性自检 + 幂等检查
+scripts/build.js       # Rolldown 打包（产物写 dist/_generated/gadgets/QuickRequest）+ 完整性自检 + 幂等检查
 vitest.config.ts       # vitest 配置（node 环境，覆盖率只统计纯逻辑模块：wikitext / config / blockInfo / deleteContent / registry / uitext / storage / submissionHistory / api（api 仅 canPreviewParse 属纯逻辑））
 ```
 
@@ -125,7 +125,7 @@ npm run package:test    # 构建幂等检查 + 单元测试（vitest --coverage�
 npm test                # 全仓门禁（eslint / stylelint / tsc 覆盖本包源码与测试）
 ```
 
-- 打包器与 [UserMessages](../UserMessages/scripts/build.js) 同款：esbuild `bundle` + `format: "esm"` + `target: "es2020"` + `minifySyntax`，产物不压缩（压缩交给界面库部署侧的 terser）；`charset: "utf8"` 保留中文字面量，`banner` 带 `"use strict"`。
+- 打包器与 [UserMessages](../UserMessages/scripts/build.js) 同款：Rolldown 单入口 ESM 打包（目标 ES2020），产物不压缩（压缩交给界面库部署侧的 terser）；`charset: "utf8"` 保留中文字面量，`banner` 带 `"use strict"`。
 - 类型来自 `@types/oojs-ui`（列在 `packages/tsconfig.json` 的 `types` 里）、`types-mediawiki`，以及仓库共享的 [`src/@types/site-lib.d.ts`](../../src/@types/site-lib.d.ts)（`wgULS` / `libPrefixNumber` / `libGetPageNames`）与 [`src/@types/mediawiki-widgets.d.ts`](../../src/@types/mediawiki-widgets.d.ts)（这两个类型包没收录的 `mw.widgets.TitleInputWidget` / `UserInputWidget` 与 `OO.ui.ProcessDialog.$body`）。
 - 产物不进入仓库（生成到 `dist/_generated/`，gitignore 覆盖），不参与 lint；`Gadget-QuickRequest.json` 为手写配置页，随包目录 `src/gadgets/QuickRequest/` 维护，产物文件名声明在包内 `artifacts.yaml`（供 `definition.yaml` 的 `_files` 对账）。包内不写行内 `eslint-disable`：与 jQuery Promise / OOUI 打交道的三条规则在 `eslint.config.js` 里对 `packages/QuickRequest/src` 整目录关闭（与 UserMessages 相同）。
 - 单元测试只覆盖纯逻辑与可打桩模块：`src/wikitext.ts`（模板调用拼装——空值省略、固定参数；`{{` → `{{subst:`）、`src/config.ts`（校验/丢弃/变体、组约束、targetPage）、`src/blockInfo.ts`（封禁信息拼装）、`src/deleteContent.ts`（删除请求正文/标题/批量清单解析）、`src/registry.ts`（类型级校验与阶段 5 注册记录）、`src/uitext.ts`（界面文案解析）、`src/storage.ts`（提交记录读写、读时清理与回写、存储异常降级，`vi.stubGlobal` 桩 LocalObjectStorage）、`src/submissionHistory.ts`（同键命中/耗时文案/确认正文）、`src/api.ts` 的 `canPreviewParse`（渲染预览能力判断；api.ts 其余函数需 `mw.Api` 运行时）与 `src/send.ts` 的 `submitRequest` 编排（`vi.mock` 桩掉消息框与存储，断言确认项、重复确认、重试分支与记录时序）。其余模块要完整的 OOUI 对话框运行时，不在单测范围内；覆盖率报告写到 `.cache/coverage/QuickRequest`（已 gitignore）。

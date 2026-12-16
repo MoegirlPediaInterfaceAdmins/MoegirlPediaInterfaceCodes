@@ -219,6 +219,8 @@ declare global {
         libQuickRequest?: {
             /** 打开指定类型的请求对话框；preset 供删除请求等入口预填（阶段 4 起） */
             open: (type: RequestTypeId, preset?: Record<string, string>) => void;
+            /** 打开表单并返回关闭事件；不打开时返回 undefined。 */
+            openTracked?: (type: RequestTypeId, preset?: Record<string, string>) => JQuery.Promise<MainDialogCloseResult | undefined> | undefined;
         };
     }
 }
@@ -248,7 +250,14 @@ interface MainDialogData {
 }
 
 /** 预览对话框的打开数据。 */
+interface ApplicationEligibilityCheck {
+    variant: string;
+    applicant: string;
+    currentUserGroups: readonly string[];
+}
+
 interface PreviewDialogData {
+    eligibilityCheck?: ApplicationEligibilityCheck;
     /** 对话框标题。OO.ui.Dialog 会读取打开数据里的 title 覆写静态标题。 */
     title: string;
     /** action=parse 渲染出的 HTML */
@@ -337,6 +346,7 @@ export type {
     MainDialogResult,
     ParamType,
     PreviewDialogCloseResult,
+    ApplicationEligibilityCheck,
     PreviewDialogData,
     PreviewSubmission,
     ProgrammaticForm,

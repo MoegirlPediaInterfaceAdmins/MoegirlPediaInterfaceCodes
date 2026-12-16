@@ -1,9 +1,9 @@
 import jQuery from "jquery";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { site, state } from "../src/runtime.ts";
-import { CategoryEditor } from "../src/ui/editor.ts";
-import { initiateEdit, resolveMulti, resolveOne, setPage } from "../src/api/page.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { site, state } from "#packages/HotCat/src/runtime.ts";
+import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
+import { initiateEdit, resolveMulti, resolveOne, setPage } from "#packages/HotCat/src/api/page.ts";
 import { resetSite } from "./helpers/site.ts";
 
 const PAGE_JSON = {
@@ -26,7 +26,7 @@ const PAGE_JSON = {
         userinfo: {
             options: {
                 watchcreations: "1",
-                " watchcreations-expiry": "1 week",
+                "watchcreations-expiry": "1 week",
                 watchdefault: "1",
                 "watchdefault-expiry": "1 month",
                 minordefault: 1,
@@ -43,6 +43,7 @@ const makeEditor = (category = "Foo"): CategoryEditor => {
     // 先展开表单
     state.noSuggestions = true;
     editor.display(new MouseEvent("click"));
+    editor.dabInputCleaned = category;
     return editor;
 };
 
@@ -72,6 +73,22 @@ describe("setPage", () => {
         expect(state.watchDefaultExpiry).toBe("1 month");
         expect(state.minorEdits).toBe(true);
         expect(HC.single_minor).toBe(true);
+    });
+
+    const preferenceCases: { options: Record<string, string | number>; expected: [boolean, boolean, boolean] }[] = [
+        { options: { watchcreations: 1, watchdefault: "0" }, expected: [true, false, false] },
+        { options: { watchdefault: 1, minordefault: "0" }, expected: [false, true, false] },
+        { options: { watchcreations: 0, minordefault: "1" }, expected: [false, false, true] },
+    ];
+
+    it.each(preferenceCases)("区分不同存储类型和字段：$options", ({ options, expected: [watchCreate, watchEdit, minorEdits] }) => {
+        state.watchCreate = !watchCreate;
+        state.watchEdit = !watchEdit;
+        state.minorEdits = !minorEdits;
+        setPage({ query: { userinfo: { options } } });
+        expect(state.watchCreate).toBe(watchCreate);
+        expect(state.watchEdit).toBe(watchEdit);
+        expect(state.minorEdits).toBe(minorEdits);
     });
 
     it("新页面按 -1 取 pages", () => {
@@ -205,6 +222,38 @@ describe("resolveMulti", () => {
         expect(editor.dabInputCleaned).toBe("Foo");
         expect(editor.text.value).toBe("Target");
         expect(callback).toHaveBeenCalledWith([editor]);
+    });
+
+    it("批量重定向按规范化标题回填，缺页不会覆盖第一个输入框", async () => {
+        vi.spyOn(jQuery, "getJSON").mockReturnValue(Promise.resolve({
+            query: {
+                normalized: [
+                    { from: "Category:Foo_bar", to: "分类:Foo bar" },
+                    { from: "Category:B", to: "分类:B" },
+                ],
+                pages: {
+                    1: { title: "分类:Foo bar", redirect: "", categoryinfo: { hidden: "" }, links: [{ ns: 14, title: "分类:X" }] },
+                    2: { title: "分类:B", redirect: "", links: [{ ns: 14, title: "分类:Y" }] },
+                    "-1": { title: "分类:Missing", missing: "" },
+                },
+            },
+        }) as unknown as JQuery.jqXHR);
+        const first = makeEditor("Foo_bar");
+        const missing = makeEditor("Missing");
+        const second = makeEditor("B");
+        first.lastInput = "Foo_bar";
+        first.currentKey = "K";
+        state.noSuggestions = false;
+        await resolveMulti([first, missing, second], vi.fn());
+        expect(first.text.value).toBe("X|K");
+        expect(first.currentHidden).toBe(true);
+        expect(first.inputExists).toBe(true);
+        expect(first.icon.src).toBe(HC.existsYes);
+        expect(second.text.value).toBe("Y");
+        expect(second.currentHidden).toBe(false);
+        expect(missing.text.value).toBe("Missing");
+        expect(missing.inputExists).toBe(false);
+        expect(missing.icon.src).toBe(HC.existsNo);
     });
 
     it("请求失败时仍然回调（并标记 noSuggestions）", async () => {

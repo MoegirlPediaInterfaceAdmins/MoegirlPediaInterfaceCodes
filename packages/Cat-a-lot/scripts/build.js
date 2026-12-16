@@ -1,4 +1,4 @@
-import { build as esbuildBuild } from "esbuild";
+import { buildGadget } from "#build/rolldown";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,24 +9,8 @@ const repoRoot = path.resolve(root, "..", "..");
 const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "Cat-a-lot");
 
 const ENTRY = "src/index.ts";
-const JS_OUTPUT = "index.js";
-const CSS_OUTPUT = "index.css";
 const JS_NAME = "Gadget-Cat-a-lot.js";
 const CSS_NAME = "Gadget-Cat-a-lot.css";
-
-// SFC 预编译为 render；Vue helper 来自 runtime.ts。CSS 单独输出给 postcss 链。
-// 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
-// 这里不再自带 banner。
-const buildOptions = () => ({
-    entryPoints: [path.join(root, ENTRY)],
-    bundle: true,
-    format: "esm",
-    target: "es2020",
-    charset: "utf8",
-    outdir: path.join(root, "dist"),
-    minifySyntax: true,
-    plugins: [vueSfcPlugin],
-});
 
 const stripInlineDirectives = (text) => text
     .split("\n")
@@ -51,23 +35,15 @@ const assertArtifact = (name, text, isCss) => {
     }
 };
 
+// SFC 预编译为 render；Vue helper 来自 runtime.ts。CSS 单独输出给 postcss 链。
+// 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
+// 这里不再自带 banner。
 const buildOnce = async () => {
-    const result = await esbuildBuild({ ...buildOptions(), write: false, metafile: true });
-    const outputs = Object.keys(result.metafile?.outputs ?? {}).map((file) => path.basename(file)).sort();
-    const expected = [CSS_OUTPUT, JS_OUTPUT].sort();
-    if (outputs.length !== expected.length || outputs.some((name, index) => name !== expected[index])) {
-        throw new Error(`产物清单异常：期望 [${expected.join(", ")}]，实际 [${outputs.join(", ")}]`);
-    }
-    const js = result.outputFiles.find((file) => file.path.endsWith(JS_OUTPUT));
-    const css = result.outputFiles.find((file) => file.path.endsWith(CSS_OUTPUT));
-    if (!js || !css) {
-        throw new Error("产物文件缺失：未在 outputFiles 中找到 JS 或 CSS");
-    }
-    const jsText = stripInlineDirectives(Buffer.from(js.contents).toString("utf8"));
-    const cssText = Buffer.from(css.contents).toString("utf8");
+    const { js, css } = await buildGadget(path.join(root, ENTRY), { css: true, plugins: [vueSfcPlugin] });
+    const jsText = stripInlineDirectives(js);
     assertArtifact(JS_NAME, jsText, false);
-    assertArtifact(CSS_NAME, cssText, true);
-    return { js: Buffer.from(jsText, "utf8"), css: Buffer.from(cssText, "utf8") };
+    assertArtifact(CSS_NAME, css, true);
+    return { js: Buffer.from(jsText, "utf8"), css: Buffer.from(css, "utf8") };
 };
 
 const write = async () => {

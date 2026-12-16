@@ -2,11 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import prettyBytes from "pretty-bytes";
 import { minify } from "terser";
-import options from "../minification/options.js";
-import console, { split } from "../modules/console.js";
-import git from "../modules/git.js";
-import { obfuscate } from "../modules/javascript-obfuscator.js";
-import yamlModule from "../modules/yamlModule.js";
+import options from "#scripts/minification/options.js";
+import console, { split } from "#modules/console.js";
+import git from "#modules/git.js";
+import { obfuscate } from "#modules/javascript-obfuscator.js";
+import yamlModule from "#modules/yamlModule.js";
 console.info("Initialization done.");
 
 const config = await yamlModule.readFile("scripts/injection/config.yaml");

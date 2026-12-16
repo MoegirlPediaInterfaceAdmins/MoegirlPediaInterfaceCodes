@@ -55,11 +55,14 @@ const changeCategory = (_wikitext: string, toRemove: string | null | undefined, 
             };
         }
         let before = wikitext.substring(0, matches[0].match.index);
-        let after = wikitext.substring(matches[0].match.index + matches[0].match[0].length);
-        if (matches.length > 1) {
-            matches.re.lastIndex = 0;
-            after = after.replace(matches.re, "");
+        // 只跳过已定位的分类，避免在原文中重新匹配注释和 nowiki 内的示例。
+        let cursor = matches[0].match.index;
+        let after = "";
+        for (const { match } of matches) {
+            after += wikitext.slice(cursor, match.index);
+            cursor = match.index + match[0].length;
         }
+        after += wikitext.slice(cursor);
         if (toAdd) {
             if (key === null) {
                 key = matches[0].match[2];

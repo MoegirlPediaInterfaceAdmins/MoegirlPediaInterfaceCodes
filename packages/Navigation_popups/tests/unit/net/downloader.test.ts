@@ -3,16 +3,16 @@
 // downloadsInProgress 登记/完成移除/abortAllDownloads、fakeDownload 直填、
 // abort 后回调不再推进。行为基准 = legacy downloader.ts（commit 02c8dec）。
 import { describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import type * as NetNs from "../../../src/net/downloader.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import type * as NetNs from "#packages/Navigation_popups/src/net/downloader.ts";
 
 type Net = typeof NetNs;
 
 // fresh 模块图：downloadsInProgress/userAgent 是模块级状态，逐用例重载
 const fresh = async (): Promise<Net> => {
     vi.resetModules();
-    return await import("../../../src/net/downloader.ts");
+    return await import("#packages/Navigation_popups/src/net/downloader.ts");
 };
 
 const OK_BODY = '{"query":{}}';

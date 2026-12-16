@@ -20,14 +20,14 @@
 //   仍为空）；generalLink 依赖真实浏览器「setter 物化为文本子节点」的语义，
 //   测试内把原型补齐为 textContent 读写（对纯文本与真实浏览器等价）。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { TITLEBASE, buildTitleWikiFixtures } from "../../helpers/wikiFixtures.ts";
-import type * as DabNs from "../../../src/preview/dab.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PopupNs from "../../../src/core/popup.ts";
-import type * as StringsNs from "../../../src/core/strings.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { TITLEBASE, buildTitleWikiFixtures } from "#packages/Navigation_popups/tests/helpers/wikiFixtures.ts";
+import type * as DabNs from "#packages/Navigation_popups/src/preview/dab.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PopupNs from "#packages/Navigation_popups/src/core/popup.ts";
+import type * as StringsNs from "#packages/Navigation_popups/src/core/strings.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type Dab = typeof DabNs;
 type Namespaces = typeof NamespacesNs;
@@ -95,12 +95,12 @@ const fresh = async (overrides: Record<string, unknown> = {}): Promise<Fresh> =>
     vi.resetModules();
     const installed = installMw({ config: { wgArticlePath: "/wiki/$1" } });
     const [dab, namespaces, options, popup, strings, title] = await Promise.all([
-        import("../../../src/preview/dab.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/core/popup.ts"),
-        import("../../../src/core/strings.ts"),
-        import("../../../src/title/title.ts"),
+        import("#packages/Navigation_popups/src/preview/dab.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/core/popup.ts"),
+        import("#packages/Navigation_popups/src/core/strings.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
     ]);
     namespaces.setNamespaces();
     options.setOptions();

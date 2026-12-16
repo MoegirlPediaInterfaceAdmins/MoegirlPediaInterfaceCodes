@@ -1,16 +1,4 @@
 /* <pre> */
-.gadget-displayname-query-panel {
-    margin-top: 10px;
-    padding: 10px 12px;
-    background-color: var(--background-color-neutral-subtle, #f8f9fa);
-    border: 1px solid var(--border-color-subtle, #c8ccd1);
-    border-radius: 2px;
-}
-
-.gadget-displayname-query-action {
-    max-width: 42em;
-}
-
 .gadget-displayname-query-status {
     display: inline-block;
     margin-top: 6px;

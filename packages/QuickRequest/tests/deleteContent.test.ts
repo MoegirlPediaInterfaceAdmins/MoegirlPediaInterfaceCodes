@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getApiForSite } from "../src/api.ts";
-import type * as ApiModule from "../src/api.ts";
+import { getApiForSite } from "#packages/QuickRequest/src/api.ts";
+import type * as ApiModule from "#packages/QuickRequest/src/api.ts";
 import {
     applyRedirectInfo,
     buildBatchBody,
@@ -10,11 +10,11 @@ import {
     normalizeBatchTitle,
     parseBatchPages,
     resolveBatchPages,
-} from "../src/deleteContent.ts";
-import type { QuickRequestContext } from "../src/types.ts";
+} from "#packages/QuickRequest/src/deleteContent.ts";
+import type { QuickRequestContext } from "#packages/QuickRequest/src/types.ts";
 
 // resolveBatchPages 依赖站点 API；只桩掉 getApiForSite，其余导出保持原实现
-vi.mock("../src/api.ts", async (importOriginal) => {
+vi.mock("#packages/QuickRequest/src/api.ts", async (importOriginal) => {
     const actual = await importOriginal<typeof ApiModule>();
     return { ...actual, getApiForSite: vi.fn() };
 });

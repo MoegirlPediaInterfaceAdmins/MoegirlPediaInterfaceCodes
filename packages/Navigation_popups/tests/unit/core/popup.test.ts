@@ -5,8 +5,8 @@
 // legacy navpopup.ts（commit 02c8dec）。jsdom 不做布局，几何量一律
 // Reflect.defineProperty 钉值。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Navpopup } from "../../../src/core/popup.ts";
-import { Mousetracker } from "../../../src/core/mousetracker.ts";
+import { Navpopup } from "#packages/Navigation_popups/src/core/popup.ts";
+import { Mousetracker } from "#packages/Navigation_popups/src/core/mousetracker.ts";
 
 const stubGeometry = (el: HTMLElement, width: number, height: number): void => {
     Reflect.defineProperty(el, "offsetWidth", { value: width, configurable: true });

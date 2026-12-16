@@ -1,0 +1,6 @@
+Purpose:
+在 2019 年愚人节为经典首页添加限定装饰和交互。
+
+Only for:
+* [[Mainpage]]
+* [[萌娘百科:愚人节/AprilFoolsDay2019]]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { REQUEST_TYPES } from "../src/registry.ts";
-import type { QuickRequestContext } from "../src/types.ts";
+import { REQUEST_TYPES } from "#packages/QuickRequest/src/registry.ts";
+import type { QuickRequestContext } from "#packages/QuickRequest/src/types.ts";
 
 const moveDefinition = REQUEST_TYPES.move;
 if (moveDefinition === undefined) {
@@ -49,13 +49,13 @@ describe("阶段 5 类型的注册记录", () => {
         expect(definition.postMode).toBe("append");
     });
 
-    it("checkuserRecord：仅查核员可见，目标为记录页的讨论页，append 追加", () => {
+    it("checkuserRecord：自动确认用户可用（无需 checkuser 权限），目标为记录页的讨论页，append 追加", () => {
         const definition = REQUEST_TYPES.checkuserRecord;
         if (definition === undefined) {
             throw new Error("checkuserRecord 类型未注册");
         }
-        expect(definition.availability({ ...context, userGroups: ["checkuser"] })).toBe(true);
-        expect(definition.availability({ ...context, userGroups: ["sysop"] })).toBe(false);
+        expect(definition.availability({ ...context, userGroups: ["autoconfirmed"] })).toBe(true);
+        expect(definition.availability({ ...context, userGroups: [] })).toBe(false);
         // 记录页自身受 patrolleredit 保护，请求发到其讨论页（真实话题核实）
         expect(definition.resolveTarget(context)).toBe("萌娘百科_talk:用户查核记录");
         expect(definition.postMode).toBe("append");

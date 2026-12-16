@@ -1,4 +1,5 @@
-import { canPreviewParse, parseWikitext } from "./api.ts";
+import { canPreviewParse, isZhHost, parseWikitext } from "./api.ts";
+import { applicationEligibilityPolicies } from "./applicationEligibilityPolicies.ts";
 import { findTypeConfig, isGroupSatisfied } from "./config.ts";
 import { CONFIG_PAGE, DIALOG_SIZE, MAX_MAIN_BODY_HEIGHT, WIKITEXT_REFRESH_DELAY_MS } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
@@ -6,6 +7,8 @@ import { createParamField, readValues, validateFields } from "./fields.ts";
 import type { ParamField } from "./fields.ts";
 import { submitRequest } from "./send.ts";
 import { buildSubmitText, buildTemplateWikitext } from "./wikitext.ts";
+import { createWikitextSection } from "./wikitextSection.ts";
+import type { WikitextSection } from "./wikitextSection.ts";
 import { showError } from "./messageDialog.ts";
 import { setPreference } from "./storage.ts";
 import { resolveUIText } from "./uitext.ts";
@@ -27,6 +30,9 @@ import type {
 type ActiveSpec = Pick<TemplateSpec, "parameters"> & Pick<TypeConfig, "requireAnyOf">;
 /** 配置模板类型的生效规格（含模板调用拼装所需字段）；程序化类型无此形态。 */
 type TemplateActiveSpec = ActiveSpec & TemplateSpec;
+
+/** 与 OOUI 默认字号下相邻字段的 12px 间距一致。 */
+const FIELD_SPACING = "0.857em";
 
 /**
  * 主对话框：按请求类型展示参数表单，提交请求直发。
@@ -86,11 +92,11 @@ class MainDialog extends OO.ui.ProcessDialog {
 
     private loadingPanel!: OO.ui.PanelLayout;
     private formPanel!: OO.ui.PanelLayout;
-    private paramFieldset!: OO.ui.FieldsetLayout;
+    private formObserver!: ResizeObserver;
+    private fieldset!: OO.ui.FieldsetLayout;
+    private paramLayouts: OO.ui.Element[] = [];
     private groupHint!: OO.ui.MessageWidget;
-    private wikitextToggle!: OO.ui.ToggleButtonWidget;
-    private wikitextInput!: OO.ui.MultilineTextInputWidget;
-    private wikitextLayout!: OO.ui.FieldLayout<OO.ui.MultilineTextInputWidget>;
+    private wikitext!: WikitextSection;
 
     /**
      * 搭出「加载中」与「表单」两个容器，不碰配置（此时类型条目还未知）。
@@ -106,37 +112,26 @@ class MainDialog extends OO.ui.ProcessDialog {
         );
 
         this.formPanel = new OO.ui.PanelLayout({ padded: true, expanded: false, scrollable: true });
+        // getBodyHeight 只限制窗口正文的高度。保持 expanded: false，让面板随内容自然伸缩，
+        // 即使正文已经滚动，校验提示、动态字段和核对区的高度变化也能触发重算。
+        // 程序化类型异步填入核对区后才确定内容高度，统一在布局完成后测量，关框后不再重算。
+        this.formObserver = new ResizeObserver(() => {
+            if (this.isOpened()) {
+                this.updateSize();
+            }
+        });
+        this.formObserver.observe(this.formPanel.$element[0]);
 
         // 待提交正文的折叠核对区：所有用户可用，展开时现拼、收起不占位；
         // 控件在此一次建好，buildForm 时挂到表单尾部（参数区随变体重建，折叠区不动）
-        this.wikitextInput = new OO.ui.MultilineTextInputWidget({
-            value: "",
-            readOnly: true,
-            rows: 8,
-            autosize: true,
-            maxRows: 16,
-        });
-        this.wikitextLayout = new OO.ui.FieldLayout(this.wikitextInput, {
-            label: wgULS("待提交的 wikitext", "待提交的 wikitext"),
-            align: "top",
-        });
-        this.wikitextToggle = new OO.ui.ToggleButtonWidget({ label: wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"), value: false });
-        this.wikitextToggle.on("change", () => {
-            const expanded = this.wikitextToggle.getValue();
-            this.setWikitextExpanded(expanded);
+        this.wikitext = createWikitextSection((expanded) => {
             if (expanded) {
                 void this.fillWikitext();
             } else {
                 // 收起即作废在途重拼：排队的定时器不该再触发，在途的异步构建也不该再写隐藏的核对区
                 this.cancelWikitextRefresh();
             }
-            // 折叠区展开会改变内容高度，需要重算框架尺寸；
-            // 对话框关闭后不再重算（与 previewDialog 的守卫模式一致）
-            if (this.isOpened()) {
-                this.updateSize();
-            }
         });
-        this.setWikitextExpanded(false);
 
         this.$body.append(this.loadingPanel.$element, this.formPanel.$element);
         return this;
@@ -250,6 +245,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                                 ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
                                 ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
                                 ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                                ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                                 api: this.api,
                                 targetBase: this.targetBase,
                                 ...this.definition.warnings === undefined
@@ -323,6 +319,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                         // append 退回 nocreate、新用户讨论页建页失败
                         ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
                         ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
+                        ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                         api: this.api,
                         targetBase: this.targetBase,
                         ...this.definition.warnings === undefined
@@ -341,6 +338,16 @@ class MainDialog extends OO.ui.ProcessDialog {
             }) as unknown as OO.ui.Process.Step<this>,
             this,
         );
+    }
+
+    /**
+     * 关闭后不再监听表单尺寸变化。
+     * @param data 关闭数据
+     * @returns 清理流程
+     */
+    public override getTeardownProcess(data?: unknown): OO.ui.Process {
+        this.formObserver.disconnect();
+        return super.getTeardownProcess(data);
     }
 
     /**
@@ -368,13 +375,14 @@ class MainDialog extends OO.ui.ProcessDialog {
      */
     private buildForm(programmaticSpec: ActiveSpec | null, typeConfig: TypeConfig | null): void {
         this.typeConfig = typeConfig;
-        const fieldset = new OO.ui.FieldsetLayout({ label: this.definition.label });
+        // 顶栏已展示请求名称。固定字段和动态参数放在同一组，沿用 OOUI 的字段间距。
+        this.fieldset = new OO.ui.FieldsetLayout();
 
         const targetPage = this.resolveTargetPage();
         if (targetPage !== false) {
             const displayTarget = targetPage.replace(/_/g, " ");
             const targetValue = this.targetBase === "" ? displayTarget : `${displayTarget}（${wgULS("主站", "主站")}）`;
-            fieldset.addItems([
+            this.fieldset.addItems([
                 // 只读输入框而非纯文本：与表单内其他控件视觉一致，长页面名横向滚动不撑破布局，且可选中复制
                 new OO.ui.FieldLayout(new OO.ui.TextInputWidget({ value: targetValue, readOnly: true }), {
                     label: wgULS("发至", "發至"),
@@ -393,9 +401,8 @@ class MainDialog extends OO.ui.ProcessDialog {
             });
             this.variantInput.on("change", () => {
                 this.rebuildParamArea(this.currentVariant());
-                this.updateSize();
             });
-            fieldset.addItems([new OO.ui.FieldLayout(this.variantInput, { label: wgULS("申请类型", "申請類型"), align: "top" })]);
+            this.fieldset.addItems([new OO.ui.FieldLayout(this.variantInput, { label: wgULS("申请类型", "申請類型"), align: "top" })]);
             initialSpec = variants[0];
         } else if (programmaticSpec) {
             initialSpec = programmaticSpec;
@@ -413,16 +420,15 @@ class MainDialog extends OO.ui.ProcessDialog {
             };
         }
 
-        this.paramFieldset = new OO.ui.FieldsetLayout();
-        fieldset.addItems([this.paramFieldset]);
-
         // 组约束不指向单个控件，以整组提示呈现（文案随变体重建）。构造方式与方针警告横幅
         // 一致：无 inline 的块级形态。不在这里挂载——插入位置取决于组约束字段在参数区里的
         // 排布，由 rebuildParamArea 把它嵌到组字段紧后
         this.groupHint = new OO.ui.MessageWidget({ type: "warning" });
+        // MessageWidget 没有 FieldLayout 的上间距，后一字段已自带上间距。
+        this.groupHint.$element.css("margin-block-start", FIELD_SPACING);
 
         // 折叠核对区挂在表单尾部：随参数区一同滚动，收起时不占位
-        this.formPanel.$element.append(fieldset.$element, this.wikitextToggle.$element, this.wikitextLayout.$element);
+        this.formPanel.$element.append(this.fieldset.$element, this.wikitext.$element);
         this.rebuildParamArea(initialSpec);
 
         // 确认项（方针修改提醒等）在表单出现时即以横幅告知，不等到提交才拦；
@@ -435,10 +441,8 @@ class MainDialog extends OO.ui.ProcessDialog {
                     return;
                 }
                 for (const warning of [...warnings].reverse()) {
-                    this.formPanel.$element.prepend(new OO.ui.MessageWidget({ type: "warning", label: warning.message }).$element);
-                }
-                if (this.isOpened()) {
-                    this.updateSize();
+                    const banner = new OO.ui.MessageWidget({ type: "warning", label: warning.message });
+                    this.formPanel.$element.prepend(banner.$element.css("margin-block-end", FIELD_SPACING));
                 }
             })
             .catch((error: unknown) => {
@@ -479,7 +483,8 @@ class MainDialog extends OO.ui.ProcessDialog {
         this.activeSpec = spec;
         // 配置模板类型才有模板规格；程序化类型（delete）的正文不经 buildTemplateWikitext
         this.templateSpec = Reflect.has(spec, "template") ? spec as TemplateActiveSpec : null;
-        this.paramFieldset.clearItems();
+        // 只移除上个变体的参数与提示，保留「发至」和「申请类型」。
+        this.fieldset.removeItems(this.paramLayouts);
         // 初始值优先级：入口预填（preset，如封禁申诉入口查好的封禁信息）＞
         // auto: currentPage（本页名，取代旧的 preloadparams[]/$1 预填）＞ 配置 default
         const initialValue = (param: RequestParam): string | undefined => {
@@ -517,11 +522,11 @@ class MainDialog extends OO.ui.ProcessDialog {
                 hintIndex = index + 1;
             }
         });
-        const layouts: OO.ui.Element[] = this.paramFields.map(({ layout }) => layout);
+        this.paramLayouts = this.paramFields.map(({ layout }) => layout);
         if (hintIndex !== -1) {
-            layouts.splice(hintIndex, 0, this.groupHint);
+            this.paramLayouts.splice(hintIndex, 0, this.groupHint);
         }
-        this.paramFieldset.addItems(layouts);
+        this.fieldset.addItems(this.paramLayouts);
 
         const groupLabels = groupKeys
             .map((key) => {
@@ -541,7 +546,6 @@ class MainDialog extends OO.ui.ProcessDialog {
     /** 按 visibleIf 刷新字段可见性；隐藏字段不参与校验，值仍随表单传出。 */
     private applyFieldVisibility(): void {
         const values = this.collectValues();
-        let changed = false;
         for (const field of this.paramFields) {
             const rule = field.param.visibleIf;
             if (rule) {
@@ -549,12 +553,8 @@ class MainDialog extends OO.ui.ProcessDialog {
                 if (nextHidden !== field.hidden) {
                     field.hidden = nextHidden;
                     field.layout.toggle(!nextHidden);
-                    changed = true;
                 }
             }
-        }
-        if (changed && this.isOpened()) {
-            this.updateSize();
         }
     }
 
@@ -599,7 +599,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         this.getActions().setAbilities({ submit: submittable, preview: submittable });
         // 核对区已展开就随表单重拼：它存在的意义是「所见即所发」，
         // 内容停在展开那一刻就等于让用户按旧正文做最后确认
-        if (this.wikitextToggle.getValue()) {
+        if (this.wikitext.toggle.getValue()) {
             this.scheduleWikitextRefresh();
         }
     }
@@ -631,18 +631,6 @@ class MainDialog extends OO.ui.ProcessDialog {
     }
 
     /**
-     * 统一施加 wikitext 折叠区的展开状态（标签与折叠区一起切换）；
-     * initialize 的初始收起与用户手动切换共用，保证两条路径表现一致。
-     * @param expanded 是否展开
-     */
-    private setWikitextExpanded(expanded: boolean): void {
-        this.wikitextToggle.setLabel(expanded
-            ? wgULS("收起待提交的 wikitext", "收起待提交的 wikitext")
-            : wgULS("查看待提交的 wikitext", "查看待提交的 wikitext"));
-        this.wikitextLayout.toggle(expanded);
-    }
-
-    /**
      * 现拼待提交正文填入折叠区。展开时现拼、表单变更与再次展开都按当前表单重拼；
      * 模板类型同步拼装（与 collectSubmission 同一路径，所见即所发），程序化类型
      * （delete）异步构建正文，构建失败（批量清单解析报错等）把错误文案写进框内——
@@ -669,11 +657,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         if (generation !== this.wikitextGeneration) {
             return;
         }
-        this.wikitextInput.setValue(text);
-        // 程序化类型异步填入后内容高度才定，补一次框架尺寸重算
-        if (this.isOpened()) {
-            this.updateSize();
-        }
+        this.wikitext.input.setValue(text);
     }
 
     /**
@@ -702,7 +686,7 @@ class MainDialog extends OO.ui.ProcessDialog {
             widget.setDisabled(sending);
         }
         this.variantInput?.setDisabled(sending);
-        this.wikitextToggle.setDisabled(sending);
+        this.wikitext.toggle.setDisabled(sending);
     }
 
     /** 按当前表单有效性恢复「提交请求」与「预览」的可用性（提交中解除后调用）。 */
@@ -739,6 +723,17 @@ class MainDialog extends OO.ui.ProcessDialog {
             void showError(wgULS("无法发起请求", "無法發起請求"), validationError);
             return null;
         }
+
+        const variant = this.definition.id === "userGroup" && this.variantInput ? this.currentVariant().id : null;
+        const policy = variant === null ? undefined : applicationEligibilityPolicies.get(variant);
+        const nominee = policy?.nomineeField === undefined ? "" : (values[policy.nomineeField] || "").trim();
+        const eligibilityCheck = variant !== null && policy !== undefined
+            ? {
+                variant,
+                applicant: nominee || this.context.userName,
+                currentUserGroups: !nominee && isZhHost() ? this.context.userGroups : [],
+            }
+            : undefined;
 
         const programmatic = this.definition.programmaticForm;
         let submittedText: string;
@@ -779,6 +774,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         return {
             targetPage,
             submittedText,
+            ...eligibilityCheck === undefined ? {} : { eligibilityCheck },
             ...getSectionTitle === undefined ? {} : { getSectionTitle },
             ...this.definition.postMode === undefined ? {} : { postMode: this.definition.postMode },
             ...this.definition.allowCreate === undefined ? {} : { allowCreate: this.definition.allowCreate },

@@ -4,7 +4,7 @@
 // 行为基准 = legacy src/modules/diff.ts（commit 02c8dec）；全部期望值经
 // stub 依赖驱动 legacy 原文件实测取得，怪癖逐条标注「照搬勿修」。
 import { describe, expect, it, vi } from "vitest";
-import { countCrossings, diff, diffString, entryOf, shortenDiffString, textOf } from "../../../src/preview/diff.ts";
+import { countCrossings, diff, diffString, entryOf, shortenDiffString, textOf } from "#packages/Navigation_popups/src/preview/diff.ts";
 
 describe("textOf / entryOf", () => {
     it("textOf：字符串取自身，对象取 text，缺 text 时兜空串（legacy 私有兜底）", () => {

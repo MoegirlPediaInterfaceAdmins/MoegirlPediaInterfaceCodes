@@ -1,10 +1,10 @@
 import jQuery from "jquery";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { state } from "../src/runtime.ts";
-import { CategoryEditor } from "../src/ui/editor.ts";
-import { checkMultiInput, makeActive, multiSubmit, setMultiInput, showDab } from "../src/ui/multi.ts";
-import { createCommitForm, setup } from "../src/ui/setup.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { state } from "#packages/HotCat/src/runtime.ts";
+import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
+import { checkMultiInput, makeActive, multiSubmit, setMultiInput, showDab } from "#packages/HotCat/src/ui/multi.ts";
+import { createCommitForm, setup } from "#packages/HotCat/src/ui/setup.ts";
 import { hydrateNamedControls, resetSite } from "./helpers/site.ts";
 
 const setupPage = (): CategoryEditor[] => {

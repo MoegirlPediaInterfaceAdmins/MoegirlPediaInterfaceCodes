@@ -1,0 +1,5 @@
+Purpose:
+计算曲目列表中的时长合计。
+
+For:
+* [[Template:Tracklist]]

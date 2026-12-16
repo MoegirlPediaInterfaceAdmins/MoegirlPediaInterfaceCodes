@@ -5,7 +5,7 @@
 // 声明「槽名 → 注册表键」绑定（`${结构名}.${槽名}` 约定），实现由 navlinks
 // （阶段 4）/preview（阶段 2/3）域后续注册——本文件锁绑定关系与派生语义。
 import { describe, expect, it } from "vitest";
-import { flattenLayout, getSlotFiller, registerSlotFiller, structures } from "../../../src/core/structures.ts";
+import { flattenLayout, getSlotFiller, registerSlotFiller, structures } from "#packages/Navigation_popups/src/core/structures.ts";
 
 // legacy original.popupLayout（domdrag.ts:122）逐项照搬——槽序是 DOM/CSS 契约
 // 冻结点（docs/functional-spec.md §14），嵌套组表示「插入前一槽容器内部」。

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import console from "../modules/console.js";
+import console from "#modules/console.js";
 
 // 调用方如需跨进程复用临时目录，可自行经指针文件桥接；
 // 本函数只负责在 $RUNNER_TEMP（CI）或 os.tmpdir()（本地）下原子创建一个随机临时目录。

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DUPLICATE_SUBMIT_WINDOW_MS, SUBMISSION_RECORD_LIMIT } from "../src/constants.ts";
-import { addSubmissionRecord, getSubmissionRecords } from "../src/storage.ts";
-import type { SubmissionRecord } from "../src/types.ts";
+import { DUPLICATE_SUBMIT_WINDOW_MS, SUBMISSION_RECORD_LIMIT } from "#packages/QuickRequest/src/constants.ts";
+import { addSubmissionRecord, getSubmissionRecords } from "#packages/QuickRequest/src/storage.ts";
+import type { SubmissionRecord } from "#packages/QuickRequest/src/types.ts";
 
 /*
  * LocalObjectStorage 极简桩类：带前缀的内存后备，跨实例共享同一份（贴近真实实现的 localStorage 语义）。

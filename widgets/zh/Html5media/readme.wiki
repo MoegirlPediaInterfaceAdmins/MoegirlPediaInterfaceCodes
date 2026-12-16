@@ -1,0 +1,5 @@
+Purpose:
+加载模板配置的 HTML5 媒体播放器。
+
+For:
+* [[Template:Html5Media]]

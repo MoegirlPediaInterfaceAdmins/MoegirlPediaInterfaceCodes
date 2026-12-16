@@ -1,0 +1,5 @@
+Purpose:
+加载优酷视频播放器。
+
+For:
+* [[Template:YoukuVideo]]

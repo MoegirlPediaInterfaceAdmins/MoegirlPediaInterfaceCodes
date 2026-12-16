@@ -1,0 +1,5 @@
+Purpose:
+把分类页的子分类和页面链接合并显示。
+
+For:
+* [[Template:CatPageLink]]

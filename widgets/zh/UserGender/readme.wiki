@@ -1,0 +1,5 @@
+Purpose:
+按用户性别设置显示模板内容。
+
+For:
+* [[Template:UserGender]]

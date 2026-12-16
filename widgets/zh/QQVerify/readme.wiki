@@ -1,0 +1,5 @@
+Purpose:
+为 QQVerify 模板提供入群验证界面。Source: SILI-agent src/plugins/wiki-join-verify (must match its verify.ts).
+
+For:
+* [[Template:QQVerify]]

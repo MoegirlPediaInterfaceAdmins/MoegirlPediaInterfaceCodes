@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { decideScene, getNamespacePrefixRegex, hasVariantMatch, normalizeTitle, type PageContext, type WatermarkScene } from "../src/conditions.ts";
+import { decideScene, getNamespacePrefixRegex, hasVariantMatch, normalizeTitle, type PageContext, type WatermarkScene } from "#packages/Watermark/src/conditions.ts";
 
 // 覆盖 User/User talk 的常用别名；键名与 wgNamespaceIds 一致使用下划线形式
 const NAMESPACE_IDS: Record<string, number> = { user: 2, user_talk: 3, 用户: 2, 用户讨论: 3, draft: 118, draft_talk: 119 };

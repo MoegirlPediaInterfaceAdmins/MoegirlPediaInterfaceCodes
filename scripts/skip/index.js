@@ -1,10 +1,10 @@
-import console, { dump } from "../modules/console.js";
+import console, { dump } from "#modules/console.js";
 console.info("Initialization done.");
-import exitIf from "../modules/exitIf.js";
-import yamlModule from "../modules/yamlModule.js";
+import exitIf from "#modules/exitIf.js";
+import yamlModule from "#modules/yamlModule.js";
 import { setOutput } from "@actions/core";
-import { isInGithubActions, isPullRequest, isInMasterBranch, octokit } from "../modules/octokit.js";
-import readWorkflowEvent from "../modules/workflowEvent.js";
+import { isInGithubActions, isPullRequest, isInMasterBranch, octokit } from "#modules/octokit.js";
+import readWorkflowEvent from "#modules/workflowEvent.js";
 import { checkConditions } from "./conditions.js";
 exitIf(!isInGithubActions, "Not running in github actions, exit.");
 exitIf(isPullRequest, "Running in a PR, exit.");

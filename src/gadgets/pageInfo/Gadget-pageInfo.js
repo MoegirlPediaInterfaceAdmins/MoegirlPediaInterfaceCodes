@@ -180,24 +180,32 @@
                         text: wgULS("提出技术编辑请求", "提出技術編輯請求"),
                     });
                 }
-            } else {
-                $editRequestList?.remove();
             }
-            if (actions.move === false && $moveRequestList) {
-                appendRequestLink($moveRequestList, {
+            // 页面没有单独的移动限制时，MediaWiki 按编辑限制处理移动（且账号须持
+            // 有 move 权限），因此仅上编辑保护的页面移动同样被拒，移动链接改挂到
+            // 编辑请求列表下。回退不以编辑链接是否显示门控：移动请求发到操作申请
+            // 版、不依赖讨论页——存在独立移动保护的讨论页本就显示该入口，仅编辑
+            // 保护的讨论页同样需要；可编辑但不可移动的账号也能借此得到入口
+            const $targetMoveRequestList = $moveRequestList ?? $editRequestList;
+            if (actions.move === false && $targetMoveRequestList) {
+                appendRequestLink($targetMoveRequestList, {
                     type: "move",
                     text: wgULS("提出移动请求", "提出移動請求"),
                 });
-            } else {
-                $moveRequestList?.remove();
             }
             if (actions.create === false && $createRequestList) {
                 appendRequestLink($createRequestList, {
                     type: "create",
                     text: wgULS("提出创建请求", "提出建立請求"),
                 });
-            } else {
-                $createRequestList?.remove();
+            }
+        }
+        // 统一清理未追加任何链接的列表（含匿名用户，避免空 <ul> 占出多余间距）：
+        // 不能按动作逐个删除，移动链接可能挂载在编辑请求列表下，
+        // 逐个删除会把承载它的列表一并删掉
+        for (const $requestList of [$editRequestList, $moveRequestList, $createRequestList]) {
+            if ($requestList?.children().length === 0) {
+                $requestList.remove();
             }
         }
     } else {

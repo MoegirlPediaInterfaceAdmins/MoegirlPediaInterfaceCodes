@@ -2,7 +2,7 @@
 // 400ms 兜底轮询、移动阈值过滤与 dirty 污染传播。行为基准 =
 // legacy selpop.ts 的 Mousetracker（commit 02c8dec，上游 navpopup.js）。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Mousetracker } from "../../../src/core/mousetracker.ts";
+import { Mousetracker } from "#packages/Navigation_popups/src/core/mousetracker.ts";
 
 describe("Mousetracker", () => {
     let tracker: Mousetracker;

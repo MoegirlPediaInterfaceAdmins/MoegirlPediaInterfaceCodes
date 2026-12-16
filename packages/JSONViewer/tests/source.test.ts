@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDiffParam } from "../src/source";
+import { parseDiffParam } from "#packages/JSONViewer/src/source.ts";
 
 describe("parseDiffParam", () => {
     it("无版本参数时返回 undefined", () => {

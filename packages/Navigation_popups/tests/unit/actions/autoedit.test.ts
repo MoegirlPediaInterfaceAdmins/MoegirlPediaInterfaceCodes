@@ -13,11 +13,11 @@
 // jsdom 的 HTMLFormElement 无 named getter，wpTextbox1 等控件按
 // selection.test.ts 先例手动挂到 form 同名属性上。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installMw } from "../../helpers/mockMw.ts";
-import { installXhr } from "../../helpers/mockXhr.ts";
-import * as Autoedit from "../../../src/actions/autoedit.ts";
-import type * as SiteinfoNs from "../../../src/api/siteinfo.ts";
-import type * as NetNs from "../../../src/net/downloader.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import { installXhr } from "#packages/Navigation_popups/tests/helpers/mockXhr.ts";
+import * as Autoedit from "#packages/Navigation_popups/src/actions/autoedit.ts";
+import type * as SiteinfoNs from "#packages/Navigation_popups/src/api/siteinfo.ts";
+import type * as NetNs from "#packages/Navigation_popups/src/net/downloader.ts";
 
 type EditCmd = Autoedit.EditCmd;
 type Siteinfo = typeof SiteinfoNs;
@@ -31,8 +31,8 @@ interface Fresh {
 const fresh = async (): Promise<Fresh> => {
     vi.resetModules();
     const [autoedit, siteinfo] = await Promise.all([
-        import("../../../src/actions/autoedit.ts"),
-        import("../../../src/api/siteinfo.ts"),
+        import("#packages/Navigation_popups/src/actions/autoedit.ts"),
+        import("#packages/Navigation_popups/src/api/siteinfo.ts"),
     ]);
     installMw({ sessionId: "session-xyz" });
     return { autoedit, siteinfo };

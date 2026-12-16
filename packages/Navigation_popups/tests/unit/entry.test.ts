@@ -15,7 +15,7 @@ const { bootMock, setupPopupsMock } = vi.hoisted(() => ({
     setupPopupsMock: vi.fn(),
 }));
 
-vi.mock("../../src/boot.ts", () => ({ boot: bootMock, setupPopups: setupPopupsMock }));
+vi.mock("#packages/Navigation_popups/src/boot.ts", () => ({ boot: bootMock, setupPopups: setupPopupsMock }));
 
 const fakeHook = {
     add: (): void => undefined,
@@ -25,7 +25,7 @@ const fakeHook = {
 
 const loadEntry = async (): Promise<void> => {
     vi.resetModules();
-    await import("../../src/entry.ts");
+    await import("#packages/Navigation_popups/src/entry.ts");
 };
 
 // jsdom 的 document.readyState 是原型 getter，在实例上定义可写属性遮蔽之
@@ -83,7 +83,7 @@ describe("entry 双载入守卫", () => {
         await loadEntry();
         // loadEntry 内部 resetModules 重建模块图，之后动态 import 命中
         // entry 所用的同一 state 实例
-        const { state } = await import("../../src/state.ts");
+        const { state } = await import("#packages/Navigation_popups/src/state.ts");
         // boot 尚未运行（等 load 事件），标记必须已同步生效
         expect(window.pg).toBe(state);
     });

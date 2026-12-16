@@ -26,7 +26,7 @@ const showMessage = (spec: MessageSpec, actions: OO.ui.ActionWidget.ConfigOption
  * @param message 正文
  * @returns 提示流程结束后兑现
  */
-const showError = async (title: string, message: string): Promise<void> => {
+const showError = async (title: string, message: string | JQuery): Promise<void> => {
     try {
         await showMessage({ title, message }, [{ action: "close", label: wgULS("关闭", "關閉"), flags: ["safe"] }]);
     } catch (error) {

@@ -6,12 +6,12 @@
 // 借位分支验证；期望串全部按萌百 popupStrings 译文手工推导。
 import { afterEach, describe, expect, it, vi } from "vitest";
 import moment from "moment";
-import { installMw } from "../../helpers/mockMw.ts";
-import type * as DownloaderNs from "../../../src/net/downloader.ts";
-import type * as NamespacesNs from "../../../src/title/namespaces.ts";
-import type * as OptionsNs from "../../../src/core/options.ts";
-import type * as PageinfoNs from "../../../src/preview/pageinfo.ts";
-import type * as TitleNs from "../../../src/title/title.ts";
+import { installMw } from "#packages/Navigation_popups/tests/helpers/mockMw.ts";
+import type * as DownloaderNs from "#packages/Navigation_popups/src/net/downloader.ts";
+import type * as NamespacesNs from "#packages/Navigation_popups/src/title/namespaces.ts";
+import type * as OptionsNs from "#packages/Navigation_popups/src/core/options.ts";
+import type * as PageinfoNs from "#packages/Navigation_popups/src/preview/pageinfo.ts";
+import type * as TitleNs from "#packages/Navigation_popups/src/title/title.ts";
 
 type DownloaderModule = typeof DownloaderNs;
 type Namespaces = typeof NamespacesNs;
@@ -41,11 +41,11 @@ const fresh = async (): Promise<Fresh> => {
     // 站点运行时由站点注入全局 moment；测试用 node_modules 里的真 moment
     vi.stubGlobal("moment", moment);
     const [pageinfo, title, namespaces, options, downloader] = await Promise.all([
-        import("../../../src/preview/pageinfo.ts"),
-        import("../../../src/title/title.ts"),
-        import("../../../src/title/namespaces.ts"),
-        import("../../../src/core/options.ts"),
-        import("../../../src/net/downloader.ts"),
+        import("#packages/Navigation_popups/src/preview/pageinfo.ts"),
+        import("#packages/Navigation_popups/src/title/title.ts"),
+        import("#packages/Navigation_popups/src/title/namespaces.ts"),
+        import("#packages/Navigation_popups/src/core/options.ts"),
+        import("#packages/Navigation_popups/src/net/downloader.ts"),
     ]);
     namespaces.setNamespaces();
     const im = namespaces.nsRe(namespaces.nsState.imageId);

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { HC } from "../src/config/hotcat.ts";
-import { changeCategory } from "../src/wikitext/change.ts";
-import { findCategoryWikitext } from "../src/wikitext/find.ts";
-import { listCategorys } from "../src/wikitext/list.ts";
-import { site, state } from "../src/runtime.ts";
-import { initLocalization } from "../src/wikitext/patterns.ts";
+import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { changeCategory } from "#packages/HotCat/src/wikitext/change.ts";
+import { findCategoryWikitext } from "#packages/HotCat/src/wikitext/find.ts";
+import { listCategorys } from "#packages/HotCat/src/wikitext/list.ts";
+import { site, state } from "#packages/HotCat/src/runtime.ts";
+import { initLocalization } from "#packages/HotCat/src/wikitext/patterns.ts";
 import { resetSite } from "./helpers/site.ts";
 
 beforeEach(() => {
@@ -66,6 +66,21 @@ describe("changeCategoryWikitext：删除", () => {
 
     it("同一分类多条时全部删除", () => {
         expect(changeCategory("[[Category:Foo|a]]\n[[Category:Foo|b]]", "Foo", null, null).text).toBe("");
+    });
+
+    it("仅删除定位到的重复分类，保留其间和末尾的受保护原文", () => {
+        const comment = "<!-- [[Category:Foo|a]] -->";
+        const nowiki = "<nowiki>[[Category:Foo]]</nowiki><NoWiki>[[Category:Foo|b]]</NoWiki>";
+        const text = `[[Category:Foo|a]]\n${comment}[[Category:Foo|b]]${nowiki}[[Category:Foo]]${comment}`;
+        expect(changeCategory(text, "Foo", null, null).text).toBe(comment + nowiki + comment);
+        expect(changeCategory(text, "Foo", "Bar", null).text).toBe(`[[Category:Bar|a]]\n${comment}${nowiki}${comment}`);
+    });
+
+    it("保留带属性的 nowiki 内容，自闭合标签之后的分类仍可删除", () => {
+        const block = '<NoWiki class="example">[[Category:Foo|示例]]</NoWiki >';
+        const selfClosing = '<nowiki class="example"/>';
+        const text = `${selfClosing}[[Category:Foo]]${block}[[Category:Foo|排序]]`;
+        expect(changeCategory(text, "Foo", null, null).text).toBe(`${selfClosing} ${block}`);
     });
 
     it("找不到分类时返回错误", () => {
