@@ -5,7 +5,7 @@ export default defineConfig({
     cacheDir: "../../.cache/vite/QuickRequest",
     test: {
         environment: "node",
-        include: ["tests/**/*.test.ts"],
+        include: ["tests/**/*.test.{ts,tsx}"],
         // 在一切 import 之前注入 wgULS 直通实现（见 tests/setup.ts）
         setupFiles: ["tests/setup.ts"],
         coverage: {

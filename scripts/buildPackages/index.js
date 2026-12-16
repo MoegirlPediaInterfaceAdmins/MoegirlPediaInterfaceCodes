@@ -32,7 +32,7 @@ const countTestFiles = async (dir) => {
         const entryPath = path.join(dir, dirent.name);
         if (dirent.isDirectory()) {
             count += await countTestFiles(entryPath);
-        } else if (dirent.name.endsWith(".test.ts")) {
+        } else if (/\.test\.tsx?$/u.test(dirent.name)) {
             count++;
         }
     }
@@ -87,6 +87,10 @@ const runPackage = async (name) => {
         }
     }
     if (checkOnly) {
+        const hasVitestConfig = await fileExists(path.join(packageDir, "vitest.config.ts"));
+        if (testCounts.get(name) > 0 && !hasVitestConfig) {
+            throw new Error(`[${name}] 发现测试文件但缺少 vitest.config.ts`);
+        }
         // 门禁脚本：部署链等价检查（terser 可压缩性 + tsc es2020 emit）
         if (scriptNames.includes("terser-check.js")) {
             steps.push({ label: "terser-check.js", command: "node", args: [path.join(packageDir, "scripts", "terser-check.js")] });
@@ -94,7 +98,7 @@ const runPackage = async (name) => {
         // 单元测试：以包目录为 vitest root，读取包内 vitest.config.ts；
         // --coverage 启用包内配置的 coverage 100% 阈值门禁
         // 直接跑 vitest 的 JS 入口：Windows 下直接 spawn npx.cmd 会报 EINVAL
-        if (await fileExists(path.join(packageDir, "vitest.config.ts"))) {
+        if (hasVitestConfig) {
             const vitestBin = path.resolve("node_modules", "vitest", "vitest.mjs");
             steps.push({ label: "vitest", command: process.execPath, args: [vitestBin, "run", "--coverage", "--root", packageDir] });
         }

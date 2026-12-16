@@ -5,7 +5,7 @@ const config = defineConfig({
     test: {
         environment: "jsdom",
         environmentOptions: { jsdom: { url: "https://zh.moegirl.org.cn/Category:Test" } },
-        include: ["tests/**/*.test.ts"],
+        include: ["tests/**/*.test.{ts,tsx}"],
         setupFiles: ["tests/helpers/setup.ts"],
         unstubGlobals: true,
         coverage: {

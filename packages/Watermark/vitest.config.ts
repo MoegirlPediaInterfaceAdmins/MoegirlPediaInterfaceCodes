@@ -5,7 +5,7 @@ export default defineConfig({
     cacheDir: "../../.cache/vite/Watermark",
     test: {
         environment: "node",
-        include: ["tests/**/*.test.ts"],
+        include: ["tests/**/*.test.{ts,tsx}"],
         coverage: {
             // istanbul（AST 插桩）而非 v8，与另外两个包一致。
             // 入口 index.ts 依赖 mw / jQuery / DOM 运行时，暂不纳入统计；
