@@ -14,7 +14,7 @@ test.each([
         runScripts: "outside-only",
     });
     try {
-        Object.defineProperty(window.document, "referrer", { value: referrer });
+        Reflect.defineProperty(window.document, "referrer", { value: referrer });
         const $ = jQueryFactory(window);
         Object.assign(window, { $, jQuery: $ });
         const config = {
