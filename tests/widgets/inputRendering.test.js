@@ -158,6 +158,7 @@ const mountBatchUndelete = async (post, postWithToken, constructApi = vi.fn()) =
     const createMwApp = vi.fn(() => ({ component: vi.fn(), mount: vi.fn() }));
     const modules = { vue: { createMwApp }, "@wikimedia/codex": {} };
     await mount("BatchUndelete", '<div id="mw-content-text"></div>', {
+        wgULS: (hans) => hans,
         mw: {
             config: { get: (key) => ({ wgPageName: "MediaWiki:BatchUndelete", wgUserGroups: ["sysop"] })[key] },
             util: { addCSS: vi.fn(), getUrl: (page) => page },

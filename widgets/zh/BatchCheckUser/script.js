@@ -1,7 +1,7 @@
 "use strict";
 
 (window.RLQ ||= []).push([
-    ["jquery", "mediawiki.api", "mediawiki.base", "mediawiki.util"],
+    ["jquery", "mediawiki.api", "mediawiki.base", "mediawiki.util", "ext.gadget.site-lib"],
     async () => {
         const pageName = mw.config.get("wgPageName");
         if (pageName !== "MediaWiki:BatchCheckUser") {
@@ -68,15 +68,9 @@
             return;
         }
 
-        // 按需加载可选依赖模块
-        await Promise.allSettled(
-            ["ext.gadget.site-lib", "moment"].map((mod) => {
-                if (mw.loader.getState(mod) !== null) {
-                    return mw.loader.using([mod]);
-                }
-                return Promise.resolve();
-            }),
-        );
+        if (mw.loader.getState("moment") !== null) {
+            await mw.loader.using(["moment"]).catch(() => {});
+        }
 
         // 加载原生 Vue 与 Codex
         let Vue = null;
@@ -108,16 +102,7 @@
             }
         }
 
-        const uls = (hans, hant, cn, tw, hk) => {
-            if (typeof window.wgULS === "function") {
-                return window.wgULS(hans, hant, cn, tw, hk);
-            }
-            const lang = (mw.config.get("wgUserVariant") || mw.config.get("wgUserLanguage") || "zh-hans").toLowerCase();
-            if (lang.includes("hant") || lang.includes("tw") || lang.includes("hk")) {
-                return tw || hk || hant || hans;
-            }
-            return cn || hans || hant;
-        };
+        const { wgULS: uls } = window;
 
         const escapeHTML = (str) => mw.html.escape(String(str ?? ""));
         const toolName = uls("批量查核工具", "批量查核工具");

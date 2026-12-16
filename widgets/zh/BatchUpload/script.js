@@ -9,6 +9,7 @@
         "mediawiki.util",
         "mediawiki.Title",
         "mediawiki.user",
+        "ext.gadget.site-lib",
     ],
     async () => {
         const pageName = mw.config.get("wgPageName");
@@ -49,23 +50,7 @@
         const localApi = new mw.Api();
         const userGroups = mw.config.get("wgUserGroups") || [];
 
-        // 语言转换兜底函数（仅支持 hans, hant, cn, tw, hk）
-        const uls = (hans, hant, cn, tw, hk) => {
-            if (typeof window.wgULS === "function") {
-                return window.wgULS(hans, hant, cn, tw, hk);
-            }
-            const lang = (mw.config.get("wgUserVariant") || mw.config.get("wgUserLanguage") || "zh-hans").toLowerCase();
-            if (lang.includes("tw")) {
-                return tw || hant || hans;
-            }
-            if (lang.includes("hk") || lang.includes("mo")) {
-                return hk || tw || hant || hans;
-            }
-            if (lang.includes("hant")) {
-                return hant || tw || hk || hans;
-            }
-            return cn || hans;
-        };
+        const { wgULS: uls } = window;
 
         const escapeHTML = (str) => mw.html.escape(String(str ?? ""));
 

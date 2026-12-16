@@ -35,6 +35,7 @@ it("keeps BatchCheckUser results private and automatically looks up IPs only whe
             return { component: vi.fn(), mount: vi.fn() };
         },
     };
+    window.wgULS = (hans) => hans;
     window.mw = {
         config: { get: (name) => ({ wgPageName: "MediaWiki:BatchCheckUser", wgUserGroups: ["checkuser"] })[name] },
         Api: class {
@@ -45,7 +46,7 @@ it("keeps BatchCheckUser results private and automatically looks up IPs only whe
         html: { escape: (text) => $("<span>").text(text).html().replaceAll('"', "&quot;") },
         loader: {
             getState: () => "ready",
-            using: (_, handler) => handler?.((module) => module === "vue" ? vue : {}),
+            using: (_, handler) => handler ? handler((module) => module === "vue" ? vue : {}) : Promise.resolve(),
         },
     };
     await initialize();

@@ -1,7 +1,7 @@
 "use strict";
 
 (window.RLQ ||= []).push([
-    ["jquery", "mediawiki.api", "mediawiki.base", "mediawiki.util", "mediawiki.Title"],
+    ["jquery", "mediawiki.api", "mediawiki.base", "mediawiki.util", "mediawiki.Title", "ext.gadget.site-lib"],
     async () => {
         const pageName = mw.config.get("wgPageName");
         if (pageName !== "MediaWiki:BatchMove") {
@@ -75,11 +75,6 @@
                 || userGroups.includes("patroller");
         const isBotOrFlood = userGroups.includes("flood") || userGroups.includes("bot");
 
-        // 按需加载可选语言库
-        if (mw.loader.getState("ext.gadget.site-lib") !== null) {
-            await mw.loader.using(["ext.gadget.site-lib"]).catch(() => {});
-        }
-
         // 加载原生 Vue 与 Codex
         let Vue = null;
         let Codex = null;
@@ -110,22 +105,7 @@
             }
         }
 
-        const uls = (hans, hant, cn, tw, hk) => {
-            if (typeof window.wgULS === "function") {
-                return window.wgULS(hans, hant, cn, tw, hk);
-            }
-            const lang = (mw.config.get("wgUserVariant") || mw.config.get("wgUserLanguage") || "zh-hans").toLowerCase();
-            if (lang.includes("tw")) {
-                return tw || hant || hans;
-            }
-            if (lang.includes("hk") || lang.includes("mo")) {
-                return hk || tw || hant || hans;
-            }
-            if (lang.includes("hant")) {
-                return hant || tw || hk || hans;
-            }
-            return cn || hans;
-        };
+        const { wgULS: uls } = window;
 
         const escapeHTML = (str) => mw.html.escape(String(str ?? ""));
         const toolName = uls("批量移动工具", "批量移動工具");

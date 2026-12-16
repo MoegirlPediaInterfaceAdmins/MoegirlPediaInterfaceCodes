@@ -26,6 +26,7 @@ const loadWidget = async ({ reads, writeError }) => {
     const codex = Object.fromEntries(["Button", "Checkbox", "Dialog", "Field", "Select", "TextArea", "TextInput"].map((name) => [`Cdx${name}`, {}]));
     Object.assign(window, {
         $,
+        wgULS: (hans) => hans,
         mw: {
             Api: class {
                 post = post;
@@ -33,7 +34,7 @@ const loadWidget = async ({ reads, writeError }) => {
             },
             config: { get: (name) => ({ wgPageName: "MediaWiki:BatchEdit", wgUserName: "Tester", wgUserGroups: ["confirmed"] })[name] },
             loader: {
-                getState: (name) => name === "ext.gadget.site-lib" ? null : "ready",
+                getState: () => "ready",
                 load: () => {},
                 using: (_modules, ready) => ready((name) => name === "vue" ? { createMwApp } : codex),
             },
@@ -41,7 +42,9 @@ const loadWidget = async ({ reads, writeError }) => {
         },
     });
     window.eval(source);
-    await window.RLQ[0][1]();
+    const [[modules, initialize]] = window.RLQ;
+    expect(modules).toContain("ext.gadget.site-lib");
+    await initialize();
     expect(mount).toHaveBeenCalledOnce();
     const { data, methods, computed } = createMwApp.mock.calls[0][0];
     const app = { ...data(), useRetry: true, retryTimes: 2 };
