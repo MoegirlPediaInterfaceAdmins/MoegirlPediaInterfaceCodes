@@ -1,7 +1,6 @@
 "use strict";
 window.RLQ ||= [];
 window.RLQ.push([["moment", "jquery"], () => {
-    const monthsHave31Days = [0, 2, 4, 6, 7, 9, 11]; // 月份从0开始
     setInterval(() => {
         $(".UserStatusLastUpdated").each((_, ele) => {
             const self = $(ele);
@@ -11,9 +10,11 @@ window.RLQ.push([["moment", "jquery"], () => {
                 self.prepend(`${decodeURIComponent("%3Cspan%20class%3D%22UserStatusLastUpdatedDateTime%22%3E")}${ut.format("Y[/]MM[/]DD[ ]HH[:]mm[:]ss").replace(moment().format("Y[/]"), "")} | ${decodeURIComponent("%3C%2Fspan%3E")}`);
             }
             const now = moment();
-            let year = now.year() - ut.year(),
-                month = now.month() - ut.month(),
-                day = now.date() - ut.date(),
+            const monthOffset = (now.year() - ut.year()) * 12 + now.month() - ut.month();
+            // 先按整月推进起点；目标月份较短时，Moment 会将日期限制在月底。
+            const anchor = ut.clone().add(monthOffset, "months");
+            let months = monthOffset,
+                day = now.date() - anchor.date(),
                 hour = now.hour() - ut.hour(),
                 minute = now.minute() - ut.minute(),
                 second = now.second() - ut.second();
@@ -30,23 +31,12 @@ window.RLQ.push([["moment", "jquery"], () => {
                 hour += 24;
             }
             if (day < 0) {
-                month--;
-                if (monthsHave31Days.includes(ut.month())) {
-                    day += 31;
-                } else if (ut.month() === 1) {
-                    if (ut.year() % 4 === 0) {
-                        day += 29;
-                    } else {
-                        day += 28;
-                    }
-                } else {
-                    day += 30;
-                }
+                months--;
+                const previousAnchor = ut.clone().add(months, "months");
+                day += anchor.date() + previousAnchor.daysInMonth() - previousAnchor.date();
             }
-            if (month < 0) {
-                year--;
-                month += 12;
-            }
+            const year = Math.floor(months / 12);
+            const month = months - year * 12;
             let result = "";
             if (year > 0) {
                 result += `${year}年`;
