@@ -1,3 +1,4 @@
+import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -7,20 +8,18 @@ const state = vi.hoisted(() => ({
     logs: [],
 }));
 
-const normalize = (target) => String(target).replaceAll("\\", "/");
-
 vi.mock("node:fs", () => ({
     "default": {
         promises: {
             readdir: vi.fn((dirPath, options) => {
-                const entries = state.dirs[String(dirPath).replaceAll("\\", "/")];
+                const entries = state.dirs[String(dirPath)];
                 if (!entries) {
                     return Promise.reject(Object.assign(new Error(`ENOENT: ${dirPath}`), { code: "ENOENT" }));
                 }
                 return Promise.resolve(options?.withFileTypes ? entries : entries.map((entry) => entry.name));
             }),
             access: vi.fn((target) => {
-                if (state.existing.has(String(target).replaceAll("\\", "/"))) {
+                if (state.existing.has(String(target))) {
                     return Promise.resolve();
                 }
                 return Promise.reject(Object.assign(new Error(`ENOENT: ${target}`), { code: "ENOENT" }));
@@ -70,11 +69,11 @@ afterEach(() => {
     process.argv = baseArgv;
 });
 
-it("发现测试文件但缺少 vitest.config.ts 时显式失败", async () => {
+it.each(["a.test.ts", "a.test.tsx"])("发现测试文件 %s 但缺少 vitest.config.ts 时显式失败", async (testFile) => {
     state.dirs = {
         packages: [dir("Foo")],
-        "packages/Foo/tests": [file("a.test.ts")],
-        "packages/Foo/scripts": [],
+        [path.join("packages", "Foo", "tests")]: [file(testFile)],
+        [path.join("packages", "Foo", "scripts")]: [],
     };
 
     const error = await import("#scripts/buildPackages/index.js").catch((reason) => reason);
@@ -85,26 +84,27 @@ it("发现测试文件但缺少 vitest.config.ts 时显式失败", async () => {
 });
 
 it("有 vitest.config.ts 时照常执行包内测试", async () => {
+    const packageDir = path.join("packages", "Foo");
     state.dirs = {
         packages: [dir("Foo")],
-        "packages/Foo/tests": [file("a.test.ts")],
-        "packages/Foo/scripts": [],
+        [path.join(packageDir, "tests")]: [file("a.test.ts")],
+        [path.join(packageDir, "scripts")]: [],
     };
-    state.existing = new Set(["packages/Foo/vitest.config.ts"]);
+    state.existing = new Set([path.join(packageDir, "vitest.config.ts")]);
 
     await import("#scripts/buildPackages/index.js");
 
     expect(state.spawnCalls).toHaveLength(1);
     const [command, args] = state.spawnCalls[0];
     expect(command).toBe(process.execPath);
-    expect(normalize(args[0])).toContain("node_modules/vitest/vitest.mjs");
-    expect(normalize(args.at(-1))).toBe("packages/Foo");
+    expect(args[0]).toBe(path.resolve("node_modules", "vitest", "vitest.mjs"));
+    expect(args.at(-1)).toBe(packageDir);
 });
 
 it("没有测试文件且没有配置的包不受影响", async () => {
     state.dirs = {
         packages: [dir("Bar")],
-        "packages/Bar/scripts": [],
+        [path.join("packages", "Bar", "scripts")]: [],
     };
 
     await expect(import("#scripts/buildPackages/index.js")).resolves.toBeDefined();

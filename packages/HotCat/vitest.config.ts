@@ -8,7 +8,7 @@ export default defineConfig({
         // jsdom 站点地址，测试夹具里的 /wiki/... 链接按它解析成绝对 URL
         environmentOptions: { jsdom: { url: "https://zh.moegirl.org.cn/TestPage" } },
         // jsdom 站点地址。
-        include: ["tests/**/*.test.ts"],
+        include: ["tests/**/*.test.{ts,tsx}"],
         // 注入 jQuery。
         setupFiles: ["tests/helpers/setup.ts"],
         // 每个测试文件的 vi.stubGlobal 在同一文件内手工复位，跨文件自动卸载
