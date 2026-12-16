@@ -1,0 +1,138 @@
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vitest";
+
+class DialogError extends Error {
+    constructor(message, { recoverable = true } = {}) {
+        super(message);
+        this.recoverable = recoverable;
+    }
+}
+
+const noop = () => {};
+const source = "== Target ==\nOriginal discussion.\n";
+const stale = "页面已更新，请刷新后重新选择讨论串。";
+
+const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource = source } = {}) => {
+    let dialog;
+    const config = {
+        wgUserGroups: [group],
+        wgPageName: "萌娘百科_talk:讨论版/测试",
+        wgRevisionId: 41,
+        wgCurRevisionId: 41,
+        wgArticleId: 7,
+        wgUserName: "Editor",
+    };
+    const post = vi.fn(({ action, rvprop, rvslots }) => Promise.resolve(action === "parse"
+        ? { parse: { revid, sections: [{ anchor: "Target", index }] } }
+        : { query: { pages: [{ pageid: 7, revisions: [{ revid: 41, slots: rvprop?.split("|").includes("content") && rvslots === "main" ? { main: { content: sectionSource } } : {} }] }] } }));
+    const postWithToken = vi.fn((token, { action }) => token === "csrf" && action === "edit"
+        ? Promise.resolve({ edit: { result: "Success" } })
+        : Promise.reject(new Error("Expected a CSRF edit request")));
+    const notify = vi.fn();
+    const $ = (arg) => typeof arg === "function" ? arg() : { append: noop, appendTo: noop };
+    $.when = (promise) => ({ promise: () => promise });
+    class Widget {}
+    class WindowManager {
+        addWindows = ([window]) => {
+            dialog = window;
+        };
+    }
+
+    runInNewContext(await readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8"), {
+        $,
+        OO: {
+            ui: {
+                ...Object.fromEntries([
+                    "PanelLayout",
+                    "Widget",
+                    "RadioSelectWidget",
+                    "RadioOptionWidget",
+                    "NumberInputWidget",
+                    "MultilineTextInputWidget",
+                    "TextInputWidget",
+                ].map((name) => [name, Widget])),
+                ProcessDialog: class { close = noop; },
+                Process: class { constructor(promise) { this.result = promise; } },
+                Error: DialogError,
+                WindowManager,
+            },
+        },
+        mw: {
+            Api: class { post = post; postWithToken = postWithToken; },
+            config: { get: (key) => config[key] },
+            notify,
+        },
+        window: { libDiscussionUtil: { getDiscussionHeader: () => [], onContentChange: noop } },
+        wgULS: (simplified) => simplified,
+        console: { error: vi.fn() },
+        setTimeout: vi.fn(),
+    });
+    Object.defineProperties(dialog, {
+        sectionTitle: { value: "Target" },
+        status: { value: "r" },
+        statusLabel: { value: "Resolved" },
+        precomment: { value: "" },
+        archiveOffset: { value: 3 },
+        comment: { value: "" },
+    });
+    return { submit: () => dialog.getActionProcess("submit").result, post, postWithToken, notify };
+};
+
+describe.each([
+    ["MarkAsResolved", "patroller"],
+    ["MarkAsResolved-restricted", "goodeditor"],
+])("%s", (name, group) => {
+    it("reads and edits the selected section at the same base revision", async () => {
+        const { submit, post, postWithToken, notify } = await loadDialog(name, group);
+        await submit();
+        expect(post).toHaveBeenNthCalledWith(1, expect.objectContaining({ action: "parse", prop: "revid|sections" }));
+        expect(post).toHaveBeenNthCalledWith(2, expect.objectContaining({ action: "query", revids: 41, rvsection: "2", rvprop: "ids|content", rvslots: "main" }), { timeout: 15_000 });
+        expect(postWithToken).toHaveBeenCalledExactlyOnceWith("csrf", expect.objectContaining({
+            action: "edit",
+            pageid: 7,
+            section: "2",
+            baserevid: 41,
+            text: `${source}\n\n{{MarkAsResolved|time={{subst:#timel:Ymd}}|status=r|archive-offset=3|comment=|sign=~~~~}}`,
+        }));
+        expect(postWithToken.mock.calls[0][1]).not.toHaveProperty("appendtext");
+        expect(notify).toHaveBeenCalledOnce();
+    });
+
+    it("does not write when the same anchor now refers to a different thread", async () => {
+        const { submit, post, postWithToken, notify } = await loadDialog(name, group, { revid: 42, index: "1" });
+        await expect(submit()).rejects.toThrow(stale);
+        expect(post).toHaveBeenCalledOnce();
+        expect(postWithToken).not.toHaveBeenCalled();
+        expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("does not write without the section source", async () => {
+        const { submit, postWithToken } = await loadDialog(name, group, { sectionSource: null });
+        await expect(submit()).rejects.toThrow(stale);
+        expect(postWithToken).not.toHaveBeenCalled();
+    });
+
+    it("does not write when the revision read times out", async () => {
+        const { submit, post, postWithToken, notify } = await loadDialog(name, group);
+        post.mockResolvedValueOnce({ parse: { revid: 41, sections: [{ anchor: "Target", index: "2" }] } });
+        post.mockRejectedValueOnce("http");
+        await expect(submit()).rejects.toThrow("无法连接服务器，请稍后重试。");
+        expect(postWithToken).not.toHaveBeenCalled();
+        expect(notify).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        "editconflict",
+        { code: "editconflict" },
+        { code: "nosuchsection" },
+    ])("does not retry when the edit fails with %j", async (failure) => {
+        const { submit, postWithToken, notify } = await loadDialog(name, group);
+        postWithToken.mockRejectedValueOnce(failure);
+        const submission = submit();
+        await expect(submission).rejects.toThrow(stale);
+        await expect(submission).rejects.toHaveProperty("recoverable", false);
+        expect(postWithToken).toHaveBeenCalledOnce();
+        expect(notify).not.toHaveBeenCalled();
+    });
+});
