@@ -13,9 +13,9 @@ body.skin-vector-2022 .notheme {
     --moe-text-color-subtle: var(--color-subtle);
     --moe-text-color-emphasized: var(--color-emphasized, #101418);
 
-    /* 状态与已访问危险链接色（浅色警告回退使用 #ac6600 以保证白底可读对比度） */
+    /* 状态与已访问危险链接色 */
     --moe-color-danger--visited: var(--color-destructive--visited, #9f5555);
-    --moe-color-warning: var(--color-warning, #ac6600);
+    --moe-color-warning: var(--color-warning);
     --moe-color-success: var(--color-success, #177860);
 
     /* 中性与语义辅助底色 */
