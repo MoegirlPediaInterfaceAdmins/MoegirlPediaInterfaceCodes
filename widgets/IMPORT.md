@@ -8,7 +8,7 @@
 
 | 站点 | Widget | 处理 | 仓库路径 / 说明 |
 | --- | --- | --- | --- |
-| zh | [MissingPageSearch（原名：404search）](https://zh.moegirl.org.cn/index.php?oldid=8808769) | 拆分 | `zh/MissingPageSearch` |
+| zh | [MissingPageSearch（原名：404search）](https://zh.moegirl.org.cn/index.php?oldid=8808769) | 已迁移至 TemplateStyles | `MediaWiki:Noarticletext/styles.css` |
 | zh | [AcfunVideo](https://zh.moegirl.org.cn/index.php?oldid=8075125) | 拆分 | `zh/AcfunVideo` |
 | zh | [Akalin](https://zh.moegirl.org.cn/index.php?oldid=8175614) | 拆分 | `zh/Akalin` |
 | zh | [AkIndexSupplement](https://zh.moegirl.org.cn/index.php?oldid=8075148) | 拆分 | `zh/AkIndexSupplement` |
@@ -128,4 +128,4 @@
 | [Moe-hover/style.css](https://zh.moegirl.org.cn/Template:Moe-hover/style.css) | `Moe-hover` |
 | [元宵活动页的 styles.css 子页](https://zh.moegirl.org.cn/%E8%90%8C%E5%A8%98%E7%99%BE%E7%A7%91:%E8%BF%87%E6%9C%9F%E6%B4%BB%E5%8A%A8/%E5%85%83%E5%AE%B5%E7%81%AF%E8%B0%9C%E7%8C%9C%E7%8C%9C%E7%8C%9C%282022.02%29/styles.css) | `活动2022元宵节` |
 
-五份 `font.css` 沿用原字体文件，并按 TemplateStyles 要求使用带 `TemplateStyles ` 前缀的字体名。元宵活动的 `pointer-events: none` 通过站内解析验证后保留在原背景元素上。暂不迁至 TemplateStyles：`MissingPageSearch`（原 `404search`）、`WarshipGirls`：它们影响的缺页消息或皮肤外框不在 TemplateStyles 的正文作用域内。
+五份 `font.css` 沿用原字体文件，并按 TemplateStyles 要求使用带 `TemplateStyles ` 前缀的字体名。元宵活动的 `pointer-events: none` 通过站内解析验证后保留在原背景元素上。`MissingPageSearch`（原 `404search`）已改用界面消息内的局部 `.mw-parser-output` 和 `MediaWiki:Noarticletext/styles.css`。`WarshipGirls` 仍保留 Widget，因为它影响的皮肤外框不在 TemplateStyles 的正文作用域内。
