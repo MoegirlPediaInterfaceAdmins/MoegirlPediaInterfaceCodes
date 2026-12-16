@@ -603,6 +603,7 @@ describe("prepPreviewmaker / anchorize", () => {
     it.each([
         ["A.43", "AC", "A.43"],
         [".E4.B8.83", "Other", "七"],
+        [".E4.B8.83_1.43", "七 1C", "七 1.43"],
         ["A.2FB", "Other", "A/B"],
     ])("锚点 %s 优先匹配原文，未命中才尝试旧式点编码", async (anchor, first, section) => {
         const f = await fresh();

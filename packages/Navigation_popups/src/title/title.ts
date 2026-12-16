@@ -164,8 +164,11 @@ export class Title extends Stringwrapper {
         if (!this.anchor) {
             return "";
         }
-        // 展示时只解码 UTF-8 高位字节，避免把版本号、日期中的 .43、.03 等当成 ASCII。
-        const split = parenSplit(this.anchor, legacy ? /((?:[.][0-9A-F]{2})+)/ : /((?:[.][89A-F][0-9A-F])+)/);
+        // 展示时只解码完整的 UTF-8 多字节字符，不改动版本号、日期中的字面点号。
+        const pattern = legacy
+            ? /((?:[.][0-9A-F]{2})+)/
+            : /([.](?:[CD][0-9A-F][.][89AB][0-9A-F]|E[0-9A-F](?:[.][89AB][0-9A-F]){2}|F[0-4](?:[.][89AB][0-9A-F]){3}))/;
+        const split = parenSplit(this.anchor, pattern);
         const len = split.length;
         let value: string;
         for (let j = 1; j < len; j += 2) {
@@ -173,7 +176,10 @@ export class Title extends Stringwrapper {
             try {
                 value = decodeURIComponent(value);
             } catch {
-                // 畸形百分号序列（如不完整 UTF-8）保留替换后的原样继续拼装
+                // 仅全量 legacy 回退保留历史上的百分号形式；展示保留原字面量。
+                if (!legacy) {
+                    continue;
+                }
             }
             split[j] = value.split("_").join(utfSpace);
         }

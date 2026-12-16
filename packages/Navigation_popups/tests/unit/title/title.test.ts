@@ -206,9 +206,15 @@ describe("Title toString / 锚点", () => {
         expect(new Title("Foo#.E4.B8.83").anchorString()).toBe("七");
     });
 
-    it("anchorString：畸形百分号序列解码失败时保留原样（try/catch 萌百定制）", () => {
-        // ".E4.B9" → "%E4%B9" 是不完整 UTF-8 序列，decodeURIComponent 抛出
-        expect(new Title("Foo#a.E4.B9").anchorString()).toBe("a%E4%B9");
+    it.each(["1.80", "1.89", "1.99"])("anchorString：保留字面版本号 %s", (anchor) => {
+        expect(new Title(`Foo#${anchor}`).anchorString()).toBe(anchor);
+    });
+
+    it("anchorString：展示保留畸形点编码，完整 legacy 回退维持百分号形式", () => {
+        const title = new Title("Foo#a.E4.B9");
+        expect(title.anchorString()).toBe("a.E4.B9");
+        expect(title.anchorString(true)).toBe("a%E4%B9");
+        expect(new Title("Foo#a.ED.A0.80").anchorString()).toBe("a.ED.A0.80");
     });
 
     it("urlAnchor：锚点不含模式字面量时原样返回（legacy 原样：模式以字符串形式传入）", () => {

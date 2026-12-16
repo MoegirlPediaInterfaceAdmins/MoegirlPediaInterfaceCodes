@@ -183,12 +183,19 @@ const insertArticlePreview = (download: Downloader, art: Title, navpop: Navpopup
 };
 
 export const prepPreviewmaker = (data: string, article: Title, navpop: Navpopup): Previewmaker => {
-    // HTML5 锚点优先，原文未命中时才尝试旧式点编码。
-    let d = anchorize(data, article.anchor);
+    // 先匹配字面锚点，再仅解码 UTF-8，最后兼容旧式 ASCII 点编码。
+    const literal = article.anchor;
+    let d = anchorize(data, literal);
     if (d === null) {
-        const legacy = article.anchorString(true);
-        if (legacy !== article.anchor) {
-            d = anchorize(data, legacy);
+        const utf8 = article.anchorString();
+        if (utf8 !== literal) {
+            d = anchorize(data, utf8);
+        }
+        if (d === null) {
+            const legacy = article.anchorString(true);
+            if (legacy !== literal && legacy !== utf8) {
+                d = anchorize(data, legacy);
+            }
         }
     }
     const urlBase = joinPath([siteState.articlebase, article.urlString()]);
