@@ -503,11 +503,15 @@
         if (document[initialized]) {
             return;
         }
+        const processedOrderedLists = new WeakSet();
         const fixElement = (element) => {
             if (element.matches(legacyImageSelector)) {
                 fixLegacyImage(element);
             } else if (element.matches(listMarginSelector)) {
                 setListMarginLeft(element);
+                if (element.matches("ol")) {
+                    processedOrderedLists.add(element);
+                }
             }
         };
         const scan = (root) => {
@@ -518,14 +522,27 @@
         };
         const observer = new MutationObserver((records) => {
             const roots = new Set();
+            const changedLists = new Set();
+            const queueOrderedList = (list) => {
+                if (processedOrderedLists.has(list) && list.isConnected && list.matches(".mw-parser-output ol, #mw-content-text > pre.prettyprint ol")) {
+                    changedLists.add(list);
+                }
+            };
             records.forEach((record) => {
                 const target = record.target;
                 if (record.type === "childList") {
+                    if (processedOrderedLists.has(target) && [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === Node.ELEMENT_NODE && node.matches("li"))) {
+                        queueOrderedList(target);
+                    }
                     record.addedNodes.forEach((node) => {
                         if (node.nodeType === Node.ELEMENT_NODE && node.isConnected) {
                             roots.add(node);
                         }
                     });
+                } else if (record.attributeName === "start") {
+                    queueOrderedList(target);
+                } else if (record.attributeName === "value" && target.matches("li")) {
+                    queueOrderedList(target.parentElement);
                 } else if (target.isConnected && record.attributeName === "src") {
                     if (target.matches(legacyImageSelector)) {
                         fixLegacyImage(target);
@@ -538,7 +555,7 @@
                     if (newParserOutput || newPrettyprint) {
                         roots.add(target);
                     } else if (target.matches(listMarginSelector)) {
-                        setListMarginLeft(target);
+                        fixElement(target);
                     }
                 } else if (record.attributeName === "id" && target.isConnected && target.id === "mw-content-text") {
                     roots.add(target);
@@ -552,6 +569,7 @@
                 }
                 scan(root);
             });
+            changedLists.forEach(setListMarginLeft);
         });
         scan(document.body);
         // 监听稳定的祖先，切换页面内容容器后也能处理新内容。
@@ -559,7 +577,7 @@
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["src", "class", "id"],
+            attributeFilter: ["src", "class", "id", "start", "value"],
             attributeOldValue: true,
         });
         document[initialized] = true;

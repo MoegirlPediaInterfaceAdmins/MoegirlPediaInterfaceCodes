@@ -56,6 +56,9 @@ test("fixes initial images and lists without periodically querying the document"
         expect(contentScans()).toHaveLength(1);
         await window.eval(source);
         expect(contentScans()).toHaveLength(1);
+        document.body.append(document.createElement("div"));
+        await tick();
+        expect(contentScans()).toHaveLength(2);
     } finally {
         window.close();
     }
@@ -94,6 +97,36 @@ test("processes changed sources, newly eligible markup and replacement content i
         const scoped = scans.mock.contexts.filter((_, index) => scans.mock.calls[index][0].startsWith("img[src*="));
         expect(scoped).toEqual([list, image, replacement, replacement.firstElementChild]);
         expect(fullScans).not.toHaveBeenCalled();
+    } finally {
+        window.close();
+    }
+});
+
+test("updates only the affected ordered list when its numbering changes", async () => {
+    const window = setup('<div class="mw-parser-output"><ol id="numbered" start="8"><li>One</li></ol><ol id="other"><li>Other</li></ol></div>');
+    try {
+        const { document } = window;
+        await window.eval(source);
+        const list = document.getElementById("numbered");
+        const other = document.getElementById("other");
+        const otherWrites = vi.spyOn(other, "setAttribute");
+        const scans = vi.spyOn(document, "querySelectorAll");
+        const item = document.createElement("li");
+        expect(list.dataset.lastMarginLeftMaxLength).toBe("9");
+        list.append(item);
+        await tick();
+        expect(list.dataset.lastMarginLeftMaxLength).toBe("10");
+        expect(list.style.marginLeft).toBe("2.2em");
+        item.value = 100;
+        await tick();
+        expect(list.dataset.lastMarginLeftMaxLength).toBe("100");
+        item.remove();
+        list.start = 1000;
+        await tick();
+        expect(list.dataset.lastMarginLeftMaxLength).toBe("1001");
+        expect(list.style.marginLeft).toBe("3.2em");
+        expect(otherWrites).not.toHaveBeenCalled();
+        expect(scans).not.toHaveBeenCalled();
     } finally {
         window.close();
     }
