@@ -615,7 +615,7 @@
             setAction,
             onRetry,
         }) => {
-            const stopped = { status: "failed", message: uls("已手动终止", "已手動終止") };
+            const stopped = { writeAttempted: false, status: "failed", message: uls("已手动终止", "已手動終止") };
             let retries = 0;
             let source;
             setAction("getting");
@@ -627,7 +627,7 @@
                     source = await fetchPageSource(title);
                 } catch (err) {
                     if (err !== "http" || retries >= maxRetries) {
-                        return { status: "failed", message: getEditErrorMessage(err) };
+                        return { writeAttempted: false, status: "failed", message: getEditErrorMessage(err) };
                     }
                     retries += 1;
                     onRetry?.(retries);
@@ -639,7 +639,7 @@
             }
             const text = source.content.replaceAll(searchPattern, replaceStr);
             if (source.content === text) {
-                return { status: "nochange", message: uls("编辑前后无变化", "編輯前後無變化") };
+                return { writeAttempted: false, status: "nochange", message: uls("编辑前后无变化", "編輯前後無變化") };
             }
 
             const fromSummaryDisplay = String(searchPattern).replace(/\n/g, "↵");
@@ -666,29 +666,30 @@
                     // 写入可能已成功。只核对最新修订，避免再次应用同一替换。
                     const latest = await fetchPageSource(title).catch(() => null);
                     if (latest?.parentid === source.revid && latest.user === userName && latest.content === text) {
-                        return { status: "success", message: uls("已核对修订，确认编辑完成", "已核對修訂，確認編輯完成"), newrevid: latest.revid };
+                        return { writeAttempted: true, status: "success", message: uls("已核对修订，确认编辑完成", "已核對修訂，確認編輯完成"), newrevid: latest.revid };
                     }
                     return {
+                        writeAttempted: true,
                         status: "uncertain",
                         message: uls("网络连接出错，无法确认是否已保存，请查看页面历史。", "網路連接出錯，無法確認是否已儲存，請查看頁面歷史。"),
                     };
                 }
-                return { status: "failed", message: getEditErrorMessage(code, attempt.obj?.error?.info) };
+                return { writeAttempted: true, status: "failed", message: getEditErrorMessage(code, attempt.obj?.error?.info) };
             }
 
             const editInfo = attempt.data?.edit || {};
             if (editInfo.result === "Success") {
                 if (editInfo.nochange !== undefined) {
-                    return { status: "nochange", message: uls("内容无变化 (nochange)", "內容無變化 (nochange)") };
+                    return { writeAttempted: true, status: "nochange", message: uls("内容无变化 (nochange)", "內容無變化 (nochange)") };
                 }
-                return { status: "success", message: uls("编辑完成", "編輯完成"), newrevid: editInfo.newrevid || null };
+                return { writeAttempted: true, status: "success", message: uls("编辑完成", "編輯完成"), newrevid: editInfo.newrevid || null };
             }
             if (editInfo.abusefilter) {
                 const { id, description } = editInfo.abusefilter;
                 const detail = description ? `（${description}）` : "";
-                return { status: "failed", message: uls(`被滥用过滤器 #${id} 阻止${detail}`, `被濫用過濾器 #${id} 阻止${detail}`) };
+                return { writeAttempted: true, status: "failed", message: uls(`被滥用过滤器 #${id} 阻止${detail}`, `被濫用過濾器 #${id} 阻止${detail}`) };
             }
-            return { status: "failed", message: uls(`编辑失败：${JSON.stringify(editInfo)}`, `編輯失敗：${JSON.stringify(editInfo)}`) };
+            return { writeAttempted: true, status: "failed", message: uls(`编辑失败：${JSON.stringify(editInfo)}`, `編輯失敗：${JSON.stringify(editInfo)}`) };
         };
 
         // 优先挂载原生 Codex Vue 应用
@@ -1418,7 +1419,7 @@
                                     if (this.isStopped) {
                                         break;
                                     }
-                                    if (outcome.status === "success" && intervalMs > 0 && this.stepCount < pageCount) {
+                                    if (outcome.writeAttempted && intervalMs > 0 && this.stepCount < pageCount) {
                                         await this.waitInterval(intervalMs);
                                     }
                                 }
@@ -2617,7 +2618,7 @@
                         if (isStopped) {
                             break;
                         }
-                        if (outcome.status === "success" && intervalMs > 0 && completed < pageCount) {
+                        if (outcome.writeAttempted && intervalMs > 0 && completed < pageCount) {
                             await waitInterval(intervalMs);
                         }
                     }
