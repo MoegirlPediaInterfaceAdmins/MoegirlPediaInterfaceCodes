@@ -41,7 +41,13 @@
     };
     // 页顶返回主站
     const topGoback = () => {
-        if (`${new URL(document.referrer)}`.startsWith(`${`${mw.config.get("wgServer").replace("commons.moegirl", "zh.moegirl")}${mw.config.get("wgScriptPath")}`}/`)) {
+        let referrer;
+        try {
+            referrer = new URL(document.referrer);
+        } catch {
+            return;
+        }
+        if (referrer.href.startsWith(`${`${mw.config.get("wgServer").replace("commons.moegirl", "zh.moegirl")}${mw.config.get("wgScriptPath")}`}/`)) {
             $("#back").removeAttr("style").on("click", () => {
                 if (history.length > 1) {
                     history.go(-1);
