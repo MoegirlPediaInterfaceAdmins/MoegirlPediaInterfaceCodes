@@ -234,9 +234,9 @@
         };
         const FallbackProgressBar = { template: "<div></div>" };
 
-        const postWithCsrf = (payload) =>
+        const postWithCsrf = (payload, client = api) =>
             new Promise((resolve) => {
-                api.postWithToken("csrf", payload)
+                client.postWithToken("csrf", payload)
                     .done((data) => resolve({ ok: true, data }))
                     .fail((code, obj) => resolve({ ok: false, code, obj }));
             });
@@ -679,7 +679,9 @@
                 },
                 async removeDeleteTag(title, watchlist, latestDeletedId) {
                     try {
-                        const response = await getApiWithRetry({
+                        // 清理不是恢复的必要步骤。单次查询失败后交由人工处理，不立即重试。
+                        const cleanupApi = new mw.Api({ ajax: { timeout: 15000 } });
+                        const response = await cleanupApi.post({
                             action: "query",
                             format: "json",
                             formatversion: "2",
@@ -697,7 +699,7 @@
 
                         // 只处理页首独立模板及其专用的 noinclude 包装，不猜测嵌套或多处挂删的边界。
                         const { content } = slot;
-                        const tag = /\{\{\s*(?:(?:Template|T|模板):\s*)?即[将將][刪删]除\s*(?=\||\}\})/i;
+                        const tag = /\{\{\s*(?:(?:Template|T|模板|样板|樣板):\s*)?即[将將][刪删]除\s*(?=\||\}\})/i;
                         const match = tag.exec(content);
                         if (!match) {
                             return "";
@@ -734,9 +736,12 @@
                             watchlist,
                             tags: this.isBotOrFlood ? "BatchTool|Bot" : "BatchTool",
                             ...this.isBotOrFlood ? { bot: true } : {},
-                        });
+                        }, cleanupApi);
                         if (result.ok && result.data?.edit?.result === "Success" && result.data.edit.newrevid) {
                             return uls("已自动移除挂删模板", "已自動移除掛刪模板");
+                        }
+                        if (result.code === "http") {
+                            return uls("未能确认挂删清理结果，请手动检查", "未能確認掛刪清理結果，請手動檢查");
                         }
                         const detail = result.obj?.error?.info || result.code;
                         return detail ? `${manual}（${detail}）` : manual;
