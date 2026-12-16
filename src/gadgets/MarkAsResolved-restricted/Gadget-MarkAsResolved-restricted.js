@@ -205,10 +205,14 @@ $(() => {
                         setTimeout(() => location.reload(), 730);
                     } catch (e) {
                         console.error("[MarkAsResolved] Error:", e);
-                        if (e === "editconflict" || e === "nosuchsection") {
+                        const code = e?.code ?? e;
+                        if (code === "editconflict" || code === "nosuchsection") {
                             throw new OO.ui.Error(staleSectionMessage, { recoverable: false });
                         }
-                        throw new OO.ui.Error(e);
+                        if (code === "http") {
+                            throw new OO.ui.Error(wgULS("无法连接服务器，请稍后重试。", "無法連線至伺服器，請稍後重試。"));
+                        }
+                        throw new OO.ui.Error(code);
                     }
                 })()).promise(), this);
             }
@@ -226,7 +230,7 @@ $(() => {
                 rvprop: "ids|content",
                 rvslots: "main",
                 rvsection: section,
-            });
+            }, { timeout: 15_000 });
             const page = query?.pages?.[0];
             const revision = page?.revisions?.[0];
             const source = revision?.slots?.main?.content;
