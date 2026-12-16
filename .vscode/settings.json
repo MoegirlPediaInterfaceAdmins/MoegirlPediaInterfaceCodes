@@ -116,6 +116,7 @@
         "Gadget/noteTA",
         "Gadget/noticeActivity",
         "Gadget/pageInfo",
+        "Gadget/ParserPerformanceReport",
         "Gadget/patrolCount",
         "Gadget/patrolPlus",
         "Gadget/prism",

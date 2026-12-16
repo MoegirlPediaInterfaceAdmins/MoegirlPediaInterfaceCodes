@@ -80,6 +80,7 @@
     - DisamAssist
     - AiAssisted
     - Cat-a-lot
+    - ParserPerformanceReport
 
 - name: maintenance
   gadgets:
