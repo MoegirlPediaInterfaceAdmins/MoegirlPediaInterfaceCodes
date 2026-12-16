@@ -20,11 +20,8 @@ const isParamType = (value: unknown): value is ParamType => typeof value === "st
  */
 const compact = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null);
 
-/** 模块级预取 promise（幂等）。 */
+/** 正在加载或已成功加载预置模板的配置。 */
 let prefetch: Promise<ConfigResult> | null = null;
-
-/** 预取结果快照，未落定时为 null。 */
-let settled: ConfigResult | null = null;
 
 /**
  * 判断是否为非空字符串。
@@ -147,39 +144,30 @@ const mergeTemplates = (preset: TemplateEntry[], custom: TemplateEntry[]): Templ
 };
 
 /**
- * 启动模板配置预取。幂等，入口初始化时调用一次即可。
+ * 加载模板配置。并发调用共用请求，失败后下次调用可重试。
  * 预置（配置页）与自定义（window.UserMessages.templates）在此合并：
  * 自定义追加在预置之后并覆盖同名项；配置页失败但有自定义时降级为仅用自定义。
  * 永不 reject：失败会被转成 { ok: false } 结果。
  * @returns 配置结果
  */
 const prefetchConfig = (): Promise<ConfigResult> => {
-    prefetch ??= (async () => {
-        let preset: ConfigResult;
+    prefetch ??= (async (): Promise<ConfigResult> => {
         try {
-            preset = parseConfig(await fetchPageContent(CONFIG_PAGE));
+            return parseConfig(await fetchPageContent(CONFIG_PAGE));
         } catch (error) {
-            preset = { ok: false, message: toErrorMessage(error) };
+            return { ok: false, message: toErrorMessage(error) };
         }
-
+    })().then((preset): ConfigResult => {
         const custom = parseCustomTemplates();
         if (preset.ok) {
-            settled = { ok: true, config: { templates: mergeTemplates(preset.config.templates, custom) } };
-        } else if (custom.length > 0) {
-            settled = { ok: true, config: { templates: custom } };
-        } else {
-            settled = preset;
+            return { ok: true, config: { templates: mergeTemplates(preset.config.templates, custom) } };
         }
-        return settled;
-    })();
+        // 仅用自定义模板的降级结果也不缓存，下次打开时重试预置配置。
+        prefetch = null;
+        return custom.length > 0 ? { ok: true, config: { templates: custom } } : preset;
+    });
     return prefetch;
 };
-
-/**
- * 取预取结果快照，供入口在打开对话框前做同步判断。
- * @returns 已落定的结果；尚未落定时为 null
- */
-const getSettledConfig = (): ConfigResult | null => settled;
 
 /**
  * 按 title 查找模板。
@@ -189,4 +177,4 @@ const getSettledConfig = (): ConfigResult | null => settled;
  */
 const findTemplate = (config: UserMessagesConfig, title: string): TemplateEntry | undefined => config.templates.find((entry) => entry.title === title);
 
-export { findTemplate, getSettledConfig, getSignatureSuffix, prefetchConfig };
+export { findTemplate, getSignatureSuffix, prefetchConfig };

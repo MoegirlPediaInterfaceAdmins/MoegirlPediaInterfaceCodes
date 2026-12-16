@@ -55,7 +55,7 @@ declare global {
 
 /**
  * 配置预取结果。
- * 预取永不 reject —— 失败同样是一种结果，以便入口做同步判断。
+ * 预取失败以结果返回，由主对话框等待配置后异步处理。
  */
 type ConfigResult = { ok: true; config: UserMessagesConfig } | { ok: false; message: string };
 
