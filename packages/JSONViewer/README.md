@@ -31,7 +31,7 @@ src/
 ├── JSONViewer.tsx      # 视图组件：订阅配置与皮肤暗色状态，渲染 react18-json-view
 ├── config.ts           # window 配置项的响应式存储（useSyncExternalStore 数据源）
 ├── theme.ts            # 皮肤暗色探测与订阅（moeskin color-mode / vector-2022 clientpref 类）
-├── source.ts           # 页面源码获取与 diff/oldid 参数解析
+├── source.ts           # 确定实际渲染的版本，并按版本号读取源码
 ├── index.css           # 本工具自有的布局样式
 └── env.d.ts            # CSS 副作用导入与构建期常量 __DEV__ 的声明
 tests/                  # vitest（jsdom），覆盖 config / theme / source
