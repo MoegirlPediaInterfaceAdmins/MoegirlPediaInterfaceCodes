@@ -86,3 +86,29 @@ it("backs off at most twice on transient query failures", async () => {
     expect(timer.mock.calls.map(([, delay]) => delay)).toEqual([5000, 10000]);
     expect(app.showAlert).toHaveBeenCalledOnce();
 });
+
+it("does not truncate a prefix match that exceeds the page limit", async () => {
+    const { app, post, postWithToken } = await loadWidget();
+    for (let batch = 0; batch < 4; batch++) {
+        post.mockResolvedValueOnce({
+            ...page(...Array.from({ length: 500 }, (_, index) => `A/${batch * 500 + index}`)),
+            "continue": { ...cursor, apcontinue: `A/${(batch + 1) * 500}` },
+        });
+    }
+    post.mockResolvedValueOnce(page("A/2000"));
+    await app.fetchPrefixPages();
+    expect(app.pagesText).toBe("A/");
+    expect(app.showAlert).toHaveBeenCalledWith(expect.stringContaining("匹配页面超过 2000 个"));
+    expect(postWithToken).not.toHaveBeenCalled();
+});
+
+it("limits query batches even when continuations return no pages", async () => {
+    const { app, post } = await loadWidget();
+    for (let batch = 0; batch < 50; batch++) {
+        post.mockResolvedValueOnce({ ...page(), "continue": { ...cursor, apcontinue: `A/${batch}` } });
+    }
+    await app.fetchPrefixPages();
+    expect(post).toHaveBeenCalledTimes(50);
+    expect(app.pagesText).toBe("A/");
+    expect(app.showAlert).toHaveBeenCalledWith(expect.stringContaining("查询超过 50 批"));
+});

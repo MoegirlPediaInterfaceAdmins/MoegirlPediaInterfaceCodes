@@ -284,7 +284,7 @@
             return rest === normalizedUser || rest.startsWith(`${normalizedUser}/`);
         };
 
-        // 仅对前缀查询的临时限流或数据库延迟退避重试，不重试删除或编辑。
+        // 带重试的 API POST 请求：仅对前缀查询的临时限流或数据库延迟退避，不重试删除或编辑。
         const queryPrefix = async (params) => {
             for (let attempt = 0; ; attempt++) {
                 try {
@@ -302,6 +302,9 @@
         };
 
         const collectPrefixPages = async (titles, apfilterredir) => {
+            const maxPages = 2000;
+            const maxQueries = 50;
+            let queries = 0;
             const pages = new Set();
             for (const title of titles) {
                 const { main, ns } = normalizeTitleForPrefix(title);
@@ -311,6 +314,12 @@
                 const seen = new Set();
                 let next;
                 do {
+                    if (++queries > maxQueries) {
+                        throw new Error(uls(
+                            `查询超过 ${maxQueries} 批，请减少前缀或缩小范围后重试。`,
+                            `查詢超過 ${maxQueries} 批，請減少前綴或縮小範圍後重試。`,
+                        ));
+                    }
                     const result = await queryPrefix({ ...next, apprefix: main, apnamespace: ns, apfilterredir });
                     const rows = result?.query?.allpages;
                     if (!Array.isArray(rows) || rows.some((row) => typeof row?.title !== "string" || !row.title)) {
@@ -318,6 +327,12 @@
                     }
                     for (const row of rows) {
                         pages.add(row.title);
+                        if (pages.size > maxPages) {
+                            throw new Error(uls(
+                                `匹配页面超过 ${maxPages} 个，请缩小前缀范围后重试。`,
+                                `符合的頁面超過 ${maxPages} 個，請縮小前綴範圍後重試。`,
+                            ));
+                        }
                     }
                     next = result.continue;
                     if (next !== undefined) {
