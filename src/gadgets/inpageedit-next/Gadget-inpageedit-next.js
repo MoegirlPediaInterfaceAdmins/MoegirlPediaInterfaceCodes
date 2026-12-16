@@ -69,7 +69,7 @@
 
         // IPE-N 官方安装说明使用 cdn.jsdelivr.net；模块内的相对引用仍从同一源加载。
         await libCachedCode.loadFirst(
-            libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/@inpageedit/core@1.0.1/dist/index.js"),
+            libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/@inpageedit/core@1.1.1/dist/index.js"),
             (url) => {
                 coreOrigin = new URL(url).origin;
                 return libCachedCode.loadScript(url, "module");
