@@ -1,9 +1,10 @@
 /* eslint-disable camelcase -- GitHub Actions payload and environment fields */
+import { Octokit } from "@octokit/rest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createComment, getJobLogsForWorkflowRun, listJobsForWorkflowRun, paginate } = vi.hoisted(() => ({
+const { createComment, downloadJobLogsForWorkflowRun, listJobsForWorkflowRun, paginate } = vi.hoisted(() => ({
     createComment: vi.fn(),
-    getJobLogsForWorkflowRun: vi.fn(),
+    downloadJobLogsForWorkflowRun: vi.fn(),
     listJobsForWorkflowRun: vi.fn(),
     paginate: vi.fn(),
 }));
@@ -14,12 +15,21 @@ vi.mock("#modules/octokit.js", () => ({
     isInGithubActions: true,
     octokit: {
         paginate,
-        rest: { actions: { getJobLogsForWorkflowRun, listJobsForWorkflowRun }, issues: { createComment } },
+        rest: { actions: { downloadJobLogsForWorkflowRun, listJobsForWorkflowRun }, issues: { createComment } },
     },
     octokitBaseOptions: { owner: "test", repo: "repo" },
     workflowLink: "https://github.com/test/repo/actions/runs/123",
 }));
 vi.mock("#modules/workflowEvent.js", () => ({ "default": () => Promise.resolve({ pull_request: { number: 42 } }) }));
+
+// 作业日志行样例取自真实失败运行的脱敏片段
+const at = (second, text) => `2026-12-16T11:47:${String(second).padStart(2, "0")}.${String(second * 11111111 % 1e9).padStart(9, "0")}Z ${text}`;
+const failedJob = (id, name, steps) => ({ id, name, conclusion: "failure", steps });
+
+const eslintSteps = (startedAt, completedAt) => [
+    { number: 7, name: "Run eslint", conclusion: "success", started_at: startedAt, completed_at: completedAt },
+    { number: 8, name: "Run eslint for scripts and config files", conclusion: "failure", started_at: startedAt, completed_at: completedAt },
+];
 
 describe("commentOnPrFailure", () => {
     beforeEach(() => {
@@ -33,6 +43,15 @@ describe("commentOnPrFailure", () => {
     afterEach(() => {
         vi.restoreAllMocks();
         vi.unstubAllEnvs();
+    });
+
+    // 取日志的方法曾被写成不存在的 getJobLogsForWorkflowRun：TypeError 被捕获并忽略后，评论里一直没有日志，
+    // 而 mock 掉了同名方法的单测照样通过。这里确认脚本用到的方法在真实 octokit 上存在
+    it("only calls octokit methods that exist on the real Octokit client", () => {
+        const { actions } = new Octokit().rest;
+
+        expect(typeof actions.downloadJobLogsForWorkflowRun).toBe("function");
+        expect(typeof actions.listJobsForWorkflowRun).toBe("function");
     });
 
     it("uses the paginated jobs, lists failed steps, and links to the job even without logs", async () => {
@@ -50,12 +69,12 @@ describe("commentOnPrFailure", () => {
                 ],
             },
         ]);
-        getJobLogsForWorkflowRun.mockRejectedValueOnce(new Error("logs unavailable"));
+        downloadJobLogsForWorkflowRun.mockRejectedValueOnce(new Error("logs unavailable"));
 
         await import("#scripts/postCommit/commentOnPrFailure.js");
 
         expect(paginate).toHaveBeenCalledWith(listJobsForWorkflowRun, { owner: "test", repo: "repo", run_id: "123", per_page: 100 });
-        expect(getJobLogsForWorkflowRun).toHaveBeenCalledExactlyOnceWith({ owner: "test", repo: "repo", job_id: 5 });
+        expect(downloadJobLogsForWorkflowRun).toHaveBeenCalledExactlyOnceWith({ owner: "test", repo: "repo", job_id: 5 });
         expect(createComment).toHaveBeenCalledTimes(1);
         const [{ issue_number, body }] = createComment.mock.calls[0];
         expect(issue_number).toBe(42);
@@ -63,6 +82,28 @@ describe("commentOnPrFailure", () => {
         expect(body).toContain("- `#2` Run eslint\n- `#3` Run tsc");
         expect(body).not.toMatch(/Install|example\.test|<details>/);
         expect(body).toContain("### postCommit 失败\n\n失败步骤：\n\n- （无法获取失败步骤）");
+    });
+
+    it("discloses the failed step's errors parsed from the downloaded job log", async () => {
+        paginate.mockResolvedValueOnce([failedJob(5, "linter_test", eslintSteps("2026-12-16T11:47:37Z", "2026-12-16T11:47:41Z"))]);
+        downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
+            data: [
+                at(20, "##[error]Belongs to an earlier step, must not be disclosed"),
+                at(37, "##[group]Run npm run lint:scripts"),
+                at(40, "\u001b[41m##[error]\u001b[0mUnexpected sync method: 'readFileSync'. (n/no-sync) @ https://example.test/a.test.js#L6"),
+                at(41, "##[error]Process completed with exit code 1."),
+                "",
+            ].join("\n"),
+        });
+
+        await import("#scripts/postCommit/commentOnPrFailure.js");
+
+        const [{ body }] = createComment.mock.calls[0];
+        expect(body).toContain("**`#8` Run eslint for scripts and config files**\n\n````text\n##[error]Unexpected sync method: 'readFileSync'. (n/no-sync) @ https://example.test/a.test.js#L6\n````");
+        expect(body).not.toMatch(/Belongs to an earlier step|Process completed/);
+        expect(body.includes("\u001b")).toBe(false);
+        // 返回的作业列表里没有 postCommit 作业时拿不到 jobId，不应该去下载它的日志
+        expect(downloadJobLogsForWorkflowRun).toHaveBeenCalledTimes(1);
     });
 
     it("still comments with the run link and failed job names if listing jobs fails", async () => {
@@ -75,6 +116,6 @@ describe("commentOnPrFailure", () => {
         expect(body).toContain(`[post commit CI #9](${runLink})`);
         expect(body).toContain("### postCommit 失败");
         expect(body).toContain("### linter_test 失败");
-        expect(getJobLogsForWorkflowRun).not.toHaveBeenCalled();
+        expect(downloadJobLogsForWorkflowRun).not.toHaveBeenCalled();
     });
 });

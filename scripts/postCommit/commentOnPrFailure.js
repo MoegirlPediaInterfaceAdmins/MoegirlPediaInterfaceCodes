@@ -5,6 +5,7 @@ import { startGroup, endGroup } from "@actions/core";
 import { isInGithubActions, octokit, octokitBaseOptions, workflowLink } from "#modules/octokit.js";
 import readWorkflowEvent from "#modules/workflowEvent.js";
 import buildSection from "./buildSection.js";
+import parseJobLog from "./parseJobLog.js";
 
 exitIf(!isInGithubActions, "Not running in github actions, exit.");
 
@@ -36,20 +37,17 @@ if (typeof pullNumber !== "number" && process.env.GITHUB_EVENT_NAME === "push") 
 exitIf(typeof pullNumber !== "number", "No associated pull request found, skip commenting.");
 console.info("Associated pull request number:", pullNumber);
 
-const getLogTail = async (jobId, maxLines = 200) => {
+// 拿到的作业日志是带时间戳前缀的纯文本；日志过期、被删除或无权读取时返回空字符串，评论里只是少了错误详情
+const getJobLog = async (jobId) => {
     try {
-        const response = await octokit.rest.actions.getJobLogsForWorkflowRun({
+        const { data } = await octokit.rest.actions.downloadJobLogsForWorkflowRun({
             owner,
             repo,
             job_id: jobId,
         });
-        let logText = typeof response.data === "string" ? response.data : "";
-        if (logText.length === 0 && response.headers.location) {
-            logText = await (await fetch(response.headers.location)).text();
-        }
-        return logText.split("\n").slice(-maxLines).join("\n");
+        return typeof data === "string" ? data : "";
     } catch (error) {
-        console.warn("[getLogTail]", "Failed to get the job log:", error);
+        console.warn("[getJobLog]", "Failed to get the job log:", error);
         return "";
     }
 };
@@ -75,8 +73,9 @@ for (const jobName of failedJobNames) {
         .map((step) => `- \`#${step.number}\` ${step.name}`);
     const jobId = job?.id;
     const jobLink = Number.isSafeInteger(jobId) && jobId > 0 ? `${runLink}/job/${jobId}` : null;
-    const logTail = jobLink ? await getLogTail(jobId) : "";
-    sections.push(buildSection(jobName, failedSteps, logTail, jobLink));
+    const failedStepDetails = (job?.steps ?? []).filter(({ conclusion }) => conclusion === "failure");
+    const stepDetails = jobLink ? parseJobLog(await getJobLog(jobId), failedStepDetails) : [];
+    sections.push(buildSection(jobName, failedSteps, stepDetails, jobLink));
 }
 endGroup();
 
