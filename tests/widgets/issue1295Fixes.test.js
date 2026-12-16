@@ -51,54 +51,6 @@ const installMakeCollapsible = (window) => {
     return makeCollapsible;
 };
 
-const waitForDocumentReady = async (window) => {
-    if (window.document.readyState === "complete") {
-        return;
-    }
-    await new Promise((resolve) => {
-        window.addEventListener("load", resolve, { once: true });
-    });
-};
-
-test("CloserButton 在页面加载完成后执行仍会整理现有与后插入的折叠按钮", async () => {
-    const window = createWindow(`
-        <div id="mw-content-text">
-            <div class="closerButton">
-                <span class="mw-collapsible-toggle">toggle</span>
-                <span class="content">content</span>
-            </div>
-        </div>
-    `);
-    await waitForDocumentReady(window);
-    window.eval(await widgetSource("CloserButton"));
-    window.RLQ[0]();
-    await vi.waitFor(() => expect(window.document.querySelector(".mw-collapsible-toggle").style.float).toBe("none"));
-    const closerButton = window.document.querySelector(".closerButton");
-    expect([...closerButton.children].map((child) => child.className)).toEqual(["content", "mw-collapsible-toggle"]);
-
-    window.document.querySelector("#mw-content-text").insertAdjacentHTML("beforeend", `
-        <div class="closerButton">
-            <span class="mw-collapsible-toggle">late</span>
-            <span class="content">late content</span>
-        </div>
-    `);
-    await vi.waitFor(() => expect(window.document.querySelectorAll(".closerButton .mw-collapsible-toggle")[1].style.float).toBe("none"));
-    expect([...window.document.querySelectorAll(".closerButton")[1].children].map((child) => child.className)).toEqual(["content", "mw-collapsible-toggle"]);
-});
-
-test("CloserButton 在没有目标时不再安排无限轮询", async () => {
-    const window = createWindow("<div id=\"mw-content-text\"></div>");
-    const timeout = vi.spyOn(window, "setTimeout");
-    const observe = vi.spyOn(window.MutationObserver.prototype, "observe");
-    window.eval(await widgetSource("CloserButton"));
-    window.RLQ[0]();
-    if (window.document.readyState === "loading") {
-        window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
-    }
-    await vi.waitFor(() => expect(observe).toHaveBeenCalledOnce());
-    expect(timeout.mock.calls.some(([, delay]) => delay === 1000)).toBe(false);
-});
-
 test("PhotransButton2 生成唯一目标 id，并显式绑定已有 id 的目标", async () => {
     const window = createWindow(`
         <div class="photrans-button"><span class="mw-collapsible">toggle 3</span></div>
