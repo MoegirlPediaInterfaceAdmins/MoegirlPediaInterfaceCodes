@@ -74,7 +74,7 @@
   - 说明先写 `Purpose:`（允许多行），再写一段 `For:` 或 `Only for:` 的 wikitext 列表，每项一行。之后可留空行接用法、作者和许可。
   - `For:` 列调用方的 `Template:` 或 `MediaWiki:` 链接，不限制模板被嵌入的最终页面。其他直接调用用 `Only for:`，例如 `* [[页面名]]`，按本站规范化后的页面标题精确匹配，不依赖页面 ID，也不跟随重定向。子页面也须逐条列出，不支持前缀匹配。
   - 构建会检查格式并给 `Only for:` 产物生成站点和实际页面检查，命中任一项才执行脚本或注入样式。这不是编辑权限检查。
-  - 尚未按规则拆分的原始页面放在 `widgets/legacy/`，不参与构建；迁移来源和待处理项见 [Widget 迁移清单](widgets/IMPORT.md)。
+  - 尚未按规则拆分的原始页面放在 `widgets/legacy/`，不参与构建。
   - 页面样式入口为 `style.css`。脚本入口使用 `script.js` 或 `script.mjs`，二选一。入口均可省略，`.mjs` 会生成模块脚本标签。
   - 由脚本注入的 CSS 可以拆成多份。`script.css` 对应字符串或模板字面量中的 `/* WIDGET:JS-CSS */`，`script.dialog.css` 等具名文件对应 `/* WIDGET:JS-CSS:dialog */`。每份文件对应一个占位符，样式仍由原来的调用注入。
   - JavaScript 经过 Rolldown 打包为 ES2020，再用仓库的 Terser 配置压缩。普通 `<script>` 的打包入口有独立作用域。CSS 使用仓库的 PostCSS 配置。
