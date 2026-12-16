@@ -20,7 +20,7 @@ const isParamType = (value: unknown): value is ParamType => typeof value === "st
  */
 const compact = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null);
 
-/** 正在加载或已成功加载的配置。 */
+/** 正在加载或已成功加载预置模板的配置。 */
 let prefetch: Promise<ConfigResult> | null = null;
 
 /**
@@ -152,23 +152,19 @@ const mergeTemplates = (preset: TemplateEntry[], custom: TemplateEntry[]): Templ
  */
 const prefetchConfig = (): Promise<ConfigResult> => {
     prefetch ??= (async (): Promise<ConfigResult> => {
-        let preset: ConfigResult;
         try {
-            preset = parseConfig(await fetchPageContent(CONFIG_PAGE));
+            return parseConfig(await fetchPageContent(CONFIG_PAGE));
         } catch (error) {
-            preset = { ok: false, message: toErrorMessage(error) };
+            return { ok: false, message: toErrorMessage(error) };
         }
-
+    })().then((preset): ConfigResult => {
         const custom = parseCustomTemplates();
         if (preset.ok) {
             return { ok: true, config: { templates: mergeTemplates(preset.config.templates, custom) } };
         }
+        // 仅用自定义模板的降级结果也不缓存，下次打开时重试预置配置。
+        prefetch = null;
         return custom.length > 0 ? { ok: true, config: { templates: custom } } : preset;
-    })().then((result) => {
-        if (!result.ok) {
-            prefetch = null;
-        }
-        return result;
     });
     return prefetch;
 };

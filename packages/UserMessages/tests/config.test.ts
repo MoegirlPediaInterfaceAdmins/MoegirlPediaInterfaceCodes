@@ -47,15 +47,19 @@ describe("prefetchConfig", () => {
         expect(fetchConfigPage).toHaveBeenCalledTimes(2);
     });
 
-    it("保留仅使用自定义模板的成功回退", async () => {
+    it("预置加载失败时仅用自定义模板，重试成功后合并并缓存两者", async () => {
         const custom = { title: "自定义", template: "自定义", summary: "" };
         vi.stubGlobal("window", { UserMessages: { templates: [custom] } });
-        fetchConfigPage.mockRejectedValueOnce(new Error("network error"));
+        fetchConfigPage.mockRejectedValueOnce(new Error("network error")).mockResolvedValueOnce(validConfig);
 
         const { prefetchConfig } = await import("#packages/UserMessages/src/config.ts");
         const result = prefetchConfig();
         await expect(result).resolves.toEqual({ ok: true, config: { templates: [custom] } });
-        expect(prefetchConfig()).toBe(result);
-        expect(fetchConfigPage).toHaveBeenCalledTimes(1);
+
+        const retry = prefetchConfig();
+        expect(prefetchConfig()).toBe(retry);
+        await expect(retry).resolves.toEqual({ ok: true, config: { templates: [...templates, custom] } });
+        expect(prefetchConfig()).toBe(retry);
+        expect(fetchConfigPage).toHaveBeenCalledTimes(2);
     });
 });
