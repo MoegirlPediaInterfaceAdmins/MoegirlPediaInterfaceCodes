@@ -147,16 +147,35 @@ $(() => (async () => {
         }
         return "";
     };
+    const SAVE_REQUEST_TIMEOUT_MS = 30000;
+    const normalizeTargetTitle = (title) => title.replaceAll("_", " ").replace(/\s+/gu, " ").trim();
+    const withTimeout = async (promise, timeout, message) => {
+        let timer;
+        try {
+            return await Promise.race([
+                promise,
+                new Promise((_resolve, reject) => {
+                    timer = setTimeout(() => reject(new Error(message)), timeout);
+                }),
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
+    };
     const getTargetSnapshot = async (target) => {
-        const response = await api.get({
-            action: "query",
-            prop: "revisions",
-            rvprop: "ids|content",
-            rvslots: "main",
-            rvlimit: 1,
-            titles: target.title,
-            formatversion: 2,
-        });
+        const response = await withTimeout(
+            api.get({
+                action: "query",
+                prop: "revisions",
+                rvprop: "ids|content",
+                rvslots: "main",
+                rvlimit: 1,
+                titles: target.title,
+                formatversion: 2,
+            }, { timeout: SAVE_REQUEST_TIMEOUT_MS }),
+            SAVE_REQUEST_TIMEOUT_MS,
+            wgULS("请求超时", "請求逾時"),
+        );
         const page = response?.query?.pages?.[0];
         if (!page) {
             throw new Error(wgULS(`无法读取 ${target.title} 的版本信息`, `無法讀取 ${target.title} 的版本資訊`));
@@ -383,9 +402,10 @@ $(() => (async () => {
             const targets = [];
             const targetsByTitle = new Map();
             const addTarget = (target) => {
-                const existing = targetsByTitle.get(target.title);
+                const titleKey = normalizeTargetTitle(target.title);
+                const existing = targetsByTitle.get(titleKey);
                 if (!existing) {
-                    targetsByTitle.set(target.title, target);
+                    targetsByTitle.set(titleKey, target);
                     targets.push(target);
                     return;
                 }
@@ -500,6 +520,18 @@ $(() => (async () => {
                 const restored = restoreWikitext(final, mappings);
                 this.addVariant(variant, restored);
             }
+            await this.captureTargetBaselines();
+        }
+        async captureTargetBaselines() {
+            const targets = this.getEditTargets();
+            const settled = await Promise.allSettled(targets.map(async (target) => {
+                const snapshot = await getTargetSnapshot(target);
+                this.targetBaselines.set(target.id, { exists: snapshot.exists, revid: snapshot.revid });
+            }));
+            const failure = settled.find((result) => result.status === "rejected");
+            if (failure) {
+                throw new Error(formatSaveError(failure.reason));
+            }
         }
         async saveTarget(target) {
             if (target.conflict) {
@@ -513,18 +545,24 @@ $(() => (async () => {
             try {
                 snapshot = await getTargetSnapshot(target);
             } catch (error) {
-                this.targetBaselines.set(target.id, { unavailable: true });
+                if (!this.targetBaselines.has(target.id)) {
+                    this.targetBaselines.set(target.id, { unavailable: true });
+                }
                 return { title: target.title, status: "failed", error: formatSaveError(error) };
             }
+            const text = target.getText();
             const baseline = this.targetBaselines.get(target.id);
             if (baseline?.unavailable) {
+                this.targetBaselines.set(target.id, { exists: snapshot.exists, revid: snapshot.revid });
+                if (snapshot.exists && snapshot.content === text) {
+                    return { title: target.title, status: "success", savedText: text };
+                }
                 return {
                     title: target.title,
                     status: "failed",
-                    error: wgULS("此前无法读取目标页版本，请返回重新生成并确认后再保存", "此前無法讀取目標頁版本，請返回重新生成並確認後再儲存"),
+                    error: wgULS("此前无法读取目标页版本，请再次确认后再保存", "此前無法讀取目標頁版本，請再次確認後再儲存"),
                 };
             }
-            const text = target.getText();
             if (snapshot.exists && snapshot.content === text) {
                 this.targetBaselines.set(target.id, { exists: true, revid: snapshot.revid });
                 return { title: target.title, status: "success", savedText: text };
@@ -555,7 +593,11 @@ $(() => (async () => {
                 params.createonly = true;
             }
             try {
-                const response = await api.postWithToken("csrf", params);
+                const response = await withTimeout(
+                    api.postWithToken("csrf", params, { timeout: SAVE_REQUEST_TIMEOUT_MS }),
+                    SAVE_REQUEST_TIMEOUT_MS,
+                    wgULS("请求超时", "請求逾時"),
+                );
                 const edit = response?.edit;
                 if (edit?.result !== "Success") {
                     const detail = edit?.info || edit?.result || wgULS("编辑结果未确认", "編輯結果未確認");
@@ -582,6 +624,9 @@ $(() => (async () => {
         }
         async saveChanges() {
             const targets = this.getEditTargets();
+            if (targets.length === 0) {
+                throw new Error(wgULS("没有可保存的目标页面", "沒有可儲存的目標頁面"));
+            }
             const inputs = Object.values(this.textInputs ?? {});
             inputs.forEach((input) => input.setDisabled(true));
             try {

@@ -28,6 +28,7 @@ const createInput = (initialValue) => {
 
 const successNotifications = (notifications) => notifications.filter(([, options]) => options?.type === "success");
 const statusRows = (dialog) => [...dialog.confirmPanel.$element.find(".aivc-save-status li")].map((row) => row.textContent);
+const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 const expectReloadAttempt = (reloads, navigationErrors) => {
     expect(reloads).toHaveLength(1);
@@ -51,6 +52,7 @@ const load = async (onEdit, options = {}) => {
     const getCalls = [];
     const notifications = [];
     const reloads = [];
+    const requestTimers = [];
     const snapshots = new Map();
     let dialog;
     let getError;
@@ -58,6 +60,10 @@ const load = async (onEdit, options = {}) => {
     window.setTimeout = (callback, delay, ...args) => {
         if (delay === 730) {
             reloads.push(callback);
+            return 0;
+        }
+        if (delay === 30000) {
+            requestTimers.push(callback);
             return 0;
         }
         return originalSetTimeout(callback, delay, ...args);
@@ -171,6 +177,7 @@ const load = async (onEdit, options = {}) => {
         getCalls,
         notifications,
         reloads,
+        requestTimers,
         navigationErrors,
         getSnapshot,
         setSnapshot,
@@ -417,8 +424,112 @@ test("首次读取目标页版本失败后，重试不会自动采用新快照�
     expect(calls).toHaveLength(0);
     expect(dialog.close).not.toHaveBeenCalled();
     expect(statusRows(dialog)).toEqual([
-        "TestPage/zh-cn：保存失败（此前无法读取目标页版本，请返回重新生成并确认后再保存）",
+        "TestPage/zh-cn：保存失败（此前无法读取目标页版本，请再次确认后再保存）",
     ]);
+});
+
+test("预览时捕获目标页修订，确认前被其他编辑者修改时报告冲突", async () => {
+    const { dialog, calls, setSnapshot } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: ["zh-cn"],
+            dependent: {},
+        },
+    });
+
+    await dialog.captureTargetBaselines();
+    setSnapshot("TestPage/zh-cn", {
+        exists: true,
+        revid: 999,
+        content: "其他编辑者的文本",
+    });
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls).toHaveLength(0);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存失败（目标页面已被其他编辑者修改，请返回重新生成）"]);
+});
+
+test("标题规范化后相同的不同源文本会报告冲突", async () => {
+    const { dialog, calls } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: ["foo_bar", "foo bar"],
+            dependent: {},
+        },
+    });
+    dialog.textInputs = {};
+    Reflect.set(dialog.textInputs, "foo_bar", createInput("a"));
+    Reflect.set(dialog.textInputs, "foo bar", createInput("b"));
+
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls).toHaveLength(0);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/foo_bar：保存失败（同一页面对应多个不同内容的变体，请先统一内容后再保存）",
+    ]);
+});
+
+test("已有基线时临时读取失败不会丢失基线，后续重试可继续", async () => {
+    const { dialog, calls, setGetError } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: ["zh-cn"],
+            dependent: {},
+        },
+    });
+    await dialog.captureTargetBaselines();
+    setGetError(new Error("读取失败"));
+
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls).toHaveLength(0);
+    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存失败（读取失败）"]);
+
+    setGetError(undefined);
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-cn"]);
+    expect(dialog.close).toHaveBeenCalledWith({ action: "submit" });
+    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存成功"]);
+});
+
+test("目标列表为空时拒绝保存并报告失败", async () => {
+    const { dialog, notifications, reloads } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: [],
+            dependent: {},
+        },
+    });
+
+    await expect(dialog.getActionProcess("submit").result).rejects.toThrow("没有可保存的目标页面");
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(reloads).toHaveLength(0);
+    expect(successNotifications(notifications)).toHaveLength(0);
+});
+
+test("API 请求长时间无响应时超时失败并恢复输入框", async () => {
+    const { dialog, calls, requestTimers } = await load(() => new Promise(() => {}), {
+        config: {
+            main: ["zh-cn"],
+            dependent: {},
+        },
+    });
+
+    const action = dialog.getActionProcess("submit").result;
+    for (let i = 0; i < 20 && calls.length === 0; i++) {
+        await tick();
+    }
+    expect(calls).toHaveLength(1);
+    expect(dialog.textInputs["zh-cn"].isDisabled()).toBe(true);
+    expect(requestTimers.length).toBeGreaterThan(0);
+    for (const runTimeout of requestTimers) {
+        runTimeout();
+    }
+
+    await action;
+
+    expect(dialog.textInputs["zh-cn"].isDisabled()).toBe(false);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存失败（请求超时）"]);
 });
 
 test("全部失败时同样不关闭窗口，重试会重新提交全部目标页", async () => {
