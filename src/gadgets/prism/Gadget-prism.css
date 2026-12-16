@@ -10,6 +10,19 @@ pre[class*="language-"] {
     display: flow-root;
 }
 
+/* 表格中只调整标准代码块，长行由内层 code 滚动。 */
+#mw-content-text table pre[class*="language-"]:has(> code:only-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* 限制多列时的首选宽度，避免挤压说明列；分配到更宽的列时仍填满。 */
+#mw-content-text table :is(td, th):not(:only-child) > pre[class*="language-"] > code:only-child {
+    box-sizing: border-box;
+    min-width: 100%;
+    max-width: min(60ch, 60vw);
+}
+
 /* 深色模式适配：moeskin（html.dark）与 Vector 2022 夜间模式（html.skin-theme-clientpref-night） */
 @media screen {
     html.skin-theme-clientpref-night #mw-content-text code[class*="language-"],
