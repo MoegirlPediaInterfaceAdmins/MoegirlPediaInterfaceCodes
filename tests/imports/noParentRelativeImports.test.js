@@ -8,11 +8,12 @@ const scannedRoots = ["scripts", "tests", "packages", "widgets", "src"];
 const skippedDirectories = new Set(["node_modules", "dist", ".cache", ".git", ".tmp"]);
 // packages/<包名>/src 内部保留相对导入：Navigation_popups 与 HotCat 是按上游逐句移植的代码，需要与上游对照
 const allowedFiles = /^packages\/[^/]+\/src\//;
-// 说明符的出现形态：`from "…"`、`import("…")`、`vi.mock/doMock/unmock/importActual/importMock("…")`
-const parentRelativeSpecifier = /(\bfrom\s*|\bimport\s*\(?\s*|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\(\s*)(["'])((?:\.\.\/)+[^"'\n]*)\2/g;
+// 说明符的出现形态：`from "…"`、`import("…")`、`vi.mock/doMock/unmock/importActual/importMock("…")`。
+// vi.* 方法可以带泛型参数（如 vi.importActual<typeof Mod>("…")），泛型内不能包含尖括号或换行。
+const parentRelativeSpecifier = /(\bfrom\s*|\bimport\s*\(?\s*|\bvi\.(?:mock|doMock|unmock|importActual|importMock)(?:<[^<>\n]*>)?\(\s*)(["'])((?:\.\.\/)+[^"'\n]*)\2/g;
 
 /**
- * 递归列出目录下的脚本文件。
+ * 递归列出目录下的脚本文件（JS、TS 与 Vue 单文件组件）。
  * @param {string} relativeDir - 相对仓库根目录的路径，统一使用 / 分隔
  * @returns {Promise<string[]>} 相对仓库根目录的文件路径
  */
@@ -24,7 +25,7 @@ const listSourceFiles = async (relativeDir) => {
             if (!skippedDirectories.has(entry.name)) {
                 files.push(...await listSourceFiles(relativePath));
             }
-        } else if (/\.(?:[cm]?js|tsx|vue)$/.test(entry.name)) {
+        } else if (/\.(?:[cm]?[jt]s|[jt]sx|vue)$/.test(entry.name)) {
             files.push(relativePath);
         }
     }
