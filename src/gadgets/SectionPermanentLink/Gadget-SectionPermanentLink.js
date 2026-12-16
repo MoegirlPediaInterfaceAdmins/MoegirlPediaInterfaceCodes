@@ -1,4 +1,17 @@
 "use strict";
+const withTimeout = async (promise, timeout) => {
+    let timer;
+    try {
+        return await Promise.race([
+            promise,
+            new Promise((_resolve, reject) => {
+                timer = setTimeout(() => reject(new Error("clipboard-timeout")), timeout);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
+};
 $(() => {
     if (mw.config.get("wgNamespaceNumber") % 2 === 1 && mw.config.get("wgPageName") !== "萌娘百科_talk:讨论版" || mw.config.get("wgPageName").startsWith("萌娘百科:管理员通告版")) {
         const buttonText = wgULS("固定链接", "固定連結");
@@ -43,7 +56,7 @@ $(() => {
                     clearTimeout($permanentLink.data("resetTimer"));
                     $permanentLink.text(buttonText);
                     try {
-                        await navigator.clipboard.writeText(`[[Special:PermanentLink/${mw.config.get("wgRevisionId")}#${$permanentLink.data("thread-id")}]]`);
+                        await withTimeout(navigator.clipboard.writeText(`[[Special:PermanentLink/${mw.config.get("wgRevisionId")}#${$permanentLink.data("thread-id")}]]`), 5000);
                         if (currentAttempt !== copyAttempt) {
                             return;
                         }

@@ -28,12 +28,17 @@ const load = async (writeText) => {
     currentWindow = window;
     const $ = jQueryFactory(window);
     const resetTimers = [];
+    const clipboardTimers = [];
     const error = vi.fn();
     window.console.error = error;
     const originalSetTimeout = window.setTimeout.bind(window);
     window.setTimeout = (callback, delay, ...args) => {
         if (delay === 2000) {
             resetTimers.push(callback);
+            return 0;
+        }
+        if (delay === 5000) {
+            clipboardTimers.push(callback);
             return 0;
         }
         return originalSetTimeout(callback, delay, ...args);
@@ -69,6 +74,7 @@ const load = async (writeText) => {
         $,
         link: window.document.querySelector(".section-permanent-link"),
         resetTimers,
+        clipboardTimers,
         error,
     };
 };
@@ -137,6 +143,20 @@ test("写入乱序完成时旧操作不覆盖最新结果", async () => {
     expect(link.textContent).toBe("复制失败");
 
     settlements[0].resolve();
+    await tick();
+    expect(link.textContent).toBe("复制失败");
+    expect(error).toHaveBeenCalledTimes(1);
+});
+
+test("剪贴板写入长时间未完成时给出失败提示", async () => {
+    const writeText = vi.fn(() => new Promise(() => {}));
+    const { $, link, clipboardTimers, error } = await load(writeText);
+
+    $(link).trigger("click");
+    expect(link.textContent).toBe("固定链接");
+    expect(clipboardTimers).toHaveLength(1);
+
+    clipboardTimers[0]();
     await tick();
     expect(link.textContent).toBe("复制失败");
     expect(error).toHaveBeenCalledTimes(1);
