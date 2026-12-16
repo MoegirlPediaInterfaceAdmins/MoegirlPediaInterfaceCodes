@@ -193,7 +193,7 @@ test("does not emit a guard for a documentation-only Widget", async () => {
     expect(result).toMatch(/<includeonly><\/includeonly>\n$/);
 });
 
-test("scopes scripts and CSS by wiki and page before any side effect", async () => {
+test("scopes scripts and CSS by page before any side effect", async () => {
     const readme = [
         "Purpose:",
         "限定页面的交互与样式。",
@@ -208,7 +208,7 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
     const result = await assemble([["script.js", "globalThis.started = true;"], ["style.css", css]], { readme });
     expect(JSDOM.fragment(result).querySelector("style")).toBeNull();
     const script = getScript(result);
-    expect(script).not.toMatch(/wgArticleId/);
+    expect(script).not.toMatch(/wgArticleId|location/);
     for (const [hostname, pageId, pageName, allowed, lateConfig] of [
         ["zh.moegirl.org.cn", 42, "Example", true, false],
         ["zh.moegirl.org.cn", 0, "Category:Example", true, false],
@@ -219,7 +219,10 @@ test("scopes scripts and CSS by wiki and page before any side effect", async () 
         ["zh.moegirl.org.cn", 99, "Template:首页/示例", true, false],
         ["zh.moegirl.org.cn", 99, "Template:首页/未列子页", false, false],
         ["zh.moegirl.org.cn", 99, "Unrelated", false, false],
-        ["commons.moegirl.org.cn", 42, "Example_page", false, false],
+        ["commons.moegirl.org.cn", 42, "Example_page", true, false],
+        ["ja.moegirl.org.cn", 42, "Example", true, false],
+        ["ja.moegirl.org.cn", 42, "Renamed", false, false],
+        ["example.org", 42, "Example", true, false],
     ]) {
         const { window } = new JSDOM("", { url: `https://${hostname}`, runScripts: "outside-only" });
         const mw = { config: { get: (key) => ({ wgArticleId: pageId, wgPageName: pageName })[key] } };
