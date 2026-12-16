@@ -1,4 +1,4 @@
-import { getSettledConfig, prefetchConfig } from "./config.ts";
+import { prefetchConfig } from "./config.ts";
 import { ALLOWED_NAMESPACES, ALLOWED_SPECIAL_PAGES, CONFIG_PAGE, DIALOG_SIZE, REDIRECT_DELAY } from "./constants.ts";
 import { MainDialog } from "./mainDialog.ts";
 import { showError } from "./messageDialog.ts";
@@ -18,7 +18,7 @@ import type { MainDialogCloseResult, MainDialogData, PreviewDialogCloseResult, P
         return;
     }
 
-    const configPromise = prefetchConfig();
+    void prefetchConfig();
 
     /**
      * 拼出配置加载失败的原因说明。
@@ -49,16 +49,10 @@ import type { MainDialogCloseResult, MainDialogData, PreviewDialogCloseResult, P
 
     /** 打开主对话框。 */
     const openDialog = (): void => {
-        const settledConfig = getSettledConfig();
-        if (settledConfig && !settledConfig.ok) {
-            void showError(wgULS("无法加载模板列表", "無法載入模板列表"), describeConfigFailure(settledConfig.message));
-            return;
-        }
-
         const mainDialog = new MainDialog({ size: DIALOG_SIZE });
         const data: MainDialogData = {
             targetUser: wgRelevantUserName,
-            configPromise,
+            configPromise: prefetchConfig(),
             onPreview: (previewData): void => {
                 openPreview(previewData, mainDialog);
             },
