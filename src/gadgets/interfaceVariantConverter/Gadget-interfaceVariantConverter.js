@@ -119,6 +119,22 @@ $(() => (async () => {
         replaced = replaced.replace(REGEXP.lcMarkerEsc, (_, index) => `-{${mappings[index] ?? index}}-`);
         return replaced;
     };
+    const formatSaveError = (error) => {
+        if (error instanceof Error) {
+            return error.message;
+        }
+        if (typeof error === "string") {
+            return error;
+        }
+        if (error?.message) {
+            return `${error.message}`;
+        }
+        try {
+            return JSON.stringify(error);
+        } catch {
+            return `${error}`;
+        }
+    };
 
     class AIVCWindow extends OO.ui.ProcessDialog {
         static static = {
@@ -159,6 +175,8 @@ $(() => (async () => {
 
             this.config = config.data.config;
             this.prepopContent = config.data.prepopContent;
+            this.editResults = new Map();
+            this.saveStatusList = undefined;
         }
         initialize() {
             // Parent method
@@ -272,6 +290,8 @@ $(() => (async () => {
                         throw new OO.ui.Error(wgULS("依赖变体格式错误，请检查控制台", "依賴變體格式錯誤，請檢查控制臺"));
                     }
                     this.textInputs = {};
+                    this.editResults = new Map();
+                    this.saveStatusList = undefined;
                     this.confirmPanel.$element.empty();
                     try {
                         await this.getVariants(this.ogText.getValue());
@@ -290,14 +310,25 @@ $(() => (async () => {
             } else if (action === "submit") {
                 return new OO.ui.Process($.when((async () => {
                     try {
-                        await this.saveChanges();
-                        this.close({ action: action });
-                        mw.notify("保存成功！", {
-                            title: wgULS("自动繁简转换工具", "自動繁簡轉換工具"),
-                            type: "success",
-                            tag: "lr-aivc",
-                        });
-                        setTimeout(() => location.reload(), 730);
+                        const { total, failed } = await this.saveChanges();
+                        if (failed === 0) {
+                            this.close({ action: action });
+                            mw.notify("保存成功！", {
+                                title: wgULS("自动繁简转换工具", "自動繁簡轉換工具"),
+                                type: "success",
+                                tag: "lr-aivc",
+                            });
+                            setTimeout(() => location.reload(), 730);
+                        } else {
+                            mw.notify(wgULS(
+                                `有 ${failed}/${total} 个页面保存失败，已保留输入；再次确认只会重试失败项。`,
+                                `有 ${failed}/${total} 個頁面儲存失敗，已保留輸入；再次確認只會重試失敗項。`,
+                            ), {
+                                title: wgULS("自动繁简转换工具", "自動繁簡轉換工具"),
+                                type: "error",
+                                tag: "lr-aivc",
+                            });
+                        }
                     } catch (e) {
                         console.error("[VariantConverter] Error:", e);
                         throw new OO.ui.Error(e);
@@ -306,6 +337,45 @@ $(() => (async () => {
             }
             // Fallback to parent handler
             return super.getActionProcess(action);
+        }
+        getEditTargets() {
+            const targets = [];
+            this.config.main.forEach((variant) => {
+                if (variant === "(main)") {
+                    return;
+                }
+                targets.push({
+                    id: `main:${variant}`,
+                    title: variantPage(variant),
+                    getText: () => this.textInputs[variant].getValue(),
+                    summary: `自动转换自[[${wgPageName}]]`,
+                });
+            });
+            Object.entries(this.config.dependent).forEach(([variant, parent]) => {
+                targets.push({
+                    id: `dependent:${variant}`,
+                    title: variantPage(variant),
+                    getText: () => this.textInputs[parent].getValue(),
+                    summary: `自动转换自[[${wgPageName}]]（同步${parent}）`,
+                });
+            });
+            return targets;
+        }
+        renderSaveResults() {
+            if (!this.confirmPanel?.$element) {
+                return;
+            }
+            if (!this.saveStatusList) {
+                this.saveStatusList = $("<ul>").addClass("aivc-save-status");
+                this.confirmPanel.$element.append(this.saveStatusList);
+            }
+            this.saveStatusList.empty();
+            [...this.editResults.values()].forEach((result) => {
+                const statusText = result.status === "success"
+                    ? wgULS("保存成功", "儲存成功")
+                    : `${wgULS("保存失败", "儲存失敗")}${result.error ? `（${result.error}）` : ""}`;
+                this.saveStatusList.append($("<li>").text(`${result.title}：${statusText}`));
+            });
         }
         addVariant(variant, text) {
             this.textInputs[variant] = new OO.ui.MultilineTextInputWidget({
@@ -378,30 +448,33 @@ $(() => (async () => {
             }
         }
         async saveChanges() {
-            // Occasionally edits are not saved - keep this log until the bug is identified
-            console.log("[VariantConverter] Saved changes", await Promise.allSettled(this.config.main.map((variant) => {
-                const text = this.textInputs[variant].getValue();
-                return api.postWithToken("csrf", {
+            const targets = this.getEditTargets();
+            const pendingTargets = targets.filter((target) => this.editResults.get(target.id)?.status !== "success");
+            const settled = await Promise.allSettled(pendingTargets.map(async (target) => {
+                await api.postWithToken("csrf", {
                     action: "edit",
                     assertuser: wgUserName,
-                    title: variantPage(variant),
-                    text,
-                    summary: `自动转换自[[${wgPageName}]]`,
+                    title: target.title,
+                    text: target.getText(),
+                    summary: target.summary,
                     tags: "VariantConverter|Automation tool",
                     watchlist: this.config.watchlist,
                 });
-            }).concat(Object.entries(this.config.dependent).map(([variant, parent]) => {
-                const text = this.textInputs[parent/* as string */].getValue();
-                return api.postWithToken("csrf", {
-                    action: "edit",
-                    assertuser: wgUserName,
-                    title: variantPage(variant),
-                    text,
-                    summary: `自动转换自[[${wgPageName}]]（同步${parent}）`,
-                    tags: "VariantConverter|Automation tool",
-                    watchlist: this.config.watchlist,
-                });
-            }))));
+            }));
+            settled.forEach((result, index) => {
+                const target = pendingTargets[index];
+                if (result.status === "fulfilled") {
+                    this.editResults.set(target.id, { title: target.title, status: "success" });
+                } else {
+                    this.editResults.set(target.id, { title: target.title, status: "failed", error: formatSaveError(result.reason) });
+                }
+            });
+            this.renderSaveResults();
+            const failed = [...this.editResults.values()].filter((result) => result.status === "failed").length;
+            return {
+                total: targets.length,
+                failed,
+            };
         }
     }
 
