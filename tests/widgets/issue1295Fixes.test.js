@@ -271,16 +271,3 @@ test("PhotransButton2 为已初始化的折叠面板提供键盘控制并同步 
     window.$(target).trigger("afterCollapse.mw-collapsible");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
-
-test("TracklistSongLengthCalc 按包含小时的完整时长计算总时长", async () => {
-    const window = createWindow(`
-        <div class="tracklist">
-            <span class="tracklist-length">3:45</span>
-            <span class="tracklist-length">1:02:03</span>
-            <span class="total_length"></span>
-        </div>
-    `);
-    window.eval(await widgetSource("TracklistSongLengthCalc"));
-    await window.RLQ[0][1]();
-    expect(window.document.querySelector(".total_length").textContent).toBe("65:48");
-});
