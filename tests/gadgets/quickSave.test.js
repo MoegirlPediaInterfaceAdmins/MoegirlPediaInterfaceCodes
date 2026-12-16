@@ -26,7 +26,7 @@ const load = async ({ page = 1, revid = 42, latest = 42, header = true } = {}) =
             case "revisions|templates":
                 return { query: { pages: [{
                     templates: (typeof header === "function" ? header() : header) ? [{}] : [],
-                    revisions: [{ revid: 100, slots: { main: { content: "archive" } } }],
+                    revisions: [{ revid: 100 }],
                 }] } };
             default:
                 throw new Error(prop);
@@ -125,7 +125,7 @@ test("an ambiguous append stops before the source edit and blocks retries", asyn
 test("a non-success edit response does not count as a confirmed archive", async () => {
     const { submit, edit } = await load();
     edit.mockResolvedValueOnce({ edit: { result: "Failure" } });
-    await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("存档编辑被拒绝"), recoverable: true });
+    await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("存档编辑被拒绝"), recoverable: false });
     expect(edit).toHaveBeenCalledTimes(1);
     await submit();
     expect(edit).toHaveBeenCalledTimes(3);
@@ -159,11 +159,21 @@ test("does not append again if the archive header is unconfirmed", async () => {
 
 test("checks the header again on a guarded edit conflict", async () => {
     let reads = 0;
-    const { submit, edit } = await load({ header: () => ++reads > 1 });
+    const { submit, edit, post } = await load({ header: () => ++reads > 1 });
     edit.mockResolvedValueOnce({ edit: { result: "Success" } })
         .mockResolvedValueOnce({ edit: { result: "Success" } })
         .mockRejectedValueOnce("editconflict");
     await submit();
     expect(edit).toHaveBeenCalledTimes(3);
-    expect(edit.mock.calls[2][1]).toMatchObject({ baserevid: 100, nocreate: true, text: "{{Template:讨论版页顶/档案馆}}\narchive" });
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ rvprop: "ids", rvlimit: 1 }));
+    expect(edit.mock.calls[2][1]).not.toHaveProperty("text");
+    expect(edit.mock.calls[2][1]).toMatchObject({ baserevid: 100, nocreate: true, prependtext: "{{Template:讨论版页顶/档案馆}}\n" });
+});
+
+test.each(["protectedpage", "assertuserfailed", "spamblacklist", "abusefilter-disallowed", "blocked", "cascadeprotected", "permissiondenied", "badtoken", "ratelimited", "editconflict", "readonly"])("clears the lock on %s but only retries transient failures", async (code) => {
+    const { submit, edit } = await load();
+    edit.mockRejectedValueOnce(code);
+    await expect(submit()).rejects.toMatchObject({ recoverable: ["ratelimited", "editconflict", "readonly"].includes(code) });
+    await submit();
+    expect(edit).toHaveBeenCalledTimes(3);
 });

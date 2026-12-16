@@ -14,7 +14,11 @@ $(() => {
     const $body = $("body");
     $("#mw-notification-area").appendTo($body);
     const api = new mw.Api();
-    const definiteRejections = new Set(["editconflict", "ratelimited", "protectedpage", "assertuserfailed", "articleexists", "missingtitle"]);
+    const retryableRejections = new Set(["editconflict", "ratelimited", "readonly"]);
+    const definiteRejections = new Set([
+        ...retryableRejections, "protectedpage", "assertuserfailed", "articleexists", "missingtitle",
+        "spamblacklist", "abusefilter-disallowed", "blocked", "cascadeprotected", "permissiondenied", "badtoken",
+    ]);
 
     class Log {
         static statusTexts = {
@@ -265,7 +269,7 @@ $(() => {
             } catch (error) {
                 if (definiteRejections.has(error) || error?.message === "Edit rejected") {
                     sessionStorage.removeItem(key);
-                    throw new Error(wgULS("存档编辑被拒绝，未修改原页：", "存檔編輯被拒絕，未修改原頁：") + String(error), { cause: error });
+                    throw new OO.ui.Error(wgULS("存档编辑被拒绝，未修改原页：", "存檔編輯被拒絕，未修改原頁：") + String(error), { recoverable: retryableRejections.has(error) });
                 }
                 console.error("[QuickSave] Archive edit could not be confirmed:", error);
                 throw new OO.ui.Error(wgULS("未能确认存档结果，未修改原页，请人工核对：", "未能確認存檔結果，未修改原頁，請人工核對：") + this.savePageTitle, { recoverable: false });
@@ -338,8 +342,8 @@ $(() => {
                 formatversion: 2,
                 prop: "revisions|templates",
                 titles: this.savePageTitle,
-                rvprop: "ids|content",
-                rvslots: "main",
+                rvprop: "ids",
+                rvlimit: 1,
                 tltemplates: this.template,
             });
             return page;
@@ -355,13 +359,8 @@ $(() => {
             this.progress.nextStep();
             this.progress.log(wgULS("正在向存档页添加档案馆模板……", "正在向存檔頁添加檔案館模板……"));
             const revision = page.revisions?.[0];
-            const content = revision?.slots?.main?.content;
-            if (typeof content !== "string" || !Number.isSafeInteger(revision.revid) || revision.revid <= 0) {
+            if (!Number.isSafeInteger(revision?.revid) || revision.revid <= 0) {
                 throw new Error("Invalid archive revision");
-            }
-            if (content.startsWith(`{{${this.template}}}\n`)) {
-                this.progress.finish();
-                return;
             }
             try {
                 await this.edit({
@@ -371,7 +370,7 @@ $(() => {
                     title: this.savePageTitle,
                     baserevid: revision.revid,
                     nocreate: true,
-                    text: `{{${this.template}}}\n${content}`,
+                    prependtext: `{{${this.template}}}\n`,
                     tags: "快速存档讨论串|Automation tool",
                     summary: "添加档案馆模板",
                 });
