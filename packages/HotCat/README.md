@@ -58,7 +58,7 @@ src/
 │   ├── setup.ts          # 分类栏解析、上传页集成、隐藏表单、getState/setState/closeForm
 │   └── dialogs.ts        # oouiDialog.alert 统一封装
 └── core/
-    ├── initialize.ts     # window.hotcat_* / JSconfig 折叠、changeTag 兼容段、RTL
+    ├── initialize.ts     # window.hotcat_* / JSconfig 折叠、changeTag 配置、RTL
     └── run.ts            # can_edit / reallyRun / run（一次性闸门）
 tests/                    # vitest（jsdom + 真 jQuery）
 └── fixtures/internals.ts # 差分验证的内部导出面（供 .cache 下的 differential.mjs 打包）
@@ -92,7 +92,7 @@ node packages/HotCat/scripts/terser-check.js  # 部署链等价门禁
 | --- | --- |
 | `tests/wikitext.test.ts` | 分类增删改（含插入点、跨语言链接、隐藏分类、保留同名模板调用）、`find_category`（once/批量、注释/nowiki、中文别名） |
 | `tests/text.test.ts` | `substitute` / `replaceShortcuts` / `capitalize` / `escapeRE` / `param` / `title` / `wikiPagePath` / `evtKeys` / `evtKill` |
-| `tests/config.test.ts` | HC 默认值、`disable()` / `isSupportedContentModel()`、中文覆盖、`addShortcuts`、`initialize` 的 window 覆盖与 changeTag 兼容段 |
+| `tests/config.test.ts` | HC 默认值、`disable()` / `isSupportedContentModel()`、中文覆盖、`addShortcuts`、`initialize` 的 window 覆盖与 `HotCatChangeTag` 配置读取与表单提交 |
 | `tests/suggestions.test.ts` | 五个建议引擎的解析、`filterAndSortTitles`（黑名单/前缀优先/去重/排除当前页） |
 | `tests/api.test.ts` | `setPage` 状态灌入、`initiateEdit` 成功/失败/重入、`resolveOne`（缺失/重定向/消歧义/黑名单）、`resolveMulti` |
 | `tests/editor.test.ts` | 构造、展开表单、输入清洗、接受/取消、删除/恢复、收起/回退、建议列表选择 |

@@ -182,8 +182,8 @@ describe("initialize：changeTag 分支", () => {
         expect(HC.changeTag).toBe("");
     });
 
-    it.each(["//zh.moegirl.org.cn", "//commons.moegirl.org.cn"])("在 %s 读取 JSconfig 的 changeTag", (server) => {
-        site.conf.wgServer = server;
+    it.each(["zhmoegirl", "commonsmoegirl", "commonswiki"])("wgDBname 为 %s 时仍使用 JSconfig 的 HotCatChangeTag", (wgDBname) => {
+        Object.assign(site.conf, { wgDBname });
         window.JSconfig = { keys: { HotCatChangeTag: "HC" } };
         initialize();
         expect(HC.changeTag).toBe("HC");
