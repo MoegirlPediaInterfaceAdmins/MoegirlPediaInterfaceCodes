@@ -381,13 +381,17 @@ $(() => (async () => {
         }
         getEditTargets() {
             const targets = [];
-            const titles = new Set();
+            const targetsByTitle = new Map();
             const addTarget = (target) => {
-                if (titles.has(target.title)) {
+                const existing = targetsByTitle.get(target.title);
+                if (!existing) {
+                    targetsByTitle.set(target.title, target);
+                    targets.push(target);
                     return;
                 }
-                titles.add(target.title);
-                targets.push(target);
+                if (existing.getText() !== target.getText()) {
+                    existing.conflict = true;
+                }
             };
             this.config.main.forEach((variant) => {
                 if (variant === "(main)") {
@@ -498,18 +502,33 @@ $(() => (async () => {
             }
         }
         async saveTarget(target) {
+            if (target.conflict) {
+                return {
+                    title: target.title,
+                    status: "failed",
+                    error: wgULS("同一页面对应多个不同内容的变体，请先统一内容后再保存", "同一頁面對應多個不同內容的變體，請先統一內容後再儲存"),
+                };
+            }
             let snapshot;
             try {
                 snapshot = await getTargetSnapshot(target);
             } catch (error) {
+                this.targetBaselines.set(target.id, { unavailable: true });
                 return { title: target.title, status: "failed", error: formatSaveError(error) };
+            }
+            const baseline = this.targetBaselines.get(target.id);
+            if (baseline?.unavailable) {
+                return {
+                    title: target.title,
+                    status: "failed",
+                    error: wgULS("此前无法读取目标页版本，请返回重新生成并确认后再保存", "此前無法讀取目標頁版本，請返回重新生成並確認後再儲存"),
+                };
             }
             const text = target.getText();
             if (snapshot.exists && snapshot.content === text) {
                 this.targetBaselines.set(target.id, { exists: true, revid: snapshot.revid });
                 return { title: target.title, status: "success", savedText: text };
             }
-            const baseline = this.targetBaselines.get(target.id);
             const changedExternally = baseline && (baseline.exists !== snapshot.exists || baseline.exists && baseline.revid !== snapshot.revid);
             if (changedExternally) {
                 return {
@@ -563,23 +582,29 @@ $(() => (async () => {
         }
         async saveChanges() {
             const targets = this.getEditTargets();
-            const pendingTargets = targets.filter((target) => {
-                const result = this.editResults.get(target.id);
-                return result?.status !== "success" || result.savedText !== target.getText();
-            });
-            const settled = await Promise.allSettled(pendingTargets.map((target) => this.saveTarget(target)));
-            settled.forEach((result, index) => {
-                const target = pendingTargets[index];
-                this.editResults.set(target.id, result.status === "fulfilled"
-                    ? result.value
-                    : { title: target.title, status: "failed", error: formatSaveError(result.reason) });
-            });
-            this.renderSaveResults();
-            const failed = [...this.editResults.values()].filter((result) => result.status === "failed").length;
-            return {
-                total: targets.length,
-                failed,
-            };
+            const inputs = Object.values(this.textInputs ?? {});
+            inputs.forEach((input) => input.setDisabled(true));
+            try {
+                const pendingTargets = targets.filter((target) => {
+                    const result = this.editResults.get(target.id);
+                    return result?.status !== "success" || result.savedText !== target.getText();
+                });
+                const settled = await Promise.allSettled(pendingTargets.map((target) => this.saveTarget(target)));
+                settled.forEach((result, index) => {
+                    const target = pendingTargets[index];
+                    this.editResults.set(target.id, result.status === "fulfilled"
+                        ? result.value
+                        : { title: target.title, status: "failed", error: formatSaveError(result.reason) });
+                });
+                this.renderSaveResults();
+                const failed = [...this.editResults.values()].filter((result) => result.status === "failed").length;
+                return {
+                    total: targets.length,
+                    failed,
+                };
+            } finally {
+                inputs.forEach((input) => input.setDisabled(false));
+            }
         }
     }
 

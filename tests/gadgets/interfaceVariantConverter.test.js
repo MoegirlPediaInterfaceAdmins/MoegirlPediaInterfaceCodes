@@ -13,15 +13,21 @@ afterEach(() => {
 
 const createInput = (initialValue) => {
     let value = initialValue;
+    let disabled = false;
     return {
         getValue: () => value,
         setValue: (nextValue) => {
             value = nextValue;
         },
+        setDisabled: (nextDisabled) => {
+            disabled = nextDisabled;
+        },
+        isDisabled: () => disabled,
     };
 };
 
 const successNotifications = (notifications) => notifications.filter(([, options]) => options?.type === "success");
+const statusRows = (dialog) => [...dialog.confirmPanel.$element.find(".aivc-save-status li")].map((row) => row.textContent);
 
 const expectReloadAttempt = (reloads, navigationErrors) => {
     expect(reloads).toHaveLength(1);
@@ -47,6 +53,7 @@ const load = async (onEdit, options = {}) => {
     const reloads = [];
     const snapshots = new Map();
     let dialog;
+    let getError;
     const originalSetTimeout = window.setTimeout.bind(window);
     window.setTimeout = (callback, delay, ...args) => {
         if (delay === 730) {
@@ -57,6 +64,9 @@ const load = async (onEdit, options = {}) => {
     };
     const setSnapshot = (title, snapshot) => {
         snapshots.set(title, snapshot);
+    };
+    const setGetError = (error) => {
+        getError = error;
     };
     const getSnapshot = (title) => {
         if (!snapshots.has(title)) {
@@ -99,6 +109,9 @@ const load = async (onEdit, options = {}) => {
                 get = (params) => {
                     if (params.action !== "query" || params.prop !== "revisions") {
                         throw new Error(`unexpected api.get ${JSON.stringify(params)}`);
+                    }
+                    if (getError) {
+                        return Promise.reject(getError);
                     }
                     const title = params.titles;
                     const snapshot = getSnapshot(title);
@@ -161,6 +174,7 @@ const load = async (onEdit, options = {}) => {
         navigationErrors,
         getSnapshot,
         setSnapshot,
+        setGetError,
     };
 };
 
@@ -178,12 +192,13 @@ test("保存时逐页报告结果，全部成功后才提示并刷新", async ()
     expect(calls.map(({ baserevid }) => baserevid)).toEqual([100, 101, 102]);
     expect(dialog.close).toHaveBeenCalledWith({ action: "submit" });
     expect(successNotifications(notifications)).toHaveLength(1);
+    expect(successNotifications(notifications)[0]?.[0]).toContain("保存成功");
     expect(dialog.updateSize).toHaveBeenCalled();
-    const statusText = dialog.confirmPanel.$element.text();
-    expect(statusText).toContain("TestPage/zh-cn");
-    expect(statusText).toContain("TestPage/zh-tw");
-    expect(statusText).toContain("TestPage/zh-hans");
-    expect(statusText).toContain("保存成功");
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存成功",
+        "TestPage/zh-tw：保存成功",
+        "TestPage/zh-hans：保存成功",
+    ]);
     expectReloadAttempt(reloads, navigationErrors);
 });
 
@@ -204,11 +219,11 @@ test("部分失败时保留输入和窗口，重试只提交失败项", async ()
     expect(successNotifications(notifications)).toHaveLength(0);
     expect(dialog.textInputs["zh-cn"].getValue()).toBe("cn text");
     expect(dialog.textInputs["zh-tw"].getValue()).toBe("tw text");
-    const failedStatusText = dialog.confirmPanel.$element.text();
-    expect(failedStatusText).toContain("TestPage/zh-cn");
-    expect(failedStatusText).toContain("保存失败");
-    expect(failedStatusText).toContain("服务器拒绝");
-    expect(failedStatusText).toContain("TestPage/zh-tw");
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（服务器拒绝）",
+        "TestPage/zh-tw：保存成功",
+        "TestPage/zh-hans：保存成功",
+    ]);
 
     shouldFail = false;
     await dialog.getActionProcess("submit").result;
@@ -218,7 +233,12 @@ test("部分失败时保留输入和窗口，重试只提交失败项", async ()
     expect(calls[3].baserevid).toBe(100);
     expect(dialog.close).toHaveBeenCalledWith({ action: "submit" });
     expect(successNotifications(notifications)).toHaveLength(1);
-    expect(dialog.confirmPanel.$element.text()).not.toContain("保存失败");
+    expect(successNotifications(notifications)[0]?.[0]).toContain("保存成功");
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存成功",
+        "TestPage/zh-tw：保存成功",
+        "TestPage/zh-hans：保存成功",
+    ]);
     expectReloadAttempt(reloads, navigationErrors);
 });
 
@@ -330,6 +350,75 @@ test("主变体与依赖变体解析到同一页面时只提交一次", async ()
 
     expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-cn"]);
     expect(dialog.close).toHaveBeenCalledWith({ action: "submit" });
+});
+
+test("同一页面对应不同源文本时报告冲突，不静默丢弃依赖目标", async () => {
+    const { dialog, calls } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: ["zh-cn", "zh-tw"],
+            dependent: {
+                "zh-cn": "zh-tw",
+            },
+        },
+    });
+
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-tw"]);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（同一页面对应多个不同内容的变体，请先统一内容后再保存）",
+        "TestPage/zh-tw：保存成功",
+    ]);
+});
+
+test("保存期间禁用文本输入框，失败后恢复可编辑状态", async () => {
+    const deferred = Promise.withResolvers();
+    const { dialog } = await load(() => deferred.promise, {
+        config: {
+            main: ["zh-cn"],
+            dependent: {},
+        },
+    });
+
+    const action = dialog.getActionProcess("submit").result;
+    expect(dialog.textInputs["zh-cn"].isDisabled()).toBe(true);
+
+    deferred.reject(new Error("网络错误"));
+    await action;
+
+    expect(dialog.textInputs["zh-cn"].isDisabled()).toBe(false);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存失败（网络错误）"]);
+});
+
+test("首次读取目标页版本失败后，重试不会自动采用新快照覆盖", async () => {
+    const { dialog, calls, setGetError, setSnapshot } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: ["zh-cn"],
+            dependent: {},
+        },
+    });
+
+    setGetError(new Error("读取失败"));
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls).toHaveLength(0);
+    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存失败（读取失败）"]);
+
+    setGetError(undefined);
+    setSnapshot("TestPage/zh-cn", {
+        exists: true,
+        revid: 999,
+        content: "其他编辑者的文本",
+    });
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls).toHaveLength(0);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（此前无法读取目标页版本，请返回重新生成并确认后再保存）",
+    ]);
 });
 
 test("全部失败时同样不关闭窗口，重试会重新提交全部目标页", async () => {
