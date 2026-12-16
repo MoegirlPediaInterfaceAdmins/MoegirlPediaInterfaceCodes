@@ -97,18 +97,26 @@ jobs:
       actions: read
       contents: read
     steps:
+      # PR 本来就不会计算 skip；保留成功的作业结果供下游检查使用。
+      - name: Keep CI enabled for pull requests
+        if: github.event_name == 'pull_request'
+        run: echo 'Pull request CI is enabled.'
       - uses: actions/checkout@v7.0.1
+        if: github.event_name != 'pull_request'
         with:
           show-progress: false
       - name: Use Node.js
+        if: github.event_name != 'pull_request'
         uses: actions/setup-node@v7.2.0
         with:
           node-version: lts/*
           check-latest: true
           cache: npm
       - name: Installing the dependencies
+        if: github.event_name != 'pull_request'
         uses: AnnAngela/cached_node-modules@v7.0.0
       - name: If needs to skip, skip now
+        if: github.event_name != 'pull_request'
         run: node scripts/skip/index.js
         id: skip
     outputs:
