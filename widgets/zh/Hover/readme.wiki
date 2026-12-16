@@ -1,6 +1,6 @@
 Purpose:
-为使用特殊布局参数的悬停模板测量内容尺寸。普通悬停叠层已由 {{tl|Hover/styles.css}} 渲染，不再加载本微件。
+为传入显式尺寸、隐藏模式、图注或自定义布局参数的悬停模板测量内容尺寸。普通悬停叠层已由 [[Template:Hover/styles.css]] 渲染，不再加载本微件。
 
 For:
-* [[Template:Hover]]（显式尺寸、浮动、显示方式、自定义样式等特殊用法）
-* [[Template:PicHover]]（显式尺寸、浮动或图注）
+* [[Template:Hover]]
+* [[Template:PicHover]]
