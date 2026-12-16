@@ -154,10 +154,7 @@ it("Echart retains ordinary links, nested series and data-view controls with tex
     });
 });
 
-it("BatchUndelete only restores the latest version if a target is available", async () => {
-    let newest = "";
-    const post = vi.fn(() => ({ query: { pages: [{ deletedrevisions: newest ? [{ timestamp: newest }] : [] }] } }));
-    const postWithToken = vi.fn(() => window.$.Deferred().resolve({ undelete: { revisions: 1 } }));
+const mountBatchUndelete = async (post, postWithToken) => {
     const createMwApp = vi.fn(() => ({ component: vi.fn(), mount: vi.fn() }));
     const modules = { vue: { createMwApp }, "@wikimedia/codex": {} };
     await mount("BatchUndelete", '<div id="mw-content-text"></div>', {
@@ -172,12 +169,79 @@ it("BatchUndelete only restores the latest version if a target is available", as
         },
     });
     const { methods } = createMwApp.mock.calls[0][0];
+    return methods;
+};
+
+it("BatchUndelete only restores the latest version if a target is available", async () => {
+    let newest = "";
+    const post = vi.fn(() => ({ query: { pages: [{ deletedrevisions: newest ? [{ timestamp: newest }] : [] }] } }));
+    const postWithToken = vi.fn(() => window.$.Deferred().resolve({ undelete: { revisions: 1 } }));
+    const methods = await mountBatchUndelete(post, postWithToken);
     const app = { ...methods, restoreLatestOnly: true };
     expect((await app.executeSinglePage("Sample", "test")).ok).toBe(false);
     expect(postWithToken).not.toHaveBeenCalled();
     newest = "2026-05-01T00:00:00Z";
     await app.executeSinglePage("Sample", "test");
     expect(postWithToken).toHaveBeenCalledWith("csrf", expect.objectContaining({ action: "undelete", timestamps: newest }));
+});
+
+const restore = async (content, revid = 42, failure) => {
+    const post = vi.fn(({ prop }) => {
+        if (prop === "deletedrevisions") {
+            return { query: { pages: [{ deletedrevisions: [{ revid: 42, timestamp: "2026-05-01T00:00:00Z" }] }] } };
+        }
+        if (prop === "revisions") {
+            return { query: { pages: [{ revisions: [{ revid, slots: { main: { contentmodel: "wikitext", content } } }] }] } };
+        }
+        return { query: {} };
+    });
+    const postWithToken = vi.fn((_, { action }) => {
+        const deferred = window.$.Deferred();
+        if (action === "undelete") {
+            return deferred.resolve({ undelete: { revisions: 2 } });
+        }
+        return failure ? deferred.reject(failure) : deferred.resolve({ edit: { result: "Success", newrevid: 43 } });
+    });
+    const methods = await mountBatchUndelete(post, postWithToken);
+    const app = { ...methods, autoUndoDeleteTag: true, restoreLatestOnly: false };
+    const result = await app.executeSinglePage("Sample", "test", "nochange");
+    expect(result.ok).toBe(true);
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ prop: "revisions", rvlimit: 1 }));
+    return { postWithToken, message: result.message };
+};
+
+it.each([
+    ["{{即将删除|1=理由|user=User}}修正后正文", "修正后正文"],
+    ["\n<noinclude>{{模板:即將刪除|[[理由]]}}</noinclude>\n新正文\n", "\n\n新正文\n"],
+])("BatchUndelete preserves other edits in %s", async (content, text) => {
+    const { postWithToken, message } = await restore(content);
+    expect(message).toContain("已自动移除");
+    const edit = postWithToken.mock.calls[1][1];
+    expect(edit).toMatchObject({ action: "edit", baserevid: 42, nocreate: true, text, watchlist: "nochange" });
+    expect(edit).not.toHaveProperty("undo");
+    expect(edit).not.toHaveProperty("undoafter");
+});
+
+it.each([
+    ["{{即将删除示例}}正文", 42],
+    ["{{即将删除}}正文", 44],
+    ["{{即将删除}}", 42],
+    ["{{即将删除|{{模板}}}}正文", 42],
+    ["<nowiki>{{即将删除}}</nowiki>正文", 42],
+    ["<noinclude>{{即将删除}}其他内容</noinclude>正文", 42],
+    ["{{即将删除}}{{即将删除}}正文", 42],
+])("BatchUndelete skips unsafe or unrelated content: %s", async (content, revid) => {
+    const { postWithToken, message } = await restore(content, revid);
+    expect(postWithToken).toHaveBeenCalledTimes(1);
+    if (!content.includes("示例")) {
+        expect(message).toContain("手动检查");
+    }
+});
+
+it("BatchUndelete reports cleanup conflicts without retrying restoration", async () => {
+    const { postWithToken, message } = await restore("{{即将删除}}正文", 42, "editconflict");
+    expect(message).toContain("editconflict");
+    expect(postWithToken).toHaveBeenCalledTimes(2);
 });
 
 it("QQVerify reports an invalid record date and restores the input after checking", async () => {

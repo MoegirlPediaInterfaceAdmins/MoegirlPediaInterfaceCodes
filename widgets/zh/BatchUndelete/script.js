@@ -425,6 +425,7 @@
                 blocked: reasons.length > 0,
                 reasons: [...new Set(reasons)],
                 latestTimestamp,
+                latestDeletedId: deletedRevs[0]?.revid,
                 fileIds: [...new Set(fileEntries.map((f) => f.id))],
                 latestFileId: fileEntries[0]?.id || "",
             };
@@ -676,69 +677,71 @@
                     } catch {}
                     return mw.util.getUrl(title);
                 },
-                async tryUndoDeleteTag(title, watchlist) {
+                async removeDeleteTag(title, watchlist, latestDeletedId) {
                     try {
-                        const revRes = await getApiWithRetry({
+                        const response = await getApiWithRetry({
                             action: "query",
                             format: "json",
                             formatversion: "2",
                             prop: "revisions",
                             titles: title,
-                            rvprop: "content|ids",
+                            rvprop: "content|ids|contentmodel",
                             rvslots: "main",
-                            rvlimit: "max",
+                            rvlimit: 1,
                         });
-                        const pageObj = revRes?.query?.pages?.[0];
-                        if (!pageObj || pageObj.missing) {
-                            return { attempted: false, info: "页面不存在或未获取到版本" };
-                        }
-                        const revisions = pageObj.revisions || [];
-                        let undo = undefined;
-                        let undoafter = undefined;
-                        for (const revision of revisions) {
-                            const content = revision?.slots?.main?.content ?? revision?.content ?? "";
-                            if (/{{\s*(?:Template:|T:|模板:|)?\s*即[将將][刪删]除/i.test(content)) {
-                                if (undo) {
-                                    undoafter = revision.revid;
-                                } else { undo = revision.revid; }
-                                continue;
-                            }
-                            break;
-                        }
-                        if (!undo) {
-                            return { attempted: false };
+                        const revision = response?.query?.pages?.[0]?.revisions?.[0];
+                        const slot = revision?.slots?.main;
+                        if (!latestDeletedId || revision?.revid !== latestDeletedId || slot?.contentmodel !== "wikitext" || typeof slot.content !== "string") {
+                            return uls("无法确认当前版本为刚恢复的维基文本，请手动检查挂删状态", "無法確認目前版本為剛恢復的維基文字，請手動檢查掛刪狀態");
                         }
 
-                        const payload = {
+                        // 只处理页首独立模板及其专用的 noinclude 包装，不猜测嵌套或多处挂删的边界。
+                        const { content } = slot;
+                        const tag = /\{\{\s*(?:(?:Template|T|模板):\s*)?即[将將][刪删]除\s*(?=\||\}\})/i;
+                        const match = tag.exec(content);
+                        if (!match) {
+                            return "";
+                        }
+                        const manual = uls("无法安全移除挂删模板，请手动检查", "無法安全移除掛刪模板，請手動檢查");
+                        const prefix = /^(\s*)(\x3cnoinclude>\s*)?$/i.exec(content.slice(0, match.index));
+                        const tail = content.slice(match.index + match[0].length);
+                        const closing = /^(?:\|(?:[^{}<>[\]]|\[\[[^{}<>[\]]+\]\])*)?\}\}(?!\})/.exec(tail);
+                        if (!prefix || !closing) {
+                            return manual;
+                        }
+                        let rest = tail.slice(closing[0].length);
+                        if (prefix[2]) {
+                            const end = /^\s*\x3c\/noinclude>/i.exec(rest);
+                            if (!end) {
+                                return manual;
+                            }
+                            rest = rest.slice(end[0].length);
+                        }
+                        if (!rest.trim() || tag.test(rest)) {
+                            return manual;
+                        }
+
+                        const result = await postWithCsrf({
                             format: "json",
                             formatversion: "2",
                             action: "edit",
                             title,
-                            undo,
-                            summary: "[[MediaWiki:BatchUndelete|批量恢复]]：尝试恢复页面后取消即将删除状态",
+                            baserevid: revision.revid,
+                            text: prefix[1] + rest,
+                            summary: "[[MediaWiki:BatchUndelete|批量恢复]]：移除即将删除模板",
                             nocreate: true,
                             minor: true,
                             watchlist,
                             tags: this.isBotOrFlood ? "BatchTool|Bot" : "BatchTool",
-                        };
-                        if (undoafter) {
-                            payload.undoafter = undoafter;
+                            ...this.isBotOrFlood ? { bot: true } : {},
+                        });
+                        if (result.ok && result.data?.edit?.result === "Success" && result.data.edit.newrevid) {
+                            return uls("已自动移除挂删模板", "已自動移除掛刪模板");
                         }
-                        if (this.isBotOrFlood) {
-                            payload.bot = true;
-                        }
-
-                        const editAttempt = await postWithCsrf(payload);
-                        if (editAttempt.ok) {
-                            return { attempted: true, ok: true };
-                        }
-                        return {
-                            attempted: true,
-                            ok: false,
-                            info: editAttempt.obj?.error?.info || String(editAttempt.code || "撤销失败"),
-                        };
+                        const detail = result.obj?.error?.info || result.code;
+                        return detail ? `${manual}（${detail}）` : manual;
                     } catch (err) {
-                        return { attempted: true, ok: false, info: err?.message || String(err) };
+                        return uls("请手动检查挂删状态：", "請手動檢查掛刪狀態：") + (err?.message || String(err));
                     }
                 },
                 async executeSinglePage(rawTitle, reasonText, watchlist) {
@@ -804,13 +807,9 @@
                     }
 
                     if (this.autoUndoDeleteTag && !this.restoreLatestOnly) {
-                        const undoOutcome = await this.tryUndoDeleteTag(title, watchlist);
-                        if (undoOutcome.attempted) {
-                            parts.push(
-                                undoOutcome.ok
-                                    ? "已自动撤销挂删模板"
-                                    : `挂删模板撤销失败（${undoOutcome.info}）`,
-                            );
+                        const notice = await this.removeDeleteTag(title, watchlist, safetyInfo.latestDeletedId);
+                        if (notice) {
+                            parts.push(notice);
                         }
                     }
 
@@ -1015,7 +1014,7 @@
                                     <template #label>{{ uls("恢复选项", "恢復選項") }}</template>
                                     <div class="bu-checkbox-col">
                                         <cdx-checkbox v-model="restoreLatestOnly" :inline="true" :disabled="isRunning" :title="uls('仅恢复最后一个被删版本', '僅恢復最後一個被刪版本')">{{ uls("恢复最后版本", "恢復最後版本") }}</cdx-checkbox>
-                                        <cdx-checkbox v-model="autoUndoDeleteTag" :inline="true" :disabled="isRunning" :title="uls('恢复全部历史版本后，若最新连续版本包含即将删除模板，自动执行撤销以取消挂删状态', '恢復全部歷史版本後，若最新連續版本包含即將刪除模板，自動執行撤銷以取消掛刪狀態')">{{ uls("恢复所有版本后自动撤销挂删模板", "恢復後自動撤銷即將刪除模板") }}</cdx-checkbox>
+                                        <cdx-checkbox v-model="autoUndoDeleteTag" :inline="true" :disabled="isRunning" :title="uls('恢复全部历史版本后，仅移除可确认的页首挂删模板', '恢復全部歷史版本後，僅移除可確認的頁首掛刪模板')">{{ uls("恢复所有版本后自动移除挂删模板", "恢復所有版本後自動移除掛刪模板") }}</cdx-checkbox>
                                         <cdx-checkbox v-model="restoreLatestFileOnly" :inline="true" :disabled="isRunning" :title="uls('恢复 File: 页面时，仅一并恢复最新一条媒体文件版本；取消勾选则恢复全部历史媒体文件版本', '恢復 File: 頁面時，僅一併恢復最新一條媒體檔案版本；取消勾選則恢復全部歷史媒體檔案版本')">{{ uls("只恢复最新媒体文件", "只恢復最新媒體檔案") }}</cdx-checkbox>
                                     </div>
                                 </cdx-field>
