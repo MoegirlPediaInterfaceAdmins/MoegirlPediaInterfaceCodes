@@ -13,7 +13,7 @@ afterEach(() => {
     currentWindow = undefined;
 });
 
-const load = async (initialHidden = null) => {
+const load = async ({ initialHidden = null, failSetItem = false } = {}) => {
     const { window } = new JSDOM(`
         <div class="mw-special-AbuseLog">
             <form action="/Special:%E6%BB%A5%E7%94%A8%E6%97%A5%E5%BF%97"><fieldset></fieldset></form>
@@ -28,8 +28,15 @@ const load = async (initialHidden = null) => {
     });
     currentWindow = window;
     const $ = jQueryFactory(window);
+    const error = vi.fn();
+    window.console.error = error;
     if (initialHidden !== null) {
         window.localStorage.setItem("AnnTools-abuseLog-hidden", initialHidden);
+    }
+    if (failSetItem) {
+        window.Storage.prototype.setItem = () => {
+            throw new Error("quota");
+        };
     }
     Object.assign(window, {
         $,
@@ -51,6 +58,7 @@ const load = async (initialHidden = null) => {
         window,
         $,
         button: window.document.querySelector('form[action="/Special:%E6%BB%A5%E7%94%A8%E6%97%A5%E5%BF%97"] input[type="button"]'),
+        error,
     };
 };
 
@@ -70,8 +78,19 @@ test("滥用日志显隐开关写入本地偏好，刷新后保留用户选择",
 });
 
 test("初始化时恢复隐藏状态", async () => {
-    const { window, button } = await load("true");
+    const { window, button } = await load({ initialHidden: "true" });
 
     expect(window.document.body.classList.contains("AbuseFilterHidden")).toBe(true);
     expect(button.value).toBe("显示");
+});
+
+test("本地存储写入失败时仍完成显隐切换", async () => {
+    const { window, $, button, error } = await load({ failSetItem: true });
+
+    $(button).trigger("click");
+
+    expect(window.document.body.classList.contains("AbuseFilterHidden")).toBe(true);
+    expect(button.value).toBe("显示");
+    expect(window.localStorage.getItem("AnnTools-abuseLog-hidden")).toBeNull();
+    expect(error).toHaveBeenCalledTimes(1);
 });

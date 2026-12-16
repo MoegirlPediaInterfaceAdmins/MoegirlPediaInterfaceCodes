@@ -11,6 +11,8 @@ afterEach(() => {
     currentWindow = undefined;
 });
 
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
 const load = async (writeText) => {
     const { window } = new JSDOM(`
         <div id="mw-content-text">
@@ -61,7 +63,7 @@ const load = async (writeText) => {
     });
     window.eval(source);
     await window.$.ready;
-    await new Promise((resolve) => setImmediate(resolve));
+    await tick();
     return {
         window,
         $,
@@ -83,7 +85,7 @@ test("剪贴板写入成功后才提示复制成功", async () => {
     expect(link.textContent).toBe("固定链接");
 
     resolveWrite();
-    await new Promise((resolve) => setImmediate(resolve));
+    await tick();
     expect(link.textContent).toBe("复制成功");
     expect(resetTimers).toHaveLength(1);
     resetTimers[0]();
@@ -95,8 +97,47 @@ test("剪贴板写入被拒绝时给出失败提示", async () => {
     const { $, link, error } = await load(writeText);
 
     $(link).trigger("click");
-    await new Promise((resolve) => setImmediate(resolve));
+    await tick();
     expect(link.textContent).toBe("复制失败");
     expect(link.textContent).not.toBe("复制成功");
+    expect(error).toHaveBeenCalledTimes(1);
+});
+
+test("再次点击后等待新写入期间不保留旧的成功提示", async () => {
+    const resolvers = [];
+    const writeText = vi.fn(() => new Promise((resolve) => {
+        resolvers.push(resolve);
+    }));
+    const { $, link } = await load(writeText);
+
+    $(link).trigger("click");
+    resolvers[0]();
+    await tick();
+    expect(link.textContent).toBe("复制成功");
+
+    $(link).trigger("click");
+    expect(link.textContent).toBe("固定链接");
+
+    resolvers[1]();
+    await tick();
+    expect(link.textContent).toBe("复制成功");
+});
+
+test("写入乱序完成时旧操作不覆盖最新结果", async () => {
+    const settlements = [];
+    const writeText = vi.fn(() => new Promise((resolve, reject) => {
+        settlements.push({ resolve, reject });
+    }));
+    const { $, link, error } = await load(writeText);
+
+    $(link).trigger("click");
+    $(link).trigger("click");
+    settlements[1].reject(new Error("denied"));
+    await tick();
+    expect(link.textContent).toBe("复制失败");
+
+    settlements[0].resolve();
+    await tick();
+    expect(link.textContent).toBe("复制失败");
     expect(error).toHaveBeenCalledTimes(1);
 });

@@ -27,11 +27,19 @@ const load = async (html) => {
 };
 
 test.each([
-    ["缺少菜单", "<body></body>"],
-    ["缺少链接", '<body><div class="vector-main-menu-action-content"><span>MoeSkin</span></div></body>'],
-    ["缺少标签", '<body><div class="vector-main-menu-action-content"><a href="#">Link</a></div></body>'],
-])("%s 时跳过外观切换初始化且不抛错", async (_, html) => {
-    await expect(load(html)).resolves.toBeDefined();
+    ["缺少菜单", "<body></body>", () => {}],
+    ["缺少链接", '<body><div class="vector-main-menu-action-content"><span>旧标签</span></div></body>', (window) => {
+        expect(window.document.querySelector(".vector-main-menu-action-content span").textContent).toBe("旧标签");
+    }],
+    ["缺少标签", '<body><div class="vector-main-menu-action-content"><a href="/old" title="旧标题" target="_self">旧链接</a></div></body>', (window) => {
+        const link = window.document.querySelector(".vector-main-menu-action-content a");
+        expect(link.getAttribute("href")).toBe("/old");
+        expect(link.getAttribute("title")).toBe("旧标题");
+        expect(link.getAttribute("target")).toBe("_self");
+    }],
+])("%s 时跳过外观切换初始化且不修改已有元素", async (_, html, assertUnchanged) => {
+    const { window } = await load(html);
+    assertUnchanged(window);
 });
 
 test("菜单、链接和标签完整时更新外观切换入口", async () => {
