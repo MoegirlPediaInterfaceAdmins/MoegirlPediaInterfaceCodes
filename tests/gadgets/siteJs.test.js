@@ -20,7 +20,7 @@ const setup = (markup) => {
                 return hooks.get(name);
             },
         },
-        libRequestAnimationFrame: { LibRequestAnimationFrame: class { request() {} } },
+        libRequestAnimationFrame: { LibRequestAnimationFrame: class { request = () => {}; } },
     });
     return window;
 };
@@ -49,7 +49,7 @@ test("fixes initial images and lists without periodically querying the document"
         expect(document.querySelector(".gallery").style.marginLeft).toBe("0.2em");
         expect(document.getElementById("code").style.marginLeft).toBe("1.2em");
         expect(document.getElementById("outside").style.marginLeft).toBe("");
-        const contentScans = () => scans.mock.calls.filter(([selector]) => selector.includes("img.moegirl.org"));
+        const contentScans = () => scans.mock.calls.filter(([selector]) => selector.startsWith("img[src*="));
         expect(contentScans()).toHaveLength(1);
         await tick();
         expect(intervals).not.toHaveBeenCalled();
@@ -91,7 +91,7 @@ test("processes changed sources, newly eligible markup and replacement content i
         await tick();
         expect(replacementList.style.marginLeft).toBe("1.2em");
 
-        const scoped = scans.mock.contexts.filter((_, index) => scans.mock.calls[index][0].includes("img.moegirl.org"));
+        const scoped = scans.mock.contexts.filter((_, index) => scans.mock.calls[index][0].startsWith("img[src*="));
         expect(scoped).toEqual([list, image, replacement, replacement.firstElementChild]);
         expect(fullScans).not.toHaveBeenCalled();
     } finally {
