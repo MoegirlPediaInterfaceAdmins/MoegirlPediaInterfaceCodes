@@ -29,6 +29,15 @@ const createInput = (initialValue) => {
 const successNotifications = (notifications) => notifications.filter(([, options]) => options?.type === "success");
 const statusRows = (dialog) => [...dialog.confirmPanel.$element.find(".aivc-save-status li")].map((row) => row.textContent);
 const tick = () => new Promise((resolve) => setImmediate(resolve));
+const preparePreview = (dialog, { main = "zh-cn", dependent = "zh-hans:zh-cn" } = {}) => {
+    dialog.ogText = createInput("source text");
+    dialog.mainVariants = createInput(main);
+    dialog.depVariants = createInput(dependent);
+    dialog.noteTAParams = createInput("G1=MediaWiki");
+    dialog.occCheckbox = { isSelected: () => false };
+    dialog.actions = { setMode: vi.fn() };
+    dialog.stackLayout = { setItem: vi.fn() };
+};
 
 const expectReloadAttempt = (reloads, navigationErrors) => {
     expect(reloads).toHaveLength(1);
@@ -50,6 +59,7 @@ const load = async (onEdit, options = {}) => {
     const $ = jQueryFactory(window);
     const calls = [];
     const getCalls = [];
+    const parseCalls = [];
     const notifications = [];
     const reloads = [];
     const requestTimers = [];
@@ -116,16 +126,29 @@ const load = async (onEdit, options = {}) => {
                     if (params.action !== "query" || params.prop !== "revisions") {
                         throw new Error(`unexpected api.get ${JSON.stringify(params)}`);
                     }
-                    if (getError) {
-                        return Promise.reject(getError);
-                    }
                     const title = params.titles;
+                    const error = typeof getError === "function" ? getError(title, params) : getError;
+                    if (error) {
+                        return Promise.reject(error);
+                    }
                     const snapshot = getSnapshot(title);
                     getCalls.push(title);
                     const page = snapshot.exists
                         ? { title, pageid: 1, revisions: [{ revid: snapshot.revid, slots: { main: { content: snapshot.content } } }] }
                         : { title, missing: true };
                     return Promise.resolve({ query: { pages: [page] } });
+                };
+                post = async (params) => {
+                    if (params.action !== "parse") {
+                        throw new Error(`unexpected api.post ${JSON.stringify(params)}`);
+                    }
+                    parseCalls.push(params);
+                    await options.onParse?.(params, { getSnapshot, setSnapshot });
+                    return {
+                        parse: {
+                            text: { "*": `<pre id="converted">converted-${params.uselang}</pre>` },
+                        },
+                    };
                 };
             },
             util: {
@@ -141,6 +164,33 @@ const load = async (onEdit, options = {}) => {
                 Process: class {
                     constructor(promise) {
                         this.result = Promise.resolve(promise);
+                    }
+                },
+                MultilineTextInputWidget: class {
+                    constructor(config = {}) {
+                        this.value = config.value;
+                        this.$element = $("<div>");
+                    }
+                    getValue() {
+                        return this.value;
+                    }
+                    setValue(nextValue) {
+                        this.value = nextValue;
+                    }
+                    setDisabled(nextDisabled) {
+                        this.disabled = nextDisabled;
+                    }
+                    isDisabled() {
+                        return Boolean(this.disabled);
+                    }
+                    connect() {
+                        return this;
+                    }
+                },
+                FieldLayout: class {
+                    constructor(widget) {
+                        this.widget = widget;
+                        this.$element = $("<div>");
                     }
                 },
                 WindowManager: class {
@@ -175,6 +225,7 @@ const load = async (onEdit, options = {}) => {
         dialog,
         calls,
         getCalls,
+        parseCalls,
         notifications,
         reloads,
         requestTimers,
@@ -379,6 +430,48 @@ test("同一页面对应不同源文本时报告冲突，不静默丢弃依赖�
     ]);
 });
 
+test("已保存目标后来出现同页内容冲突时，重试不会跳过冲突检查或误报全部成功", async () => {
+    let shouldFail = true;
+    const { dialog, calls, notifications, reloads } = await load(({ title }) => {
+        if (shouldFail && title === "TestPage/zh-tw") {
+            return Promise.reject(new Error("服务器拒绝"));
+        }
+        return Promise.resolve({ edit: { result: "Success", newrevid: 200 } });
+    }, {
+        config: {
+            main: ["zh-cn", "zh-tw"],
+            dependent: {
+                "zh-cn": "zh-tw",
+            },
+        },
+    });
+    dialog.textInputs = {};
+    Reflect.set(dialog.textInputs, "zh-cn", createInput("same text"));
+    Reflect.set(dialog.textInputs, "zh-tw", createInput("same text"));
+
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-cn", "TestPage/zh-tw"]);
+    expect(dialog.close).not.toHaveBeenCalled();
+
+    shouldFail = false;
+    dialog.textInputs["zh-tw"].setValue("changed text");
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls.map(({ title }) => title)).toEqual([
+        "TestPage/zh-cn",
+        "TestPage/zh-tw",
+        "TestPage/zh-tw",
+    ]);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(reloads).toHaveLength(0);
+    expect(successNotifications(notifications)).toHaveLength(0);
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（同一页面对应多个不同内容的变体，请先统一内容后再保存）",
+        "TestPage/zh-tw：保存成功",
+    ]);
+});
+
 test("保存期间禁用文本输入框，失败后恢复可编辑状态", async () => {
     const deferred = Promise.withResolvers();
     const { dialog } = await load(() => deferred.promise, {
@@ -424,19 +517,26 @@ test("首次读取目标页版本失败后，重试不会自动采用新快照�
     expect(calls).toHaveLength(0);
     expect(dialog.close).not.toHaveBeenCalled();
     expect(statusRows(dialog)).toEqual([
-        "TestPage/zh-cn：保存失败（此前无法读取目标页版本，请再次确认后再保存）",
+        "TestPage/zh-cn：保存失败（此前无法读取目标页版本，请返回重新生成后再保存）",
     ]);
+
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls).toHaveLength(0);
+    expect(dialog.close).not.toHaveBeenCalled();
 });
 
 test("预览时捕获目标页修订，确认前被其他编辑者修改时报告冲突", async () => {
     const { dialog, calls, setSnapshot } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
         config: {
             main: ["zh-cn"],
-            dependent: {},
+            dependent: { "zh-hans": "zh-cn" },
         },
     });
 
-    await dialog.captureTargetBaselines();
+    preparePreview(dialog);
+    await dialog.getActionProcess("continue").result;
+    dialog.textInputs["zh-cn"].setValue("cn text");
     setSnapshot("TestPage/zh-cn", {
         exists: true,
         revid: 999,
@@ -444,9 +544,80 @@ test("预览时捕获目标页修订，确认前被其他编辑者修改时报�
     });
     await dialog.getActionProcess("submit").result;
 
-    expect(calls).toHaveLength(0);
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-hans"]);
     expect(dialog.close).not.toHaveBeenCalled();
-    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存失败（目标页面已被其他编辑者修改，请返回重新生成）"]);
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（目标页面已被其他编辑者修改，请返回重新生成）",
+        "TestPage/zh-hans：保存成功",
+    ]);
+});
+
+test("预览在转换开始前捕获目标页基线，转换期间的外部编辑不会被覆盖", async () => {
+    const { dialog, calls, parseCalls } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: ["zh-cn"],
+            dependent: { "zh-hans": "zh-cn" },
+        },
+        onParse: (params, { setSnapshot }) => {
+            if (params.uselang === "zh-cn") {
+                setSnapshot("TestPage/zh-cn", {
+                    exists: true,
+                    revid: 999,
+                    content: "转换期间的编辑",
+                });
+            }
+        },
+    });
+
+    preparePreview(dialog);
+    await dialog.getActionProcess("continue").result;
+    expect(parseCalls).toHaveLength(1);
+    dialog.textInputs["zh-cn"].setValue("cn text");
+
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-hans"]);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（目标页面已被其他编辑者修改，请返回重新生成）",
+        "TestPage/zh-hans：保存成功",
+    ]);
+});
+
+test("预览时单个目标页读取失败不会阻断其他目标保存", async () => {
+    const { dialog, calls, setGetError } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        config: {
+            main: ["zh-cn"],
+            dependent: { "zh-hans": "zh-cn" },
+        },
+    });
+
+    setGetError((title) => title === "TestPage/zh-cn" ? new Error("读取失败") : undefined);
+    preparePreview(dialog);
+    await dialog.getActionProcess("continue").result;
+    expect(dialog.confirmPanel.$element.text()).toContain("请确认以下转换是否正确");
+    setGetError(undefined);
+    dialog.textInputs["zh-cn"].setValue("cn text");
+
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-hans"]);
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（此前无法读取目标页版本，请返回重新生成后再保存）",
+        "TestPage/zh-hans：保存成功",
+    ]);
+
+    await dialog.getActionProcess("continue").result;
+    dialog.textInputs["zh-cn"].setValue("cn text");
+    await dialog.getActionProcess("submit").result;
+
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-hans", "TestPage/zh-cn"]);
+    expect(dialog.close).toHaveBeenCalledWith({ action: "submit" });
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存成功",
+        "TestPage/zh-hans：保存成功",
+    ]);
 });
 
 test("标题规范化后相同的不同源文本会报告冲突", async () => {
@@ -473,23 +644,31 @@ test("已有基线时临时读取失败不会丢失基线，后续重试可继�
     const { dialog, calls, setGetError } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
         config: {
             main: ["zh-cn"],
-            dependent: {},
+            dependent: { "zh-hans": "zh-cn" },
         },
     });
-    await dialog.captureTargetBaselines();
+    preparePreview(dialog);
+    await dialog.getActionProcess("continue").result;
+    dialog.textInputs["zh-cn"].setValue("cn text");
     setGetError(new Error("读取失败"));
 
     await dialog.getActionProcess("submit").result;
 
     expect(calls).toHaveLength(0);
-    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存失败（读取失败）"]);
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存失败（读取失败）",
+        "TestPage/zh-hans：保存失败（读取失败）",
+    ]);
 
     setGetError(undefined);
     await dialog.getActionProcess("submit").result;
 
-    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-cn"]);
+    expect(calls.map(({ title }) => title)).toEqual(["TestPage/zh-cn", "TestPage/zh-hans"]);
     expect(dialog.close).toHaveBeenCalledWith({ action: "submit" });
-    expect(statusRows(dialog)).toEqual(["TestPage/zh-cn：保存成功"]);
+    expect(statusRows(dialog)).toEqual([
+        "TestPage/zh-cn：保存成功",
+        "TestPage/zh-hans：保存成功",
+    ]);
 });
 
 test("目标列表为空时拒绝保存并报告失败", async () => {

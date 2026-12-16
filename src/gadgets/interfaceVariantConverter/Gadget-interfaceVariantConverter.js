@@ -354,6 +354,7 @@ $(() => (async () => {
                     this.saveStatusList = undefined;
                     this.confirmPanel.$element.empty();
                     try {
+                        await this.captureTargetBaselines();
                         await this.getVariants(this.ogText.getValue());
                         this.actions.setMode("confirm");
                         this.stackLayout.setItem(this.confirmPanel);
@@ -381,8 +382,8 @@ $(() => (async () => {
                             setTimeout(() => location.reload(), 730);
                         } else {
                             mw.notify(wgULS(
-                                `有 ${failed}/${total} 个页面保存失败，已保留输入；再次确认只会重试失败项。`,
-                                `有 ${failed}/${total} 個頁面儲存失敗，已保留輸入；再次確認只會重試失敗項。`,
+                                `有 ${failed}/${total} 个页面保存失败，已保留输入；再次确认会重试失败项，以及内容后来又修改的项。`,
+                                `有 ${failed}/${total} 個頁面儲存失敗，已保留輸入；再次確認會重試失敗項，以及內容後來又修改的項。`,
                             ), {
                                 title: wgULS("自动繁简转换工具", "自動繁簡轉換工具"),
                                 type: "error",
@@ -398,10 +399,51 @@ $(() => (async () => {
             // Fallback to parent handler
             return super.getActionProcess(action);
         }
+        getTargetSpecs() {
+            const specs = [];
+            this.config.main.forEach((variant) => {
+                if (variant === "(main)") {
+                    return;
+                }
+                specs.push({
+                    id: `main:${variant}`,
+                    title: variantPage(variant),
+                    parent: variant,
+                    sync: false,
+                });
+            });
+            Object.entries(this.config.dependent).forEach(([variant, parent]) => {
+                specs.push({
+                    id: `dependent:${variant}`,
+                    title: variantPage(variant),
+                    parent,
+                    sync: true,
+                });
+            });
+            return specs;
+        }
+        getBaselineTargets() {
+            const targets = [];
+            const seenTitles = new Set();
+            this.getTargetSpecs().forEach((spec) => {
+                const titleKey = normalizeTargetTitle(spec.title);
+                if (!seenTitles.has(titleKey)) {
+                    seenTitles.add(titleKey);
+                    targets.push({ id: spec.id, title: spec.title });
+                }
+            });
+            return targets;
+        }
         getEditTargets() {
             const targets = [];
             const targetsByTitle = new Map();
-            const addTarget = (target) => {
+            this.getTargetSpecs().forEach((spec) => {
+                const target = {
+                    id: spec.id,
+                    title: spec.title,
+                    getText: () => this.textInputs[spec.parent].getValue(),
+                    summary: `自动转换自[[${wgPageName}]]${spec.sync ? `（同步${spec.parent}）` : ""}`,
+                };
                 const titleKey = normalizeTargetTitle(target.title);
                 const existing = targetsByTitle.get(titleKey);
                 if (!existing) {
@@ -412,25 +454,6 @@ $(() => (async () => {
                 if (existing.getText() !== target.getText()) {
                     existing.conflict = true;
                 }
-            };
-            this.config.main.forEach((variant) => {
-                if (variant === "(main)") {
-                    return;
-                }
-                addTarget({
-                    id: `main:${variant}`,
-                    title: variantPage(variant),
-                    getText: () => this.textInputs[variant].getValue(),
-                    summary: `自动转换自[[${wgPageName}]]`,
-                });
-            });
-            Object.entries(this.config.dependent).forEach(([variant, parent]) => {
-                addTarget({
-                    id: `dependent:${variant}`,
-                    title: variantPage(variant),
-                    getText: () => this.textInputs[parent].getValue(),
-                    summary: `自动转换自[[${wgPageName}]]（同步${parent}）`,
-                });
             });
             return targets;
         }
@@ -520,18 +543,17 @@ $(() => (async () => {
                 const restored = restoreWikitext(final, mappings);
                 this.addVariant(variant, restored);
             }
-            await this.captureTargetBaselines();
         }
         async captureTargetBaselines() {
-            const targets = this.getEditTargets();
-            const settled = await Promise.allSettled(targets.map(async (target) => {
-                const snapshot = await getTargetSnapshot(target);
-                this.targetBaselines.set(target.id, { exists: snapshot.exists, revid: snapshot.revid });
+            const targets = this.getBaselineTargets();
+            await Promise.all(targets.map(async (target) => {
+                try {
+                    const snapshot = await getTargetSnapshot(target);
+                    this.targetBaselines.set(target.id, { exists: snapshot.exists, revid: snapshot.revid });
+                } catch {
+                    this.targetBaselines.set(target.id, { unavailable: true });
+                }
             }));
-            const failure = settled.find((result) => result.status === "rejected");
-            if (failure) {
-                throw new Error(formatSaveError(failure.reason));
-            }
         }
         async saveTarget(target) {
             if (target.conflict) {
@@ -553,14 +575,14 @@ $(() => (async () => {
             const text = target.getText();
             const baseline = this.targetBaselines.get(target.id);
             if (baseline?.unavailable) {
-                this.targetBaselines.set(target.id, { exists: snapshot.exists, revid: snapshot.revid });
                 if (snapshot.exists && snapshot.content === text) {
+                    this.targetBaselines.set(target.id, { exists: true, revid: snapshot.revid });
                     return { title: target.title, status: "success", savedText: text };
                 }
                 return {
                     title: target.title,
                     status: "failed",
-                    error: wgULS("此前无法读取目标页版本，请再次确认后再保存", "此前無法讀取目標頁版本，請再次確認後再儲存"),
+                    error: wgULS("此前无法读取目标页版本，请返回重新生成后再保存", "此前無法讀取目標頁版本，請返回重新產生後再儲存"),
                 };
             }
             if (snapshot.exists && snapshot.content === text) {
@@ -631,6 +653,9 @@ $(() => (async () => {
             inputs.forEach((input) => input.setDisabled(true));
             try {
                 const pendingTargets = targets.filter((target) => {
+                    if (target.conflict) {
+                        return true;
+                    }
                     const result = this.editResults.get(target.id);
                     return result?.status !== "success" || result.savedText !== target.getText();
                 });
