@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -59,7 +60,7 @@ const loadWidget = async ({ reads, writeError, writeData }) => {
             changeTo: "aa",
             pageList: "First\nSecond",
             intervalInput,
-            showHtmlConfirm: async () => true,
+            showHtmlConfirm: () => Promise.resolve(true),
             syncPageListToTable: () => ["First", "Second"],
             waitInterval,
         });
@@ -102,11 +103,22 @@ it.each([
         reads: [revision(12, 11, "a"), ...reads, revision(14, 13, "a"), ...reads],
         ...write,
     });
+    const { promise: interval, resolve: finishInterval } = Promise.withResolvers();
+    const { promise: waiting, resolve: startedWaiting } = Promise.withResolvers();
     waitInterval.mockImplementation(() => {
-        expect(postWithToken).toHaveBeenCalledTimes(1);
+        startedWaiting();
+        return interval;
     });
-    await runBatch();
-    expect(app.editRows[0].status).toBe(status);
+    const batch = runBatch();
+    await Promise.race([waiting, batch]);
+    try {
+        await setImmediate();
+        expect(app.editRows[0].status).toBe(status);
+        expect(postWithToken).toHaveBeenCalledTimes(1);
+    } finally {
+        finishInterval();
+        await batch;
+    }
     expect(waitInterval).toHaveBeenCalledExactlyOnceWith(20000);
     expect(postWithToken.mock.calls.map(([, payload]) => payload.title)).toEqual(["First", "Second"]);
 });
@@ -122,10 +134,10 @@ it.each([revision(12, 11, "b"), "http"])("does not pace an item skipped before w
     expect(postWithToken).toHaveBeenCalledExactlyOnceWith("csrf", expect.objectContaining({ title: "Second" }));
 });
 
-it("can stop during the interval after a failed write", async () => {
+it("can stop during the interval after a successful write", async () => {
     const { runBatch, app, waitInterval, postWithToken } = await loadWidget({
-        reads: [revision(12, 11, "a")],
-        writeError: "editconflict",
+        reads: [revision(12, 11, "a"), revision(14, 13, "a")],
+        writeData: { edit: { result: "Success", newrevid: 13 } },
     });
     waitInterval.mockImplementation(() => new Promise((resolve) => {
         app.waitResolver = resolve;
