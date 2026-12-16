@@ -90,7 +90,7 @@
 | zh | [Tochide](https://zh.moegirl.org.cn/index.php?oldid=5910246) | 拆分 | `zh/Tochide`；脚本不依赖旧资源顺序。 |
 | zh | [Toggle](https://zh.moegirl.org.cn/index.php?oldid=8668577) | 拆分 | `zh/Toggle`；脚本不依赖旧资源顺序。 |
 | zh | [TopicNavBar](https://zh.moegirl.org.cn/index.php?oldid=8667905) | 拆分 | `zh/TopicNavBar` |
-| zh | [TracklistSongLengthCalc](https://zh.moegirl.org.cn/index.php?oldid=8167354) | 拆分 | `zh/TracklistSongLengthCalc` |
+| zh | [TracklistSongLengthCalc](https://zh.moegirl.org.cn/index.php?oldid=8167354) | 已迁移至 Scribunto | `Module:Tracklist`（站内维护） |
 | zh | [UserGender](https://zh.moegirl.org.cn/index.php?oldid=8080248) | 拆分 | `zh/UserGender` |
 | zh | [UserName](https://zh.moegirl.org.cn/index.php?oldid=8429431) | 拆分 | `zh/UserName`  |
 | zh | [UserStatus](https://zh.moegirl.org.cn/index.php?oldid=8080252) | 拆分 | `zh/UserStatus` |
