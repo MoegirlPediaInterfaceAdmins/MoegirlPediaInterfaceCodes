@@ -32,6 +32,11 @@ div#mw-content-text pre[class*="language-"] {
     border: none;
 }
 
+/* 表格按原有宽度布局，长行在内层 code 中横向滚动 */
+#mw-content-text table pre[class*="language-"] {
+    contain: inline-size;
+}
+
 #mw-content-text pre[class*="language-"]>code {
     position: relative;
     z-index: 1;
