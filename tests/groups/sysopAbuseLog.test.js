@@ -13,7 +13,7 @@ afterEach(() => {
     currentWindow = undefined;
 });
 
-const load = async ({ initialHidden = null, failSetItem = false } = {}) => {
+const load = async ({ initialHidden = null, failSetItem = false, failGetItem = false } = {}) => {
     const { window } = new JSDOM(`
         <div class="mw-special-AbuseLog">
             <form action="/Special:%E6%BB%A5%E7%94%A8%E6%97%A5%E5%BF%97"><fieldset></fieldset></form>
@@ -36,6 +36,11 @@ const load = async ({ initialHidden = null, failSetItem = false } = {}) => {
     if (failSetItem) {
         window.Storage.prototype.setItem = () => {
             throw new Error("quota");
+        };
+    }
+    if (failGetItem) {
+        window.Storage.prototype.getItem = () => {
+            throw new Error("blocked");
         };
     }
     Object.assign(window, {
@@ -92,5 +97,14 @@ test("本地存储写入失败时仍完成显隐切换", async () => {
     expect(window.document.body.classList.contains("AbuseFilterHidden")).toBe(true);
     expect(button.value).toBe("显示");
     expect(window.localStorage.getItem("AnnTools-abuseLog-hidden")).toBeNull();
+    expect(error).toHaveBeenCalledTimes(1);
+});
+
+test("本地存储读取失败时仍初始化开关并保持默认显示", async () => {
+    const { window, button, error } = await load({ failGetItem: true });
+
+    expect(button).not.toBeNull();
+    expect(button.value).toBe("隐藏");
+    expect(window.document.body.classList.contains("AbuseFilterHidden")).toBe(false);
     expect(error).toHaveBeenCalledTimes(1);
 });

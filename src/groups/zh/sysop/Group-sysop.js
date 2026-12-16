@@ -35,7 +35,12 @@
             });
             if ($(".AbuseFilterNeedHidden")[0]) {
                 mw.loader.addStyleTag("body.AbuseFilterHidden .AbuseFilterNeedHidden { display: none; } ");
-                const lastStatus = localStorage.getItem("AnnTools-abuseLog-hidden") === "true";
+                let lastStatus = false;
+                try {
+                    lastStatus = localStorage.getItem("AnnTools-abuseLog-hidden") === "true";
+                } catch (error) {
+                    console.error("[Group-sysop] 读取滥用日志显隐偏好失败", error);
+                }
                 const body = $("body");
                 const input = $("<input/>", {
                     val: lastStatus ? "显示" : "隐藏",
