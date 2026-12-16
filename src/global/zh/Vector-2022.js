@@ -97,10 +97,16 @@
     };
     /* 切换至旧外观改为萌皮 */
     const moeskinToggle = () => {
-        const menu = document.querySelector(".vector-main-menu-action-content"),
-            link = menu.querySelector("a"),
-            span = menu.querySelector("span"),
-            text = wgULS("切换到MoeSkin", "切換到MoeSkin");
+        const menu = document.querySelector(".vector-main-menu-action-content");
+        if (!menu) {
+            return;
+        }
+        const link = menu.querySelector("a"),
+            span = menu.querySelector("span");
+        if (!link || !span) {
+            return;
+        }
+        const text = wgULS("切换到MoeSkin", "切換到MoeSkin");
         const url = new URL(window.location.href);
         url.searchParams.set("useskin", "moeskin");
         Object.assign(link, {

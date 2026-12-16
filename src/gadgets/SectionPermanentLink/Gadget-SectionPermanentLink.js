@@ -37,12 +37,18 @@ $(() => {
                     );
                     $ele.find(".mw-headline").after(permanentLinkButton);
                 }
-                $permanentLink.on("click", () => {
-                    navigator.clipboard.writeText(`[[Special:PermanentLink/${mw.config.get("wgRevisionId")}#${$permanentLink.data("thread-id")}]]`);
-                    $permanentLink.text(wgULS("复制成功", "復製成功"));
-                    setTimeout(() => {
+                $permanentLink.on("click", async () => {
+                    clearTimeout($permanentLink.data("resetTimer"));
+                    try {
+                        await navigator.clipboard.writeText(`[[Special:PermanentLink/${mw.config.get("wgRevisionId")}#${$permanentLink.data("thread-id")}]]`);
+                        $permanentLink.text(wgULS("复制成功", "復製成功"));
+                    } catch (error) {
+                        console.error("[SectionPermanentLink] 复制失败", error);
+                        $permanentLink.text(wgULS("复制失败", "複製失敗"));
+                    }
+                    $permanentLink.data("resetTimer", setTimeout(() => {
                         $permanentLink.text(buttonText);
-                    }, 2000);
+                    }, 2000));
                 });
             });
         };

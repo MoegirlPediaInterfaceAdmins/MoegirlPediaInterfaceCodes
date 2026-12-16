@@ -317,6 +317,9 @@
     };
     const topNoticeScroll = async () => {
         const siteNotice = $("body.skin-vector-2022 > #content > #siteNotice, body.skin-moeskin > #app > #moe-full-container > #moe-main-container > main > #moe-global-sidenav #moe-sidenav-sitenotice");
+        if (siteNotice.length === 0) {
+            return;
+        }
         const noticeType = {
             pinnedAnnouncement: wgULS("置顶公告", "置頂公告"),
             newAnnouncement: wgULS("7日内新公告", "7日內新公告"),
@@ -327,7 +330,11 @@
         const newNotices = [];
         Object.keys(noticeType).forEach((type) => {
             const id = type;
-            const links = siteNotice.find(`#topNotice-${type}`).find("a");
+            const $notice = siteNotice.find(`#topNotice-${type}`);
+            if ($notice.length === 0) {
+                return;
+            }
+            const links = $notice.find("a");
             const existLinks = parseLocalStorageItemAsArray(`AnnTools-top-notice-exist-${id}`);
             const currentLinks = [];
             const newLinks = [];

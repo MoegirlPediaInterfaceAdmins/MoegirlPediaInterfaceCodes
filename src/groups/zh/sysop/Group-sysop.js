@@ -47,10 +47,10 @@
                     click: () => {
                         if ($("body").hasClass("AbuseFilterHidden")) {
                             input.val("隐藏");
-                            localStorage.getItem("AnnTools-abuseLog-hidden", "false");
+                            localStorage.setItem("AnnTools-abuseLog-hidden", "false");
                         } else {
                             input.val("显示");
-                            localStorage.getItem("AnnTools-abuseLog-hidden", "true");
+                            localStorage.setItem("AnnTools-abuseLog-hidden", "true");
                         }
                         body.toggleClass("AbuseFilterHidden");
                     },

@@ -10,7 +10,7 @@ window.wgUXS = (wg, hans, hant, cn, tw, hk, sg, zh, mo, my) => {
         "zh-hk": hk || hant || mo || tw,
         "zh-mo": mo || hant || hk || tw,
     };
-    return ret[wg] || zh || hans || hant || cn || tw || hk || sg || mo || my; // 保證每一語言有值
+    return ret[wg] || zh || hans || hant || cn || tw || hk || sg || mo || my || ""; // 保證每一語言有值
 };
 
 window.wgUVS = (hans, hant, cn, tw, hk, sg, zh, mo, my) => window.wgUXS(mw.config.get("wgUserVariant"), hans, hant, cn, tw, hk, sg, zh, mo, my);
