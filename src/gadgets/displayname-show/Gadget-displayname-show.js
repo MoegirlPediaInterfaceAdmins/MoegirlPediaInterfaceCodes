@@ -72,8 +72,10 @@ $(() => {
         "wgCanonicalSpecialPageName",
         "wgUserGroups",
     ]);
+    const isCredits = wgAction === "credits";
     if (
-        wgAction !== "history"
+        !isCredits
+        && wgAction !== "history"
         && wgCanonicalNamespace !== "Special"
     ) {
         return;
@@ -125,11 +127,13 @@ $(() => {
         }
 
         const previous = rendered.get(userLink);
-        const { firstChild } = userLink;
+        // 署名链接可能把名称放在 bdi 内；只更新其名称，保留外层徽章。
+        const label = isCredits ? userLink.querySelector(":scope > bdi") ?? userLink : userLink;
+        const { firstChild } = label;
         const originalText = previous?.textNode
             && firstChild === previous.textNode && firstChild.textContent === previous.displayText
             ? previous.originalText
-            : userLink.textContent;
+            : label.textContent;
         let { userName = originalText } = userLink.dataset;
         const { userNick = "" } = userLink.dataset;
         if (userNick === "已注销#0000" && !showCancelledName) {
@@ -141,16 +145,23 @@ $(() => {
         }
 
         // 相同内容不重写链接 DOM；改名或换行后仍可重新处理。
-        const children = [...userLink.childNodes].filter((node) => node.nodeType !== Node.TEXT_NODE && node.textContent !== displayText);
+        const children = [...label.childNodes].filter((node) => node.nodeType !== Node.TEXT_NODE && node.textContent !== displayText);
         if (firstChild?.nodeType !== Node.TEXT_NODE || firstChild.textContent !== displayText
-            || children.length !== userLink.childNodes.length - 1) {
-            userLink.replaceChildren(displayText, ...children);
+            || children.length !== label.childNodes.length - 1) {
+            label.replaceChildren(displayText, ...children);
         }
         const buttons = enableCopy ? updateCopyButtons(userLink, userName, userNick, previous) : [];
-        rendered.set(userLink, { textNode: userLink.firstChild, originalText, displayText, buttons, userName, userNick });
+        rendered.set(userLink, { textNode: label.firstChild, originalText, displayText, buttons, userName, userNick });
     };
 
     const render = (content) => {
+        if (isCredits) {
+            for (const userLink of document.querySelectorAll("#mw-credits .mw-userlink")) {
+                renderLink(userLink);
+            }
+            return;
+        }
+
         if (wgCanonicalSpecialPageName === "Contributions") {
             document.querySelector(".mw-contributions-user-tools a")?.classList.add("mw-userlink");
         }
