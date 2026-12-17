@@ -1,5 +1,0 @@
-Purpose:
-为批量恢复页面提供操作界面。
-
-Only for:
-* [[MediaWiki:BatchUndelete]]

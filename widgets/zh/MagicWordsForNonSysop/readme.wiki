@@ -1,5 +1,0 @@
-Purpose:
-为非管理员有条件地隐藏目录、段落编辑链接和新增话题入口。
-
-For:
-* [[Template:MagicWordsForNonSysop]]

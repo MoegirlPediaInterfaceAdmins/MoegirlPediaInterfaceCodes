@@ -1,5 +1,0 @@
-Purpose:
-提供 Fate 相关数值的交互计算界面。
-
-For:
-* [[Template:FateCalculator]]

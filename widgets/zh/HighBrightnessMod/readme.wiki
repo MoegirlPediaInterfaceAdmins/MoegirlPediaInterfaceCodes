@@ -1,5 +1,0 @@
-Purpose:
-为模板提供高亮度显示效果和切换交互。
-
-For:
-* [[Template:HighBrightnessMod]]

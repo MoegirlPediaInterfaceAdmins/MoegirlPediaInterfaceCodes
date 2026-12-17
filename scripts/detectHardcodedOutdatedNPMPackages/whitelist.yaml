@@ -1,9 +1,0 @@
-# 已确认允许滞后的硬编码 npm CDN 引用（仓库相对的正斜杠文件路径 -> 包@版本列表）
-# 例：
-#   src/gadgets/foo/Gadget-foo.js:
-#     - codemirror@5.65.1
-#     - "@scope/pkg@1.0.0" # 作用域包同样写作 pkg@version，整条需加引号
-whitelist:
-  src/gadgets/prism/Gadget-prism.js:
-    # 有意固定 browser 标签的版本；latest 是不同的分发。
-    - wikiparser-node@1.48.1

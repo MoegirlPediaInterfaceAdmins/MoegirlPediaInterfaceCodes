@@ -1,5 +1,0 @@
-Purpose:
-为模板提供精灵图的显示和交互。
-
-For:
-* [[Template:Sprites]]

@@ -1,6 +1,0 @@
-Purpose:
-运行 2020 年愚人节的首页效果，并支持在活动存档体验。
-
-Only for:
-* [[Mainpage]]
-* [[萌娘百科:愚人节/AprilFoolsDay2020]]

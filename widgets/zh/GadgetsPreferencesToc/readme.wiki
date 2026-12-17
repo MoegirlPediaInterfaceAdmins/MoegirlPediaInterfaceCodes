@@ -1,7 +1,0 @@
-Purpose:
-整理参数设置的小工具面板导航。
-
-For:
-* [[MediaWiki:Gadgets-prefstext]]
-
-该系统消息由[[Special:Preferences#mw-prefsection-gadgets|参数设置的小工具面板]]使用。

@@ -1,5 +1,0 @@
-Purpose:
-为批量用户查核操作提供界面。
-
-Only for:
-* [[MediaWiki:BatchCheckUser]]

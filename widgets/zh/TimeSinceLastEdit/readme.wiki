@@ -1,6 +1,0 @@
-Purpose:
-显示页面距离上次编辑的时间。
-
-For:
-* [[Template:TimeSinceLastEdit]]
-* [[Template:缺陷模板]]

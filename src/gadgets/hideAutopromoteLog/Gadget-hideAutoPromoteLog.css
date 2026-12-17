@@ -1,3 +1,0 @@
-body.mw-special-Log #mw-content-text > a:is(.mw-lastlink, .mw-nextlink, .mw-numlink):not([href*="type=rights"]) + form li.mw-logline-rights[data-mw-logaction="rights/autopromote"] {
-    display: none;
-}

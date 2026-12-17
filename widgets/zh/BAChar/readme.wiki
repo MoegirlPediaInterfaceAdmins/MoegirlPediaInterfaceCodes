@@ -1,5 +1,0 @@
-Purpose:
-读取并渲染蔚蓝档案学生的属性数据。
-
-For:
-* [[Template:蔚蓝档案学生/canary]]

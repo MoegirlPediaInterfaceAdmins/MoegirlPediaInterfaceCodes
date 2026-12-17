@@ -1,5 +1,0 @@
-Purpose:
-为大型 {{tl|Navbox}} 添加全隐和全显按钮。
-
-For:
-* [[Template:LargeNavbox]]

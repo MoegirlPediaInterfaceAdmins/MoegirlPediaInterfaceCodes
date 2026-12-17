@@ -1,5 +1,0 @@
-Purpose:
-为用户查核记录申请按钮接入 <code>Gadget-QuickRequest</code>。
-
-For:
-* 未确认现有模板；新增调用应通过模板封装。

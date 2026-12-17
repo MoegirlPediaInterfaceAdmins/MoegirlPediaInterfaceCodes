@@ -1,7 +1,0 @@
-Purpose:
-整理小工具特殊页面的目录和导航。
-
-For:
-* [[MediaWiki:Gadgets-pagetext]]
-
-该系统消息由[[Special:Gadgets]]使用。

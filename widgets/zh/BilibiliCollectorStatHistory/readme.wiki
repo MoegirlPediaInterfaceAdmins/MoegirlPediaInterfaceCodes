@@ -1,8 +1,0 @@
-Purpose:
-展示视频统计采集器的历史记录。
-
-For:
-* [[Template:BilibiliCollectorStat]]
-
-{{Template:BilibiliCollectorSetting}}
-{{Template:BilibiliCollectorStat}}

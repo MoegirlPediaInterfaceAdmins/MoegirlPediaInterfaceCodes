@@ -1,6 +1,0 @@
-Purpose:
-从候选文本中选取并显示一项。
-
-For:
-* [[Template:Choose]]
-* [[Template:随机标题]]

@@ -1,5 +1,0 @@
-Purpose:
-为反破坏举报按钮接入 <code>Gadget-QuickRequest</code>。
-
-For:
-* 未确认现有模板；新增调用应通过模板封装。

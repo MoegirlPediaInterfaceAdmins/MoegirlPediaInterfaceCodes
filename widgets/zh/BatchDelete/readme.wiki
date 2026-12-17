@@ -1,5 +1,0 @@
-Purpose:
-为批量删除页面提供操作界面。
-
-Only for:
-* [[MediaWiki:BatchDelete]]

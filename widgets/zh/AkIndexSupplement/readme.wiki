@@ -1,5 +1,0 @@
-Purpose:
-为明日方舟索引补充干员半身像等展示数据。
-
-For:
-* [[Template:AkIndexSupplement]]

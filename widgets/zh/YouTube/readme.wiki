@@ -1,5 +1,0 @@
-Purpose:
-加载 YouTube 视频播放器。
-
-For:
-* [[Template:YoutubeVideo]]

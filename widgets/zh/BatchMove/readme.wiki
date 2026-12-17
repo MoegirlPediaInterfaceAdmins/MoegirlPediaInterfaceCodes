@@ -1,5 +1,0 @@
-Purpose:
-为批量移动页面提供操作界面。
-
-Only for:
-* [[MediaWiki:BatchMove]]

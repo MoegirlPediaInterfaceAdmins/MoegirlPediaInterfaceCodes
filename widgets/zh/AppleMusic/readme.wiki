@@ -1,5 +1,0 @@
-Purpose:
-加载 Apple Music 音乐播放器。
-
-For:
-* [[Template:AppleMusic]]
