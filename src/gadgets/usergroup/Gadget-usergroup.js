@@ -225,7 +225,6 @@
             });
         })();
     const hook = async () => {
-        const unknownUsernames = new Set();
         /** @type {Map<string, string>} */
         const usernamesByHref = new Map();
         const elements = querySelectorAll("a.mw-userlink:not(.markrights), .userlink > a:not(.markrights)");
@@ -273,8 +272,18 @@
                     markBlocked(ele, blockInfo);
                 } else {
                     ele.classList.add("unknownBlockInfo");
-                    unknownUsernames.add(username);
                 }
+            }
+        }
+        // 收集本次及此前因查询失败仍待查的用户；只重试封禁状态，不重复插入用户组徽标。
+        const unknownUsernames = new Set();
+        for (const ele of querySelectorAll(".unknownBlockInfo")) {
+            if (!ele.isConnected || ele.closest(".navbox")) {
+                continue;
+            }
+            const username = ele.dataset.username;
+            if (username && !blockCache[username]?.timestamp) {
+                unknownUsernames.add(username);
             }
         }
         if (unknownUsernames.size > 0) {
@@ -287,76 +296,86 @@
                 let bkcontinue = undefined;
                 const target = targets.slice(i * singleRequestLimit, (i + 1) * singleRequestLimit);
                 const blockedUserName = new Set();
+                const pendingEntries = new Map();
                 const now = Date.now();
-                while (bkcontinue !== eol) {
-                    const _result = await api.post({
-                        action: "query",
-                        assertuser: wgUserName,
-                        list: "blocks",
-                        bkusers: target,
-                        bklimit: "max",
-                        bkprop: "id|user|by|timestamp|expiry|reason|flags|restrictions",
-                        bkcontinue,
-                    });
-                    if (_result.continue) {
-                        bkcontinue = _result.continue.bkcontinue;
-                    } else {
-                        bkcontinue = eol;
-                    }
-                    for (const blockInfo of _result.query.blocks) {
-                        blockedUserName.add(blockInfo.user);
-                        const isPartial = blockInfo.restrictions && Object.keys(blockInfo.restrictions).length > 0;
-                        let info = `${blockInfo.id} - \n    被U:${blockInfo.by}${wgULS("封禁", "封鎖")}于${toLocalTimeZoneString(new Date(blockInfo.timestamp))}，`;
-                        if (moment(blockInfo.expiry).isValid()) {
-                            info += `${wgULS("持续", "持續")}至${toLocalTimeZoneString(new Date(blockInfo.expiry))}`;
+                try {
+                    while (bkcontinue !== eol) {
+                        const _result = await api.post({
+                            action: "query",
+                            assertuser: wgUserName,
+                            list: "blocks",
+                            bkusers: target,
+                            bklimit: "max",
+                            bkprop: "id|user|by|timestamp|expiry|reason|flags|restrictions",
+                            bkcontinue,
+                        });
+                        if (_result.continue) {
+                            bkcontinue = _result.continue.bkcontinue;
                         } else {
-                            info += wgULS("持续时间为无限期", "持續時間為不限期");
+                            bkcontinue = eol;
                         }
-                        info += `\n    ${wgULS("封禁类型", "封鎖類型")}：${isPartial ? wgULS("部分封禁", "部分封鎖") : wgULS("全站封禁", "全站封鎖")}`;
-                        if (blockInfo.restrictions) {
-                            const restrictions = [];
-                            if (blockInfo.restrictions.pages) {
-                                blockInfo.restrictions.pages.forEach((pages) => {
-                                    restrictions.push(`${wgULS("页面", "頁面")}：${pages.title}`);
-                                });
+                        for (const blockInfo of _result.query.blocks) {
+                            blockedUserName.add(blockInfo.user);
+                            const isPartial = blockInfo.restrictions && Object.keys(blockInfo.restrictions).length > 0;
+                            let info = `${blockInfo.id} - \n    被U:${blockInfo.by}${wgULS("封禁", "封鎖")}于${toLocalTimeZoneString(new Date(blockInfo.timestamp))}，`;
+                            if (moment(blockInfo.expiry).isValid()) {
+                                info += `${wgULS("持续", "持續")}至${toLocalTimeZoneString(new Date(blockInfo.expiry))}`;
+                            } else {
+                                info += wgULS("持续时间为无限期", "持續時間為不限期");
                             }
-                            if (blockInfo.restrictions.namespaces) {
-                                blockInfo.restrictions.namespaces.forEach((ns) => {
-                                    restrictions.push(`${wgULS("命名空间", "命名空間")}：${Number(ns) === 0 ? mw.msg("blanknamespace") : libLocalizedNamespaces[ns] ?? ns}`);
-                                });
+                            info += `\n    ${wgULS("封禁类型", "封鎖類型")}：${isPartial ? wgULS("部分封禁", "部分封鎖") : wgULS("全站封禁", "全站封鎖")}`;
+                            if (blockInfo.restrictions) {
+                                const restrictions = [];
+                                if (blockInfo.restrictions.pages) {
+                                    blockInfo.restrictions.pages.forEach((pages) => {
+                                        restrictions.push(`${wgULS("页面", "頁面")}：${pages.title}`);
+                                    });
+                                }
+                                if (blockInfo.restrictions.namespaces) {
+                                    blockInfo.restrictions.namespaces.forEach((ns) => {
+                                        restrictions.push(`${wgULS("命名空间", "命名空間")}：${Number(ns) === 0 ? mw.msg("blanknamespace") : libLocalizedNamespaces[ns] ?? ns}`);
+                                    });
+                                }
+                                if (blockInfo.restrictions.actions) {
+                                    blockInfo.restrictions.actions.forEach((action) => {
+                                        restrictions.push(`操作限制：${actionsMap[action] || action}`);
+                                    });
+                                }
+                                if (restrictions.length > 0) {
+                                    info += `\n    ${wgULS("限制范围", "限制範圍")}：${restrictions.join("；")}`;
+                                }
                             }
-                            if (blockInfo.restrictions.actions) {
-                                blockInfo.restrictions.actions.forEach((action) => {
-                                    restrictions.push(`操作限制：${actionsMap[action] || action}`);
-                                });
+                            info += `\n    ${wgULS("额外限制", "額外限制")}：`;
+                            if (!Reflect.has(blockInfo, "allowusertalk")) {
+                                blockInfo.nousertalk = true;
                             }
-                            if (restrictions.length > 0) {
-                                info += `\n    ${wgULS("限制范围", "限制範圍")}：${restrictions.join("；")}`;
+                            const flags = [];
+                            await loadMessagesPromise;
+                            for (const [flag, commentKey] of blockLogFlags) {
+                                if (Reflect.has(blockInfo, flag)) {
+                                    flags.push(mw.msg(commentKey));
+                                }
                             }
+                            if (flags.length === 0) {
+                                flags.push(wgULS("（无）", "（無）"));
+                            }
+                            info += flags.join("、");
+                            info += `\n    ${wgULS("理由", "理由")}：${blockInfo.reason}`;
+                            pendingEntries.set(blockInfo.user, {
+                                timestamp: now,
+                                isBlocked: true,
+                                isPartial,
+                                info,
+                            });
                         }
-                        info += `\n    ${wgULS("额外限制", "額外限制")}：`;
-                        if (!Reflect.has(blockInfo, "allowusertalk")) {
-                            blockInfo.nousertalk = true;
-                        }
-                        const flags = [];
-                        await loadMessagesPromise;
-                        for (const [flag, commentKey] of blockLogFlags) {
-                            if (Reflect.has(blockInfo, flag)) {
-                                flags.push(mw.msg(commentKey));
-                            }
-                        }
-                        if (flags.length === 0) {
-                            flags.push(wgULS("（无）", "（無）"));
-                        }
-                        info += flags.join("、");
-                        info += `\n    ${wgULS("理由", "理由")}：${blockInfo.reason}`;
-                        blockCache[blockInfo.user] = {
-                            timestamp: now,
-                            isBlocked: true,
-                            isPartial,
-                            info,
-                        };
-                    };
+                    }
+                } catch (error) {
+                    // 失败的批次不写入任何结论，保留 unknownBlockInfo 供下次内容渲染重试。
+                    mw.log.warn("usergroup: 无法查询用户封禁状态", error);
+                    continue;
+                }
+                for (const [username, blockInfo] of pendingEntries) {
+                    blockCache[username] = blockInfo;
                 }
                 for (const username of target.filter((username) => !blockedUserName.has(username))) {
                     blockCache[username] = {
