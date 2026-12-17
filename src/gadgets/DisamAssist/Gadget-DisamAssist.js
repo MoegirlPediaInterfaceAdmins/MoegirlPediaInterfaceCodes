@@ -928,9 +928,9 @@ $(() => {
         return null;
     };
 
-    let variantLookupTable = {};
+    let variantLookupTable = new Set();
 
-    const isLinkToDisamTarget = (title) => Object.hasOwn(variantLookupTable, title);
+    const isLinkToDisamTarget = (title) => variantLookupTable.has(title);
 
     /**
      * 建立语言变体查找表：把目标页面在各语言变体下的显示形式都登记为消歧义目标。
@@ -938,11 +938,8 @@ $(() => {
      * @param {Function} callback 所有变体请求完成后的回调。
      */
     const buildVariantLookupTable = (destinations, callback, session) => {
-        variantLookupTable = {};
-        const uniqueDestinations = [...new Set(destinations)];
-        for (const dest of uniqueDestinations) {
-            variantLookupTable[dest] = true;
-        }
+        variantLookupTable = new Set(destinations);
+        const uniqueDestinations = [...variantLookupTable];
 
         const variants = ["zh-hans", "zh-hant", "zh-cn", "zh-tw", "zh-hk"];
         const requests = uniqueDestinations.flatMap((dest) => variants.map((variant) => ({ dest, variant })));
@@ -978,8 +975,8 @@ $(() => {
                         const convertedText = $(parse?.text ?? "")
                             .text()
                             .trim();
-                        if (convertedText && !Object.hasOwn(variantLookupTable, convertedText)) {
-                            variantLookupTable[convertedText] = true;
+                        if (convertedText) {
+                            variantLookupTable.add(convertedText);
                         }
                     })
                     .always(() => {
