@@ -17,10 +17,11 @@ const expectedRequests = ["usercontribs", "MediaWiki:GHIAHistory.json"];
  * 在 JSDOM 里加载小工具并点击「确认」。
  * @param { string | undefined } historyContent MediaWiki:GHIAHistory.json 的页面内容，undefined 表示页面不存在
  * @param { boolean } traditional 是否使用繁體介面
+ * @param { object } options 测试站点及请求入口
  * @returns { Promise<{ window: Window, warn: Mock, requests: string[] }> }
  */
-const load = async (historyContent, traditional = false) => {
-    const { window } = new JSDOM('<form class="mw-htmlform-ooui-wrapper"><input name="target" value="AnnAngela"></form><div id="mw-content-text"></div>', { url: "https://zh.moegirl.org.cn/Special:Contributions", runScripts: "outside-only" });
+const load = async (historyContent, traditional = false, { host = "zh.moegirl.org.cn", button = "#confirmQueryContributions", foreignApi, afterClick = "#toChartQueryContributions" } = {}) => {
+    const { window } = new JSDOM('<form class="mw-htmlform-ooui-wrapper"><input name="target" value="AnnAngela"></form><div id="mw-content-text"></div>', { url: `https://${host}/Special:Contributions`, runScripts: "outside-only" });
     const $ = jQueryFactory(window);
     const warn = vi.fn();
     const requests = [];
@@ -41,6 +42,7 @@ const load = async (historyContent, traditional = false) => {
             log: { warn },
             msg: (key) => key,
             user: { getRights: () => Promise.resolve(["patrol"]) },
+            ForeignApi: foreignApi,
             Api: class {
                 post = (params) => {
                     requests.push(params.list ?? params.titles);
@@ -58,8 +60,8 @@ const load = async (historyContent, traditional = false) => {
     window.eval(await readFile(new URL("../../src/gadgets/queryContributions/Gadget-queryContributions.js", import.meta.url), "utf8"));
     // $(...) 的就绪回调异步执行，等面板插入后再点击
     await vi.waitFor(() => expect(window.document.querySelector("#confirmQueryContributions")).not.toBeNull());
-    window.document.querySelector("#confirmQueryContributions").click();
-    await vi.waitFor(() => expect(window.document.querySelector("#toChartQueryContributions")).not.toBeNull());
+    window.document.querySelector(button)?.click();
+    await vi.waitFor(() => expect(window.document.querySelector(afterClick)).not.toBeNull());
     return { window, warn, requests };
 };
 
@@ -130,6 +132,75 @@ test.each([
         expect(githubTable(window).querySelector("caption").textContent).toBe("来自 GitHub 仓库的编辑");
         expect(githubTableRows(window)).toEqual([["界面代码", "7", "1", "0"], ["Widget", "2", "2", "2"]]);
         expect(warn).not.toHaveBeenCalled();
+    } finally {
+        window.close();
+    }
+});
+
+test.each(["zh.moegirl.org.cn", "mzh.moegirl.org.cn"])("%s 主站可按共享站权限和命名空间分页查询", async (host) => {
+    const requestsToCommons = [];
+    const { window, requests } = await load(undefined, false, {
+        host,
+        button: "#queryCommonsContributions",
+        foreignApi: class {
+            constructor(url) {
+                expect(url).toBe("https://commons.moegirl.org.cn/api.php");
+            }
+
+            get = (params) => {
+                requestsToCommons.push(params);
+                return Promise.resolve({ query: { namespaces: { 6: { id: 6, name: "File" } }, userinfo: { rights: [] } } });
+            };
+
+            post = (params) => {
+                requestsToCommons.push(params);
+                return Promise.resolve({
+                    query: { usercontribs: [{ ns: 6, title: "File:Example.svg", ...params.uccontinue ? {} : { "new": "" } }] },
+                    ...params.uccontinue ? {} : { "continue": { "continue": "-||", uccontinue: "next" } },
+                });
+            };
+        },
+    });
+    try {
+        expect(requests).toEqual([]);
+        expect(requestsToCommons).toEqual([
+            expect.objectContaining({ meta: "siteinfo|userinfo", assertuser: "Viewer", formatversion: 2 }),
+            expect.objectContaining({ list: "usercontribs", assertuser: "Viewer", ucuser: "AnnAngela", uclimit: "max", ucprop: "title|flags" }),
+            expect.objectContaining({ list: "usercontribs", "continue": "-||", uccontinue: "next" }),
+        ]);
+        expect(mainTableRows(window)).toEqual([["File", "2", "1", "1"]]);
+        expect(window.document.querySelector(".cdx-card").textContent).toContain("在共享站未被删除的编辑共有 2 次");
+        expect(githubTable(window)).toBeNull();
+    } finally {
+        window.close();
+    }
+});
+
+test("共享站跨站请求失败后，仍可改查本站", async () => {
+    const { window, requests, warn } = await load(undefined, false, {
+        button: "#queryCommonsContributions",
+        afterClick: "[role='alert']",
+        foreignApi: class {
+            get = () => Promise.reject(new Error("assertuserfailed"));
+        },
+    });
+    try {
+        expect(window.document.querySelector("[role='alert']").textContent).toContain("无法查询共享站贡献");
+        expect(warn).toHaveBeenCalledOnce();
+        expect(requests).toEqual([]);
+        window.document.querySelector("#confirmQueryContributions").click();
+        await vi.waitFor(() => expect(mainTableRows(window)).toEqual([["blanknamespace", "1", "0", "0", "1", "0"]]));
+        expect(requests).toEqual(expectedRequests);
+    } finally {
+        window.close();
+    }
+});
+
+test("在共享站上保留本地查询，不重复提供共享站按钮", async () => {
+    const { window, requests } = await load(undefined, false, { host: "commons.moegirl.org.cn" });
+    try {
+        expect(window.document.querySelector("#queryCommonsContributions")).toBeNull();
+        expect(requests).toEqual(["usercontribs"]);
     } finally {
         window.close();
     }
