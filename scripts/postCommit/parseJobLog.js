@@ -5,7 +5,8 @@ import { stripVTControlCharacters } from "node:util";
  *
  * 作业 API 返回的步骤名不能直接在日志里查找：设了 `name:` 的步骤在日志里
  * 只体现为 `##[group]Run <命令>`，名字本身不出现。因此按步骤的
- * started_at / completed_at（秒级）划分日志区间，再在区间内识别报错。
+ * started_at / completed_at（秒级）划分日志区间，再在区间内识别报错；
+ * 缺少起止时间的步骤无法划分区间，不返回详情。
  *
  * 识别三类报错；都没有时回退为该步骤的原始输出末尾，保证评论里仍有可读的内容：
  * - 工作流命令 `##[error]` / `##[warning]`（ESLint 等 lint 工具靠它输出逐条错误；
@@ -18,7 +19,7 @@ import { stripVTControlCharacters } from "node:util";
  * @param {{ number: number, name: string, started_at?: string, completed_at?: string }[]} failedSteps
  * 失败步骤（来自 listJobsForWorkflowRun）
  * @returns {{ number: number, name: string, text: string, isFallback: boolean, isTruncated: boolean }[]}
- * 每个有内容的失败步骤一条，顺序同传入顺序
+ * 每个有内容且起止时间齐全的失败步骤一条，顺序同传入顺序
  */
 export default (logText, failedSteps) => {
     // GitHub Actions 日志每行形如 `2026-12-16T11:47:40.9653773Z <内容>`；
@@ -35,9 +36,6 @@ export default (logText, failedSteps) => {
         }
     }
 
-    // 步骤时间戳只有秒级精度：步骤首尾的日志行可能落在相邻一秒内，各放宽 1 秒
-    const WINDOW_TOLERANCE_MS = 1e3;
-    // GitHub 评论上限 65536 字符，两个 job 共用，单条详情留出余量
     const MAX_DETAIL_CHARS = 8e3;
     // 回退输出与旧实现保持一致，展示末尾 200 行
     const MAX_FALLBACK_LINES = 200;
@@ -101,10 +99,13 @@ export default (logText, failedSteps) => {
     for (const { number, name, started_at: startedAt, completed_at: completedAt } of failedSteps) {
         const start = Date.parse(startedAt);
         const end = Date.parse(completedAt);
-        // 缺少步骤时间戳时无法划分区间，按整份日志查找
-        const windowEntries = Number.isNaN(start) || Number.isNaN(end)
-            ? entries
-            : entries.filter(({ time }) => time >= start - WINDOW_TOLERANCE_MS && time <= end + WINDOW_TOLERANCE_MS);
+        // 缺少起止时间就无法划分区间：不把整份日志归到该步骤，评论里只保留步骤名和作业链接
+        if (Number.isNaN(start) || Number.isNaN(end)) {
+            continue;
+        }
+        // 步骤时间戳是秒级精度且向下取整，步骤的日志行不会早于 started_at 所在的秒、
+        // 也不会晚于 completed_at 所在的秒。不放宽边界：相邻步骤的输出可能落在边界秒内
+        const windowEntries = entries.filter(({ time }) => time >= start && time <= end);
         if (windowEntries.length === 0) {
             continue;
         }

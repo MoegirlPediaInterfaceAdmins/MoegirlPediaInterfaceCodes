@@ -20,19 +20,27 @@ export default (jobName, failedSteps, stepDetails, jobLink = null) => {
     ];
     const blocks = stepDetails.filter(({ text }) => text.length > 0);
     if (blocks.length > 0) {
-        // 日志正文里可能含三个反引号，用四个反引号作为围栏，避免代码块提前结束
+        // 围栏必须比正文里最长的连续反引号串更长，否则代码块会在日志内容处提前结束；
+        // 正文不含反引号时沿用四个反引号
+        const fenceFor = (text) => {
+            const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+            return "`".repeat(Math.max(4, longestRun + 1));
+        };
         lines.push(
             "<details>",
             "<summary>错误详情</summary>",
             "",
-            ...blocks.flatMap(({ number, name, text, isFallback }) => [
-                `**\`#${number}\` ${name}**${isFallback ? "（未识别到结构化报错，以下为该步骤输出末尾 200 行）" : ""}`,
-                "",
-                "````text",
-                text,
-                "````",
-                "",
-            ]),
+            ...blocks.flatMap(({ number, name, text, isFallback }) => {
+                const fence = fenceFor(text);
+                return [
+                    `**\`#${number}\` ${name}**${isFallback ? "（未识别到结构化报错，以下为该步骤输出末尾 200 行）" : ""}`,
+                    "",
+                    `${fence}text`,
+                    text,
+                    fence,
+                    "",
+                ];
+            }),
             "</details>",
         );
     }

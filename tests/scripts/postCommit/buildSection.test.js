@@ -64,6 +64,13 @@ describe("buildSection", () => {
         expect(section).toContain("**`#4` Installing**（未识别到结构化报错，以下为该步骤输出末尾 200 行）\n\n````text\nplain output\n````");
     });
 
+    it("正文里出现四个及以上连续反引号时，围栏比最长的反引号串还长一个", () => {
+        const section = buildSection("job1", ["- `#8` Run eslint"], [detail({ text: "Unexpected ``` ```` in source" })]);
+
+        expect(section).toContain("\n`````text\nUnexpected ``` ```` in source\n`````\n");
+        expect(buildSection("job1", ["- `#8` Run eslint"], [detail({ text: "Unexpected ````` in source" })])).toContain("\n``````text\n");
+    });
+
     it("正文为空的详情不渲染", () => {
         const section = buildSection("job1", ["- `#8` Run eslint"], [detail({ text: "" })]);
 

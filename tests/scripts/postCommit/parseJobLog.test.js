@@ -63,11 +63,16 @@ describe("parseJobLog", () => {
         expect(parseJobLog(eslintLog, [eslintStep])[0].text).not.toContain("Process completed");
     });
 
-    it("只收录时间窗内的报错：时间窗外的报错不会被归到当前步骤", () => {
-        const otherStepLog = `${at(20, "##[error]Earlier failure")}\n${eslintLog}`;
-        const [detail] = parseJobLog(otherStepLog, [eslintStep]);
+    it("只收录时间窗内的报错：相邻步骤在边界秒内、以及时间窗外的报错都不会被归到当前步骤", () => {
+        const boundaryLog = [
+            at(36, "##[error]Previous step's last second"),
+            at(37, "##[error]First second of this step"),
+            at(41, "##[error]Last second of this step"),
+            at(42, "##[error]Next second, outside this step"),
+        ].join("\n");
+        const [detail] = parseJobLog(boundaryLog, [eslintStep]);
 
-        expect(detail.text).not.toContain("Earlier failure");
+        expect(detail.text).toBe("##[error]First second of this step\n##[error]Last second of this step");
     });
 
     it("提取 Node 未捕获异常：源码位置行、Error 行与调用栈，直到 Node.js 版本行", () => {
@@ -115,12 +120,12 @@ describe("parseJobLog", () => {
         expect(detail.text.split("\n")[0]).toBe("line 50");
     });
 
-    it("步骤缺少时间戳时按整份日志查找，日志为空时不返回任何条目", () => {
+    it("步骤缺少起止时间时无法划分日志区间，不返回条目，也不把整份日志归到该步骤", () => {
         const noTimeStep = { number: 8, name: "Run eslint", conclusion: "failure" };
-        const withTime = parseJobLog(eslintLog, [noTimeStep]);
-        expect(withTime).toHaveLength(1);
-        expect(withTime[0].text).toContain("readFileSync");
 
+        expect(parseJobLog(eslintLog, [noTimeStep])).toStrictEqual([]);
+        expect(parseJobLog(eslintLog, [{ ...noTimeStep, started_at: "2026-12-16T11:47:37Z" }])).toStrictEqual([]);
+        expect(parseJobLog(eslintLog, [{ ...noTimeStep, completed_at: "2026-12-16T11:47:41Z" }])).toStrictEqual([]);
         expect(parseJobLog("", [eslintStep])).toStrictEqual([]);
         expect(parseJobLog("\n\n", [eslintStep])).toStrictEqual([]);
     });

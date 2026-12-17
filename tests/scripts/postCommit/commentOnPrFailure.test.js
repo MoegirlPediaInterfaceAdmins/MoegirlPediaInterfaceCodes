@@ -106,6 +106,24 @@ describe("commentOnPrFailure", () => {
         expect(downloadJobLogsForWorkflowRun).toHaveBeenCalledTimes(1);
     });
 
+    it("omits the error details and keeps the notification when they would exceed the comment size limit", async () => {
+        const steps = Array.from({ length: 12 }, (_, index) => ({ number: index + 1, name: `Step ${index + 1}`, conclusion: "failure", started_at: "2026-12-16T11:47:37Z", completed_at: "2026-12-16T11:47:41Z" }));
+        paginate.mockResolvedValueOnce([failedJob(5, "linter_test", steps)]);
+        downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
+            data: steps.map(({ number }, index) => at(37 + index % 5, `##[error]Step ${number}: ${"x".repeat(9e3)}`)).join("\n"),
+        });
+
+        await import("#scripts/postCommit/commentOnPrFailure.js");
+
+        const [{ body }] = createComment.mock.calls[0];
+        expect(body.length).toBeLessThan(65536);
+        expect(body).toContain("### linter_test 失败");
+        expect(body).toContain("- `#12` Step 12");
+        expect(body).toContain(`[查看失败作业](${runLink}/job/5)`);
+        expect(body).toContain("错误详情过长，已省略");
+        expect(body).not.toContain("<details>");
+    });
+
     it("still comments with the run link and failed job names if listing jobs fails", async () => {
         paginate.mockRejectedValueOnce(new Error("jobs unavailable"));
 
