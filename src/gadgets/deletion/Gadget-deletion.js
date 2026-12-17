@@ -90,6 +90,8 @@ $(() => (async () => {
     const $control = $("<p id='batdel-control'>");
     const $portlet = $(mw.util.addPortletLink("p-cactions", "#", wgULS("批量删除本分类下页面", "批次刪除本分類下頁面"), "ca-batdel", wgULS("批量删除本分类下页面", "批次刪除本分類下頁面"))).addClass("sysop-show"), $portletAnchor = $portlet.find("a");
     const pages = [];
+    /** @type {string[]} */
+    let trustedUsers = [];
 
     const fetchLatestContents = async (pageids) => {
         const contents = new Map();
@@ -107,7 +109,7 @@ $(() => (async () => {
                 for (const { pageid, revisions } of fetchedPages) {
                     const revision = revisions?.[0];
                     if (revision) {
-                        contents.set(pageid, { user: revision.user, content: revision.slots?.main?.content ?? "" });
+                        contents.set(pageid, { revid: revision.revid, user: revision.user, content: revision.slots?.main?.content ?? "" });
                     }
                 }
             } catch (e) {
@@ -127,6 +129,48 @@ $(() => (async () => {
         return contents;
     };
 
+    /**
+     * 删除前重新校验审核过的页面：仍存在、标题未变、当前修订未变且挂删模板仍可靠。
+     * @param {{ title: string, pageid: number, revid: number, user: string, reason: string }} page 审核通过的页面
+     * @returns {{ ok: true } | { ok: false, reason: string }} 校验结果
+     */
+    const validateReviewedPage = async (page) => {
+        let latest;
+        try {
+            const result = await api.post({
+                action: "query",
+                assertuser: wgUserName,
+                formatversion: 2,
+                prop: "revisions",
+                pageids: page.pageid,
+                rvprop: "ids|user|content",
+                rvslots: "main",
+            });
+            latest = result.query?.pages?.[0];
+        } catch (e) {
+            console.warn("[BatchDelete]", e);
+            return { ok: false, reason: `${wgULS("无法重新校验页面", "無法重新校驗頁面")}：${describeError(e)}` };
+        }
+        if (!latest || latest.missing || latest.invalid || !latest.revisions?.[0]) {
+            return { ok: false, reason: wgULS("页面已不存在或无法读取当前修订", "頁面已不存在或無法讀取目前修訂") };
+        }
+        if (latest.title !== page.title) {
+            return { ok: false, reason: wgULS("页面标题已变化", "頁面標題已變化") };
+        }
+        const revision = latest.revisions[0];
+        if (revision.revid !== page.revid) {
+            return { ok: false, reason: wgULS("页面在审核后已被修改，请重新检查挂删状态", "頁面在審核後已被修改，請重新檢查掛刪狀態") };
+        }
+        const { reason, actor } = extractFlag(revision.slots?.main?.content ?? "");
+        if (!reason || !actor || reason !== page.reason || actor !== page.user) {
+            return { ok: false, reason: wgULS("挂删模板或挂删人已变化", "掛刪模板或掛刪人已變化") };
+        }
+        if (revision.user !== actor || !trustedUsers.includes(actor)) {
+            return { ok: false, reason: wgULS("挂删人或其巡查权限已变化", "掛刪人或其巡查權限已變化") };
+        }
+        return { ok: true };
+    };
+
     // Auto load flag status (for delcats)
     const isDelCat = wgTitle === DELCATS[location.hostname];
     if (isDelCat) {
@@ -134,7 +178,7 @@ $(() => (async () => {
         $portletAnchor.text(wgULS("正在加载中……", "正在加載中……"));
 
         // Find all users with rollback perms (patroller+)
-        const trustedUsers = await (async () => {
+        trustedUsers = await (async () => {
             const result = [];
             const eol = Symbol();
             let aufrom = undefined;
@@ -197,10 +241,13 @@ $(() => (async () => {
             const isTrusted = Boolean(reason && actor && fetched.user === actor && trustedUsers.includes(actor));
             pages.push({
                 title,
+                pageid,
+                revid: fetched.revid,
                 user: actor,
                 isTrusted,
                 reason,
             });
+            link.data("batdelPageId", pageid);
             if (!reason || !actor) {
                 link.addClass("batdel-bypass").prop("target", "_blank").after(`<div class="batdel-error">${wgULS("禁止删除：该次挂删不可靠，请手动检查（挂删模板未给出理由或挂删人）", "禁止刪除：該次掛刪不可靠，請手動檢查（掛刪模板未給出理由或掛刪人）")}</div>`);
                 console.warn(`[BatchDelete] ${title} has empty reason or actor`);
@@ -327,41 +374,69 @@ $(() => (async () => {
                 });
                 try {
                     $status.text(wgULS("正在删除，已完成删除的页面将会被删除线划去……", "正在刪除，已完成刪除的頁面將會被刪除線劃去……"));
-                    // Cache deletion results by target title, so that duplicated links pointing to the same page
-                    // (e.g. the thumbnail link and the caption link of one gallery item) won't be deleted twice
+                    // Cache deletion results by audited page ID (or title for ordinary categories), so that
+                    // duplicated links pointing to the same page (e.g. the thumbnail link and the caption
+                    // link of one gallery item) won't be validated or deleted twice
                     const deletionResults = new Map();
                     for (const ele of $root.find("a").not(".batdel-bypass, .batdel-disabled").toArray()) {
                         const self = $(ele);
                         self.css("margin-right", "1em");
                         const url = new URL(self.prop("href"), location.origin);
                         const target = decodeURIComponent(url.searchParams.has("title") ? url.searchParams.get("title") : url.pathname.replace(/^\//, "")).replace(/_/g, " ");
-                        let isDeleted = deletionResults.get(target);
-                        const fromCache = isDeleted !== undefined;
-                        if (isDeleted === undefined) {
-                            const page = pages.filter(({ title }) => title === target)[0];
-                            try {
+                        const page = isDelCat ? pages.find(({ pageid }) => pageid === Number(self.data("batdelPageId"))) : undefined;
+                        if (isDelCat && !page) {
+                            self.after($("<span>").addClass("batdel-result batdel-error").text(` ${wgULS("已跳过：无法对应到审核过的页面", "已跳過：無法對應到審核過的頁面")}`));
+                            continue;
+                        }
+                        const cacheKey = isDelCat ? page.pageid : target;
+                        const cached = deletionResults.get(cacheKey);
+                        if (cached) {
+                            if (cached.status === "deleted") {
+                                self.css("text-decoration", "line-through").after($("<span>").addClass("batdel-result batdel-success").text(wgULS("删除成功", "刪除成功")));
+                            } else if (cached.status === "skipped") {
+                                self.after($("<span>").addClass("batdel-result batdel-error").text(` ${wgULS("已跳过", "已跳過")}：${cached.reason}`));
+                            } else {
+                                self.after($("<span>").addClass("batdel-result batdel-error").text(` ${wgULS("删除失败", "刪除失敗")}（${wgULS("同上", "同上")}）`));
+                            }
+                            continue;
+                        }
+                        if (isDelCat) {
+                            const validation = await validateReviewedPage(page);
+                            if (!validation.ok) {
+                                deletionResults.set(cacheKey, { status: "skipped", reason: validation.reason });
+                                self.after($("<span>").addClass("batdel-result batdel-error").text(` ${wgULS("已跳过", "已跳過")}：${validation.reason}`));
+                                continue;
+                            }
+                        }
+                        try {
+                            if (isDelCat) {
+                                await api.postWithToken("csrf", {
+                                    action: "delete",
+                                    assertuser: wgUserName,
+                                    format: "json",
+                                    pageid: page.pageid,
+                                    tags: "Automation tool",
+                                    reason: `批量删除【${wgPageName}】下的页面（[[User_talk:${page.user}|${page.user}]]的挂删理由：${page.reason} ）`,
+                                }, {
+                                    timeout: 99999,
+                                });
+                            } else {
                                 await api.postWithToken("csrf", {
                                     action: "delete",
                                     assertuser: wgUserName,
                                     format: "json",
                                     title: target,
                                     tags: "Automation tool",
-                                    reason: `批量删除【${wgPageName}】下的页面${isDelCat && page && page.isTrusted && page.reason && page.user ? `（[[User_talk:${page.user}|${page.user}]]的挂删理由：${page.reason} ）` : deletionReason}`,
+                                    reason: `批量删除【${wgPageName}】下的页面${deletionReason}`,
                                 }, {
                                     timeout: 99999,
                                 });
-                                isDeleted = true;
-                            } catch (e) {
-                                self.after(`<span class="batdel-result batdel-error"> ${wgULS("删除失败", "刪除失敗")}：${describeError(e)}</span>`);
-                                isDeleted = false;
                             }
-                            deletionResults.set(target, isDeleted);
-                        }
-                        if (isDeleted) {
-                            self.css("text-decoration", "line-through").after(`<span class="batdel-result batdel-success">${wgULS("删除成功", "刪除成功")}</span>`);
-                        } else if (fromCache) {
-                            // 详细错误已在首个链接旁展示，重复链接仅补充简短失败标记
-                            self.after(`<span class="batdel-result batdel-error"> ${wgULS("删除失败", "刪除失敗")}（${wgULS("同上", "同上")}）</span>`);
+                            deletionResults.set(cacheKey, { status: "deleted" });
+                            self.css("text-decoration", "line-through").after($("<span>").addClass("batdel-result batdel-success").text(wgULS("删除成功", "刪除成功")));
+                        } catch (e) {
+                            deletionResults.set(cacheKey, { status: "failed" });
+                            self.after($("<span>").addClass("batdel-result batdel-error").text(` ${wgULS("删除失败", "刪除失敗")}：${describeError(e)}`));
                         }
                     }
                     $spinner.remove();
