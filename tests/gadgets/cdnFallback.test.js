@@ -60,7 +60,7 @@ test("IPE-N uses module script errors for fallback and preserves site defaults",
     await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
     const first = window.document.scripts[0];
     expect(first.type).toBe("module");
-    expect(first.src).toMatch(/^https:\/\/cdn\.jsdelivr\.net\//);
+    expect(first.src).toBe("https://cdn.jsdelivr.net/npm/@inpageedit/core@latest/dist/index.js");
     first.dispatchEvent(new window.Event("error"));
     await vi.waitFor(() => expect(window.document.scripts[0]?.src).toMatch(/^https:\/\/fastly\.jsdelivr\.net\//));
     const second = window.document.scripts[0];
