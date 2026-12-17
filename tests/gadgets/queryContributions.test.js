@@ -20,7 +20,7 @@ const expectedRequests = ["usercontribs", "MediaWiki:GHIAHistory.json"];
  * @param { object } options 测试站点及请求入口
  * @returns { Promise<{ window: Window, warn: Mock, requests: string[] }> }
  */
-const load = async (historyContent, traditional = false, { host = "zh.moegirl.org.cn", button = "#confirmQueryContributions", foreignApi, afterClick = "#toChartQueryContributions" } = {}) => {
+const load = async (historyContent, traditional = false, { host = "zh.moegirl.org.cn", button = "#confirmQueryContributions", foreignApi, configure, afterClick = "#toChartQueryContributions" } = {}) => {
     const { window } = new JSDOM('<form class="mw-htmlform-ooui-wrapper"><input name="target" value="AnnAngela"></form><div id="mw-content-text"></div>', { url: `https://${host}/Special:Contributions`, runScripts: "outside-only" });
     const $ = jQueryFactory(window);
     const warn = vi.fn();
@@ -56,6 +56,7 @@ const load = async (historyContent, traditional = false, { host = "zh.moegirl.or
             },
         },
     });
+    configure?.(window, requests);
     window.document.querySelector("#mw-content-text").append(window.document.querySelector("form"));
     window.eval(await readFile(new URL("../../src/gadgets/queryContributions/Gadget-queryContributions.js", import.meta.url), "utf8"));
     // $(...) 的就绪回调异步执行，等面板插入后再点击
@@ -196,11 +197,87 @@ test("共享站跨站请求失败后，仍可改查本站", async () => {
     }
 });
 
-test("在共享站上保留本地查询，不重复提供共享站按钮", async () => {
-    const { window, requests } = await load(undefined, false, { host: "commons.moegirl.org.cn" });
+test("在共享站上四个入口可见，共享站按钮仍请求本地 API", async () => {
+    const { window, requests } = await load(undefined, false, { host: "commons.moegirl.org.cn", button: "#queryCommonsContributions" });
     try {
-        expect(window.document.querySelector("#queryCommonsContributions")).toBeNull();
         expect(requests).toEqual(["usercontribs"]);
+    } finally {
+        window.close();
+    }
+});
+
+test("在共享站点中文站按钮走中文站 API", async () => {
+    const { window, requests } = await load(undefined, false, {
+        host: "commons.moegirl.org.cn",
+        foreignApi: class {
+            constructor(url) {
+                expect(url).toBe("https://mzh.moegirl.org.cn/api.php");
+            }
+
+            get = () => Promise.resolve({ query: { namespaces: {}, userinfo: { rights: [] } } });
+
+            post = (params) => Promise.resolve({ query: params.list === "usercontribs" ? { usercontribs: [] } : { pages: [] } });
+        },
+    });
+    try {
+        expect(requests).toEqual([]);
+        expect(window.document.querySelector(".cdx-card").textContent).toContain("在中文站未被删除的编辑共有 0 次");
+    } finally {
+        window.close();
+    }
+});
+
+test("合并按命名空间规范名汇总，保留跨站同名页面，不混算 GitHub 与巡查数据", async () => {
+    const api = (namespaces, rights) => Promise.resolve({ query: { namespaces, userinfo: { rights } } });
+    const { window } = await load(undefined, false, {
+        button: "#queryMergedContributions",
+        configure: (window) => {
+            window.mw.Api = class {
+                get = () => api({ 0: { name: "", canonical: "" }, 100: { name: "中文扩展", canonical: "Extra" } }, ["patrol"]);
+
+                post = (params) => Promise.resolve({
+                    query: params.list === "usercontribs"
+                        ? { usercontribs: [{ ns: 0, title: "Same", patrolled: "" }, { ns: 100, title: "Extra:A" }] }
+                        : { pages: [{ revisions: [{ slots: { main: { content: history({ "U:AnnAngela": { "interface": counts(25, 2, 1) } }) } } }] }] },
+                });
+            };
+        },
+        foreignApi: class {
+            get = () => api({ 0: { name: "", canonical: "" }, 100: { name: "共享专用", canonical: "CommonsOnly" }, 102: { name: "共享扩展", canonical: "Extra" } }, []);
+
+            post = () => Promise.resolve({ query: { usercontribs: [{ ns: 0, title: "Same" }, { ns: 100, title: "CommonsOnly:B" }, { ns: 102, title: "Extra:A" }] } });
+        },
+    });
+    try {
+        const box = window.document.querySelector(".cdx-card");
+        expect(box.textContent).toContain("在两站未被删除的编辑共有 5 次");
+        expect(box.textContent).toContain("共编辑 5 个不同页面");
+        expect(box.textContent).not.toContain("被巡查");
+        expect(mainTableRows(window)).toEqual([["blanknamespace", "2", "2", "0"], ["中文扩展", "2", "2", "0"], ["共享专用", "1", "1", "0"]]);
+        expect(githubTableRows(window)).toEqual([["界面代码", "25", "2", "1"]]);
+    } finally {
+        window.close();
+    }
+});
+
+test("合并有一站失败不展示部分统计，并恢复四个按钮", async () => {
+    const { window } = await load(undefined, false, {
+        button: "#queryMergedContributions",
+        afterClick: "[role='alert']",
+        configure: (window) => {
+            window.mw.Api.prototype.get = () => Promise.resolve({ query: { namespaces: {}, userinfo: { rights: [] } } });
+        },
+        foreignApi: class {
+            get = () => Promise.reject(new Error("network error"));
+        },
+    });
+    try {
+        const box = window.document.querySelector(".cdx-card");
+        expect(box.querySelector("[role='alert']").textContent).toContain("无法查询共享站贡献");
+        expect(box.querySelector("table")).toBeNull();
+        expect(Array.from(box.querySelectorAll("button"), (button) => button.textContent)).toEqual(["中文站", "共享站", "合并", "取消"]);
+        box.querySelector("#cancelQueryContributions").click();
+        expect(window.document.querySelector(".cdx-card")).toBeNull();
     } finally {
         window.close();
     }

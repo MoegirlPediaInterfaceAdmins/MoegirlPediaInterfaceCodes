@@ -1,6 +1,6 @@
 // remake by [[User:Leranjun]]
 "use strict";
-$(() => (async () => {
+$(() => {
     if (mw.config.get("wgCanonicalSpecialPageName") !== "Contributions") {
         return;
     }
@@ -8,24 +8,26 @@ $(() => (async () => {
     if (typeof target !== "string" || target.length === 0) {
         return;
     }
-    const userRights = await mw.user.getRights();
     const upperFirstCase = (s) => /^[a-z]/.test(s) ? s.substring(0, 1).toUpperCase() + s.substring(1) : s;
-    const localApi = new mw.Api();
-    const isMainSite = ["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname);
+    const options = { ajax: { timeout: 30000 } };
+    const localApi = new mw.Api(options);
+    const localSite = ["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname) ? "zh" : "commons";
+    const endpoints = { zh: "https://mzh.moegirl.org.cn/api.php", commons: "https://commons.moegirl.org.cn/api.php" };
+    const siteNames = { zh: "中文站", commons: "共享站", merged: wgULS("两站合计", "兩站合計") };
     const { wgUserName, libLocalizedNamespaces } = mw.config.get(["wgUserName", "libLocalizedNamespaces"]);
-    const p = $('<div class="cdx-card" style="background-color:transparent;display:block"><span class="cdx-card__text"><span class="cdx-card__text__title">用户贡献分布</span><span class="cdx-card__text__description">是否需要加载用户贡献分布（对编辑数量较多的用户慎重使用！）</span><div><button id="confirmQueryContributions" class="cdx-button cdx-button--action-progressive">确认</button> <button id="cancelQueryContributions" class="cdx-button cdx-button--action-destructive">取消</button></div></span></div>').insertAfter("#mw-content-text > .mw-htmlform-ooui-wrapper");
+    const p = $('<div class="cdx-card" style="background-color:transparent;display:block"><span class="cdx-card__text"><span class="cdx-card__text__title">用户贡献分布</span><span class="cdx-card__text__description">是否需要加载用户贡献分布（对编辑数量较多的用户慎重使用！）</span><div><button type="button" id="confirmQueryContributions" class="cdx-button cdx-button--action-progressive">中文站</button> <button type="button" id="queryCommonsContributions" class="cdx-button">共享站</button> <button type="button" id="queryMergedContributions" class="cdx-button"></button> <button type="button" id="cancelQueryContributions" class="cdx-button cdx-button--action-destructive">取消</button></div></span></div>').insertAfter("#mw-content-text > .mw-htmlform-ooui-wrapper");
     const controls = p.children().detach();
-    if (isMainSite) {
-        $('<button type="button" id="queryCommonsContributions" class="cdx-button">').text(wgULS("查询共享站", "查詢共享站")).insertAfter(controls.find("#confirmQueryContributions")).before(" ");
-    }
-    const query = async (shared) => {
-        const siteName = shared ? "共享站" : "本站";
-        p.empty().append($("<span role='status'>").text(`正在查询${siteName}……`));
-        const api = shared ? new mw.ForeignApi("https://commons.moegirl.org.cn/api.php", { ajax: { timeout: 30000 } }) : localApi;
-        let namespaces = libLocalizedNamespaces;
-        let rights = userRights;
-        if (shared) {
-            // 权限与命名空间取自被查询站，不沿用主站配置。
+    controls.find("#queryMergedContributions").text(wgULS("合并", "合併"));
+
+    const readSite = async (site, merged, loading) => {
+        const local = site === localSite;
+        const api = local ? localApi : new mw.ForeignApi(endpoints[site], { ajax: { timeout: 30000 } });
+        let namespaces = Object.fromEntries(Object.entries(libLocalizedNamespaces).map(([id, name]) => [id, { name }]));
+        let rights;
+        if (local && !merged) {
+            rights = await mw.user.getRights();
+        } else {
+            // 合并时用两站的规范命名空间名配对，不把恰好同号的不同命名空间合并。
             const { query: { namespaces: remoteNamespaces, userinfo } } = await api.get({
                 action: "query",
                 meta: "siteinfo|userinfo",
@@ -34,14 +36,13 @@ $(() => (async () => {
                 assertuser: wgUserName,
                 formatversion: 2,
             });
-            namespaces = Object.fromEntries(Object.values(remoteNamespaces).map(({ id, name }) => [id, name]));
+            namespaces = remoteNamespaces;
             rights = userinfo.rights;
         }
-        const isUnderRateLimit = !rights.includes("apihighlimits");
         const isPatrolViewable = rights.includes("patrol") || rights.includes("patrolmarks");
-        const loading = p.find("[role='status']");
-        loading.text(`正在查询${siteName}${isUnderRateLimit ? "（没有 apihighlimits 权限，可能需要较长时间）" : ""}……`);
-
+        if (!rights.includes("apihighlimits")) {
+            loading.append(` ${siteNames[site]}没有 apihighlimits 权限，查询可能较慢。`);
+        }
         const list = [];
         let continuation = {};
         do {
@@ -58,33 +59,62 @@ $(() => (async () => {
             list.push(...response.query.usercontribs);
             continuation = response.continue;
             if (continuation) {
-                loading[0].append("…");
+                loading.append("…");
             }
         } while (continuation);
-        const emptyNamespace = () => ({ count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() });
-        const nslist = Object.fromEntries(Object.keys(namespaces).map((key) => [key, emptyNamespace()]));
-        const globalInfo = { patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() };
-        list.forEach((item) => {
-            nslist[item.ns] ??= emptyNamespace();
-            nslist[item.ns].count++;
-            if (Reflect.has(item, "patrolled")) {
-                nslist[item.ns].patrolled++;
-                globalInfo.patrolled++;
+        return { site, namespaces, api, isPatrolViewable, list };
+    };
+
+    const query = async (mode) => {
+        const merged = mode === "merged";
+        const siteName = siteNames[mode];
+        const loading = $("<span role='status'>").text(`正在查询${siteName}……`);
+        p.empty().append(loading);
+        const sites = merged ? ["zh", "commons"] : [mode];
+        // 两边都完成才显示合计。失败后等另一路结束，避免重试同时启动重复分页。
+        const results = await Promise.allSettled(sites.map((site) => readSite(site, merged, loading)));
+        const failed = results.flatMap((result, i) => result.status === "rejected" ? [{ site: sites[i], error: result.reason }] : []);
+        if (failed.length > 0) {
+            mw.log.warn("[QueryContributions] 查询贡献失败", failed);
+            const failedNames = failed.map(({ site }) => siteNames[site]).join("、");
+            p.empty().append($("<p role='alert'>").text(`${wgULS("无法查询", "無法查詢")}${failedNames}${wgULS("贡献，请确认已登录对应站点后重试。", "貢獻，請確認已登入對應站點後重試。")}`), controls);
+            return;
+        }
+        const data = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+        const isPatrolViewable = data.every((site) => site.isPatrolViewable);
+        const nslist = new Map();
+        const readNamespace = (site, namespaces, id) => {
+            const namespace = namespaces[id];
+            const canonical = namespace?.canonical;
+            const key = !merged ? id : id === 0 ? "main" : canonical ? `canonical:${canonical}` : `${site}:${id}`;
+            if (!nslist.has(key)) {
+                const name = id === 0 ? mw.msg("blanknamespace") : upperFirstCase(namespace?.name || String(id));
+                nslist.set(key, { id, name, count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() });
             }
-            if (Reflect.has(item, "autopatrolled")) {
-                nslist[item.ns].autopatrolled++;
-                globalInfo.autopatrolled++;
+            return nslist.get(key);
+        };
+        const globalInfo = { count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() };
+        for (const { site, namespaces, list } of data) {
+            globalInfo.count += list.length;
+            for (const item of list) {
+                const stats = readNamespace(site, namespaces, item.ns);
+                stats.count++;
+                for (const flag of ["patrolled", "autopatrolled", "new"]) {
+                    if (Reflect.has(item, flag)) {
+                        stats[flag]++;
+                        globalInfo[flag]++;
+                    }
+                }
+                // 两站同名页面仍是两个不同页面。
+                const page = `${site}:${item.title}`;
+                stats.distinct.add(page);
+                globalInfo.distinct.add(page);
             }
-            if (Reflect.has(item, "new")) {
-                nslist[item.ns].new++;
-                globalInfo.new++;
-            }
-            nslist[item.ns].distinct.add(item.title);
-            globalInfo.distinct.add(item.title);
-        });
+        }
         let githubEdits = { generatedAt: undefined, rows: [] };
-        if (!shared && isMainSite) {
-            const { query: { pages } } = await api.post({
+        const chinese = data.find(({ site }) => site === "zh");
+        if (chinese) {
+            const { query: { pages } } = await chinese.api.post({
                 action: "query",
                 assertuser: wgUserName,
                 titles: "MediaWiki:GHIAHistory.json",
@@ -106,10 +136,15 @@ $(() => (async () => {
                     const readCounts = (counts) => ["all", "365d", "180d"].every((range) => typeof counts?.[range] === "number") ? counts : undefined;
                     const interfaceCounts = readCounts(entry?.interface);
                     const widgetCounts = readCounts(entry?.widget);
-                    nslist[8].count += interfaceCounts?.all ?? 0;
-                    const widgetNamespace = mw.config.get("wgNamespaceIds")?.widget;
-                    if (typeof widgetNamespace === "number" && Reflect.has(nslist, widgetNamespace)) {
-                        nslist[widgetNamespace].count += widgetCounts?.all ?? 0;
+                    // 中文站单查保留原来的 GitHub 统计；合并时单列，不计入两站的站内编辑。
+                    if (!merged) {
+                        if (interfaceCounts?.all) {
+                            readNamespace("zh", chinese.namespaces, 8).count += interfaceCounts.all;
+                        }
+                        const widgetNamespace = localSite === "zh" ? mw.config.get("wgNamespaceIds")?.widget : Number(Object.keys(chinese.namespaces).find((id) => chinese.namespaces[id].canonical?.toLowerCase() === "widget"));
+                        if (Number.isInteger(widgetNamespace) && widgetCounts?.all) {
+                            readNamespace("zh", chinese.namespaces, widgetNamespace).count += widgetCounts.all;
+                        }
                     }
                     githubEdits = {
                         generatedAt: typeof history?.generatedAt === "string" ? history.generatedAt : undefined,
@@ -121,13 +156,13 @@ $(() => (async () => {
             }
         }
         const table = $(`<table class="wikitable sortable"><thead><tr><th>命名空间</th><th>编辑次数</th>${isPatrolViewable ? "<th>被巡查次数</th><th>被手动巡查次数</th>" : ""}<th>不同页面数量</th><th>创建页面数量</th></tr></thead><tbody></tbody></table>`).find("tbody");
-        p.text(`该用户在${siteName}未被删除的编辑共有 ${list.length} 次${isPatrolViewable ? `（其中有 ${globalInfo.patrolled} 次编辑被巡查，${globalInfo.patrolled - globalInfo.autopatrolled} 次编辑被手动巡查（注：通过api编辑不会自动巡查））` : ""}，共编辑 ${globalInfo.distinct.size} 个不同页面，创建了 ${globalInfo.new} 个页面。按命名空间划分如下：`);
+        const summary = merged ? wgULS("该用户在两站未被删除的编辑", "該用戶在兩站未被刪除的編輯") : `该用户在${siteName}未被删除的编辑`;
+        p.text(`${summary}共有 ${globalInfo.count} 次${isPatrolViewable ? `（其中有 ${globalInfo.patrolled} 次编辑被巡查，${globalInfo.patrolled - globalInfo.autopatrolled} 次编辑被手动巡查（注：通过api编辑不会自动巡查））` : ""}，共编辑 ${globalInfo.distinct.size} 个不同页面，创建了 ${globalInfo.new} 个页面。按命名空间划分如下：`);
 
         const chartData = [];
-        Object.entries(nslist).filter(([, { count }]) => count > 0).sort(([a], [b]) => a - b).forEach(([nsnumber, { count, patrolled, autopatrolled, distinct, "new": newCount }]) => {
-            const name = +nsnumber === 0 ? mw.msg("blanknamespace") : upperFirstCase(namespaces[nsnumber] || String(nsnumber));
+        Array.from(nslist.values()).sort((a, b) => a.id - b.id).forEach(({ id, name, count, patrolled, autopatrolled, distinct, "new": newCount }) => {
             const values = [count, ...isPatrolViewable ? [patrolled, patrolled - autopatrolled] : [], distinct.size, newCount];
-            table.append($("<tr>").append($("<td>").attr("data-sort-value", nsnumber).text(name), values.map((value) => $("<td>").text(value))));
+            table.append($("<tr>").append($("<td>").attr("data-sort-value", id).text(name), values.map((value) => $("<td>").text(value))));
             chartData.push({ value: count, name });
         });
         p.append(table.closest("table"));
@@ -221,19 +256,20 @@ $(() => (async () => {
             $(window).on("resize", () => chart.trigger("resize"));
         });
     };
-    const start = async (shared) => {
+    const start = async (mode) => {
         controls.detach();
         try {
-            await query(shared);
+            await query(mode);
         } catch (error) {
             mw.log.warn("[QueryContributions] 查询贡献失败", error);
-            p.empty().append($("<p role='alert'>").text(shared ? wgULS("无法查询共享站贡献，请确认已登录共享站后重试。", "無法查詢共享站貢獻，請確認已登入共享站後重試。") : wgULS("无法查询本站贡献，请重试。", "無法查詢本站貢獻，請重試。")), controls);
+            p.empty().append($("<p role='alert'>").text(wgULS("无法生成贡献统计，请重试。", "無法產生貢獻統計，請重試。")), controls);
         }
     };
-    controls.find("#confirmQueryContributions").on("click", () => start(false));
-    controls.find("#queryCommonsContributions").on("click", () => start(true));
+    controls.find("#confirmQueryContributions").on("click", () => start("zh"));
+    controls.find("#queryCommonsContributions").on("click", () => start("commons"));
+    controls.find("#queryMergedContributions").on("click", () => start("merged"));
     controls.find("#cancelQueryContributions").on("click", () => {
         p.remove();
     });
     p.append(controls);
-})());
+});
