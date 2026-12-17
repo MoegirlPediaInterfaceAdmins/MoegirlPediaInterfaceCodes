@@ -61,6 +61,29 @@ it.each([true, false])("delegates Akalin styling to TemplateStyles when present 
     expect(window.getComputedStyle(readPadding()).visibility).toBe("hidden");
 });
 
+it("retains the Akalin fallback when an initially hidden ancestor is later shown", async () => {
+    const run = await openWidget("Akalin", `
+        <div id="mw-content-text"><div class="mw-parser-output">
+            <div class="hidden-ancestor" style="visibility: hidden">
+                <div class="akalinController" data-selector=".sample" data-default-opacity="0.4"></div>
+            </div>
+            <span class="sample"></span>
+        </div></div>
+    `);
+    await run();
+    const { document } = window;
+    const range = document.querySelector(".akalinController > input");
+    document.querySelector(".hidden-ancestor").style.visibility = "visible";
+    expect(range.style.width).toBe("100%");
+    expect(range.style.maxWidth).toBe("30em");
+    expect(window.getComputedStyle(document.querySelector(".akalinValuePadding")).visibility).toBe("hidden");
+    range.value = "9";
+    range.dispatchEvent(new window.Event("input"));
+    const padding = document.querySelector(".akalinValuePadding");
+    expect(padding.textContent).toBe("00");
+    expect(window.getComputedStyle(padding).visibility).toBe("hidden");
+});
+
 it("uses the exact preference fragment, including punctuation, and highlights only gadget settings", async () => {
     const run = await openWidget("GadgetsPreferencesToc", `
         <div id="mw-prefsection-gadgets"><span id="mw-input-wpgadget-test.one"></span></div>

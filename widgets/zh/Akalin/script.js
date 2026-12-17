@@ -30,9 +30,9 @@ window.RLQ.push(["jquery", async () => {
         const monitor = document.createElement("span");
         updateMonitor(monitor, opacity);
         akalinController.appendChild(monitor);
-        // 旧缓存或直接调用 Widget 的页面可能未加载模板样式。
+        // 只有可见的监视器才能用于判断模板样式是否已加载；隐藏祖先会影响子元素。
         const padding = monitor.firstElementChild;
-        const fallback = getComputedStyle(padding).visibility !== "hidden";
+        const fallback = getComputedStyle(monitor).visibility !== "visible" || getComputedStyle(padding).visibility !== "hidden";
         if (fallback) {
             padding.style.visibility = "hidden";
         }
