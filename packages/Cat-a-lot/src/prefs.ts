@@ -68,6 +68,7 @@ const loadPrefs = (): CatALotPrefs => {
     const storedRecord = isRecord(stored) ? stored : {};
     const overrideRecord = isRecord(override) ? override : {};
     const merged: Record<string, unknown> = {
+        __proto__: null,
         ...storedRecord,
         ...overrideRecord,
     };
