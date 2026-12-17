@@ -6,7 +6,9 @@ window.RLQ.push(["jquery", () => {
         const control = button.children(".photrans-button-control");
         if (!control.length) {
             // 兼容仍在使用旧空占位符的页面。
-            button.append("[", $("<a>", { href: "#" }), "]");
+            const fallback = document.createElement("a");
+            fallback.href = "#";
+            button.append("[", fallback, "]");
         }
         const a = button.find("a").first();
         const body = $("body");
