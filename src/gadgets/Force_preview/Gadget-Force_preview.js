@@ -41,28 +41,12 @@ $(() => {
             hook.add(hookFunc);
         }
     });
-    let captureSupported = false;
-    try {
-        const options = Reflect.defineProperty({}, "capture", {
-            get: () => {
-                captureSupported = true;
-                return undefined;
-            },
-        });
-        window.addEventListener("test", null, options);
-    } catch { }
     saveButton[0].addEventListener("click", (e) => {
         if (!isPreviewedLive) {
             e.preventDefault();
             e.stopImmediatePropagation();
-            e.stopPropagation();
-            return false;
         }
-    }, captureSupported
-        ? {
-            capture: true,
-        }
-        : true);
+    }, true);
     if (Reflect.has(window, "MutationObserver")) {
         const observer = new MutationObserver(() => {
             if (!isPreviewedLive) {
