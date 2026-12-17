@@ -5,6 +5,7 @@ import { startGroup, endGroup } from "@actions/core";
 import { isInGithubActions, octokit, octokitBaseOptions, workflowLink } from "#modules/octokit.js";
 import readWorkflowEvent from "#modules/workflowEvent.js";
 import buildSection from "./buildSection.js";
+import parseJobLog from "./parseJobLog.js";
 
 exitIf(!isInGithubActions, "Not running in github actions, exit.");
 
@@ -36,48 +37,64 @@ if (typeof pullNumber !== "number" && process.env.GITHUB_EVENT_NAME === "push") 
 exitIf(typeof pullNumber !== "number", "No associated pull request found, skip commenting.");
 console.info("Associated pull request number:", pullNumber);
 
-const getLogTail = async (jobId, maxLines = 200) => {
+// 拿到的作业日志是带时间戳前缀的纯文本；日志过期、被删除或无权读取时返回空字符串，评论里只是少了错误详情
+const getJobLog = async (jobId) => {
     try {
-        const response = await octokit.rest.actions.getJobLogsForWorkflowRun({
+        const { data } = await octokit.rest.actions.downloadJobLogsForWorkflowRun({
             owner,
             repo,
             job_id: jobId,
         });
-        let logText = typeof response.data === "string" ? response.data : "";
-        if (logText.length === 0 && response.headers.location) {
-            logText = await (await fetch(response.headers.location)).text();
-        }
-        return logText.split("\n").slice(-maxLines).join("\n");
+        return typeof data === "string" ? data : "";
     } catch (error) {
-        console.warn("[getLogTail]", "Failed to get the job log:", error);
+        console.warn("[getJobLog]", "Failed to get the job log:", error);
         return "";
     }
 };
 
 startGroup("Collecting failure details:");
-const { data: { jobs } } = await octokit.rest.actions.listJobsForWorkflowRun({
-    owner,
-    repo,
-    run_id: runId,
-});
+let jobs = [];
+try {
+    jobs = await octokit.paginate(octokit.rest.actions.listJobsForWorkflowRun, {
+        owner,
+        repo,
+        run_id: runId,
+        per_page: 100,
+    });
+} catch (error) {
+    console.warn("[listJobsForWorkflowRun]", "Failed to get workflow jobs:", error);
+}
+
 const sections = [];
-for (const job of jobs.filter(({ name }) => failedJobNames.includes(name))) {
-    const failedSteps = (job.steps ?? [])
+for (const jobName of failedJobNames) {
+    const job = jobs.find(({ name, conclusion }) => name === jobName && conclusion === "failure");
+    const failedSteps = (job?.steps ?? [])
         .filter(({ conclusion }) => conclusion === "failure")
         .map((step) => `- \`#${step.number}\` ${step.name}`);
-    const logTail = await getLogTail(job.id);
-    sections.push(buildSection(job.name, failedSteps, logTail));
+    const jobId = job?.id;
+    const jobLink = Number.isSafeInteger(jobId) && jobId > 0 ? `${runLink}/job/${jobId}` : null;
+    const failedStepDetails = (job?.steps ?? []).filter(({ conclusion }) => conclusion === "failure");
+    const stepDetails = jobLink ? parseJobLog(await getJobLog(jobId), failedStepDetails) : [];
+    sections.push({ jobName, failedSteps, stepDetails, jobLink });
 }
 endGroup();
 
-const body = [
+const renderBody = (withDetails) => [
     "## ❌ CI 检查失败",
     "",
     `工作流运行 [post commit CI #${runNumber}](${runLink}) 失败，与 PR [#${pullNumber}](https://github.com/${owner}/${repo}/pull/${pullNumber}) 相关联。`,
     "",
-    ...sections.flatMap((section) => [section, ""]),
+    ...sections.map(({ jobName, failedSteps, stepDetails, jobLink }) => buildSection(jobName, failedSteps, withDetails ? stepDetails : [], jobLink)),
     "> 本评论由 GitHub Actions 自动生成。请修复上述报错后重新推送。",
-].join("\n");
+].join("\n\n");
+
+// GitHub 评论上限 65536 字符，超出时 createComment 整条失败，评论就无法发布；
+// 所以详情总长超限时去掉详情，评论里只保留步骤名和作业链接，并为固定文案与链接留出余量
+const MAX_COMMENT_CHARS = 6e4;
+const bodyWithDetails = renderBody(true);
+const body = bodyWithDetails.length <= MAX_COMMENT_CHARS
+    ? bodyWithDetails
+    : `${renderBody(false)}\n\n> 错误详情过长，已省略，请通过上方链接查看作业日志。`;
 
 startGroup("Comment to the pull request:");
 try {
