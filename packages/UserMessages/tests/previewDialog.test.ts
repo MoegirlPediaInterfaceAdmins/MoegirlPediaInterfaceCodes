@@ -40,6 +40,7 @@ class FakeProcess {
 interface DialogUnderTest {
     sendParams: { targetUser: string; text: string; summary: string } | null;
     sending: boolean;
+    ambiguousDetail: string | null;
     setSending: ReturnType<typeof vi.fn>;
     close: ReturnType<typeof vi.fn>;
     getActionProcess: (action: string) => FakeProcess;
@@ -66,6 +67,7 @@ describe("PreviewDialog 发送流程", () => {
         const dialog = Object.create(PreviewDialog.prototype) as DialogUnderTest;
         dialog.sendParams = { targetUser: "Example", text: "body", summary: "summary" };
         dialog.sending = false;
+        dialog.ambiguousDetail = null;
         dialog.setSending = vi.fn((sending: boolean) => {
             dialog.sending = sending;
         });
@@ -85,6 +87,40 @@ describe("PreviewDialog 发送流程", () => {
         expect(sendEdit).toHaveBeenCalledTimes(1);
         expect(dialog.setSending).toHaveBeenLastCalledWith(false);
         expect(dialog.close).not.toHaveBeenCalled();
+    });
+
+    it("关闭结果未知提示后再次按发送会先确认，不确认时不再发 POST", async () => {
+        sendEdit.mockResolvedValueOnce({ ok: false, code: "http", detail: "发送失败（http）", ambiguous: true });
+        confirmAmbiguousRetry.mockResolvedValueOnce("close").mockResolvedValueOnce("close");
+        const dialog = await createDialog();
+
+        await dialog.getActionProcess("send").step();
+        expect(sendEdit).toHaveBeenCalledTimes(1);
+        expect(confirmAmbiguousRetry).toHaveBeenCalledTimes(1);
+
+        await dialog.getActionProcess("send").step();
+        expect(confirmAmbiguousRetry).toHaveBeenCalledTimes(2);
+        expect(confirmAmbiguousRetry).toHaveBeenLastCalledWith("发送结果未知", "发送失败（http）");
+        expect(sendEdit).toHaveBeenCalledTimes(1);
+        expect(dialog.close).not.toHaveBeenCalled();
+        expect(dialog.setSending).toHaveBeenLastCalledWith(false);
+    });
+
+    it("结果未知后再次按发送并明确仍要重试时才发第二次 POST", async () => {
+        sendEdit
+            .mockResolvedValueOnce({ ok: false, code: "http", detail: "发送失败（http）", ambiguous: true })
+            .mockResolvedValueOnce({ ok: true, newrevid: 789 });
+        confirmAmbiguousRetry.mockResolvedValueOnce("close").mockResolvedValueOnce("retry");
+        fetchLastSectionAnchor.mockResolvedValueOnce("section");
+        const dialog = await createDialog();
+
+        await dialog.getActionProcess("send").step();
+        expect(sendEdit).toHaveBeenCalledTimes(1);
+
+        await dialog.getActionProcess("send").step();
+        expect(confirmAmbiguousRetry).toHaveBeenCalledTimes(2);
+        expect(sendEdit).toHaveBeenCalledTimes(2);
+        expect(dialog.close).toHaveBeenCalledWith({ action: "sent", anchor: "section" });
     });
 
     it("明确失败时走重试，重试成功后关闭并带回锚点", async () => {
