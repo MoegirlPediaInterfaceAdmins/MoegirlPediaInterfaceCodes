@@ -66,6 +66,7 @@ class MainDialog extends OO.ui.ProcessDialog {
 
     private definition!: RequestTypeDefinition;
     private context!: QuickRequestContext;
+    private defaultTargetPage!: string;
     private onPreview: ((data: PreviewDialogData) => void) | undefined;
     /** 入口预填值（封禁申诉的封禁信息等）；无预填的类型为 undefined */
     private preset: Record<string, string> | undefined;
@@ -146,9 +147,10 @@ class MainDialog extends OO.ui.ProcessDialog {
     public override getSetupProcess(data?: OO.ui.Dialog.SetupDataMap & Record<string, unknown>): OO.ui.Process {
         return super.getSetupProcess(data).next(
             (async () => {
-                const { definition, context, configPromise, onPreview, preset, api, targetBase } = data as unknown as MainDialogData;
+                const { definition, context, defaultTargetPage, configPromise, onPreview, preset, api, targetBase } = data as unknown as MainDialogData;
                 this.definition = definition;
                 this.context = context;
+                this.defaultTargetPage = defaultTargetPage;
                 this.onPreview = onPreview;
                 this.preset = preset;
                 this.api = api;
@@ -379,17 +381,15 @@ class MainDialog extends OO.ui.ProcessDialog {
         this.fieldset = new OO.ui.FieldsetLayout();
 
         const targetPage = this.resolveTargetPage();
-        if (targetPage !== false) {
-            const displayTarget = targetPage.replace(/_/g, " ");
-            const targetValue = this.targetBase === "" ? displayTarget : `${displayTarget}（${wgULS("主站", "主站")}）`;
-            this.fieldset.addItems([
-                // 只读输入框而非纯文本：与表单内其他控件视觉一致，长页面名横向滚动不撑破布局，且可选中复制
-                new OO.ui.FieldLayout(new OO.ui.TextInputWidget({ value: targetValue, readOnly: true }), {
-                    label: wgULS("发至", "發至"),
-                    align: "top",
-                }),
-            ]);
-        }
+        const displayTarget = targetPage.replace(/_/g, " ");
+        const targetValue = this.targetBase === "" ? displayTarget : `${displayTarget}（${wgULS("主站", "主站")}）`;
+        this.fieldset.addItems([
+            // 只读输入框而非纯文本：与表单内其他控件视觉一致，长页面名横向滚动不撑破布局，且可选中复制
+            new OO.ui.FieldLayout(new OO.ui.TextInputWidget({ value: targetValue, readOnly: true }), {
+                label: wgULS("发至", "發至"),
+                align: "top",
+            }),
+        ]);
 
         const variants = typeConfig?.variants ?? [];
         let initialSpec: ActiveSpec | TemplateActiveSpec;
@@ -467,11 +467,11 @@ class MainDialog extends OO.ui.ProcessDialog {
 
     /**
      * 发帖目标页：配置页的 targetPage 优先（vandalReport 的版面在其模板 doc 标注
-     * 「目前是」，须可配置），缺省回退注册表 resolveTarget。
-     * @returns 目标页名；当前页面没有讨论页等场景为 false
+     * 「目前是」，须可配置），缺省使用入口已解析的默认目标。
+     * @returns 目标页名
      */
-    private resolveTargetPage(): string | false {
-        return this.typeConfig?.targetPage ?? this.definition.resolveTarget(this.context);
+    private resolveTargetPage(): string {
+        return this.typeConfig?.targetPage ?? this.defaultTargetPage;
     }
 
     /**
@@ -758,10 +758,6 @@ class MainDialog extends OO.ui.ProcessDialog {
         }
 
         const targetPage = this.resolveTargetPage();
-        if (targetPage === false) {
-            void showError(wgULS("无法发起请求", "無法發起請求"), wgULS("当前页面没有对应的讨论页。", "目前頁面沒有對應的討論頁。"));
-            return null;
-        }
 
         const sectionTitle = this.definition.sectionTitle;
         // 章节标题惰性生成：日期取提交时刻，预览停留跨午夜也不会带前一天的日期发出；
