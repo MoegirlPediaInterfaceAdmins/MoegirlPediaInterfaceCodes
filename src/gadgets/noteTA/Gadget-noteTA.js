@@ -271,10 +271,6 @@ const getContentDom = ($content) => {
 };
 
 const setupViewer = ($dom) => {
-    if (!$dom.length) {
-        cleanupViewer();
-        return;
-    }
     if (noteTAState.trigger) {
         noteTAState.trigger.off(".noteTA");
         noteTAState.trigger = null;
