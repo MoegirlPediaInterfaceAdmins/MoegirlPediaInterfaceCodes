@@ -20,12 +20,33 @@ interface SendParams {
  * （fetchLastSectionAnchor）与跳转（newSectionUrl / gotoNewSection）。
  */
 /**
+ * 判断 reject 的载荷是否是 API 明确返回的错误信封。
+ * 传输层失败（超时、中断、HTTP 错误等）没有这样的错误信封，结果可能未知。
+ * @param result postWithToken reject 的第二个参数
+ * @returns 是否为 API 明确错误
+ */
+const isApiErrorResponse = (result: unknown): boolean =>
+    typeof result === "object" && result !== null
+    && (() => {
+        const payload = result as { error?: unknown; errors?: unknown };
+        return Boolean(payload.error) || Array.isArray(payload.errors) && payload.errors.length > 0;
+    })();
+/**
+ * 构造 describeSendError 需要的错误载荷。
+ * @param info 服务端错误说明
+ * @returns 有说明时返回错误载荷，否则返回 undefined
+ */
+const errorPayload = (info?: string): ApiRejectPayload | undefined =>
+    info === undefined ? undefined : { error: { info } };
+/**
  * 向目标用户讨论页追加一个新章节。
  *
- * 用 .then(onOk, onError) 而非 try/catch：postWithToken 以 (code, result, ...) 多参 reject，
+ * 用 .then(onOk).catch(onError) 而非 try/catch：postWithToken 以 (code, result, ...) 多参 reject，
  * await 只会拿到第一个参数（错误码），会丢掉 result.error.info。
  *
  * 失败不抛错，返回判别联合以便上层「重试」；成功时带回 newrevid，供上层回读新章节锚点。
+ * 只有 API 明确返回 result=Success 且带回 newrevid 才算成功；传输层异常或响应未确认时
+ * 返回 ambiguous，由上层提示用户先核对讨论页历史，避免重试发出重复提醒。
  * @param params 发送参数
  * @returns 发送结果
  */
@@ -41,10 +62,36 @@ const sendEdit = (params: SendParams): JQuery.Promise<SendResult> => api
         summary: params.summary,
         tags: "Automation tool|UserMessages",
     })
-    .then((res: unknown) => ({ ok: true as const, newrevid: (res as Partial<ApiEditResponse> | undefined)?.edit?.newrevid }))
-    .catch((code: string, result?: ApiRejectPayload | null) => {
+    .then(
+        (res: unknown): SendResult => {
+            const apiError = (res as { error?: { code?: string; info?: string } } | undefined)?.error;
+            if (apiError) {
+                const code = apiError.code ?? "apierror";
+                console.warn("[UserMessages] 发送失败", code, res);
+                return { ok: false, code, detail: describeSendError(code, errorPayload(apiError.info)), ambiguous: false };
+            }
+            const edit = (res as Partial<ApiEditResponse> | undefined)?.edit;
+            if (edit?.result === "Success" && typeof edit.newrevid === "number") {
+                return { ok: true, newrevid: edit.newrevid };
+            }
+            if (edit?.result === "Failure") {
+                const code = edit.code ?? "editfailure";
+                console.warn("[UserMessages] 发送失败", code, edit);
+                return { ok: false, code, detail: describeSendError(code, errorPayload(edit.info)), ambiguous: false };
+            }
+            // 解析成功但响应没有明确的成功标记：无法确认是否已经保存，按结果未知处理
+            console.warn("[UserMessages] 发送结果未确认", res);
+            return {
+                ok: false,
+                code: "unconfirmed",
+                detail: wgULS("服务器返回的结果未确认保存成功，提醒可能已经发出。", "伺服器回傳的結果未確認儲存成功，提醒可能已經發出。"),
+                ambiguous: true,
+            };
+        },
+    )
+    .catch((code: string, result?: ApiRejectPayload | null): SendResult => {
         console.warn("[UserMessages] 发送失败", code, result);
-        return { ok: false as const, code, detail: describeSendError(code, result) };
+        return { ok: false, code, detail: describeSendError(code, result), ambiguous: !isApiErrorResponse(result) };
     });
 
 /**

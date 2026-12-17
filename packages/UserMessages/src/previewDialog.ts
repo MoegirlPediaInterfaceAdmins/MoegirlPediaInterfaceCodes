@@ -1,6 +1,6 @@
 import { DIALOG_SIZE, MAX_PREVIEW_BODY_HEIGHT } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
-import { confirmRetry, showError } from "./messageDialog.ts";
+import { confirmAmbiguousRetry, confirmRetry, showError } from "./messageDialog.ts";
 import { fetchLastSectionAnchor, sendEdit } from "./send.ts";
 import type { SendParams } from "./send.ts";
 import type { PreviewDialogData } from "./types.ts";
@@ -8,7 +8,8 @@ import type { PreviewDialogData } from "./types.ts";
 /**
  * 预览对话框：展示 action=parse 渲染出的 HTML，可折叠查看待提交正文，并执行发送。
  *
- * 发送失败时本对话框保持开启、输入原样保留，「重试」直接在同一流程内重新提交。
+ * 发送失败时本对话框保持开启、输入原样保留，「重试」直接在同一流程内重新提交；
+ * 结果未知时先提示核对讨论页历史，「仍要重试」才重新提交。
  */
 class PreviewDialog extends OO.ui.ProcessDialog {
     /** 见 MainDialog 中关于 static 必须写全的说明。 */
@@ -138,7 +139,10 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                             this.close({ action: "sent", anchor });
                             return;
                         }
-                        if (await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail) !== "retry") {
+                        const choice = result.ambiguous
+                            ? await confirmAmbiguousRetry(wgULS("发送结果未知", "傳送結果未知"), result.detail)
+                            : await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail);
+                        if (choice !== "retry") {
                             this.setSending(false);
                             return;
                         }

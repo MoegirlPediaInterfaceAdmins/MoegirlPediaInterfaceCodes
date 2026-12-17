@@ -105,8 +105,13 @@ interface PreviewDialogCloseResult {
     anchor?: string;
 }
 
-/** 发送结果。失败不抛错，以便「重试」。 */
-type SendResult = { ok: true; newrevid: number | undefined } | { ok: false; code: string; detail: string };
+/**
+ * 发送结果。失败不抛错，以便「重试」；
+ * ambiguous 表示传输异常或响应未确认成功，提醒可能已经发出。
+ */
+type SendResult =
+    | { ok: true; newrevid: number }
+    | { ok: false; code: string; detail: string; ambiguous: boolean };
 
 export type {
     ConfigResult,
