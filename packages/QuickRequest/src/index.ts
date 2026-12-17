@@ -85,7 +85,8 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Prom
         mw.notify(wgULS("您暂不满足发起此请求的条件。", "您暫不滿足發起此請求的條件。"), { type: "warn" });
         return;
     }
-    if (definition.resolveTarget(context) === false) {
+    const defaultTargetPage = definition.resolveTarget(context);
+    if (defaultTargetPage === false) {
         void showError(wgULS("无法发起请求", "無法發起請求"), wgULS("当前页面没有对应的讨论页。", "目前頁面沒有對應的討論頁。"));
         return;
     }
@@ -97,6 +98,7 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Prom
     const data: MainDialogData = {
         definition,
         context,
+        defaultTargetPage,
         title: definition.label,
         ...preset === undefined ? {} : { preset },
         ...definition.programmaticForm === undefined ? { configPromise: prefetchConfig() } : {},
