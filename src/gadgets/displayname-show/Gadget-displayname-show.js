@@ -72,8 +72,10 @@ $(() => {
         "wgCanonicalSpecialPageName",
         "wgUserGroups",
     ]);
+    const isCredits = wgAction === "credits";
     if (
-        wgAction !== "history"
+        !isCredits
+        && wgAction !== "history"
         && wgCanonicalNamespace !== "Special"
     ) {
         return;
@@ -151,6 +153,13 @@ $(() => {
     };
 
     const render = (content) => {
+        if (isCredits) {
+            for (const userLink of document.querySelectorAll("#mw-credits .mw-userlink")) {
+                renderLink(userLink);
+            }
+            return;
+        }
+
         if (wgCanonicalSpecialPageName === "Contributions") {
             document.querySelector(".mw-contributions-user-tools a")?.classList.add("mw-userlink");
         }

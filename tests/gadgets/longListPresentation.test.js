@@ -94,3 +94,33 @@ test("keeps display names and copy controls stable across repeated and partial h
     expect($("#row .displayname-copy-button").last().attr("title")).toBe("复制昵称: Updated");
     window.close();
 });
+
+test("shows both names in credits without adding copy controls or touching other links", async () => {
+    const { window } = new JSDOM(
+        '<a id="outside" class="mw-userlink" data-user-name="Outside" data-user-nick="Other">Outside</a>'
+        + '<div id="mw-credits"><a id="credit" class="mw-userlink" data-user-name="Author" data-user-nick="Nick">Nick</a>'
+        + '<a id="deleted" class="mw-userlink history-deleted" data-user-nick="Hidden">Deleted</a></div>',
+        { runScripts: "outside-only" },
+    );
+    const $ = jQueryFactory(window);
+    const hook = $.Callbacks("memory");
+    Object.assign(window, {
+        $,
+        mw: {
+            config: { get: () => ({ wgAction: "credits", wgUserGroups: [] }) },
+            user: { options: { get: () => 1 } },
+            hook: () => hook,
+        },
+    });
+    window.eval(await gadget("displayname-show"));
+    await ready(window);
+    const buttons = $("#mw-credits .displayname-copy-button").get();
+    expect($("#credit").text()).toBe("Author | Nick");
+    expect(buttons).toHaveLength(0);
+    hook.fire($("#mw-credits"));
+    expect($("#mw-credits .displayname-copy-button").get()).toEqual(buttons);
+    expect($("#outside").text()).toBe("Outside");
+    expect($("#outside + .displayname-copy-button")).toHaveLength(0);
+    expect($("#deleted").text()).toBe("Deleted");
+    window.close();
+});
