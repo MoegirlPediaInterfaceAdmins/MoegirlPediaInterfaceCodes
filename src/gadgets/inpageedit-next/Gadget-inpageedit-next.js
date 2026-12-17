@@ -42,8 +42,56 @@
         return reachable;
     };
 
+    const coreVersionKey = "AnnTools-ipeNext:core-version:v1";
+    const isStableVersion = (version) => typeof version === "string"
+        && /^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/u.test(version);
+    const resolveCoreVersion = async () => {
+        // 只缓存版本元数据。命中不续期，网络故障时保留上一次成功解析的稳定版。
+        let cached;
+        try {
+            cached = JSON.parse(localStorage.getItem(coreVersionKey) || "null");
+        } catch {
+            // 存储不可用或内容无效时，直接查询 npm。
+        }
+        const previousVersion = isStableVersion(cached?.version) ? cached.version : undefined;
+        if (previousVersion && Number.isFinite(cached.expiresAt) && cached.expiresAt > Date.now()) {
+            return previousVersion;
+        }
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        try {
+            const response = await fetch("https://registry.npmjs.org/@inpageedit%2Fcore/latest", {
+                cache: "no-cache",
+                credentials: "omit",
+                redirect: "error",
+                signal: controller.signal,
+            });
+            if (!response.ok) {
+                throw new Error(`npm HTTP ${response.status}`);
+            }
+            const { version } = await response.json();
+            if (!isStableVersion(version)) {
+                throw new Error("npm latest did not return an exact stable version");
+            }
+            try {
+                localStorage.setItem(coreVersionKey, JSON.stringify({ version, expiresAt: Date.now() + 15 * 60 * 1000 }));
+            } catch {
+                // 存不下时仍使用刚取得的版本。
+            }
+            return version;
+        } catch (error) {
+            if (previousVersion) {
+                return previousVersion;
+            }
+            throw error;
+        } finally {
+            clearTimeout(timeout);
+        }
+    };
+
     try {
-        const reachable = await probeOfficialRegistry();
+        const [reachable, coreVersion] = await Promise.all([probeOfficialRegistry(), resolveCoreVersion()]);
         let coreOrigin;
         // 核心启动前就登记默认值。用户保存的镜像优先于站点默认值。
         (window.__IPE_MODULES__ ||= []).push({
@@ -69,7 +117,7 @@
 
         // IPE-N 官方安装说明使用 cdn.jsdelivr.net；模块内的相对引用仍从同一源加载。
         await libCachedCode.loadFirst(
-            libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/@inpageedit/core@1.1.1/dist/index.js"),
+            libCachedCode.jsDelivrURLs(`https://cdn.jsdelivr.net/npm/@inpageedit/core@${coreVersion}/dist/index.js`),
             (url) => {
                 coreOrigin = new URL(url).origin;
                 return libCachedCode.loadScript(url, "module");

@@ -3,7 +3,11 @@ import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { expect, onTestFinished, test, vi } from "vitest";
 
+const coreManifestUrl = "https://registry.npmjs.org/@inpageedit%2Fcore/latest";
+const coreVersionKey = "AnnTools-ipeNext:core-version:v1";
+const coreManifest = (version = "1.2.3") => ({ ok: true, json: () => Promise.resolve({ version }) });
 const registryManifest = () => JSON.parse('{"manifest_version":2}');
+const healthyRegistry = () => ({ ok: true, json: () => Promise.resolve(registryManifest()) });
 const gadget = (name) => readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8");
 const setup = async () => {
     const { window } = new JSDOM("", { url: "https://example.test/", runScripts: "outside-only" });
@@ -55,12 +59,12 @@ test("HTTP errors are never cached or dispatched as scripts, and success is cach
 test("IPE-N uses module script errors for fallback and preserves site defaults", async () => {
     const { window } = await setup();
     window.mw = { loader: { getState: () => null } };
-    window.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(registryManifest()) });
+    window.fetch = vi.fn((url) => Promise.resolve(url === coreManifestUrl ? coreManifest() : healthyRegistry()));
     window.eval(await gadget("inpageedit-next"));
     await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
     const first = window.document.scripts[0];
     expect(first.type).toBe("module");
-    expect(first.src).toMatch(/^https:\/\/cdn\.jsdelivr\.net\//);
+    expect(first.src).toBe("https://cdn.jsdelivr.net/npm/@inpageedit/core@1.2.3/dist/index.js");
     first.dispatchEvent(new window.Event("error"));
     await vi.waitFor(() => expect(window.document.scripts[0]?.src).toMatch(/^https:\/\/fastly\.jsdelivr\.net\//));
     const second = window.document.scripts[0];
@@ -70,6 +74,7 @@ test("IPE-N uses module script errors for fallback and preserves site defaults",
     await Promise.resolve();
     expect(window.document.scripts.length).toBe(1);
     expect(window.__IPE_MODULES__).toHaveLength(1);
+    expect(window.fetch.mock.calls.filter(([url]) => url === coreManifestUrl)).toHaveLength(1);
 });
 
 test.each([
@@ -89,9 +94,12 @@ test.each([
     const official = "https://registry.ipe.wiki/registry.v2.json";
     const custom = "https://custom.example/registry.json";
     const probeKey = "AnnTools-ipeNext:registry-reachability:v1";
-    const request = vi.fn().mockResolvedValue(mode === "healthy"
-        ? { ok: true, json: () => Promise.resolve(registryManifest()) }
-        : { ok: false, status: 503 });
+    const request = vi.fn((url) => {
+        if (url === coreManifestUrl) {
+            return Promise.resolve(coreManifest());
+        }
+        return Promise.resolve(mode === "healthy" ? healthyRegistry() : { ok: false, status: 503 });
+    });
     window.fetch = request;
     if (mode === "offline-cached") {
         // 模拟刷新：上一页已记住不可达，市场另有之前缓存的索引。
@@ -121,11 +129,84 @@ test.each([
     expect(new URL("example/style.css", base).href).toBe(new URL("./plugins/example/style.css", expectedIndex).href);
     expect(defaults.get("marketPlugins")).toEqual({ [`${official}#page-action-quick-edit`]: {} });
     expect(defaults.get("i18n")).toEqual({ language: userVariant });
-    expect(request).toHaveBeenCalledTimes(mode === "offline-cached" ? 0 : 1);
+    expect(request).toHaveBeenCalledTimes(mode === "offline-cached" ? 1 : 2);
     if (mode !== "offline-cached") {
         expect(request).toHaveBeenCalledWith(official, { cache: "no-store", signal: expect.any(window.AbortSignal) });
         expect(JSON.parse(window.localStorage.getItem(probeKey)).reachable).toBe(mode === "healthy");
     }
+    window.document.scripts[0].dispatchEvent(new window.Event("load"));
+});
+
+test.each([
+    ["fresh", "1.2.2", false],
+    ["expired", "1.2.3", true],
+    ["unavailable", "1.2.2", true],
+    ["prerelease", "1.2.2", true],
+])("IPE-N only refreshes expired version metadata and preserves stable fallback (%s)", async (mode, version, queried) => {
+    const { window } = await setup();
+    window.mw = { loader: { getState: () => null } };
+    const cached = JSON.stringify({ version: "1.2.2", expiresAt: Date.now() + (mode === "fresh" ? 60_000 : -1) });
+    window.localStorage.setItem(coreVersionKey, cached);
+    window.fetch = vi.fn((url) => {
+        if (url !== coreManifestUrl) {
+            return Promise.resolve(healthyRegistry());
+        }
+        if (mode === "unavailable") {
+            return Promise.reject(new Error("offline"));
+        }
+        return Promise.resolve(coreManifest(mode === "prerelease" ? "1.2.4-canary.0" : "1.2.3"));
+    });
+    window.eval(await gadget("inpageedit-next"));
+
+    await vi.waitFor(() => expect(window.document.scripts[0]?.src).toBe(
+        `https://cdn.jsdelivr.net/npm/@inpageedit/core@${version}/dist/index.js`,
+    ));
+    expect(window.fetch.mock.calls.some(([url]) => url === coreManifestUrl)).toBe(queried);
+    const saved = window.localStorage.getItem(coreVersionKey);
+    if (mode === "expired") {
+        expect(JSON.parse(saved)).toMatchObject({ version });
+        expect(JSON.parse(saved).expiresAt - Date.now()).toBeGreaterThan(14 * 60_000);
+    } else {
+        expect(saved).toBe(cached);
+    }
+    window.document.scripts[0].dispatchEvent(new window.Event("load"));
+});
+
+test("IPE-N rejects a prerelease from npm without prior metadata and never loads a module", async () => {
+    const { window } = await setup();
+    window.mw = { loader: { getState: () => null } };
+    const reportError = vi.spyOn(window.console, "error").mockImplementation(() => {});
+    window.fetch = vi.fn((url) => Promise.resolve(url === coreManifestUrl ? coreManifest("1.2.4-canary.0") : healthyRegistry()));
+    await window.eval(await gadget("inpageedit-next"));
+
+    expect(reportError).toHaveBeenCalledOnce();
+    expect(window.document.scripts).toHaveLength(0);
+    expect(window.__IPE_MODULES__).toBeUndefined();
+    expect(window.localStorage.getItem(coreVersionKey)).toBeNull();
+});
+
+test("IPE-N aborts stalled npm metadata and uses the last stable version", async () => {
+    const { window } = await setup();
+    window.mw = { loader: { getState: () => null } };
+    window.localStorage.setItem(coreVersionKey, JSON.stringify({ version: "1.2.2", expiresAt: 0 }));
+    const timers = [];
+    window.setTimeout = vi.fn((onTimeout) => timers.push(onTimeout));
+    window.clearTimeout = vi.fn();
+    window.fetch = vi.fn((url, { signal }) => {
+        if (url !== coreManifestUrl) {
+            return Promise.resolve(healthyRegistry());
+        }
+        return new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+    });
+    window.eval(await gadget("inpageedit-next"));
+
+    expect(window.setTimeout).toHaveBeenNthCalledWith(2, expect.any(Function), 2000);
+    timers[1]();
+    await vi.waitFor(() => expect(window.document.scripts[0]?.src).toBe(
+        "https://cdn.jsdelivr.net/npm/@inpageedit/core@1.2.2/dist/index.js",
+    ));
     window.document.scripts[0].dispatchEvent(new window.Event("load"));
 });
 
