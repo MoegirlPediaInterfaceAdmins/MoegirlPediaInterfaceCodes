@@ -2,11 +2,14 @@
 window.RLQ ||= [];
 window.RLQ.push(["jquery", async () => {
     await $.ready;
-    const updateMonitor = (monitor, value) => {
+    const updateMonitor = (monitor, value, fallback) => {
         const text = String(value);
         const padding = document.createElement("span");
         padding.setAttribute("aria-hidden", "true");
-        padding.style.visibility = "hidden";
+        padding.className = "akalinValuePadding";
+        if (fallback) {
+            padding.style.visibility = "hidden";
+        }
         padding.textContent = "0".repeat(Math.max(0, 3 - text.length));
         monitor.replaceChildren(padding, `${text}%）：`);
     };
@@ -27,6 +30,12 @@ window.RLQ.push(["jquery", async () => {
         const monitor = document.createElement("span");
         updateMonitor(monitor, opacity);
         akalinController.appendChild(monitor);
+        // 只有可见的监视器才能用于判断模板样式是否已加载；隐藏祖先会影响子元素。
+        const padding = monitor.firstElementChild;
+        const fallback = getComputedStyle(monitor).visibility !== "visible" || getComputedStyle(padding).visibility !== "hidden";
+        if (fallback) {
+            padding.style.visibility = "hidden";
+        }
         const range = document.createElement("input");
         const $range = $(range);
         range.type = "range";
@@ -35,9 +44,11 @@ window.RLQ.push(["jquery", async () => {
         range.min = "0";
         range.step = "1";
         range.value = opacity;
-        range.style.width = "100%";
-        range.style.maxWidth = "30em";
         akalinController.append(range);
+        if (fallback) {
+            range.style.width = "100%";
+            range.style.maxWidth = "30em";
+        }
         const list = document.createElement("datalist");
         list.id = id;
         const labeledValues = [0, 50, 100];
@@ -67,7 +78,7 @@ window.RLQ.push(["jquery", async () => {
         others.css("position", "relative").css("z-index", "1");
         $range.on("change input", () => {
             elements.css("opacity", range.value / 100);
-            updateMonitor(monitor, range.value);
+            updateMonitor(monitor, range.value, fallback);
         });
     });
 }]);

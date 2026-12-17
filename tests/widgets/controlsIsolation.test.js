@@ -29,6 +29,61 @@ it("keeps valid Akalin controls working after a malformed selector", async () =>
     expect(outside.style.opacity).toBe("");
 });
 
+it.each([true, false])("delegates Akalin styling to TemplateStyles when present (%s)", async (hasStyles) => {
+    const run = await openWidget("Akalin", `
+        ${hasStyles ? "<style>.mw-parser-output .akalinController > input[type=range] { width: 100%; max-width: 30em; } .mw-parser-output .akalinController .akalinValuePadding { visibility: hidden; }</style>" : ""}
+        <div id="mw-content-text"><div class="mw-parser-output">
+            <div class="akalinController" data-selector=".sample" data-default-opacity="0.4"></div>
+            <span class="sample" style="transition: color 1s"></span>
+        </div></div>
+    `);
+    const transition = vi.spyOn(window, "setTimeout");
+    await run();
+    const { document } = window;
+    const range = document.querySelector(".akalinController > input");
+    const target = document.querySelector(".sample");
+    const readPadding = () => document.querySelector(".akalinValuePadding");
+    expect(range.value).toBe("40");
+    expect(target.style.opacity).toBe("0.4");
+    expect(range.style.width).toBe(hasStyles ? "" : "100%");
+    expect(range.style.maxWidth).toBe(hasStyles ? "" : "30em");
+    expect(window.getComputedStyle(range).width).toBe("100%");
+    expect(window.getComputedStyle(range).maxWidth).toBe("480px");
+    transition.mock.calls.find(([, delay]) => delay === 300)[0]();
+    expect(target.style.transition).toBe("color 1s");
+
+    range.value = "5";
+    range.dispatchEvent(new window.Event("input"));
+    expect(target.style.opacity).toBe("0.05");
+    expect(readPadding().textContent).toBe("00");
+    expect(readPadding().getAttribute("aria-hidden")).toBe("true");
+    expect(readPadding().style.visibility).toBe(hasStyles ? "" : "hidden");
+    expect(window.getComputedStyle(readPadding()).visibility).toBe("hidden");
+});
+
+it("retains the Akalin fallback when an initially hidden ancestor is later shown", async () => {
+    const run = await openWidget("Akalin", `
+        <div id="mw-content-text"><div class="mw-parser-output">
+            <div class="hidden-ancestor" style="visibility: hidden">
+                <div class="akalinController" data-selector=".sample" data-default-opacity="0.4"></div>
+            </div>
+            <span class="sample"></span>
+        </div></div>
+    `);
+    await run();
+    const { document } = window;
+    const range = document.querySelector(".akalinController > input");
+    document.querySelector(".hidden-ancestor").style.visibility = "visible";
+    expect(range.style.width).toBe("100%");
+    expect(range.style.maxWidth).toBe("30em");
+    expect(window.getComputedStyle(document.querySelector(".akalinValuePadding")).visibility).toBe("hidden");
+    range.value = "9";
+    range.dispatchEvent(new window.Event("input"));
+    const padding = document.querySelector(".akalinValuePadding");
+    expect(padding.textContent).toBe("00");
+    expect(window.getComputedStyle(padding).visibility).toBe("hidden");
+});
+
 it("uses the exact preference fragment, including punctuation, and highlights only gadget settings", async () => {
     const run = await openWidget("GadgetsPreferencesToc", `
         <div id="mw-prefsection-gadgets"><span id="mw-input-wpgadget-test.one"></span></div>
