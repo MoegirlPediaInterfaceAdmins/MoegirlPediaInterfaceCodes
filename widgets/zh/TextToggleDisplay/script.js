@@ -185,7 +185,8 @@ window.RLQ.push(["jquery", () => {
         labelContainer.prev("span[data-order][data-key]").children(".textToggleDisplayButtonLabel").last()[checked ? "addClass" : "removeClass"]("before-on");
         labelContainer.next("span[data-order][data-key]").children(".textToggleDisplayButtonLabel").first()[checked ? "addClass" : "removeClass"]("after-on");
     };
-    const setLabelStatus = () => {
+    const setLabelStatus = (activeRadio) => {
+        const radioSelection = (input, checked) => activeRadio && input.name === activeRadio.name ? input === activeRadio : checked;
         const map = new Map($(".textToggleDisplay").toArray().map(({
             dataset: {
                 id,
@@ -200,8 +201,8 @@ window.RLQ.push(["jquery", () => {
             } = input;
             const cancelInput = $(input).closest(".textToggleDisplayButtons").find(".textToggleDisplayButtonLabel.cancelButton > input:checked");
             const checked = cancelInput.length > 0 ? false : id.split("$").filter((i) => !map.get(i)).length === 0;
-            input.checked = checked;
-            setInputStatus(input, checked);
+            input.checked = radioSelection(input, checked);
+            setInputStatus(input, input.checked);
         }
         for (const input of $(".textToggleDisplayButtonInputReverse:not(.textToggleDisplayButtonLabel.cancelButton > input)")) {
             const {
@@ -211,8 +212,8 @@ window.RLQ.push(["jquery", () => {
             } = input;
             const cancelInput = $(input).closest(".textToggleDisplayButtons").find(".textToggleDisplayButtonLabel.cancelButton > input:checked");
             const checked = cancelInput.length > 0 ? false : id.split("$").filter((i) => map.get(i)).length === 0;
-            input.checked = checked;
-            setInputStatus(input, !checked);
+            input.checked = radioSelection(input, checked);
+            setInputStatus(input, !input.checked);
         }
         for (const input of $(".textToggleDisplayButtonLabel.cancelButton > input")) {
             const checked = $(input).closest(".textToggleDisplayButtons").find("input").not(input).toArray().filter(({ checked }) => checked).length === 0;
@@ -220,14 +221,9 @@ window.RLQ.push(["jquery", () => {
             setInputStatus(input, checked);
         }
     };
-    const updateSilbing = () => {
-        $("textToggleDisplay-before-on").each((_, ele) => {
-            const $ele = $(ele);
-            if ($ele.next(".textToggleDisplay").is(":not(.textToggleDisplay-on)")) {
-                $ele.removeClass("textToggleDisplay-before-on");
-            }
-        });
-        $(".textToggleDisplay:not(.textToggleDisplay-on) + .textToggleDisplay-after-on").removeClass("textToggleDisplay-after-on");
+    const updateSibling = () => {
+        $(".textToggleDisplay-before-on").removeClass("textToggleDisplay-before-on");
+        $(".textToggleDisplay-after-on").removeClass("textToggleDisplay-after-on");
         $(".textToggleDisplay-on").prev(".textToggleDisplay").addClass("textToggleDisplay-before-on").end().next(".textToggleDisplay").addClass("textToggleDisplay-after-on");
     };
     $(".textToggleDisplayButtonInput").on("change", ({
@@ -258,11 +254,11 @@ window.RLQ.push(["jquery", () => {
             textToggleDisplayTarget[checked ? "removeClass" : "addClass"](toggleClassName)[checked ? "addClass" : "removeClass"]("textToggleDisplay-on");
             if (radio?.length > 0 && checked) {
                 const siblings = $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").not(target).toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", "));
-                siblings.addClass(toggleClassName).removeClass("textToggleDisplay-on");
+                siblings.not(textToggleDisplayTarget).addClass(toggleClassName).removeClass("textToggleDisplay-on");
             }
         }
-        setLabelStatus();
-        updateSilbing();
+        setLabelStatus(checked && target.type === "radio" ? target : null);
+        updateSibling();
     });
     $(".textToggleDisplayButtonInputReverse").on("change", ({
         target,
@@ -292,11 +288,11 @@ window.RLQ.push(["jquery", () => {
             textToggleDisplayTarget[checked ? "addClass" : "removeClass"](toggleClassName)[checked ? "removeClass" : "addClass"]("textToggleDisplay-on");
             if (radio?.length > 0 && checked) {
                 const siblings = $(textToggleDisplayButtons.find(".textToggleDisplayButtonLabel > input").not(target).toArray().flatMap(({ dataset: { id } }) => id.split("$")).map((i) => `.textToggleDisplay[data-id="${CSS.escape(i)}"]`).join(", "));
-                siblings.removeClass(toggleClassName).addClass("textToggleDisplay-on");
+                siblings.not(textToggleDisplayTarget).removeClass(toggleClassName).addClass("textToggleDisplay-on");
             }
         }
-        setLabelStatus();
-        updateSilbing();
+        setLabelStatus(checked && target.type === "radio" ? target : null);
+        updateSibling();
     });
     for (const ele of defaultInputs) {
         $(ele).prop("checked", true).trigger("change");
