@@ -1,46 +1,53 @@
-import { readFile } from "node:fs/promises";
-import { jQueryFactory } from "jquery/factory";
+import { access, readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
+import postcss from "postcss";
 import { expect, test } from "vitest";
 
-const source = await readFile(new URL("../../widgets/zh/PhotransButton/script.js", import.meta.url), "utf8");
-const style = await readFile(new URL("../../widgets/zh/PhotransButton/style.css", import.meta.url), "utf8");
-const emptyMarker = '<span id="photrans-button" data-to-visible="開啟注音" data-to-hidden="關閉注音"></span>';
-const shell = '<span class="photrans-button-control" style="display:none">[<a href="#photrans-button">切換注音</a>]</span>';
-const newMarker = emptyMarker.replace("></span>", `>${shell}</span>`);
+const styleUrl = new URL("../../widgets/zh/PhotransButton/style.css", import.meta.url);
+const scriptUrl = new URL("../../widgets/zh/PhotransButton/script.js", import.meta.url);
 
-test.each([["template shell", newMarker], ["cached markup", emptyMarker]])("%s keeps legacy PB1 page-wide behavior", (_name, markup) => {
-    const { window } = new JSDOM(`<style>${style}</style><ruby class="photrans">前<rt>before</rt></ruby><div>${markup}</div>
-        <div><div>${newMarker}</div><ruby class="photrans">後<rt>after</rt></ruby><ruby>旁<rt>ordinary</rt></ruby></div>`, { runScripts: "outside-only" });
+test("旧版 PhotransButton 只有 CSS，原生开关保留全页注音范围", async () => {
+    await expect(access(scriptUrl)).rejects.toMatchObject({ code: "ENOENT" });
+    const stylesheet = postcss.parse(await readFile(styleUrl, "utf8"));
+    const reveal = stylesheet.nodes.find((node) => node.type === "rule" && node.selector.includes("mw-made-collapsible"));
+    const suppress = stylesheet.nodes.find((node) => node.type === "rule" && node.selector.includes("#photrans-button > a"));
+    const hideRuby = stylesheet.nodes.find((node) => node.type === "rule" && node.selector.includes("ruby.photrans"));
+    const { window } = new JSDOM(`
+        <ruby class="photrans">前<rt id="before">before</rt></ruby>
+        <div><span id="first" class="mw-collapsible photrans-global-toggle" style="display:none"></span></div>
+        <div><section><span id="second" class="mw-collapsible photrans-global-toggle" style="display:none"></span></section></div>
+        <div><ruby class="photrans">後<rt id="after">after</rt></ruby><ruby>旁<rt id="ordinary">ordinary</rt></ruby></div>
+    `);
     try {
         const { document } = window;
-        window.$ = jQueryFactory(window);
-        const [first, second] = document.querySelectorAll('[id="photrans-button"]');
-        const existing = first.querySelector("a");
-        window.eval(source);
-        const init = window.RLQ[0][1];
-        init();
-        init();
-
-        const link = first.querySelector("a");
-        if (existing) {
-            expect(link).toBe(existing);
-            expect(first.querySelector(".photrans-button-control").style.display).not.toBe("none");
+        const first = document.getElementById("first");
+        const second = document.getElementById("second");
+        const matches = (rule) => [...document.querySelectorAll(rule.selector)].map((element) => element.id);
+        expect(matches(reveal)).toEqual([]);
+        for (const panel of [first, second]) {
+            const button = document.createElement("button");
+            button.className = "mw-collapsible-toggle";
+            panel.append(button);
+            panel.classList.add("mw-made-collapsible");
         }
-        expect(first.textContent).toBe("[關閉注音]");
-        expect(first.querySelectorAll("a")).toHaveLength(1);
-        expect(second.querySelector(".photrans-button-control").style.display).toBe("none");
-        expect(window.$(link).triggerHandler("click")).toBeUndefined();
+        expect(matches(reveal)).toEqual(["first", "second"]);
+        expect(matches(suppress)).toEqual(["second"]);
+        expect(matches(hideRuby)).toEqual([]);
+        first.classList.add("mw-collapsed");
+        expect(matches(hideRuby)).toEqual(["before", "after"]);
+        first.classList.remove("mw-collapsed");
+        expect(matches(hideRuby)).toEqual([]);
 
-        const displays = () => [...document.querySelectorAll("rt")].map((rt) => window.getComputedStyle(rt).display === "none");
-        expect(displays()).toEqual([false, false, false]);
-        const firstClick = new window.MouseEvent("click", { bubbles: true, cancelable: true });
-        expect(link.dispatchEvent(firstClick)).toBe(false);
-        expect(first.textContent).toBe("[開啟注音]");
-        expect(displays()).toEqual([true, true, false]);
-        link.click();
-        expect(first.textContent).toBe("[關閉注音]");
-        expect(displays()).toEqual([false, false, false]);
+        const legacy = document.createElement("span");
+        legacy.id = "photrans-button";
+        document.body.append(legacy);
+        expect(matches(suppress)).toEqual(["second"]);
+        const legacyShell = document.createElement("span");
+        legacyShell.append(document.createElement("a"));
+        legacy.append(legacyShell);
+        expect(matches(suppress)).toEqual(["second"]);
+        legacy.append(document.createElement("a"));
+        expect(matches(suppress)).toEqual(["first", "second"]);
     } finally {
         window.close();
     }

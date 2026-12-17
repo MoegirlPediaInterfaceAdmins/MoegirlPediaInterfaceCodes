@@ -1,3 +1,21 @@
-body.photrans-ruby-hidden ruby.photrans>rt {
+/* 没有 :has()、没有载入样式或原生折叠未初始化时，模板中的行内 display:none 继续生效。 */
+.photrans-global-toggle:where(.mw-made-collapsible:has(> .mw-collapsible-toggle)) {
+    display: inline !important;
+}
+
+.photrans-global-toggle .mw-collapsible-toggle {
+    float: none;
+    margin: 0;
+}
+
+/* 旧版只启用第一个按钮，后续调用可能位于任意嵌套容器中。 */
+.photrans-global-toggle .photrans-global-toggle,
+:is(.photrans-global-toggle, :has(.photrans-global-toggle)) ~ .photrans-global-toggle,
+:is(.photrans-global-toggle, :has(.photrans-global-toggle)) ~ * .photrans-global-toggle,
+body:has(#photrans-button > a) .photrans-global-toggle {
+    display: none !important;
+}
+
+body:has(.photrans-global-toggle.mw-collapsed) ruby.photrans > rt {
     display: none;
 }
