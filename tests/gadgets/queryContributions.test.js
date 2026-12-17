@@ -20,7 +20,7 @@ const expectedRequests = ["usercontribs", "MediaWiki:GHIAHistory.json"];
  * @param { object } options 测试站点及请求入口
  * @returns { Promise<{ window: Window, warn: Mock, requests: string[] }> }
  */
-const load = async (historyContent, traditional = false, { host = "zh.moegirl.org.cn", button = "#confirmQueryContributions", foreignApi, configure, afterClick = "#toChartQueryContributions" } = {}) => {
+const load = async (historyContent, traditional = false, { host = "zh.moegirl.org.cn", button = "#confirmQueryContributions", foreignApi, configure, onLoading, afterClick = "#toChartQueryContributions" } = {}) => {
     const { window } = new JSDOM('<form class="mw-htmlform-ooui-wrapper"><input name="target" value="AnnAngela"></form><div id="mw-content-text"></div>', { url: `https://${host}/Special:Contributions`, runScripts: "outside-only" });
     const $ = jQueryFactory(window);
     const warn = vi.fn();
@@ -62,6 +62,7 @@ const load = async (historyContent, traditional = false, { host = "zh.moegirl.or
     // $(...) 的就绪回调异步执行，等面板插入后再点击
     await vi.waitFor(() => expect(window.document.querySelector("#confirmQueryContributions")).not.toBeNull());
     window.document.querySelector(button)?.click();
+    onLoading?.(window);
     await vi.waitFor(() => expect(window.document.querySelector(afterClick)).not.toBeNull());
     return { window, warn, requests };
 };
@@ -278,6 +279,34 @@ test("合并有一站失败不展示部分统计，并恢复四个按钮", async
         expect(Array.from(box.querySelectorAll("button"), (button) => button.textContent)).toEqual(["中文站", "共享站", "合并", "取消"]);
         box.querySelector("#cancelQueryContributions").click();
         expect(window.document.querySelector(".cdx-card")).toBeNull();
+    } finally {
+        window.close();
+    }
+});
+
+test("繁體介面：共享站查詢的載入、權限提示和統計表皆使用繁體", async () => {
+    let readStatus;
+    const { window } = await load(undefined, true, {
+        button: "#queryCommonsContributions",
+        onLoading: (window) => {
+            expect(window.document.querySelector("[role='status']").textContent).toContain("正在查詢共享站");
+        },
+        foreignApi: class {
+            get = () => Promise.resolve({ query: { namespaces: { 0: { name: "" } }, userinfo: { rights: [] } } });
+
+            post = () => {
+                expect(readStatus()).toContain("共享站沒有 apihighlimits 權限，查詢可能較慢。");
+                return Promise.resolve({ query: { usercontribs: [{ ns: 0, title: "Main" }] } });
+            };
+        },
+        configure: (window) => {
+            readStatus = () => window.document.querySelector("[role='status']").textContent;
+        },
+    });
+    try {
+        expect(window.document.querySelector(".cdx-card").textContent).toContain("該使用者在共享站未被刪除的編輯共有 1 次");
+        expect(Array.from(window.document.querySelectorAll("table.sortable th"), (el) => el.textContent)).toEqual(["命名空間", "編輯次數", "不同頁面數量", "建立頁面數量"]);
+        expect(window.document.querySelector("#toChartQueryContributions").textContent).toBe("顯示圓餅圖");
     } finally {
         window.close();
     }

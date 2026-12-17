@@ -15,8 +15,10 @@ $(() => {
     const endpoints = { zh: "https://mzh.moegirl.org.cn/api.php", commons: "https://commons.moegirl.org.cn/api.php" };
     const siteNames = { zh: "中文站", commons: "共享站", merged: wgULS("两站合计", "兩站合計") };
     const { wgUserName, libLocalizedNamespaces } = mw.config.get(["wgUserName", "libLocalizedNamespaces"]);
-    const p = $('<div class="cdx-card" style="background-color:transparent;display:block"><span class="cdx-card__text"><span class="cdx-card__text__title">用户贡献分布</span><span class="cdx-card__text__description">是否需要加载用户贡献分布（对编辑数量较多的用户慎重使用！）</span><div><button type="button" id="confirmQueryContributions" class="cdx-button cdx-button--action-progressive">中文站</button> <button type="button" id="queryCommonsContributions" class="cdx-button">共享站</button> <button type="button" id="queryMergedContributions" class="cdx-button"></button> <button type="button" id="cancelQueryContributions" class="cdx-button cdx-button--action-destructive">取消</button></div></span></div>').insertAfter("#mw-content-text > .mw-htmlform-ooui-wrapper");
+    const p = $('<div class="cdx-card" style="background-color:transparent;display:block"><span class="cdx-card__text"><span class="cdx-card__text__title"></span><span class="cdx-card__text__description"></span><div><button type="button" id="confirmQueryContributions" class="cdx-button cdx-button--action-progressive">中文站</button> <button type="button" id="queryCommonsContributions" class="cdx-button">共享站</button> <button type="button" id="queryMergedContributions" class="cdx-button"></button> <button type="button" id="cancelQueryContributions" class="cdx-button cdx-button--action-destructive">取消</button></div></span></div>').insertAfter("#mw-content-text > .mw-htmlform-ooui-wrapper");
     const controls = p.children().detach();
+    controls.find(".cdx-card__text__title").text(wgULS("用户贡献分布", "使用者貢獻分布"));
+    controls.find(".cdx-card__text__description").text(wgULS("是否需要加载用户贡献分布（对编辑数量较多的用户慎重使用！）", "是否需要載入使用者貢獻分布（對編輯數量較多的使用者慎重使用！）"));
     controls.find("#queryMergedContributions").text(wgULS("合并", "合併"));
 
     const readSite = async (site, merged, loading) => {
@@ -41,7 +43,7 @@ $(() => {
         }
         const isPatrolViewable = rights.includes("patrol") || rights.includes("patrolmarks");
         if (!rights.includes("apihighlimits")) {
-            loading.append(` ${siteNames[site]}没有 apihighlimits 权限，查询可能较慢。`);
+            loading.append(wgULS(` ${siteNames[site]}没有 apihighlimits 权限，查询可能较慢。`, ` ${siteNames[site]}沒有 apihighlimits 權限，查詢可能較慢。`));
         }
         const list = [];
         let continuation = {};
@@ -68,7 +70,7 @@ $(() => {
     const query = async (mode) => {
         const merged = mode === "merged";
         const siteName = siteNames[mode];
-        const loading = $("<span role='status'>").text(`正在查询${siteName}……`);
+        const loading = $("<span role='status'>").text(wgULS(`正在查询${siteName}……`, `正在查詢${siteName}……`));
         p.empty().append(loading);
         const sites = merged ? ["zh", "commons"] : [mode];
         // 两边都完成才显示合计。失败后等另一路结束，避免重试同时启动重复分页。
@@ -155,9 +157,26 @@ $(() => {
                 }
             }
         }
-        const table = $(`<table class="wikitable sortable"><thead><tr><th>命名空间</th><th>编辑次数</th>${isPatrolViewable ? "<th>被巡查次数</th><th>被手动巡查次数</th>" : ""}<th>不同页面数量</th><th>创建页面数量</th></tr></thead><tbody></tbody></table>`).find("tbody");
-        const summary = merged ? wgULS("该用户在两站未被删除的编辑", "該用戶在兩站未被刪除的編輯") : `该用户在${siteName}未被删除的编辑`;
-        p.text(`${summary}共有 ${globalInfo.count} 次${isPatrolViewable ? `（其中有 ${globalInfo.patrolled} 次编辑被巡查，${globalInfo.patrolled - globalInfo.autopatrolled} 次编辑被手动巡查（注：通过api编辑不会自动巡查））` : ""}，共编辑 ${globalInfo.distinct.size} 个不同页面，创建了 ${globalInfo.new} 个页面。按命名空间划分如下：`);
+        const statisticsTable = $('<table class="wikitable sortable"><thead><tr></tr></thead><tbody></tbody></table>');
+        statisticsTable.find("thead tr").append([
+            wgULS("命名空间", "命名空間"),
+            wgULS("编辑次数", "編輯次數"),
+            ...isPatrolViewable ? [wgULS("被巡查次数", "被巡查次數"), wgULS("被手动巡查次数", "被手動巡查次數")] : [],
+            wgULS("不同页面数量", "不同頁面數量"),
+            wgULS("创建页面数量", "建立頁面數量"),
+        ].map((label) => $("<th>").text(label)));
+        const table = statisticsTable.find("tbody");
+        const summary = merged ? wgULS("该用户在两站未被删除的编辑", "該使用者在兩站未被刪除的編輯") : wgULS(`该用户在${siteName}未被删除的编辑`, `該使用者在${siteName}未被刪除的編輯`);
+        const patrolSummary = isPatrolViewable
+            ? wgULS(
+                `（其中有 ${globalInfo.patrolled} 次编辑被巡查，${globalInfo.patrolled - globalInfo.autopatrolled} 次编辑被手动巡查（注：通过 API 编辑不会自动巡查））`,
+                `（其中有 ${globalInfo.patrolled} 次編輯被巡查，${globalInfo.patrolled - globalInfo.autopatrolled} 次編輯被手動巡查（註：透過 API 編輯不會自動巡查））`,
+            )
+            : "";
+        p.text(wgULS(
+            `${summary}共有 ${globalInfo.count} 次${patrolSummary}，共编辑 ${globalInfo.distinct.size} 个不同页面，创建了 ${globalInfo.new} 个页面。按命名空间划分如下：`,
+            `${summary}共有 ${globalInfo.count} 次${patrolSummary}，共編輯 ${globalInfo.distinct.size} 個不同頁面，建立了 ${globalInfo.new} 個頁面。依命名空間劃分如下：`,
+        ));
 
         const chartData = [];
         Array.from(nslist.values()).sort((a, b) => a.id - b.id).forEach(({ id, name, count, patrolled, autopatrolled, distinct, "new": newCount }) => {
@@ -190,10 +209,10 @@ $(() => {
             }
             p.append(githubTable);
         }
-        p.append("<button id=\"toChartQueryContributions\" class=\"cdx-button cdx-button--action-progressive\">显示饼图</button>");
+        p.append($('<button id="toChartQueryContributions" class="cdx-button cdx-button--action-progressive">').text(wgULS("显示饼图", "顯示圓餅圖")));
         p.find("#toChartQueryContributions").on("click", async (e) => {
             $(e.target).remove();
-            p.append('<div id="contributionChart" style="width:100%;height:400px;">加载中……</div>');
+            p.append($('<div id="contributionChart" style="width:100%;height:400px;">').text(wgULS("加载中……", "載入中……")));
             const container = document.getElementById("contributionChart");
             try {
                 // ECharts 约 1.12 MB（未压缩），慢网给每个下载源稍多一点时间。
@@ -226,7 +245,7 @@ $(() => {
                 },
                 series: [
                     {
-                        name: "用户贡献分布",
+                        name: wgULS("用户贡献分布", "使用者貢獻分布"),
                         type: "pie",
                         radius: ["40%", "70%"],
                         avoidLabelOverlap: false,
