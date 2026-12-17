@@ -73,8 +73,38 @@ test("存储访问抛错时仍返回降级结果且不中断调用方", () => {
             throw new window.DOMException("Storage is disabled", "SecurityError");
         });
         expect(storage.getItem("value", "fallback")).toBe("fallback");
+        expect(storage.getAllKeys()).toEqual(["value"]);
+        expect(storage.length).toBe(1);
+        expect(storage.key(0)).toContain("/ThrowStorage/value");
         expect(() => storage.removeItem("value")).not.toThrow();
         expect(() => storage.clear()).not.toThrow();
+    } finally {
+        window.close();
+    }
+});
+
+test("clear 遇到单个键删除失败时继续清理其余键且不影响其他命名空间", () => {
+    const window = setup();
+    try {
+        window.console.error = vi.fn();
+        const storage = new window.LocalObjectStorage("ClearStorage");
+        storage.setItem("first", 1);
+        storage.setItem("second", 2);
+        const other = new window.LocalObjectStorage("OtherStorage");
+        other.setItem("keep", 3);
+        const originalRemoveItem = window.Storage.prototype.removeItem;
+        let failed = false;
+        vi.spyOn(window.Storage.prototype, "removeItem").mockImplementation((key) => {
+            if (!failed && key.includes("/ClearStorage/")) {
+                failed = true;
+                throw new window.DOMException("Storage is disabled", "SecurityError");
+            }
+            Reflect.apply(originalRemoveItem, window.localStorage, [key]);
+        });
+        expect(() => storage.clear()).not.toThrow();
+        expect(failed).toBe(true);
+        expect(storage.getAllKeys()).toEqual(["first"]);
+        expect(other.getAllKeys()).toEqual(["keep"]);
     } finally {
         window.close();
     }

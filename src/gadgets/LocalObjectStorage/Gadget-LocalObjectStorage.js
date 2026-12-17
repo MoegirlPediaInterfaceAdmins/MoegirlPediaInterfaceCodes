@@ -237,7 +237,6 @@
                     localStorage.removeItem(key);
                 } catch (e) {
                     console.error(`LocalObjectStorage can't remove key "${key}" from localStorage, skip...`, e);
-                    return;
                 }
             }
         }
