@@ -3,6 +3,7 @@
         "vivaxy.vscode-conventional-commits",
         "dbaeumer.vscode-eslint",
         "stylelint.vscode-stylelint",
-        "EditorConfig.EditorConfig"
+        "EditorConfig.EditorConfig",
+        "redhat.vscode-yaml"
     ]
 }
