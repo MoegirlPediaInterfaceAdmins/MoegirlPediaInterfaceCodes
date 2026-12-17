@@ -42,6 +42,53 @@ it("applies documented TextToggleDisplay styles and synchronizes mirrored radio 
     expect(labels[0].style.borderLeftWidth).toBe("1px");
 });
 
+it.each([false, true])("preserves shared targets and the selected radio option (reverse: %s)", (reverse) => {
+    ({ window } = new JSDOM(`
+        <div class="textToggleDisplayButtons" data-key-0="@radio" data-value-0="1"
+            data-key-1="@default" data-value-1="a$b" ${reverse ? 'data-key-2="@reverse" data-value-2="1"' : ""}>
+            <span data-order="0" data-key="a$b"><span class="on">A and B</span></span>
+            <span data-order="1" data-key="b"><span class="on">B</span></span>
+            <span data-order="2" data-key="b$c"><span class="on">B and C</span></span>
+        </div>
+        <div class="textToggleDisplay" data-id="left"></div>
+        <div class="textToggleDisplay" data-id="a"></div>
+        <div class="textToggleDisplay" data-id="b"></div>
+        <div class="textToggleDisplay" data-id="c"></div>
+        <div class="textToggleDisplay" data-id="right"></div>
+    `, { runScripts: "outside-only" }));
+    window.$ = jQueryFactory(window);
+    window.CSS ??= { escape: (value) => value };
+    window.eval(textToggleSource);
+    const [[, initialize]] = window.RLQ;
+    initialize();
+    const { document } = window;
+    const [first, shared, last, cancel] = document.querySelectorAll(".textToggleDisplayButtons input");
+    const [left, a, b, c, right] = document.querySelectorAll(".textToggleDisplay");
+    const isOn = (target) => target.classList.contains("textToggleDisplay-on");
+
+    expect(first.checked).toBe(true);
+    expect(shared.checked).toBe(false);
+    expect(isOn(b)).toBe(!reverse);
+    last.click();
+    expect(last.checked).toBe(true);
+    expect(shared.checked).toBe(false);
+    expect(isOn(a)).toBe(reverse);
+    expect(isOn(b)).toBe(!reverse);
+    expect(isOn(c)).toBe(!reverse);
+    expect(left.classList.contains("textToggleDisplay-before-on")).toBe(reverse);
+    expect(right.classList.contains("textToggleDisplay-after-on")).toBe(!reverse);
+
+    shared.closest("label").querySelector("span").click();
+    expect(shared.checked).toBe(true);
+    expect(isOn(b)).toBe(!reverse);
+    expect(right.classList.contains("textToggleDisplay-after-on")).toBe(reverse);
+    cancel.click();
+    expect(cancel.checked).toBe(true);
+    expect([a, b, c].some(isOn)).toBe(false);
+    expect(left.classList.contains("textToggleDisplay-before-on")).toBe(false);
+    expect(right.classList.contains("textToggleDisplay-after-on")).toBe(false);
+});
+
 it("reruns StringSearch on new parameters and sends regular expressions only to the Worker", async () => {
     ({ window } = new JSDOM(`
         <p id="sample">AAA aa 123</p>
