@@ -114,7 +114,8 @@ test("builds native and legacy resources into one page with mutually exclusive m
     expect(await readdir(join(output, "zh"))).toEqual(["TextToggleDisplay.wiki"]);
     const result = await readFile(join(output, "zh", "TextToggleDisplay.wiki"), "utf8");
     const start = "<includeonly><!--{if isset($mode) && $mode == 'native'}-->";
-    expect(result).toContain(start);
+    expect(result.startsWith(`<noinclude>${documentation("Two modes").trimEnd()}</noinclude>${start}`)).toBe(true);
+    expect(JSDOM.fragment(result).querySelectorAll("script,style")).toHaveLength(4);
     const [nativeBranch, legacyBranch] = result.split(start)[1].split("<!--{else}-->");
     expect(nativeBranch).toContain('<!--{if !isset($wgTextToggleDisplay_mNative) || !$wgTextToggleDisplay_mNative}--><!--{assign var="wgTextToggleDisplay_mNative" value=true scope="global"}-->');
     expect(legacyBranch).toContain('<!--{if !isset($wgTextToggleDisplay) || !$wgTextToggleDisplay}--><!--{assign var="wgTextToggleDisplay" value=true scope="global"}-->');
