@@ -1,4 +1,4 @@
-import { mkdir, mkdtempDisposable, readFile, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, readFile, readdir, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -94,6 +94,45 @@ test("discovers only one page style and one alternative script entry", async () 
     expect(isWidgetAsset("script.init.js")).toBe(false);
     expect(isWidgetAsset("script.dialog.css")).toBe(true);
     await expect(assemble([["script.js", ""], ["script.mjs", ""]])).rejects.toThrow(/either script\.js or script\.mjs/);
+});
+
+test("builds native and legacy resources into one page with mutually exclusive modes and independent guards", async () => {
+    const fixture = await mkdtempDisposable(join(tmpdir(), "widget-mode-"));
+    onTestFinished(() => fixture.remove());
+    const directory = join(fixture.path, "zh", "TextToggleDisplay");
+    const output = join(fixture.path, "dist");
+    const legacy = [["script.js", 'globalThis.started = "legacy";'], ["style.css", css]];
+    const nativeCss = ".native { color: blue; }";
+    const native = [["mode.native.js", 'globalThis.started = "native";'], ["mode.native.css", nativeCss]];
+    await mkdir(directory, { recursive: true });
+    await mkdir(join(fixture.path, "commons"));
+    await writeFile(join(directory, "readme.wiki"), documentation("Two modes"));
+    for (const [name, source] of [...legacy, ...native]) {
+        await writeFile(join(directory, name), source);
+    }
+    await buildWidgets(fixture.path, output);
+    expect(await readdir(join(output, "zh"))).toEqual(["TextToggleDisplay.wiki"]);
+    const result = await readFile(join(output, "zh", "TextToggleDisplay.wiki"), "utf8");
+    const start = "<includeonly><!--{if isset($mode) && $mode == 'native'}-->";
+    expect(result).toContain(start);
+    const [nativeBranch, legacyBranch] = result.split(start)[1].split("<!--{else}-->");
+    expect(nativeBranch).toContain('<!--{if !isset($wgTextToggleDisplay_mNative) || !$wgTextToggleDisplay_mNative}--><!--{assign var="wgTextToggleDisplay_mNative" value=true scope="global"}-->');
+    expect(legacyBranch).toContain('<!--{if !isset($wgTextToggleDisplay) || !$wgTextToggleDisplay}--><!--{assign var="wgTextToggleDisplay" value=true scope="global"}-->');
+    expect(legacyBranch).toMatch(/<\/script><!--\{\/if\}--><!--\{\/if\}--><\/includeonly>\n$/);
+    for (const [branch, mode, style] of [[nativeBranch, "native", nativeCss], [legacyBranch, "legacy", css]]) {
+        const parsed = JSDOM.fragment(branch);
+        expect(parsed.querySelectorAll("script,style")).toHaveLength(2);
+        expect(parsed.querySelector("style").textContent).toBe(style);
+        const context = {};
+        runInNewContext(getScript(branch), context);
+        expect(context.started).toBe(mode);
+    }
+    expect(isWidgetAsset("mode.other.js")).toBe(false);
+    expect(isWidgetAsset("mode.native.mjs")).toBe(false);
+    await expect(assemble([...legacy, native[0]])).rejects.toThrow(/together with a legacy script/);
+    await expect(assemble(native)).rejects.toThrow(/together with a legacy script/);
+    await expect(assemble([...legacy, ...native], { readme: "Purpose:\n模式。\n\nOnly for:\n* [[Example]]" })).rejects.toThrow(/cannot be combined/);
+    await expect(assemble([...legacy, native[0], ["mode.native.css", '.bad { content: "<includeonly>"; }']])).rejects.toThrow(/Unexpected markup boundary in mode.native.css/);
 });
 
 test("preserves raw CSS escapes in String.raw templates and rejects unsupported tags", async () => {

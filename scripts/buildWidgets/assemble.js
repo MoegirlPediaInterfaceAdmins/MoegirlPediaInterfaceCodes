@@ -15,7 +15,8 @@ const scriptCssPattern = /^script(?:\.[A-Za-z][A-Za-z0-9_-]*)?\.css$/;
 const jsCssMarkerPattern = /\/\* WIDGET:JS-CSS(?::([A-Za-z][A-Za-z0-9_-]*))? \*\//;
 const singleJsCssMarkerPattern = /^\/\* WIDGET:JS-CSS(?::([A-Za-z][A-Za-z0-9_-]*))? \*\/$/;
 const includeTagPattern = /<\/?(?:noinclude|includeonly|onlyinclude)\b/i;
-export const isWidgetAsset = (name) => ["style.css", "script.js", "script.mjs"].includes(name) || scriptCssPattern.test(name);
+const nativeAssets = ["mode.native.css", "mode.native.js"];
+export const isWidgetAsset = (name) => ["style.css", "script.js", "script.mjs", ...nativeAssets].includes(name) || scriptCssPattern.test(name);
 
 const { plugins, options } = await loadPostcssConfig({}, fileURLToPath(new URL("../../", import.meta.url)));
 const cssProcessor = postcss(plugins);
@@ -213,6 +214,13 @@ export const assembleWidget = async ({ name, readme, sources, directory }) => {
         throw new Error("Use either script.js or script.mjs as the Widget script entry");
     }
     const scope = readWidgetScope(readme);
+    const hasNative = nativeAssets.some((name) => files.has(name));
+    if (hasNative && (!nativeAssets.every((name) => files.has(name)) || !files.has("script.js"))) {
+        throw new Error("Use mode.native.js and mode.native.css together with a legacy script.js");
+    }
+    if (hasNative && scope) {
+        throw new Error("Only for: cannot be combined with mode.native.js or mode.native.css");
+    }
     if (scope && files.has("script.mjs")) {
         throw new Error("Only for: use a classic script entry so the guard runs before any code");
     }
@@ -227,20 +235,30 @@ export const assembleWidget = async ({ name, readme, sources, directory }) => {
         files.set(scriptEntry, "");
         script = guardWidgetAssets({ name, scope, css, script });
     }
-    const assets = await Promise.all(["style.css", scriptEntry].filter((filename) => files.has(filename)).map(async (filename) => {
-        const isCss = filename === "style.css";
+    const renderAsset = async (filename, code) => {
+        const isCss = filename.endsWith(".css");
         const module = filename === "script.mjs";
         const tag = isCss ? "style" : "script";
         const from = join(directory, filename);
-        const asset = isCss ? await compileCss(files.get(filename), from) : await compileScript(script, from, module);
+        const asset = isCss ? await compileCss(files.get(filename), from) : await compileScript(code, from, module);
         if (asset.toLowerCase().includes(`</${tag}`) || includeTagPattern.test(asset) || asset.includes("<!--{")) {
             throw new Error(`Unexpected markup boundary in ${filename}`);
         }
         return `<${tag}${module ? ' type="module"' : ""}>${asset}</${tag}>`;
-    }));
+    };
+    const assets = await Promise.all(["style.css", scriptEntry].filter((filename) => files.has(filename))
+        .map((filename) => renderAsset(filename, script)));
     const guard = `wg${name.replace(/[-_]/g, (character) => character === "-" ? "_h" : "_u")}`;
-    const guardedAssets = assets.length
-        ? `<!--{if !isset($${guard}) || !$${guard}}--><!--{assign var="${guard}" value=true scope="global"}-->${assets.join("")}<!--{/if}-->`
+    const withGuard = (branchGuard, branchAssets) => branchAssets.length
+        ? `<!--{if !isset($${branchGuard}) || !$${branchGuard}}--><!--{assign var="${branchGuard}" value=true scope="global"}-->${branchAssets.join("")}<!--{/if}-->`
         : "";
+    const legacy = withGuard(guard, assets);
+    let guardedAssets = legacy;
+    if (hasNative) {
+        const nativeScript = await injectScriptCss(files.get("mode.native.js"), new Map(), directory, false);
+        const native = await Promise.all(nativeAssets.map((filename) => renderAsset(filename, nativeScript)));
+        // _m cannot occur in an encoded Widget name (_h and _u are the only escapes).
+        guardedAssets = `<!--{if isset($mode) && $mode == 'native'}-->${withGuard(`${guard}_mNative`, native)}<!--{else}-->${legacy}<!--{/if}-->`;
+    }
     return `<noinclude>${readme.trimEnd()}</noinclude><includeonly>${guardedAssets}</includeonly>\n`;
 };
