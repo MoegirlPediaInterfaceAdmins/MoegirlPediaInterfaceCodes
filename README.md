@@ -76,6 +76,7 @@
   - 构建会检查格式并给 `Only for:` 产物生成实际页面检查，命中任一页面才执行脚本或注入样式。部署范围由各站点的部署目录决定，不在运行时检查域名。这不是编辑权限检查。
   - 尚未按规则拆分的原始页面放在 `widgets/legacy/`，不参与构建。
   - 页面样式入口为 `style.css`。脚本入口使用 `script.js` 或 `script.mjs`，二选一。入口均可省略，`.mjs` 会生成模块脚本标签。
+  - 如需兼容旧调用并显式选择原生模式，可同时提供 `mode.native.js` 和 `mode.native.css`，并保留 `script.js` 作为旧入口。只有 Widget 调用传入 `mode=native` 时才输出原生资源；缺省或其他值继续使用旧入口。同一页两种模式独立去重。此模式入口不与 `Only for:` 混用。
   - 由脚本注入的 CSS 可以拆成多份。`script.css` 对应字符串或模板字面量中的 `/* WIDGET:JS-CSS */`，`script.dialog.css` 等具名文件对应 `/* WIDGET:JS-CSS:dialog */`。每份文件对应一个占位符，样式仍由原来的调用注入。
   - JavaScript 经过 Rolldown 打包为 ES2020，再用仓库的 Terser 配置压缩。普通 `<script>` 的打包入口有独立作用域。CSS 使用仓库的 PostCSS 配置。
   - Commons 原样复用 zh 时，用 Git 跟踪相对目录符号链接，例如 `widgets/commons/BatchEdit` 指向 `../zh/BatchEdit`。Git for Windows 以 `core.symlinks=false` 检出时，构建器也识别 Git 写出的链接目标文本。Commons 有自己的 `readme.wiki` 时，若目录没有 JS/CSS 且 zh 有同名 Widget，构建器会取得 zh 的 JS/CSS 并和 Commons 的说明组装。
