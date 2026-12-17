@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 const source = await readFile(new URL("../../src/gadgets/LocalObjectStorage/Gadget-LocalObjectStorage.js", import.meta.url), "utf8");
 
@@ -31,6 +31,50 @@ test("普通 JSON 值仍按原样往返", () => {
         const storage = new window.LocalObjectStorage("RegExpTest");
         storage.setItem("value", { nested: [1, "text", null] });
         expect(storage.getItem("value")).toEqual({ nested: [1, "text", null] });
+    } finally {
+        window.close();
+    }
+});
+
+test("本地存储不可用时读取、列键与删除按无缓存降级", () => {
+    const window = setup();
+    try {
+        window.console.error = vi.fn();
+        Reflect.defineProperty(window, "localStorage", {
+            configurable: true,
+            get: () => {
+                throw new window.DOMException("Storage is disabled", "SecurityError");
+            },
+        });
+        const storage = new window.LocalObjectStorage("NoStorage", { expires: [10, "minutes"] });
+        expect(storage.getItem("missing", "fallback")).toBe("fallback");
+        expect(storage.getItem("missing")).toBeNull();
+        expect(storage.getAllKeys()).toEqual([]);
+        expect(storage.length).toBe(0);
+        expect(storage.key(0)).toBeUndefined();
+        expect(() => storage.removeItem("missing")).not.toThrow();
+        expect(() => storage.clear()).not.toThrow();
+        expect(() => storage.setItem("value", { a: 1 })).not.toThrow();
+    } finally {
+        window.close();
+    }
+});
+
+test("存储访问抛错时仍返回降级结果且不中断调用方", () => {
+    const window = setup();
+    try {
+        window.console.error = vi.fn();
+        const storage = new window.LocalObjectStorage("ThrowStorage");
+        storage.setItem("value", { a: 1 });
+        vi.spyOn(window.Storage.prototype, "getItem").mockImplementation(() => {
+            throw new window.DOMException("Storage is disabled", "SecurityError");
+        });
+        vi.spyOn(window.Storage.prototype, "removeItem").mockImplementation(() => {
+            throw new window.DOMException("Storage is disabled", "SecurityError");
+        });
+        expect(storage.getItem("value", "fallback")).toBe("fallback");
+        expect(() => storage.removeItem("value")).not.toThrow();
+        expect(() => storage.clear()).not.toThrow();
     } finally {
         window.close();
     }

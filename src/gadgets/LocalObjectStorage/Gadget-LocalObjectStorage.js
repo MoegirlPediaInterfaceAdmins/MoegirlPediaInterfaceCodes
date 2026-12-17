@@ -42,6 +42,14 @@
         },
     ];
     const externalTransformers = [];
+    const getStorage = () => {
+        try {
+            return localStorage;
+        } catch (e) {
+            console.error("LocalObjectStorage can't access localStorage, fall back to no cache...", e);
+            return null;
+        }
+    };
     class LocalObjectStorage {
         static plugins = {
             transformers: {
@@ -97,7 +105,18 @@
             }
             return `${LocalObjectStorage.#EXPIRES_PREFIX}${moment().add(expires?.[0] ?? this.#expires[0], expires?.[1] ?? this.#expires[1]).valueOf()}|`;
         };
-        #getAllKeys = () => Object.keys(localStorage).filter((key) => key.startsWith(this.#keyPrefix));
+        #getAllKeys = () => {
+            const storage = getStorage();
+            if (!storage) {
+                return [];
+            }
+            try {
+                return Object.keys(storage).filter((key) => key.startsWith(this.#keyPrefix));
+            } catch (e) {
+                console.error("LocalObjectStorage can't list keys from localStorage, fall back to empty storage...", e);
+                return [];
+            }
+        };
         getAllKeys() {
             return this.#getAllKeys().map((n) => n.replace(this.#keyPrefix, ""));
         }
@@ -105,7 +124,17 @@
             return this.#getAllKeys().length;
         }
         getItem(key, fallback) {
-            let value = localStorage.getItem(`${this.#keyPrefix}${key}`);
+            const storage = getStorage();
+            if (!storage) {
+                return fallback ?? null;
+            }
+            let value;
+            try {
+                value = storage.getItem(`${this.#keyPrefix}${key}`);
+            } catch (e) {
+                console.error(`LocalObjectStorage can't read key "${key}" from localStorage, fall back to no cache...`, e);
+                return fallback ?? null;
+            }
             if (value === null) {
                 return fallback ?? value;
             }
@@ -162,6 +191,10 @@
             }
         }
         setItem(key, value, { expires } = {}) {
+            const storage = getStorage();
+            if (!storage) {
+                return;
+            }
             for (const { type, match, encode } of builtinTransformers.concat(LocalObjectStorage.plugins.transformers.list)) {
                 if (type.includes("|")) {
                     console.error(`LocalObjectStorage can't accept type name "${type}" including "|", skip...`);
@@ -173,7 +206,7 @@
                 }
                 if (match(value)) {
                     try {
-                        localStorage.setItem(`${this.#keyPrefix}${key}`, `${this.#calcExpiresAtPrefix(expires)}${type}|${encode(value)}`);
+                        storage.setItem(`${this.#keyPrefix}${key}`, `${this.#calcExpiresAtPrefix(expires)}${type}|${encode(value)}`);
                         return;
                     } catch (e) {
                         console.error(`LocalObjectStorage can's transform value of key "${key}" from type "${type}" and skip...`, e);
@@ -181,19 +214,32 @@
                 }
             }
             try {
-                localStorage.setItem(`${this.#keyPrefix}${key}`, `${this.#calcExpiresAtPrefix(expires)}JSON|${JSON.stringify(value)}`);
+                storage.setItem(`${this.#keyPrefix}${key}`, `${this.#calcExpiresAtPrefix(expires)}JSON|${JSON.stringify(value)}`);
                 return;
             } catch (e) {
                 console.error(`LocalObjectStorage can's transform value of key "${key}" from JSON and skip...`, e);
             }
         }
         removeItem(key) {
-            localStorage.removeItem(`${this.#keyPrefix}${key}`);
+            const storage = getStorage();
+            if (!storage) {
+                return;
+            }
+            try {
+                storage.removeItem(`${this.#keyPrefix}${key}`);
+            } catch (e) {
+                console.error(`LocalObjectStorage can't remove key "${key}" from localStorage, skip...`, e);
+            }
         }
         clear() {
-            this.#getAllKeys().forEach((key) => {
-                localStorage.removeItem(key);
-            });
+            for (const key of this.#getAllKeys()) {
+                try {
+                    localStorage.removeItem(key);
+                } catch (e) {
+                    console.error(`LocalObjectStorage can't remove key "${key}" from localStorage, skip...`, e);
+                    return;
+                }
+            }
         }
         key(index) {
             return this.#getAllKeys()[index];
