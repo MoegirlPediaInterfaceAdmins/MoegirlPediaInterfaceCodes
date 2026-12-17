@@ -10,7 +10,7 @@
     // enwiki settings
     const REF_LINK_SELECTOR = window.rt_REF_LINK_SELECTOR || '.reference, a[href^="#CITEREF"]',
         COMMENTED_TEXT_CLASS = window.rt_COMMENTED_TEXT_CLASS || "rt-commentedText",
-        COMMENTED_TEXT_SELECTOR = window.rt_COMMENTED_TEXT_SELECTOR || `${COMMENTED_TEXT_CLASS ? `.${COMMENTED_TEXT_CLASS}, ` : ""}abbr[title]`;
+        COMMENTED_TEXT_SELECTOR = window.rt_COMMENTED_TEXT_SELECTOR || `.${COMMENTED_TEXT_CLASS}, abbr[title]`;
     mw.messages.set(wgULS({
         "rt-settings": "参考文献提示工具设置",
         "rt-enable-footer": "启用参考文献提示工具",
@@ -23,7 +23,7 @@
         "rt-hovering": "鼠标悬浮",
         "rt-clicking": "点击",
         "rt-delay": "工具提示显示延迟（毫秒）",
-        "rt-tooltipsForComments": `在参考文献提示工具样式中用<span title="提示工具的例子" class="${COMMENTED_TEXT_CLASS || "rt-commentedText"}" style="border-bottom: 1px dotted; cursor: help;">虚下划线</span>的方式在文字上显示提示工具（可以在不支持鼠标的设备上显示提示工具）`,
+        "rt-tooltipsForComments": `在参考文献提示工具样式中用<span title="提示工具的例子" class="${COMMENTED_TEXT_CLASS}" style="border-bottom: 1px dotted; cursor: help;">虚下划线</span>的方式在文字上显示提示工具（可以在不支持鼠标的设备上显示提示工具）`,
         "rt-disabledNote": "你可以通过页脚中的链接重新启用参考文献提示工具",
         "rt-done": "完成",
         "rt-enabled": "参考文献提示工具已启用",
@@ -39,7 +39,7 @@
         "rt-hovering": "滑鼠懸浮",
         "rt-clicking": "點擊",
         "rt-delay": "工具提示顯示延遲（毫秒）",
-        "rt-tooltipsForComments": `在參考文獻提示工具樣式中用<span title="提示工具的例子" class="${COMMENTED_TEXT_CLASS || "rt-commentedText"}" style="border-bottom: 1px dotted; cursor: help;">虛底線</span>的方式在文字上顯示提示工具（可以在不支持滑鼠的裝置上顯示提示工具）`,
+        "rt-tooltipsForComments": `在參考文獻提示工具樣式中用<span title="提示工具的例子" class="${COMMENTED_TEXT_CLASS}" style="border-bottom: 1px dotted; cursor: help;">虛底線</span>的方式在文字上顯示提示工具（可以在不支持滑鼠的裝置上顯示提示工具）`,
         "rt-disabledNote": "你可以通過頁尾中的連結重新啟用參考文獻提示工具",
         "rt-done": "完成",
         "rt-enabled": "參考文獻提示工具已啟用",
@@ -495,7 +495,7 @@
                     );
                     new TooltippedElement(
                         this.tooltipsForCommentsField.$element.find(
-                            `.${COMMENTED_TEXT_CLASS || "rt-commentedText"}`,
+                            `.${COMMENTED_TEXT_CLASS}`,
                         ),
                     );
 
