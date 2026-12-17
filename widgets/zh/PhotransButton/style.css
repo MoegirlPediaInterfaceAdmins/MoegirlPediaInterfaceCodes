@@ -3,11 +3,6 @@
     display: inline !important;
 }
 
-.photrans-global-toggle .mw-collapsible-toggle {
-    float: none;
-    margin: 0;
-}
-
 /* 旧版只启用第一个按钮，后续调用可能位于任意嵌套容器中。 */
 .photrans-global-toggle .photrans-global-toggle,
 :is(.photrans-global-toggle, :has(.photrans-global-toggle)) ~ .photrans-global-toggle,
