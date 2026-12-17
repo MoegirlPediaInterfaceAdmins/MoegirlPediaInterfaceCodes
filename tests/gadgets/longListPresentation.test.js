@@ -98,7 +98,7 @@ test("keeps display names and copy controls stable across repeated and partial h
 test("shows both names in credits without adding copy controls or touching other links", async () => {
     const { window } = new JSDOM(
         '<a id="outside" class="mw-userlink" data-user-name="Outside" data-user-nick="Other">Outside</a>'
-        + '<div id="mw-credits"><a id="credit" class="mw-userlink" data-user-name="Author" data-user-nick="Nick">Nick</a>'
+        + '<div id="mw-credits"><a id="credit" class="mw-userlink" data-user-name="Author" data-user-nick="Nick"><bdi dir="auto">Nick</bdi><strong aria-label="badge">★</strong></a><a id="plain-credit" class="mw-userlink" data-user-name="Plain" data-user-nick="Label">Label</a>'
         + '<a id="deleted" class="mw-userlink history-deleted" data-user-nick="Hidden">Deleted</a></div>',
         { runScripts: "outside-only" },
     );
@@ -115,9 +115,17 @@ test("shows both names in credits without adding copy controls or touching other
     window.eval(await gadget("displayname-show"));
     await ready(window);
     const buttons = $("#mw-credits .displayname-copy-button").get();
-    expect($("#credit").text()).toBe("Author | Nick");
+    const label = $("#credit > bdi").get(0);
+    const badge = $("#credit > strong").get(0);
+    expect(label.textContent).toBe("Author | Nick");
+    expect(label.dir).toBe("auto");
+    expect($("#credit").text()).toBe("Author | Nick★");
+    expect($("#plain-credit").text()).toBe("Plain | Label");
     expect(buttons).toHaveLength(0);
     hook.fire($("#mw-credits"));
+    expect($("#credit > bdi").get(0)).toBe(label);
+    expect($("#credit > strong").get(0)).toBe(badge);
+    expect($("#credit").text()).toBe("Author | Nick★");
     expect($("#mw-credits .displayname-copy-button").get()).toEqual(buttons);
     expect($("#outside").text()).toBe("Outside");
     expect($("#outside + .displayname-copy-button")).toHaveLength(0);
