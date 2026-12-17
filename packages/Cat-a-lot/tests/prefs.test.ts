@@ -108,6 +108,24 @@ describe("sanitizePrefs", () => {
 });
 
 describe("loadPrefs", () => {
+    it("缺失项忽略原型链上的合法值，保留窗口配置和存储配置的优先级", () => {
+        installMw({ storage: { [PREFS_STORAGE_KEY]: JSON.stringify({ watchlist: "watch", subcatcount: 100 }) } });
+        window.CatALotPrefs = { watchlist: "unwatch" };
+        const previous = Reflect.getOwnPropertyDescriptor(Object.prototype, "minor");
+        let prefs: CatALotPrefs;
+        try {
+            Reflect.defineProperty(Object.prototype, "minor", { configurable: true, value: true });
+            prefs = loadPrefs();
+        } finally {
+            if (previous) {
+                Reflect.defineProperty(Object.prototype, "minor", previous);
+            } else {
+                Reflect.deleteProperty(Object.prototype, "minor");
+            }
+        }
+        expect(prefs).toEqual({ ...DEFAULT_PREFS, watchlist: "unwatch", subcatcount: 100 });
+    });
+
     it("无存储时返回默认值", () => {
         expect(loadPrefs()).toEqual(DEFAULT_PREFS);
     });
