@@ -297,11 +297,6 @@
                 props: { status: { type: String, "default": "notice" } },
                 template: "<span class=\"bu-chip\" :class=\"'bu-chip--' + status\"><slot /></span>",
             };
-            const FallbackProgressBar = {
-                name: "FallbackProgressBar",
-                props: { inline: Boolean },
-                template: "<div class=\"bu-fallback-progress\"><div class=\"bu-fallback-progress-bar\" style=\"width:100%;\"></div></div>",
-            };
 
             const mountNode = document.createElement("div");
             mountNode.id = "buAppMount";
@@ -2556,7 +2551,6 @@
             app.component("cdx-select", Codex.CdxSelect);
             app.component("cdx-text-input", Codex.CdxTextInput);
             app.component("cdx-info-chip", Codex.CdxInfoChip || FallbackInfoChip);
-            app.component("cdx-progress-bar", Codex.CdxProgressBar || FallbackProgressBar);
 
             try {
                 app.mount(mountNode);
