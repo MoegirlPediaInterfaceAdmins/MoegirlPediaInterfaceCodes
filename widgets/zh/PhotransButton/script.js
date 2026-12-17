@@ -2,19 +2,24 @@
 window.RLQ ||= [];
 window.RLQ.push(["jquery", () => {
     const button = $("#photrans-button");
-    if (button.length === 1) {
-        button.html('[<a href="javascript: void(0);"><' + "/a>]");
-        const a = button.find("a");
+    if (button.length === 1 && !button.data("photransInitialized")) {
+        const control = button.children(".photrans-button-control");
+        if (!control.length) {
+            // 兼容仍在使用旧空占位符的页面。
+            button.append("[", $("<a>", { href: "#" }), "]");
+        }
+        const a = button.find("a").first();
         const body = $("body");
         const {
             toVisible,
             toHidden,
         } = button[0].dataset;
         a.text(toHidden);
-        button.on("click", () => {
+        button.data("photransInitialized", true).on("click", () => {
             body.toggleClass("photrans-ruby-hidden");
             a.text(body.hasClass("photrans-ruby-hidden") ? toVisible : toHidden);
             return false;
         });
+        control.show();
     }
 }]);
