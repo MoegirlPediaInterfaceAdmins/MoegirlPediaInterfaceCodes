@@ -1,13 +1,5 @@
-.qqVideo iframe {
-    color-scheme: light;
-}
-
-html:is(.dark, .skin-theme-clientpref-night) .qqVideo iframe {
-    color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .qqVideo iframe {
-        color-scheme: dark;
-    }
+.qqVideo {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
 }

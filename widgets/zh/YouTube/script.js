@@ -1,15 +1,8 @@
 "use strict";
-(window.RLQ ||= []).push([["jquery", "mediawiki.base"], () => {
-    const dimension = (value, fallback) => {
-        const number = Number(value);
-        return Boolean(value?.trim()) && Number.isInteger(number) && number >= 0 && number <= 0xFFFFFFFF ? number : fallback;
-    };
+(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.libIframePlayer"], () => {
     mw.hook("wikipage.content").add(($content) => {
-        const selector = ".widget-youtube-embed";
-        $content.find(selector).addBack(selector).each((_, element) => {
-            if (element.firstElementChild) {
-                return;
-            }
+        const selector = ".widget-youtube-embed:not(.exec)";
+        $content.find(selector).addBack(selector).addClass("exec").each((_, element) => {
             let videoId, playlistId, mode, width, height;
             try {
                 videoId = decodeURIComponent(element.dataset.videoId ?? "");
@@ -25,16 +18,18 @@
             if (!/^[\w-]+$/.test(id)) {
                 return;
             }
-            const player = document.createElement("iframe");
-            player.src = isPlaylist
-                ? `https://www.youtube.com/embed/?listType=playlist&list=${id}`
-                : `https://www.youtube.com/embed/${id}`;
-            player.allowFullscreen = true;
-            player.style.border = "0";
-            player.title = "YouTube";
-            player.width = dimension(width, 625);
-            player.height = dimension(height, 350);
-            element.append(player);
+            iframePlayer.mount(element, {
+                src: isPlaylist
+                    ? `https://www.youtube.com/embed/?listType=playlist&list=${id}`
+                    : `https://www.youtube.com/embed/${id}`,
+                width: iframePlayer.validateLength(width, "625px").value,
+                height: iframePlayer.validateLength(height, "350px").value,
+                iframeClass: "youtube-iframe",
+                overlayClass: "youtube-loading-overlay",
+                iframeAttrs: {
+                    title: "YouTube",
+                },
+            });
         });
     });
 }]);

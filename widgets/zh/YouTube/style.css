@@ -1,13 +1,5 @@
-.widget-youtube-embed iframe {
-    color-scheme: light;
-}
-
-html:is(.dark, .skin-theme-clientpref-night) .widget-youtube-embed iframe {
-    color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .widget-youtube-embed iframe {
-        color-scheme: dark;
-    }
+.widget-youtube-embed {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
 }
