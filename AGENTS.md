@@ -49,7 +49,11 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **CSS / SCSS**：不要手写浏览器厂商前缀（PostCSS 按 `.browserslistrc` 自动处理）；默认情况下，样式需同时兼容 **MoeSkin** 与 **Vector-2022**，同时兼容**浅色 / 深色模式**。
 
-* **面向用户的界面文案与简繁适配**：撰写面向用户的界面文字时，统一使用 `wgULS()`（切勿直接读取 `mw.config.get("wgUserLanguage")` 做简繁判断——运维已将其归一化为 `"zh"`，目前 `wgULS()` 已临时指向 `wgUVS()` 按 `wgUserVariant` 生效）。
+* **面向用户的界面文案与简繁适配**：各简繁变体文案完全一致时，界面文案可以直接写，不强制使用 `wgULS()`；字形或地区用语不同时使用 `wgULS()`（切勿直接读取 `mw.config.get("wgUserLanguage")` 做简繁判断——运维已将其归一化为 `"zh"`，目前 `wgULS()` 已临时指向 `wgUVS()` 按 `wgUserVariant` 生效）。
+
+* **Widget 的实现边界**：Widget 中尽可能只保留必须通过 Widget 才能实现的代码。渲染结构、参数处理、默认状态等优先放到站内模板或 Lua Module；能由 TemplateStyles 实现的样式放到站内 TemplateStyles。原生交互能等价实现的，不用 Widget 重做；迁移时保留现有功能与外观，不把逻辑转移到全站脚本来规避 Widget。
+
+* **Widget 的页面范围**：不要在 Widget 源码里通过 `wgPageName` 手写页面白名单。确实只应在指定页面运行时，在 `readme.wiki` 的 `Only for:` 下逐条列出准确的页面链接，由构建器生成标题判断，仅在命中时执行脚本或注入样式。模板调用使用 `For:` 登记调用方，它不限制最终嵌入的页面。详见 [README 的 Widget 构建说明](README.md#仓库-npm-脚本)。
 
 * **组件依赖注册**：使用站内公共库、MediaWiki 核心模块（如 `mediawiki.api`、`oojs-ui`、`vue`、`@wikimedia/codex` 等）或其他小工具（如使用 `wgULS()` 须依赖 `ext.gadget.site-lib`，因其默认不加载）时，务必在对应小工具的 `definition.yaml`（`dependencies`；纯样式小工具的 CSS 同伴用 `peers`）中注册依赖，或通过 `mw.loader.using()` 按需加载，切勿假定模块已全局就绪。
 
