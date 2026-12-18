@@ -13,7 +13,7 @@ if (!process.env.ANN_SERVER_SECRET_API_KEY) {
     console.info("Api key not found, exit.");
     process.exit(0);
 }
-const summary = summarizeNeeds(JSON.parse(process.env.needs));
+const summary = summarizeNeeds(JSON.parse(process.env.needs), ["lint_static", "test_unit", "validate_artifacts"]);
 exitIf(summary.exitResult !== null, `Job has been ${summary.exitResult}, exit.`);
 const data = {
     success: summary.success,

@@ -6,9 +6,14 @@
  * @param {{ number: number, name: string, text: string, isFallback: boolean }[]} stepDetails
  * 各失败步骤的报错详情（见 parseJobLog），顺序无关紧要，按失败步骤小标题逐条渲染
  * @param {string|null} [jobLink] 失败 job 的直达链接
+ * @param {string} [result] 作业执行结果
  * @returns {string} markdown 段落
  */
-export default (jobName, failedSteps, stepDetails, jobLink = null) => {
+export default (jobName, failedSteps, stepDetails, jobLink = null, result = "failure") => {
+    if (result === "cancelled" || result === "skipped") {
+        const label = result === "cancelled" ? "已取消" : "未运行";
+        return `### ${jobName} ${label}\n\n${jobLink ? `[查看作业](${jobLink})\n` : ""}`;
+    }
     const lines = [
         `### ${jobName} 失败`,
         "",

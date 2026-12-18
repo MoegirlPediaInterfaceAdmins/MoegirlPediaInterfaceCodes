@@ -63,4 +63,29 @@ describe("summarizeNeeds", () => {
         };
         expect(summarizeNeeds(needs)).toEqual({ exitResult: null, success: true, failedJobs: [] });
     });
+    it.each(["success", "failure", "cancelled", "skipped", undefined])("从实际校验作业汇总部署状态：%s", (result) => {
+        const checks = ["lint_static", "test_unit", "validate_artifacts"];
+        const needs = {
+            skipCI: { result: "success" },
+            postCommit: { result: "success" },
+            [checks[0]]: { result: "success" },
+            [checks[2]]: { result: "success" },
+            ...result !== undefined ? { [checks[1]]: { result } } : {},
+        };
+        const success = result === "success";
+        expect(summarizeNeeds(needs, checks)).toEqual({
+            exitResult: null,
+            success,
+            failedJobs: success ? [] : ["test_unit"],
+        });
+    });
+
+    it("保留生成作业取消时不发 webhook 的行为", () => {
+        const check = "lint_static";
+        expect(summarizeNeeds({
+            skipCI: { result: "success" },
+            postCommit: { result: "cancelled" },
+            [check]: { result: "success" },
+        }, [check])).toEqual({ exitResult: "cancelled", success: true, failedJobs: [] });
+    });
 });

@@ -1,4 +1,5 @@
 /* eslint-disable camelcase -- GitHub Actions payload and environment fields */
+import process from "node:process";
 import { Octokit } from "@octokit/rest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,7 +37,7 @@ describe("commentOnPrFailure", () => {
         vi.resetModules();
         vi.stubEnv("GITHUB_RUN_ID", "123");
         vi.stubEnv("GITHUB_RUN_NUMBER", "9");
-        vi.stubEnv("NEEDS", JSON.stringify({ postCommit: { result: "failure" }, linter_test: { result: "failure" } }));
+        vi.stubEnv("NEEDS", JSON.stringify({ postCommit: { result: "failure" }, lint_static: { result: "failure" } }));
         vi.spyOn(process, "exit").mockImplementation(() => {});
     });
 
@@ -56,10 +57,10 @@ describe("commentOnPrFailure", () => {
 
     it("uses the paginated jobs, lists failed steps, and links to the job even without logs", async () => {
         paginate.mockResolvedValueOnce([
-            { id: 4, name: "linter_test", conclusion: "success" },
+            { id: 4, name: "lint_static", conclusion: "success" },
             {
                 id: 5,
-                name: "linter_test",
+                name: "lint_static",
                 conclusion: "failure",
                 html_url: "https://example.test/not-the-job",
                 steps: [
@@ -85,7 +86,7 @@ describe("commentOnPrFailure", () => {
     });
 
     it("discloses the failed step's errors parsed from the downloaded job log", async () => {
-        paginate.mockResolvedValueOnce([failedJob(5, "linter_test", eslintSteps("2026-12-16T11:47:37Z", "2026-12-16T11:47:41Z"))]);
+        paginate.mockResolvedValueOnce([failedJob(5, "lint_static", eslintSteps("2026-12-16T11:47:37Z", "2026-12-16T11:47:41Z"))]);
         downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
             data: [
                 at(20, "##[error]Belongs to an earlier step, must not be disclosed"),
@@ -108,7 +109,7 @@ describe("commentOnPrFailure", () => {
 
     it("omits the error details and keeps the notification when they would exceed the comment size limit", async () => {
         const steps = Array.from({ length: 12 }, (_, index) => ({ number: index + 1, name: `Step ${index + 1}`, conclusion: "failure", started_at: "2026-12-16T11:47:37Z", completed_at: "2026-12-16T11:47:41Z" }));
-        paginate.mockResolvedValueOnce([failedJob(5, "linter_test", steps)]);
+        paginate.mockResolvedValueOnce([failedJob(5, "lint_static", steps)]);
         downloadJobLogsForWorkflowRun.mockResolvedValueOnce({
             data: steps.map(({ number }, index) => at(37 + index % 5, `##[error]Step ${number}: ${"x".repeat(9e3)}`)).join("\n"),
         });
@@ -117,7 +118,7 @@ describe("commentOnPrFailure", () => {
 
         const [{ body }] = createComment.mock.calls[0];
         expect(body.length).toBeLessThan(65536);
-        expect(body).toContain("### linter_test 失败");
+        expect(body).toContain("### lint_static 失败");
         expect(body).toContain("- `#12` Step 12");
         expect(body).toContain(`[查看失败作业](${runLink}/job/5)`);
         expect(body).toContain("错误详情过长，已省略");
@@ -133,7 +134,55 @@ describe("commentOnPrFailure", () => {
         const [{ body }] = createComment.mock.calls[0];
         expect(body).toContain(`[post commit CI #9](${runLink})`);
         expect(body).toContain("### postCommit 失败");
-        expect(body).toContain("### linter_test 失败");
+        expect(body).toContain("### lint_static 失败");
+        expect(downloadJobLogsForWorkflowRun).not.toHaveBeenCalled();
+    });
+
+    it("reports each real failed job and its diagnostics", async () => {
+        vi.stubEnv("NEEDS", JSON.stringify({
+            postCommit: { result: "failure" },
+            lint_static: { result: "failure" },
+            test_unit: { result: "success" },
+            validate_artifacts: { result: "failure" },
+        }));
+        paginate.mockResolvedValueOnce([
+            failedJob(4, "postCommit", []),
+            failedJob(5, "lint_static", eslintSteps("2026-12-16T11:47:37Z", "2026-12-16T11:47:41Z")),
+            failedJob(6, "validate_artifacts", [{ number: 8, name: "Run postcss test", conclusion: "failure" }]),
+        ]);
+        downloadJobLogsForWorkflowRun
+            .mockResolvedValueOnce({ data: "" })
+            .mockResolvedValueOnce({ data: at(40, "##[error]Real lint error") })
+            .mockResolvedValueOnce({ data: "" });
+
+        await import("#scripts/postCommit/commentOnPrFailure.js");
+
+        const [{ body }] = createComment.mock.calls[0];
+        expect(body).toContain("### postCommit 失败");
+        expect(body).toContain("### lint_static 失败");
+        expect(body).toContain("Real lint error");
+        expect(body).toContain("### validate_artifacts 失败");
+        expect(body).toContain("Run postcss test");
+        expect(body).not.toMatch(/### test_unit/);
+        expect(downloadJobLogsForWorkflowRun.mock.calls.map(([job]) => job.job_id)).toEqual([4, 5, 6]);
+    });
+
+    it("reports cancelled and skipped validations without trying to download failed steps", async () => {
+        vi.stubEnv("NEEDS", JSON.stringify({
+            postCommit: { result: "skipped" },
+            lint_static: { result: "success" },
+            test_unit: { result: "cancelled" },
+            validate_artifacts: { result: "skipped" },
+        }));
+        paginate.mockResolvedValueOnce([{ id: 7, name: "test_unit", conclusion: "cancelled" }]);
+
+        await import("#scripts/postCommit/commentOnPrFailure.js");
+
+        const [{ body }] = createComment.mock.calls[0];
+        expect(body).toContain("### test_unit 已取消");
+        expect(body).toContain(`[查看作业](${runLink}/job/7)`);
+        expect(body).toContain("### validate_artifacts 未运行");
+        expect(body).not.toMatch(/失败步骤|### postCommit|### lint_static/);
         expect(downloadJobLogsForWorkflowRun).not.toHaveBeenCalled();
     });
 });
