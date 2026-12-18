@@ -19,10 +19,6 @@
     color: var(--theme-text-color, var(--color-base, #202122));
 }
 
-.youku-video-container iframe {
-    max-width: 100%;
-}
-
 .youku-title {
     padding: .2em 6.5em .2em 1em;
     position: relative;
@@ -45,7 +41,7 @@
     cursor: pointer;
 }
 
-.onshow .youku-widescreen{
+.onshow .youku-widescreen {
     display: block;
 }
 
@@ -93,24 +89,12 @@
     border-top-width: 1px;
 }
 
-.youku-loading-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 99;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--theme-background-color, var(--background-color-base, #fff));
-    color: var(--theme-text-color, var(--color-base, #202122));
-    text-align: center;
-}
-
 .youku-video-container:not([data-max-width]) .youku-iframe-container {
-    max-width: calc(100% - 12px)!important;
+    max-width: calc(100% - 12px) !important;
 }
 
 .youku-video-container:not([data-max-width]).onshow .youku-iframe-container {
-    max-height: calc(100% - 27px)!important;
+    max-height: calc(100% - 27px) !important;
 }
 
 .youku-video-container textarea {
@@ -141,18 +125,4 @@
     display: none;
     background: var(--theme-background-color, var(--background-color-base, #fff));
     padding: 0 .5em;
-}
-
-.youku-video-container iframe {
-    color-scheme: light;
-}
-
-html:is(.dark, .skin-theme-clientpref-night) .youku-video-container iframe {
-    color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .youku-video-container iframe {
-        color-scheme: dark;
-    }
 }

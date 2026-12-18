@@ -3,6 +3,10 @@ import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { loadIframePlayer } from "./iframePlayerHelper.js";
+
+const libPlayerWidgets = new Set(["AcfunVideo", "YoukuVideo"]);
+
 let window;
 afterEach(() => window?.close());
 
@@ -12,6 +16,9 @@ const setup = async (name, html) => {
     const $ = window.$ = jQueryFactory(window);
     $.fx.off = true;
     window.wgULS = (hans) => hans;
+    if (libPlayerWidgets.has(name) || source.includes("ext.gadget.libIframePlayer")) {
+        loadIframePlayer(window);
+    }
     window.eval(source);
     const [[, initialize]] = window.RLQ;
     return { $, initialize };
