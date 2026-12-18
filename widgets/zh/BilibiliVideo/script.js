@@ -151,7 +151,19 @@
                     },
                 };
             }
-            const iframeHrefBase = "https://www.bilibili.com/blackboard/newplayer.html?playlist=true&playlist_order=sequential&musth5=1&noEndPanel=1&crossDomain=1&autoplay=0&";
+            const getIframeHref = (prefix, id, page, startTime, cid) => {
+                const url = new URL("https://player.bilibili.com/player.html");
+                url.searchParams.set(prefix.iframe, prefix.iframe === "bvid" ? prefix.href + id : id);
+                url.searchParams.set("p", page);
+                url.searchParams.set("autoplay", "0");
+                if (cid !== undefined) {
+                    url.searchParams.set("cid", cid);
+                }
+                if (startTime !== undefined) {
+                    url.searchParams.set("t", startTime);
+                }
+                return url.href;
+            };
             const EPSILON = 2.220446049250313e-16,
                 rememberWH = (ele) => {
                     ele.data({ width: ele.width(), height: ele.height() });
@@ -281,7 +293,7 @@
                         success: ({ code, message, data }) => {
                             if (code !== 0) {
                                 titleText.text((title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + (tIsInvalid ? "" : `[视频从${time}开始播放]`));
-                                iframe.attr("data-src", `${iframeHrefBase + prefix.iframe}=${id}&page=${page}${tIsInvalid ? "" : `&t=${t}`}`);
+                                iframe.attr("data-src", getIframeHref(prefix, id, page, tIsInvalid ? undefined : t));
                                 lazyLoadObserver.observe(iframe[0]);
                                 console.info("Widget:BilibiliVideo", `${prefix.href}${id}`, code, message);
                                 const errorType = getErrorType(code);
@@ -307,7 +319,7 @@
                             index = _page - 1;
                             const href = titleText.attr("href");
                             if (list[index] !== undefined && list[index].cid !== undefined) {
-                                iframe.attr("data-src", `${iframeHrefBase}${prefix.iframe}=${id}&cid=${list[index].cid}&page=${_page}${tIsInvalid ? "" : `&t=${t}`}`);
+                                iframe.attr("data-src", getIframeHref(prefix, id, _page, tIsInvalid ? undefined : t, list[index].cid));
                                 titleText.attr("href", href.replace(new RegExp(`\\?p=${page}`, "g"), `?p=${_page}`));
                                 titleText.text(`${name} [${_page}/${list.length}]${tIsInvalid ? "" : `[视频从${time}开始播放]`}`);
                                 if (subtitle) {
@@ -315,13 +327,13 @@
                                 }
                             } else {
                                 titleText.text(name + (tIsInvalid ? "" : `[视频从${time}开始播放]`));
-                                iframe.attr("data-src", `${iframeHrefBase + prefix.iframe}=${id}&page=${_page}${tIsInvalid ? "" : `&t=${t}`}`);
+                                iframe.attr("data-src", getIframeHref(prefix, id, _page, tIsInvalid ? undefined : t));
                             }
                             lazyLoadObserver.observe(iframe[0]);
                         },
                         error: () => {
                             titleText.text((title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + (tIsInvalid ? "" : `[视频从${time}开始播放]`));
-                            iframe.attr("data-src", `${iframeHrefBase + prefix.iframe}=${id}&page=${page}${tIsInvalid ? "" : `&t=${t}`}`);
+                            iframe.attr("data-src", getIframeHref(prefix, id, page, tIsInvalid ? undefined : t));
                             lazyLoadObserver.observe(iframe[0]);
                         },
                         complete: () => {
