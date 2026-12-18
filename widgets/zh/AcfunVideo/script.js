@@ -140,6 +140,6 @@
         }, 100);
     } catch (e) {
         // eslint-disable-next-line prefer-template
-        prompt("AcfunVideo模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：", navigator.userAgent + " : " + e + " " + e.stack.split("\n")[1].trim());
+        prompt(wgULS("AcfunVideo模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：", "AcfunVideo模板執行出現問題，請複製以下內容並在提問求助區貼上以尋求協助："), navigator.userAgent + " : " + e + " " + e.stack.split("\n")[1].trim());
     }
 }]);

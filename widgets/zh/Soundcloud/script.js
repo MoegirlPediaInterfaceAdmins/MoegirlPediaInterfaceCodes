@@ -133,6 +133,6 @@
         $(window).on("load", run);
     } catch (e) {
         const stackLine = e.stack ? e.stack.split("\n")[1].trim() : "No stack trace";
-        prompt("Soundcloud模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：", `${navigator.userAgent} : ${e} ${stackLine}`);
+        prompt(wgULS("Soundcloud模板执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：", "Soundcloud模板執行出現問題，請複製以下內容並在提問求助區貼上以尋求協助："), `${navigator.userAgent} : ${e} ${stackLine}`);
     }
 }]);
