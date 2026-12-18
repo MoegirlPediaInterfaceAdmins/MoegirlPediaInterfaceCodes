@@ -1,6 +1,6 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
+window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], () => {
     try {
         const types = ["large", "compact"];
         const embedPodcastdomain = "https://open.spotify.com/embed-podcast";
@@ -119,7 +119,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 });
                 iframe.width(width).height(height);
                 const div = $("<div/>").addClass("spotify-loading-overlay").width(width).height(height)
-                    .text("正在加载中，若长时间空白则说明是网络问题……").appendTo(self);
+                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
                 iframe.data({
                     placeholder: div,
                     displayFlag: true,

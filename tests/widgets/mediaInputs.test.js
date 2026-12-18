@@ -13,6 +13,7 @@ const initialize = async (name, html, configure) => {
     Object.assign(window, {
         $,
         moment,
+        wgULS: (hans) => hans,
         mw: { hook: () => ({ add: (run) => run() }) },
     });
     configure?.($);

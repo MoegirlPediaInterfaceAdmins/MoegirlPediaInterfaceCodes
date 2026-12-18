@@ -11,6 +11,7 @@ const setup = async (name, html) => {
     ({ window } = new JSDOM(`<!doctype html>${html}`, { runScripts: "outside-only", url: "https://wiki.example/" }));
     const $ = window.$ = jQueryFactory(window);
     $.fx.off = true;
+    window.wgULS = (hans) => hans;
     window.eval(source);
     const [[, initialize]] = window.RLQ;
     return { $, initialize };

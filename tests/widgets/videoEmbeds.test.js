@@ -51,6 +51,7 @@ it("preserves Youku IDs with optional trailing padding and rejects malformed IDs
     `).join(""), { runScripts: "outside-only" }));
     window.$ = jQueryFactory(window);
     let run;
+    window.wgULS = (hans) => hans;
     window.mw = { hook: () => ({ add: (handler) => {
         run = handler;
     } }) };

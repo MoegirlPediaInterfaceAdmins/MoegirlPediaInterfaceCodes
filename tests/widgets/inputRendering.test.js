@@ -10,7 +10,7 @@ const mount = async (name, html, extra = {}) => {
     ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
     const $ = jQueryFactory(window);
     $.client = { profile: () => ({ name: "chrome", versionNumber: 100 }) };
-    Object.assign(window, { $, mw: { hook: () => ({ add: (run) => run() }) }, ...extra });
+    Object.assign(window, { $, wgULS: (hans) => hans, mw: { hook: () => ({ add: (run) => run() }) }, ...extra });
     window.eval(await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8"));
     const entry = window.RLQ?.[0];
     await (Array.isArray(entry) ? entry[1] : entry)?.();

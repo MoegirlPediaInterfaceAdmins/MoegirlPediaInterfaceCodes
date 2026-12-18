@@ -3,6 +3,7 @@
     [
         "mediawiki.base",
         "jquery",
+        "ext.gadget.site-lib",
     ],
     async () => {
         const errMsg = {
@@ -261,7 +262,7 @@
                     });
                     iframe.appendTo(iframeContainer);
                     const div = $("<div/>").addClass("bilibili-loading-overlay")
-                        .text("正在加载中，若长时间空白则说明是网络问题……").appendTo(iframeContainer);
+                        .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(iframeContainer);
                     iframe.data({
                         placeholder: div,
                         displayFlag: true,

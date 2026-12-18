@@ -9,11 +9,12 @@ const readWidget = (name, file) => readFile(new URL(`../../widgets/zh/${name}/${
 let window;
 afterEach(() => window?.close());
 
-const openWidget = async (name, markup, theme = "") => {
+const openWidget = async (name, markup, theme = "", selectVariant = (hans) => hans) => {
     const [source, css] = await Promise.all([readWidget(name, "script.js"), readWidget(name, "style.css")]);
     const html = `<!doctype html><html class="${theme}"><head><style>${css}</style></head><body>${markup}</body></html>`;
     ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://example.org/" }));
     window.$ = jQueryFactory(window);
+    window.wgULS = selectVariant;
     window.$.fx.off = true;
     window.$.ajax = () => {};
     const callbacks = [];
@@ -22,7 +23,11 @@ const openWidget = async (name, markup, theme = "") => {
         hook: () => ({ add: (listener) => callbacks.push(listener) }),
     };
     window.eval(source);
-    await window.RLQ[0][1]();
+    const [[dependencies, initialize]] = window.RLQ;
+    if (source.includes("wgULS(")) {
+        expect(dependencies).toContain("ext.gadget.site-lib");
+    }
+    await initialize();
     const { document } = window;
     for (const listener of callbacks) {
         listener(window.$(document.body));
@@ -41,6 +46,7 @@ it.each([
             <div class="${prefix}-iframe-container"></div>
         </div>`);
     const overlay = document.querySelector(`.${prefix}-loading-overlay`);
+    expect(overlay.textContent).toBe("正在加载中，若长时间空白则说明是网络问题……");
     const iframe = document.querySelector("iframe");
     expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(255, 255, 255)");
     for (const [background, foreground] of [
@@ -65,11 +71,12 @@ it.each([
     ["Soundcloud", "soundcloud", 'data-id="123" data-layout="classic"'],
     ["Spotify", "spotify", 'data-id="spotify:track:4uLU6hMCjMI75M1A2tKUQC"'],
 ])("the local %s overlay is themed and the iframe receives the current scheme", async (name, prefix, data) => {
-    const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "dark");
+    const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "dark", (_hans, hant) => hant);
     document.documentElement.style.setProperty("--theme-background-color", "#262626");
     document.documentElement.style.setProperty("--theme-text-color", "#e4e4e4");
     const overlay = document.querySelector(`.${prefix}-loading-overlay`);
     const iframe = document.querySelector("iframe");
+    expect(overlay.textContent).toBe("正在載入中，若長時間空白則表示網路有問題……");
     expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(38, 38, 38)");
     expect(window.getComputedStyle(iframe).colorScheme).toBe("dark");
     document.documentElement.className = "skin-theme-clientpref-day";
