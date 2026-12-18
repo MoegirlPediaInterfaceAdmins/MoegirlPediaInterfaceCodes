@@ -162,13 +162,16 @@ it("requests Apple Music auto theme without losing its song parameter", async ()
     expect(originalLink.searchParams.get("i")).toBe("456");
 });
 
-it("clips Apple Music's iframe corners and loading overlay in both schemes", async () => {
-    const document = await openWidget("AppleMusic", '<div class="appleMusic" data-id="123" data-song="456"></div>', "dark");
+it.each([
+    ["AppleMusic", "appleMusic", 'data-id="123" data-song="456"', "10px"],
+    ["Spotify", "spotify", 'data-id="spotify:track:4uLU6hMCjMI75M1A2tKUQC"', "12px"],
+])("clips %s iframe corners and its loading overlay in both schemes", async (name, prefix, data, radius) => {
+    const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "dark");
     const iframe = document.querySelector("iframe");
-    const overlay = document.querySelector(".appleMusic-loading-overlay");
+    const overlay = document.querySelector(`.${prefix}-loading-overlay`);
     for (const theme of ["dark", "skin-theme-clientpref-day"]) {
         document.documentElement.className = theme;
-        expect(window.getComputedStyle(iframe).borderRadius).toBe("10px");
-        expect(window.getComputedStyle(overlay).borderRadius).toBe("10px");
+        expect(window.getComputedStyle(iframe).borderRadius).toBe(radius);
+        expect(window.getComputedStyle(overlay).borderRadius).toBe(radius);
     }
 });
