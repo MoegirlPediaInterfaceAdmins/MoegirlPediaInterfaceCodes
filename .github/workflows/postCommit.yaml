@@ -2,6 +2,8 @@ name: post commit CI
 
 on:
   push:
+    branches:
+      - master
     paths:
       - scripts/**/*.js
       - scripts/**/*.yaml
@@ -129,9 +131,8 @@ jobs:
       contents: write
     needs:
       - skipCI
-    # 只在非 PR 事件运行：本作业持有 contents/actions 写权限并执行检出的代码，
-    # 而 PR 事件的代码来自提案分支，不应拿到写 token；PR 的校验由 linter_test 负责
-    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true' && github.event_name != 'pull_request'
+    # 只允许 master 的非 PR 事件执行带写权限的生成与回推；手动运行也不例外。
+    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v7.0.1
         name: Checkout main repo
@@ -166,15 +167,13 @@ jobs:
         run: node scripts/postCommit/push.js
         env:
           REGENERATE_STALE_POSTCOMMIT: 'true'
-  linter_test:
+  # 三路使用独立检出和 dist，避免并行构建互相清理产物。
+  lint_static:
     runs-on: ubuntu-latest
     needs:
       - skipCI
       - postCommit
     if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true'
-    # 本 job 会执行 PR 中的测试文件（test:unit 与 package:test）：
-    # 用只读权限覆盖 workflow 级的写权限集，把测试代码可拿到的 token 上限收窄为只读
-    #（外部 fork PR 的 token 本就被平台强制只读且不注入 secrets，此覆盖同时覆盖同仓库分支场景）。
     permissions:
       contents: read
     steps:
@@ -217,10 +216,54 @@ jobs:
         run: npx v8r
       - name: Run tsc
         run: npm run test:tsc
-      - name: Run unit test
-        run: npm run test:unit
       - name: Build and validate widgets
         run: npm run test:tsc:widgets && npm run build:widgets
+      - name: Check .mailmap
+        # postCommit 在 PR 上被跳过（避免 PR 代码拿到写权限），此时仍要校验提交邮箱
+        if: needs.postCommit.result == 'success' || needs.postCommit.result == 'skipped'
+        run: node scripts/emailmapChecker/index.js
+  test_unit:
+    runs-on: ubuntu-latest
+    needs:
+      - skipCI
+      - postCommit
+    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          show-progress: false
+      - name: Use Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: lts/*
+          check-latest: true
+          cache: npm
+      - name: Installing the dependencies
+        uses: AnnAngela/cached_node-modules@v7.0.0
+      - name: Run unit test
+        run: npm run test:unit
+  validate_artifacts:
+    runs-on: ubuntu-latest
+    needs:
+      - skipCI
+      - postCommit
+    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          show-progress: false
+      - name: Use Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: lts/*
+          check-latest: true
+          cache: npm
+      - name: Installing the dependencies
+        uses: AnnAngela/cached_node-modules@v7.0.0
       # 产物不入库后由构建链生成：先在本检出内生成到 dist/_generated，
       # package:test 的幂等对比与 postcss 产物检查才有输入。
       # 本 job 无 git 身份（prepareGit 仅 postCommit job 执行）且权限只读，
@@ -235,10 +278,25 @@ jobs:
       # build:js 的 postbuild 会清理 dist/_generated 与 dist/_compiled。
       - name: Build production JavaScript
         run: npm run build:js
-      - name: Check .mailmap
-        # postCommit 在 PR 上被跳过（避免 PR 代码拿到写权限），此时仍要校验提交邮箱
-        if: needs.postCommit.result == 'success' || needs.postCommit.result == 'skipped'
-        run: node scripts/emailmapChecker/index.js
+  linter_test:
+    # 保留分支保护、失败通知及部署 webhook 使用的检查名。
+    runs-on: ubuntu-latest
+    permissions: {}
+    needs:
+      - skipCI
+      - lint_static
+      - test_unit
+      - validate_artifacts
+    if: always() && needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true'
+    steps:
+      - name: Require all three checks to pass
+        env:
+          STATIC_RESULT: ${{ needs.lint_static.result }}
+          UNIT_RESULT: ${{ needs.test_unit.result }}
+          ARTIFACTS_RESULT: ${{ needs.validate_artifacts.result }}
+        run: |
+          printf '%s\n' "lint_static: ${STATIC_RESULT}" "test_unit: ${UNIT_RESULT}" "validate_artifacts: ${ARTIFACTS_RESULT}"
+          [[ "$STATIC_RESULT" == success && "$UNIT_RESULT" == success && "$ARTIFACTS_RESULT" == success ]]
   notifyPrFailure:
     runs-on: ubuntu-latest
     # scripts/postCommit/commentOnPrFailure.js 需要读取作业与日志、并在 PR 上评论

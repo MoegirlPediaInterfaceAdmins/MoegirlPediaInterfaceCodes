@@ -5,6 +5,8 @@ name: commit lint
 # 不能并入 postCommit —— 后者带 paths 过滤，而改标题/正文没有文件变更，不会触发。
 on:
   push:
+    branches:
+      - master
   pull_request:
     types:
       - opened
