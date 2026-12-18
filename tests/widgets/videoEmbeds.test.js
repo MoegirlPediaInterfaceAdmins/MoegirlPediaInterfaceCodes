@@ -15,36 +15,28 @@ const [bilibiliSource, acfunSource, qqSource, youkuSource] = await Promise.all([
 let window;
 afterEach(() => window?.close());
 
-it("waits for jQuery before initializing QQVideo and loads its player on intersection", async () => {
+it("waits for jQuery and libIframePlayer before initializing QQVideo and loads its player on intersection", async () => {
     ({ window } = new JSDOM('<div class="qqVideo" data-id="b0090n5DRSG"></div>', { runScripts: "outside-only" }));
     const target = window.document.querySelector(".qqVideo");
-    let notify;
-    const observe = vi.fn();
-    const unobserve = vi.fn();
-    window.IntersectionObserver = class {
-        constructor(listener) {
-            notify = listener;
-        }
-
-        observe = observe;
-        unobserve = unobserve;
-    };
 
     expect(window.$).toBeUndefined();
     window.eval(qqSource);
-    const [[dependency, initialize]] = window.RLQ;
-    expect(dependency).toBe("jquery");
-    expect(observe).not.toHaveBeenCalled();
+    const [[dependencies, initialize]] = window.RLQ;
+    expect(dependencies).toContain("jquery");
+    expect(dependencies).toContain("ext.gadget.libIframePlayer");
 
     window.$ = jQueryFactory(window);
+    const { latestObserver } = loadIframePlayer(window);
     initialize();
-    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(target));
-    expect(target.querySelector("iframe")).toBeNull();
-    notify([{ target, isIntersecting: false }]);
-    expect(target.querySelector("iframe")).toBeNull();
-    notify([{ target, isIntersecting: true }]);
-    expect(target.querySelector("iframe")?.src).toBe("https://v.qq.com/txp/iframe/player.html?vid=b0090n5DRSG");
-    expect(unobserve).toHaveBeenCalledWith(target);
+    await vi.waitFor(() => expect(latestObserver().observe).toHaveBeenCalledTimes(1));
+    const iframe = target.querySelector("iframe");
+    expect(iframe).not.toBeNull();
+    expect(iframe.getAttribute("src")).toBeNull();
+    latestObserver().trigger(iframe, false);
+    expect(iframe.getAttribute("src")).toBeNull();
+    latestObserver().trigger(iframe, true);
+    expect(iframe.src).toBe("https://v.qq.com/txp/iframe/player.html?vid=b0090n5DRSG");
+    expect(latestObserver().unobserve).toHaveBeenCalledWith(iframe);
 });
 
 it("preserves Youku IDs with optional trailing padding and rejects malformed IDs", async () => {

@@ -1,54 +1,28 @@
 "use strict";
-(window.RLQ ||= []).push(["jquery", () => $(() => {
-    const observer = new IntersectionObserver((entries) => {
-        [...entries].forEach((entry) => {
-            /**
-             * @type {HTMLDivElement}
-             */
-            const ele = entry.target;
-            if (ele.classList.contains("done")) {
-                observer.unobserve(ele);
-            } else if (entry.isIntersecting) {
-                ele.classList.add("done");
-                observer.unobserve(ele);
-                if (!ele.dataset.id) {
-                    ele.classList.add("error");
-                    ele.innerText = "Template:QQVideo: id 未设置！";
-                    return;
-                }
-                const iframe = $(`<${"iframe"}>`);
-                iframe.attr({
-                    src: `https://v.qq.com/txp/iframe/player.html?vid=${encodeURIComponent(ele.dataset.id)}`,
-                    allowFullScreen: "true",
-                });
-                iframe.css("border", "none");
-                if (ele.dataset.width) {
-                    if (/^[1-9]\d*$/.test(ele.dataset.width)) {
-                        iframe.width(ele.dataset.width);
-                    } else {
-                        iframe.css("width", ele.dataset.width);
-                    }
-                } else {
-                    iframe.css("width", 480);
-                }
-                if (ele.dataset.height) {
-                    if (/^[1-9]\d*$/.test(ele.dataset.height)) {
-                        iframe.height(ele.dataset.height);
-                    } else {
-                        iframe.css("height", ele.dataset.height);
-                    }
-                } else {
-                    iframe.css("height", 400);
-                }
-                iframe.appendTo(ele);
+(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.libIframePlayer"], () => {
+    const run = () => {
+        $(".qqVideo:not(.exec)").addClass("exec").each((_, ele) => {
+            if (!ele.dataset.id) {
+                ele.classList.add("error");
+                ele.innerText = "Template:QQVideo: id 未设置！";
+                return;
             }
+            const width = iframePlayer.validateLength(ele.dataset.width, "480px").value;
+            const height = iframePlayer.validateLength(ele.dataset.height, "400px").value;
+            iframePlayer.mount(ele, {
+                src: `https://v.qq.com/txp/iframe/player.html?vid=${encodeURIComponent(ele.dataset.id)}`,
+                width,
+                height,
+                iframeClass: "qqVideo-iframe",
+                overlayClass: "qqVideo-loading-overlay",
+                iframeAttrs: {
+                    allowFullScreen: "true",
+                },
+            });
         });
-    }, {
-        root: document,
-        rootMargin: "0px",
-        threshold: 0,
+    };
+    $(() => {
+        run();
+        mw.hook("wikipage.content").add(run);
     });
-    for (const ele of document.querySelectorAll(".qqVideo")) {
-        observer.observe(ele);
-    }
-})]);
+}]);

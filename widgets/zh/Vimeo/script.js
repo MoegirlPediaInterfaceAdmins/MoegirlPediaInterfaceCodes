@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["jquery", "mediawiki.base"], () => {
+(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.libIframePlayer"], () => {
     const sizes = new Map();
     const fetchSize = async (id) => {
         try {
@@ -26,11 +26,8 @@
     };
 
     mw.hook("wikipage.content").add(($content) => {
-        const selector = ".widget-vimeo-embed";
-        $content.find(selector).addBack(selector).each(async (_, element) => {
-            if (element.firstElementChild) {
-                return;
-            }
+        const selector = ".widget-vimeo-embed:not(.exec)";
+        $content.find(selector).addBack(selector).addClass("exec").each((_, element) => {
             let videoId, width, height;
             try {
                 videoId = decodeURIComponent(element.dataset.videoId ?? "");
@@ -43,23 +40,31 @@
             if (!/^\d+$/.test(id)) {
                 return;
             }
-            const player = document.createElement("iframe");
-            player.src = `https://player.vimeo.com/video/${id}?title=0&byline=0&portrait=0&transparent=0`;
-            player.allowFullscreen = true;
-            player.setAttribute("webkitallowfullscreen", "");
-            player.style.border = "none";
-            player.title = "Vimeo";
-            width = width.trim();
-            height = height.trim();
-            player.width = width || "400";
-            player.height = height || "300";
-            element.append(player);
-            if (!width && !height) {
-                const size = await getSize(id);
-                if (size) {
-                    player.style.aspectRatio = `${size.width} / ${size.height}`;
-                    player.classList.add("vimeo-auto-ratio");
-                }
+            const trimmedWidth = width.trim();
+            const trimmedHeight = height.trim();
+            const player = iframePlayer.mount(element, {
+                src: `https://player.vimeo.com/video/${id}?title=0&byline=0&portrait=0&transparent=0`,
+                width: iframePlayer.validateLength(trimmedWidth, "400px").value,
+                height: iframePlayer.validateLength(trimmedHeight, "300px").value,
+                iframeClass: "vimeo-iframe",
+                overlayClass: "vimeo-loading-overlay",
+                iframeAttrs: {
+                    title: "Vimeo",
+                    webkitallowfullscreen: "",
+                    width: trimmedWidth || "400",
+                    height: trimmedHeight || "300",
+                },
+            });
+            if (!trimmedWidth && !trimmedHeight) {
+                player.preload.add(async () => {
+                    const size = await getSize(id);
+                    if (size) {
+                        // 清除兜底内联高度，交由 .vimeo-auto-ratio 的 height: auto 与 aspect-ratio 接管。
+                        player.iframe.style.height = "";
+                        player.iframe.style.aspectRatio = `${size.width} / ${size.height}`;
+                        player.iframe.classList.add("vimeo-auto-ratio");
+                    }
+                });
             }
         });
     });

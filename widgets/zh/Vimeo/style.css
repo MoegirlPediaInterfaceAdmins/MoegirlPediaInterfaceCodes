@@ -1,15 +1,7 @@
-.widget-vimeo-embed iframe {
-    color-scheme: light;
-}
-
-html:is(.dark, .skin-theme-clientpref-night) .widget-vimeo-embed iframe {
-    color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .widget-vimeo-embed iframe {
-        color-scheme: dark;
-    }
+.widget-vimeo-embed {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
 }
 
 .widget-vimeo-embed .vimeo-auto-ratio {
