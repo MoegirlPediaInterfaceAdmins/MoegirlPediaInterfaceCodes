@@ -16,8 +16,8 @@ it("waits for jQuery before initializing QQVideo and loads its player on interse
     const observe = vi.fn();
     const unobserve = vi.fn();
     window.IntersectionObserver = class {
-        constructor(callback) {
-            notify = callback;
+        constructor(listener) {
+            notify = listener;
         }
 
         observe = observe;
@@ -51,8 +51,8 @@ it("preserves Youku IDs with optional trailing padding and rejects malformed IDs
     `).join(""), { runScripts: "outside-only" }));
     window.$ = jQueryFactory(window);
     let run;
-    window.mw = { hook: () => ({ add: (callback) => {
-        run = callback;
+    window.mw = { hook: () => ({ add: (handler) => {
+        run = handler;
     } }) };
     window.eval(youkuSource);
     const [[, initialize]] = window.RLQ;
