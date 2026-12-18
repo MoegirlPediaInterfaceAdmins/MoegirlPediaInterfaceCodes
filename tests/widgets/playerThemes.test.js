@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { URL } from "node:url";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
@@ -211,10 +212,15 @@ it("retains Vimeo's fallback dimensions when metadata is unavailable or invalid"
         <span class="widget-vimeo-embed" data-video-id="9123456"></span>
     `, "", undefined, ajax);
     expect(ajax).toHaveBeenCalledTimes(2);
-    for (const iframe of document.querySelectorAll("iframe")) {
+    // The widget's async jQuery iteration isn't awaited by openWidget.
+    await setImmediate();
+    const iframes = document.querySelectorAll("iframe");
+    expect(iframes).toHaveLength(2);
+    for (const iframe of iframes) {
         expect(iframe.width).toBe("400");
         expect(iframe.height).toBe("300");
         expect(iframe.style.aspectRatio).toBe("");
+        expect(iframe.classList.contains("vimeo-auto-ratio")).toBe(false);
         expect(iframe.src).toContain("transparent=0");
     }
 });
