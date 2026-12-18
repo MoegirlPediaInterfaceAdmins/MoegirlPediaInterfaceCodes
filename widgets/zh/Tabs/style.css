@@ -1,6 +1,4 @@
 .moe-tabs {
-    max-width: 100%;
-
     --tab-label-selected-top-color: green;
     --tab-label-selected-right-color: green;
     --tab-label-selected-bottom-color: green;
@@ -26,7 +24,6 @@
     background-color: transparent;
     border-color: transparent;
     cursor: pointer;
-    flex: none;
 }
 
 .moe-tabs > .moe-tabs-labels > .moe-tabs-label.is-selected {
@@ -37,8 +34,6 @@
     z-index: 2;
     position: relative;
     user-select: none;
-    display: flex;
-    flex-wrap: wrap;
 }
 
 .moe-tabs > .moe-tabs-contents {
@@ -359,72 +354,7 @@
 }
 
 
-/* Layout */
-.moe-tabs.is-auto-width {
-    display: table-cell;
-}
-
-.moe-tabs.is-float-left {
-    float: left;
-    margin-right: 1em;
-}
-
-.moe-tabs.is-float-right {
-    float: right;
-    margin-left: 1em;
-}
-
-.moe-tabs > .moe-tabs-divider {
-    width: 100%;
-    order: 2;
-}
-
-.moe-tabs.is-reverse > .moe-tabs-divider {
-    height: 2px;
-}
-
-.moe-tabs.moe-tabs--left > .moe-tabs-labels,
-.moe-tabs.moe-tabs--right > .moe-tabs-contents {
-    order: 1;
-}
-
-.moe-tabs.moe-tabs--left > .moe-tabs-contents,
-.moe-tabs.moe-tabs--right > .moe-tabs-labels {
-    order: 3;
-}
-
-.moe-tabs.moe-tabs--left,
-.moe-tabs.moe-tabs--right {
-    display: flex;
-    flex-wrap: nowrap;
-    width: auto;
-}
-
-.moe-tabs.is-auto-width:is(.moe-tabs--left, .moe-tabs--right) {
-    display: inline-flex;
-}
-
-.moe-tabs.moe-tabs--left > .moe-tabs-divider,
-.moe-tabs.moe-tabs--right > .moe-tabs-divider {
-    height: 100%;
-    width: 0;
-}
-
-.moe-tabs.moe-tabs--left.is-reverse > .moe-tabs-divider,
-.moe-tabs.moe-tabs--right.is-reverse > .moe-tabs-divider {
-    width: 1px;
-}
-
-.moe-tabs.moe-tabs--left > .moe-tabs-labels,
-.moe-tabs.moe-tabs--right > .moe-tabs-labels {
-    flex-direction: column;
-}
-
-.moe-tabs.moe-tabs--left:not(.is-auto-width) > .moe-tabs-contents,
-.moe-tabs.moe-tabs--right:not(.is-auto-width) > .moe-tabs-contents {
-    flex: 1;
-}
-
+/* Layout exceptions */
 .infotemplatebox > table td > .moe-tabs > .moe-tabs-labels,
 .infotemplatebox > table td > .moe-tabs > .moe-tabs-contents {
     margin: 0 -1px;
