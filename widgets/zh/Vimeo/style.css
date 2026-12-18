@@ -11,3 +11,8 @@ html:is(.dark, .skin-theme-clientpref-night) .widget-vimeo-embed iframe {
         color-scheme: dark;
     }
 }
+
+.widget-vimeo-embed .vimeo-auto-ratio {
+    max-width: 100%;
+    height: auto;
+}
