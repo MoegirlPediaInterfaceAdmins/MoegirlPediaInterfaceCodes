@@ -136,4 +136,55 @@ describe("commentOnPrFailure", () => {
         expect(body).toContain("### linter_test 失败");
         expect(downloadJobLogsForWorkflowRun).not.toHaveBeenCalled();
     });
+
+    it("reports each real failed job and its diagnostics instead of the aggregate", async () => {
+        vi.stubEnv("NEEDS", JSON.stringify({
+            postCommit: { result: "failure" },
+            lint_static: { result: "failure" },
+            test_unit: { result: "success" },
+            validate_artifacts: { result: "failure" },
+            linter_test: { result: "failure" },
+        }));
+        paginate.mockResolvedValueOnce([
+            failedJob(4, "postCommit", []),
+            failedJob(5, "lint_static", eslintSteps("2026-12-16T11:47:37Z", "2026-12-16T11:47:41Z")),
+            failedJob(6, "validate_artifacts", [{ number: 8, name: "Run postcss test", conclusion: "failure" }]),
+            failedJob(7, "linter_test", [{ number: 1, name: "Require all three checks to pass", conclusion: "failure" }]),
+        ]);
+        downloadJobLogsForWorkflowRun
+            .mockResolvedValueOnce({ data: "" })
+            .mockResolvedValueOnce({ data: at(40, "##[error]Real lint error") })
+            .mockResolvedValueOnce({ data: "" });
+
+        await import("#scripts/postCommit/commentOnPrFailure.js");
+
+        const [{ body }] = createComment.mock.calls[0];
+        expect(body).toContain("### postCommit 失败");
+        expect(body).toContain("### lint_static 失败");
+        expect(body).toContain("Real lint error");
+        expect(body).toContain("### validate_artifacts 失败");
+        expect(body).toContain("Run postcss test");
+        expect(body).not.toMatch(/linter_test|Require all three checks|### test_unit/);
+        expect(downloadJobLogsForWorkflowRun.mock.calls.map(([job]) => job.job_id)).toEqual([4, 5, 6]);
+    });
+
+    it("keeps the aggregate when no parallel job failed but one was cancelled", async () => {
+        vi.stubEnv("NEEDS", JSON.stringify({
+            postCommit: { result: "skipped" },
+            lint_static: { result: "success" },
+            test_unit: { result: "cancelled" },
+            validate_artifacts: { result: "success" },
+            linter_test: { result: "failure" },
+        }));
+        paginate.mockResolvedValueOnce([failedJob(7, "linter_test", [{ number: 1, name: "Require all three checks to pass", conclusion: "failure" }])]);
+        downloadJobLogsForWorkflowRun.mockResolvedValueOnce({ data: "" });
+
+        await import("#scripts/postCommit/commentOnPrFailure.js");
+
+        const [{ body }] = createComment.mock.calls[0];
+        expect(body).toContain("### linter_test 失败");
+        expect(body).toContain("Require all three checks to pass");
+        expect(body).not.toContain("### test_unit");
+        expect(downloadJobLogsForWorkflowRun).toHaveBeenCalledExactlyOnceWith({ owner: "test", repo: "repo", job_id: 7 });
+    });
 });

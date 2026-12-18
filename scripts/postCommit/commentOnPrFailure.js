@@ -14,7 +14,15 @@ const repo = octokitBaseOptions.repo;
 const runId = process.env.GITHUB_RUN_ID;
 const runNumber = process.env.GITHUB_RUN_NUMBER;
 const runLink = workflowLink;
-const failedJobNames = ["postCommit", "linter_test"].filter((jobName) => JSON.parse(process.env.NEEDS || "{}")?.[jobName]?.result === "failure");
+const needs = JSON.parse(process.env.NEEDS || "{}") ?? {};
+const didFail = (jobName) => needs[jobName]?.result === "failure";
+const failedChecks = ["lint_static", "test_unit", "validate_artifacts"].filter(didFail);
+const failedJobNames = [
+    ...["postCommit"].filter(didFail),
+    ...failedChecks,
+    // 三路没有明确失败时保留汇总，如某一路被取消、意外跳过或汇总自身失败。
+    ...(failedChecks.length === 0 && didFail("linter_test") ? ["linter_test"] : []),
+];
 
 exitIf(failedJobNames.length === 0, "No failed jobs found in needs, exit.");
 dump("Failed jobs:", failedJobNames);

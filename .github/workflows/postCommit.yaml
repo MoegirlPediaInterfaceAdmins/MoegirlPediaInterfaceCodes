@@ -304,8 +304,11 @@ jobs:
     needs:
       - skipCI
       - postCommit
+      - lint_static
+      - test_unit
+      - validate_artifacts
       - linter_test
-    if: always() && (github.event_name == 'pull_request' || (needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true')) && (needs.postCommit.result == 'failure' || needs.linter_test.result == 'failure')
+    if: always() && (github.event_name == 'pull_request' || (needs.skipCI.result == 'success' && needs.skipCI.outputs.skip != 'true')) && contains(needs.*.result, 'failure')
     steps:
       - uses: actions/checkout@v7.0.1
         with:
