@@ -1,33 +1,5 @@
 "use strict";
 $(() => (async () => {
-    const userGroups = mw.config.get("wgUserGroups");
-    if (!userGroups.includes("sysop") && !userGroups.includes("patroller")) {
-        return;
-    }
-
-    if (mw.config.get("skin") === "vector-2022" && !document.getElementById("pt-backlog")) {
-        const menuItem = mw.util.addPortletLink("p-personal", mw.util.getUrl("Category:积压工作"), wgULS("积压工作", "積壓工作"), "pt-backlog", null, null, "#pt-mycontris");
-        if (menuItem) {
-            // 个人脚本可能稍后也用 addPortletLink 插入同一入口；保留个人脚本的版本。
-            const portletHook = mw.hook("util.addPortletLink");
-            const keepExistingEntry = (item) => {
-                if (item !== menuItem && item.id === menuItem.id && item.parentElement === menuItem.parentElement) {
-                    menuItem.remove();
-                    portletHook.remove(keepExistingEntry);
-                }
-            };
-            portletHook.add(keepExistingEntry);
-        }
-    }
-
-    if (mw.config.get("wgNamespaceNumber") !== 14 || mw.config.get("wgArticleId") !== 38120) {
-        return;
-    }
-    const container = $("#__anntools__inject__");
-    if (!container.length) {
-        return;
-    }
-
     const diffDate = (_a, _b) => {
         const a = moment(_a);
         const b = moment(_b);
@@ -84,7 +56,16 @@ $(() => (async () => {
             wheeled = true;
             $("html, body").stop(true);
         });
-        await mw.loader.using(["mediawiki.api", "moment", "mediawiki.user", "ext.gadget.libStandardMessages"]);
+        if (!mw.config.get("wgUserGroups").includes("sysop") && !mw.config.get("wgUserGroups").includes("patroller")) {
+            return;
+        }
+        if (mw.config.get("wgArticleId") !== 38120) {
+            return;
+        }
+        const container = $("#__anntools__inject__");
+        if (!container.length) {
+            return;
+        }
 
         container.removeAttr("style").empty().show();
 

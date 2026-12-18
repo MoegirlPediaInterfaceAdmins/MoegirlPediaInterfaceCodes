@@ -13,7 +13,8 @@ actions:
 
 categories: []
 
-namespaces: []
+namespaces:
+  - 14
 
 contentModels: []
 
@@ -27,8 +28,10 @@ rights:
 peers: []
 
 dependencies:
-  - mediawiki.util
-  - ext.gadget.site-lib
+  - mediawiki.api
+  - moment
+  - mediawiki.user
+  - ext.gadget.libStandardMessages
 
 _sites:
   - zh

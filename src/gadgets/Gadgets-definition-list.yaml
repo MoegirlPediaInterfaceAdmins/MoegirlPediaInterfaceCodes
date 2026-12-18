@@ -45,6 +45,7 @@
     - mwPanel
     - moeskin-topbar
     - sidebarHidden
+    - vector-topbar
 
 - name: user
   gadgets:
