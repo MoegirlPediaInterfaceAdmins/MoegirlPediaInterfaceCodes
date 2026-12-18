@@ -125,7 +125,8 @@ it.each([
 });
 
 it.each(["spotify:track:4uLU6hMCjMI75M1A2tKUQC", "spotify:episode:7makk4oTQel546B0PZlDM5"])(
-    "requests Spotify's dark player for %s without reloading on theme changes", async (id) => {
+    "requests Spotify's dark player for %s without reloading on theme changes",
+    async (id) => {
         const markup = `<div class="spotify" data-id="${id}"></div>`;
         const document = await openWidget("Spotify", markup, "dark");
         const iframe = document.querySelector("iframe");
@@ -133,7 +134,8 @@ it.each(["spotify:track:4uLU6hMCjMI75M1A2tKUQC", "spotify:episode:7makk4oTQel546
         expect(new URL(src).searchParams.get("theme")).toBe("0");
         document.documentElement.className = "skin-theme-clientpref-day";
         expect(iframe.src).toBe(src);
-    });
+    },
+);
 
 it("requests Apple Music auto theme without losing its song parameter", async () => {
     const document = await openWidget("AppleMusic", '<div class="appleMusic" data-id="123" data-song="456"></div>');
