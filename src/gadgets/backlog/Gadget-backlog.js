@@ -13,7 +13,7 @@ $(() => (async () => {
             { label: "年", duration: 365 * 24 * 60 * 60 * 1000 },
             { label: "月", duration: 30 * 24 * 60 * 60 * 1000 },
             { label: "日", duration: 24 * 60 * 60 * 1000 },
-            { label: "小时", duration: 60 * 60 * 1000 },
+            { label: wgULS("小时", "小時"), duration: 60 * 60 * 1000 },
             { label: "分", duration: 60 * 1000 },
             { label: "秒", duration: 1000 },
         ];
@@ -41,14 +41,14 @@ $(() => (async () => {
     const formatErrorHtml = (reason) => {
         if (reason instanceof Error) {
             const stack = typeof reason.stack === "string" ? reason.stack.split("\n").slice(1).join("\n") : "";
-            return `<p>日志查核工具发生错误：</p><dl><dt>错误类型：</dt><dd>${escapeHtml(reason.name)}</dd><dt>错误信息：</dt><dd><pre>${escapeHtml(`${reason.toString()}${stack ? `\n${stack}` : ""}`)}</pre></dd></dl>`;
+            return `<p>${wgULS("日志查核工具发生错误：", "日誌查核工具發生錯誤：")}</p><dl><dt>${wgULS("错误类型：", "錯誤類型：")}</dt><dd>${escapeHtml(reason.name)}</dd><dt>${wgULS("错误信息：", "錯誤資訊：")}</dt><dd><pre>${escapeHtml(`${reason.toString()}${stack ? `\n${stack}` : ""}`)}</pre></dd></dl>`;
         }
-        return `<p>日志查核工具发生错误：</p><pre>${escapeHtml(JSON.stringify(reason, undefined, 4))}</pre>`;
+        return `<p>${wgULS("日志查核工具发生错误：", "日誌查核工具發生錯誤：")}</p><pre>${escapeHtml(JSON.stringify(reason, undefined, 4))}</pre>`;
     };
     const sectionDefinitions = [
-        { key: "block", label: "封禁日志" },
-        { key: "abuse", label: "滥用日志" },
-        { key: "deletion", label: "即将删除页面统计" },
+        { key: "block", label: wgULS("封禁日志", "封禁日誌") },
+        { key: "abuse", label: wgULS("滥用日志", "濫用日誌") },
+        { key: "deletion", label: wgULS("即将删除页面统计", "即將刪除頁面統計") },
     ];
     try {
         let wheeled = false;
@@ -72,7 +72,7 @@ $(() => (async () => {
         const sections = Object.fromEntries(sectionDefinitions.map(({ key, label }) => {
             const root = $("<section/>").addClass(`Anntools-backlog-section Anntools-backlog-section-${key}`);
             const status = $("<div/>").addClass("Anntools-backlog-section-status");
-            const body = $("<div/>").addClass("Anntools-backlog-section-body").html(`<div class="Anntools-backlog-placeholder">${label}正在等待加载……</div>`);
+            const body = $("<div/>").addClass("Anntools-backlog-section-body").html(`<div class="Anntools-backlog-placeholder">${label}${wgULS("正在等待加载……", "正在等待載入……")}</div>`);
             root.append("<hr>", status, body);
             container.append(root);
             return [key, { root, status, body }];
@@ -81,9 +81,9 @@ $(() => (async () => {
         const updateSectionState = (key, status, detail) => {
             const statusLabel = {
                 pending: "等待中",
-                loading: "加载中",
+                loading: wgULS("加载中", "載入中"),
                 done: "",
-                error: "加载失败",
+                error: wgULS("加载失败", "載入失敗"),
             }[status] || status;
             const text = status === "done" ? "" : `${statusLabel}${detail ? `，${detail}` : ""}`;
             sections[key].status.text(text);
@@ -93,8 +93,9 @@ $(() => (async () => {
         };
         const now = moment();
         const nowYear = RegExp(`${new Date().getFullYear()}年`, "g");
-        const loghiddenMsg = "<i><b>（日志被隐藏）</b></i>";
-        const userhiddenMsg = "<i><b>（用户名被隐藏）</b></i>";
+        const noValue = wgULS("（无）", "（無）");
+        const loghiddenMsg = `<i><b>${wgULS("（日志被隐藏）", "（日誌被隱藏）")}</b></i>`;
+        const userhiddenMsg = `<i><b>${wgULS("（用户名被隐藏）", "（使用者名稱被隱藏）")}</b></i>`;
         const { wgUserName, libLocalizedNamespaces } = mw.config.get(["wgUserName", "libLocalizedNamespaces"]);
         const api = new mw.Api();
         let scrollFlag = false;
@@ -104,18 +105,18 @@ $(() => (async () => {
         const hasDeletelogentryRight = userRights.includes("deletelogentry");
 
         const runSection = async (key, loader) => {
-            updateSectionState(key, "loading", "请求中");
+            updateSectionState(key, "loading", wgULS("请求中", "請求中"));
             try {
                 const result = await loader();
                 if (result?.scrollFlag) {
                     scrollFlag = true;
                 }
-                updateSectionState(key, "done", result?.detail || "加载完成");
+                updateSectionState(key, "done", result?.detail || wgULS("加载完成", "載入完成"));
                 mw.hook("wikipage.content").fire(sections[key].body);
             } catch (error) {
                 console.error(`Failed to load backlog section: ${key}`, error);
                 renderSectionError(key, error);
-                updateSectionState(key, "error", "详见下方错误信息");
+                updateSectionState(key, "error", wgULS("详见下方错误信息", "詳見下方錯誤資訊"));
             }
         };
 
@@ -133,7 +134,7 @@ $(() => (async () => {
                 formatversion: 2,
             }));
             if (!blockLogResult?.query?.logevents) {
-                throw new Error("未能获取封禁日志数据");
+                throw new Error(wgULS("未能获取封禁日志数据", "未能取得封禁日誌資料"));
             }
 
             const blocklogevents = blockLogResult.query.logevents;
@@ -141,17 +142,17 @@ $(() => (async () => {
             body.empty();
 
             if (blocklogevents.length === 0) {
-                body.html('<div class="Anntools-backlog-placeholder">最近7天内无封禁记录=。=</div>');
-                return { detail: "最近7天内无记录", scrollFlag: false };
+                body.html(`<div class="Anntools-backlog-placeholder">${wgULS("最近7天内无封禁记录=。=", "最近7天內無封禁紀錄=。=")}</div>`);
+                return { detail: wgULS("最近7天内无记录", "最近7天內無紀錄"), scrollFlag: false };
             }
 
             const blocklogFlags = {
-                anononly: "仅封禁匿名用户",
-                nocreate: "阻止创建新账号",
-                autoblock: "自动封禁该用户最后使用的IP地址，以及其随后试图用于编辑的所有IP地址",
-                noemail: "阻止用户发送电子邮件",
-                nousertalk: "阻止用户在封禁期间编辑自己的讨论页",
-                hiddenname: "隐藏用户名",
+                anononly: wgULS("仅封禁匿名用户", "僅封禁匿名使用者"),
+                nocreate: wgULS("阻止创建新账号", "阻止建立新帳號"),
+                autoblock: wgULS("自动封禁该用户最后使用的IP地址，以及其随后试图用于编辑的所有IP地址", "自動封禁該使用者最後使用的IP位址，以及其隨後試圖用於編輯的所有IP位址"),
+                noemail: wgULS("阻止用户发送电子邮件", "阻止使用者傳送電子郵件"),
+                nousertalk: wgULS("阻止用户在封禁期间编辑自己的讨论页", "阻止使用者在封禁期間編輯自己的討論頁"),
+                hiddenname: wgULS("隐藏用户名", "隱藏使用者名稱"),
             };
             const actions = {
                 block: "封禁",
@@ -159,11 +160,11 @@ $(() => (async () => {
                 unblock: "解封",
             };
             const partialBlockActionLabels = {
-                create: "创建",
-                edit: "编辑",
-                move: "移动",
-                thanks: "发送感谢",
-                upload: "上传",
+                create: wgULS("创建", "建立"),
+                edit: wgULS("编辑", "編輯"),
+                move: wgULS("移动", "移動"),
+                thanks: wgULS("发送感谢", "傳送感謝"),
+                upload: wgULS("上传", "上傳"),
             };
             const getNamespaceLabel = (ns) => {
                 const index = Number(ns);
@@ -193,10 +194,10 @@ $(() => (async () => {
                 const restrictedNamespaces = restrictions.namespaces;
                 const restrictedActions = restrictions.actions;
                 if (Array.isArray(restrictedPages) && restrictedPages.length > 0) {
-                    groups.push(`页面：${restrictedPages.map((page) => buildPageLink(page)).join("、")}`);
+                    groups.push(`${wgULS("页面：", "頁面：")}${restrictedPages.map((page) => buildPageLink(page)).join("、")}`);
                 }
                 if (Array.isArray(restrictedNamespaces) && restrictedNamespaces.length > 0) {
-                    groups.push(`命名空间：${restrictedNamespaces.map((ns) => buildNamespaceLink(ns)).join("、")}`);
+                    groups.push(`${wgULS("命名空间：", "命名空間：")}${restrictedNamespaces.map((ns) => buildNamespaceLink(ns)).join("、")}`);
                 }
                 if (Array.isArray(restrictedActions) && restrictedActions.length > 0) {
                     groups.push(`操作：${restrictedActions.map((action) => mw.html.escape(partialBlockActionLabels[action] ?? String(action))).join("、")}`);
@@ -227,19 +228,19 @@ $(() => (async () => {
                     return "全站封禁";
                 }
                 if (sitewide === false || hasRestrictions) {
-                    return `<span class="blocklogevents-scope-partial">部分封禁</span>${renderBlockRestrictions(restrictions) || "（未限制编辑）"}`;
+                    return `<span class="blocklogevents-scope-partial">部分封禁</span>${renderBlockRestrictions(restrictions) || wgULS("（未限制编辑）", "（未限制編輯）")}`;
                 }
                 return action === "unblock" ? "-" : "全站封禁";
             };
             const lastBlockLogIdFromLocalStorage = +(localStorage.getItem("AnnTools-Backlog-lastBlockLogId") || "-1");
             let lastBlockLogIdFromBlockLogEvents = -1;
             const blocklogeventsContainerRoot = $("<div/>").addClass("blocklogevents");
-            const blocklogCaption = $('<div class="blocklogevents-table-caption">最近7天内最新10次封禁日志 [<a href="#">扩展/收缩列表</a>]</div>');
+            const blocklogCaption = $(`<div class="blocklogevents-table-caption">${wgULS("最近7天内最新10次封禁日志", "最近7天內最新10次封禁日誌")} [<a href="#">${wgULS("扩展/收缩列表", "展開／收合清單")}</a>]</div>`);
             const blocklogeventsContainer = $("<table/>").addClass("wikitable blocklogevents-table");
 
             body.append(blocklogeventsContainerRoot);
             blocklogeventsContainerRoot.append(blocklogCaption, blocklogeventsContainer);
-            blocklogeventsContainer.html("<thead><tr><th>时间</th><th>执行者</th><th>目标</th><th>类型</th><th>限制范围</th><th>结束时间</th><th>额外限制</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody>");
+            blocklogeventsContainer.html(`<thead><tr><th>${wgULS("时间", "時間")}</th><th>${wgULS("执行者", "執行者")}</th><th>${wgULS("目标", "目標")}</th><th>${wgULS("类型", "類型")}</th><th>${wgULS("限制范围", "限制範圍")}</th><th>${wgULS("结束时间", "結束時間")}</th><th>${wgULS("额外限制", "額外限制")}</th><th>${wgULS("备注", "備註")}</th><th>操作</th></tr></thead><tbody></tbody>`);
             blocklogCaption.find("a").on("click", (event) => {
                 event.preventDefault();
                 blocklogeventsContainerRoot.toggleClass("expand");
@@ -304,12 +305,12 @@ $(() => (async () => {
                 let endTime = loghidden ? loghiddenMsg : "-";
                 if (expiry) {
                     const expiryMoment = moment(expiry);
-                    endTime = `<span title="${expiry}">${expiryMoment.format("YYYY[年]M[月]D[日 (]dd[)<br>]HH[:]mm[:]ss").replace(nowYear, "")}${now.diff(expiryMoment) > 0 ? "（已过期）" : ""}</span>`;
+                    endTime = `<span title="${expiry}">${expiryMoment.format("YYYY[年]M[月]D[日 (]dd[)<br>]HH[:]mm[:]ss").replace(nowYear, "")}${now.diff(expiryMoment) > 0 ? wgULS("（已过期）", "（已過期）") : ""}</span>`;
                 }
                 if (_duration && !moment(_duration).isValid()) {
-                    let duration = "持续时间为";
+                    let duration = wgULS("持续时间为", "持續時間為");
                     if (/in(?:de)?finite|infinity|never/i.test(_duration)) {
-                        duration += "无限期";
+                        duration += wgULS("无限期", "無限期");
                     } else {
                         duration += diffDate(expiry, timestamp);
                     }
@@ -319,26 +320,26 @@ $(() => (async () => {
 
                 const blocklogevent = blocklogeventTemplate.clone();
                 blocklogevent.attr("data-user", user);
-                const userString = `<a href="/User:${encodeURIComponent(user)}" class="mw-userlink" title="User:${user}"><bdi>${user}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(user)}" class="mw-usertoollinks-talk" title="User talk:${user}">讨论</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(user)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${user}">贡献</a>）</span>`;
+                const userString = `<a href="/User:${encodeURIComponent(user)}" class="mw-userlink" title="User:${user}"><bdi>${user}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(user)}" class="mw-usertoollinks-talk" title="User talk:${user}">${wgULS("讨论", "討論")}</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(user)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${user}">${wgULS("贡献", "貢獻")}</a>）</span>`;
                 [
                     `<span title="${timestamp}">${moment(timestamp).format("YYYY[年]M[月]D[日 (]dd[)<br>]HH[:]mm[:]ss").replace(nowYear, "")}</span>`,
                     userhidden ? hasSuppressionlogRight ? `${userString}<hr>${userhiddenMsg}` : userhiddenMsg : userString,
-                    isIPAddressOrRange || loghidden ? `<span title="${_target}">${target}</span>` : `<a href="/User:${encodeURIComponent(target)}" class="mw-userlink" title="${_target}"><bdi>${target}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(target)}" class="mw-usertoollinks-talk" title="User talk:${target}">讨论</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(target)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${target}">贡献</a><span class="checkuser-show"> | <a href="/Special:用户查核/${encodeURIComponent(target)}" class="mw-usertoollinks-checkuser" title="Special:用户查核/${target}">查核</a></span>）</span>`,
+                    isIPAddressOrRange || loghidden ? `<span title="${_target}">${target}</span>` : `<a href="/User:${encodeURIComponent(target)}" class="mw-userlink" title="${_target}"><bdi>${target}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(target)}" class="mw-usertoollinks-talk" title="User talk:${target}">${wgULS("讨论", "討論")}</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(target)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${target}">${wgULS("贡献", "貢獻")}</a><span class="checkuser-show"> | <a href="/Special:用户查核/${encodeURIComponent(target)}" class="mw-usertoollinks-checkuser" title="Special:用户查核/${target}">查核</a></span>）</span>`,
                     actions[action] || action,
                     scopeHtml,
                     endTime,
-                    flags.length > 0 ? `<ul class="blocklogevents-ul">${flags.map((flag) => `<li class="blocklogevents-flags-${flag}" ${blocklogFlags[flag] ? "" : "style=\"font-style: italic;\""} title="${flag}">${blocklogFlags[flag] || flag}</li>`).join("")}</ul>` : "（无）",
-                    (parsedcomment || "（无）") + (tags.length ? `<br>（<a href="/Special:%E6%A0%87%E7%AD%BE" title="Special:标签">${tags.length}个标签</a>：${tags.join("、")}）` : ""),
-                    (action === "unblock" ? "-" : loghidden ? loghiddenMsg : `<span class="mw-logevent-actionlink"><a href="/Special:%E8%A7%A3%E9%99%A4%E5%B0%81%E7%A6%81/${encodeURIComponent(target)}" title="Special:解除封禁/${target}">解封</a> | <a href="/Special:%E5%B0%81%E7%A6%81/${encodeURIComponent(target)}" title="Special:封禁/${target}">更改封禁</a></span>`) + (hasDeletelogentryRight ? `<hr style="margin: 2px 7px;"><a href="/index.php?action=historysubmit&type=logging&revisiondelete=1&ids%5B${encodeURIComponent(logid)}%5D=1" title="删除/还原版本">显示/隐藏选择的版本</a>` : ""),
+                    flags.length > 0 ? `<ul class="blocklogevents-ul">${flags.map((flag) => `<li class="blocklogevents-flags-${flag}" ${blocklogFlags[flag] ? "" : "style=\"font-style: italic;\""} title="${flag}">${blocklogFlags[flag] || flag}</li>`).join("")}</ul>` : noValue,
+                    (parsedcomment || noValue) + (tags.length ? `<br>（<a href="/Special:%E6%A0%87%E7%AD%BE" title="Special:标签">${tags.length}${wgULS("个标签", "個標籤")}</a>：${tags.join("、")}）` : ""),
+                    (action === "unblock" ? "-" : loghidden ? loghiddenMsg : `<span class="mw-logevent-actionlink"><a href="/Special:%E8%A7%A3%E9%99%A4%E5%B0%81%E7%A6%81/${encodeURIComponent(target)}" title="Special:解除封禁/${target}">解封</a> | <a href="/Special:%E5%B0%81%E7%A6%81/${encodeURIComponent(target)}" title="Special:封禁/${target}">更改封禁</a></span>`) + (hasDeletelogentryRight ? `<hr style="margin: 2px 7px;"><a href="/index.php?action=historysubmit&type=logging&revisiondelete=1&ids%5B${encodeURIComponent(logid)}%5D=1" title="${wgULS("删除/还原版本", "刪除／還原版本")}">${wgULS("显示/隐藏选择的版本", "顯示／隱藏選擇的版本")}</a>` : ""),
                 ].forEach((data, index) => {
                     const cell = blocklogevent.children("td").eq(index);
                     cell.html(data);
-                    if (["-", "（无）"].includes(data)) {
+                    if (["-", noValue].includes(data)) {
                         cell.addClass("style-justify");
                     }
                 });
                 if (lastBlockLogIdFromLocalStorage !== -1 && logid > lastBlockLogIdFromLocalStorage) {
-                    blocklogevent.attr("data-new-log", "true").children().attr("title", "上次查看后出现的新的封禁日志");
+                    blocklogevent.attr("data-new-log", "true").children().attr("title", wgULS("上次查看后出现的新的封禁日志", "上次查看後出現的新的封禁日誌"));
                 }
                 if (logid > lastBlockLogIdFromBlockLogEvents) {
                     lastBlockLogIdFromBlockLogEvents = logid;
@@ -348,12 +349,12 @@ $(() => (async () => {
 
             if (blocklogeventsContainer.find('[data-new-log="true"]').length === 0) {
                 blocklogeventsContainerRoot.addClass("nothing-new");
-                blocklogCaption.append(" [自今日上次查看以来无新的记录]");
+                blocklogCaption.append(wgULS(" [自今日上次查看以来无新的记录]", " [自今日上次查看以來無新的紀錄]"));
             }
             if (lastBlockLogIdFromBlockLogEvents > lastBlockLogIdFromLocalStorage) {
                 localStorage.setItem("AnnTools-Backlog-lastBlockLogId", `${lastBlockLogIdFromBlockLogEvents}`);
             }
-            return { detail: `已加载${blocklogevents.length}条记录`, scrollFlag: true };
+            return { detail: wgULS(`已加载${blocklogevents.length}条记录`, `已載入${blocklogevents.length}筆紀錄`), scrollFlag: true };
         };
 
         const loadAbuseLogSection = async () => {
@@ -368,7 +369,7 @@ $(() => (async () => {
                 formatversion: 2,
             }));
             if (!abuseLogResult?.query?.abuselog) {
-                throw new Error("未能获取滥用日志数据");
+                throw new Error(wgULS("未能获取滥用日志数据", "未能取得濫用日誌資料"));
             }
 
             const veryFirstAbuselogId = /** @type {ApiAbuseLogEntry[]} */ (abuseLogResult.query.abuselog).slice(-1)[0]?.id;
@@ -378,30 +379,30 @@ $(() => (async () => {
             body.empty();
 
             if (abuselogevents.length === 0) {
-                body.html('<div class="Anntools-backlog-placeholder">无新的滥用日志</div>');
-                return { detail: "最近500条内无匹配记录", scrollFlag: false };
+                body.html(`<div class="Anntools-backlog-placeholder">${wgULS("无新的滥用日志", "無新的濫用日誌")}</div>`);
+                return { detail: wgULS("最近500条内无匹配记录", "最近500筆內無符合的紀錄"), scrollFlag: false };
             }
 
             const abuselogFlags = {
-                tag: "标签",
+                tag: wgULS("标签", "標籤"),
                 block: '<span class="abuselogevents-result-block">封禁</span>',
-                blockautopromote: '<span style="font-weight: bold;">撤销自动确认</span>',
+                blockautopromote: `<span style="font-weight: bold;">${wgULS("撤销自动确认", "撤銷自動確認")}</span>`,
                 warn: "警告",
-                degroup: '<span style="font-weight: bold;">从用户组移除</span>',
-                disallow: "阻止该编辑",
+                degroup: `<span style="font-weight: bold;">${wgULS("从用户组移除", "從使用者群組移除")}</span>`,
+                disallow: wgULS("阻止该编辑", "阻止該編輯"),
             };
             const abuselogActions = {
-                edit: "编辑",
+                edit: wgULS("编辑", "編輯"),
             };
             const lastAbuseLogIdFromLocalStorage = +(localStorage.getItem("AnnTools-Backlog-lastAbuseLogId") || "-1");
             let lastAbuseLogIdFromAbuseLogEvents = -1;
             const abuselogeventsContainerRoot = $("<div/>").addClass("abuselogevents");
-            const abuselogCaption = $(`<div class="abuselogevents-table-caption" title="第一条日志ID：${veryFirstAbuselogId}">最近500条滥用日志中最新10条带有“禁止自动授权、从用户组移除、封禁”中部分或全部设定的过滤器的日志 [<a href="#">扩展/收缩列表</a>]</div>`);
+            const abuselogCaption = $(`<div class="abuselogevents-table-caption" title="${wgULS("第一条日志ID：", "第一筆日誌ID：")}${veryFirstAbuselogId}">${wgULS("最近500条滥用日志中最新10条带有“禁止自动授权、从用户组移除、封禁”中部分或全部设定的过滤器的日志", "最近500筆濫用日誌中最新10筆帶有「禁止自動授權、從使用者群組移除、封禁」中部分或全部設定的過濾器的日誌")} [<a href="#">${wgULS("扩展/收缩列表", "展開／收合清單")}</a>]</div>`);
             const abuselogeventsContainer = $("<table/>").addClass("wikitable abuselogevents-table");
 
             body.append(abuselogeventsContainerRoot);
             abuselogeventsContainerRoot.append(abuselogCaption, abuselogeventsContainer);
-            abuselogeventsContainer.html("<thead><tr><th>时间</th><th>用户</th><th>页面</th><th>操作</th><th>过滤器</th><th>过滤器描述</th><th>采取的行动</th><th>操作</th></tr></thead><tbody></tbody>");
+            abuselogeventsContainer.html(`<thead><tr><th>${wgULS("时间", "時間")}</th><th>${wgULS("用户", "使用者")}</th><th>${wgULS("页面", "頁面")}</th><th>操作</th><th>${wgULS("过滤器", "過濾器")}</th><th>${wgULS("过滤器描述", "過濾器描述")}</th><th>${wgULS("采取的行动", "採取的行動")}</th><th>操作</th></tr></thead><tbody></tbody>`);
             abuselogCaption.find("a").on("click", (event) => {
                 event.preventDefault();
                 abuselogeventsContainerRoot.toggleClass("expand");
@@ -434,18 +435,18 @@ $(() => (async () => {
                 const abuselogevent = abuselogeventTemplate.clone();
                 [
                     `<span title="${timestamp}">${moment(timestamp).format("YYYY[年]M[月]D[日 (]dd[) ]HH[:]mm[:]ss").replace(nowYear, "")}</span>`,
-                    `<a href="/User:${encodeURIComponent(user)}" class="mw-userlink" title="User:${user}"><bdi>${user}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(user)}" class="mw-usertoollinks-talk" title="User talk:${user}">讨论</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(user)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${user}">贡献</a><span class="checkuser-show"> | <a href="/Special:用户查核/${encodeURIComponent(user)}" class="mw-usertoollinks-checkuser" title="Special:用户查核/${user}">查核</a></span>）</span>`,
+                    `<a href="/User:${encodeURIComponent(user)}" class="mw-userlink" title="User:${user}"><bdi>${user}</bdi></a><br><span class="mw-usertoollinks">（<a href="/User_talk:${encodeURIComponent(user)}" class="mw-usertoollinks-talk" title="User talk:${user}">${wgULS("讨论", "討論")}</a> | <a href="/Special:%E7%94%A8%E6%88%B7%E8%B4%A1%E7%8C%AE/${encodeURIComponent(user)}" class="mw-usertoollinks-contribs" title="Special:用户贡献/${user}">${wgULS("贡献", "貢獻")}</a><span class="checkuser-show"> | <a href="/Special:用户查核/${encodeURIComponent(user)}" class="mw-usertoollinks-checkuser" title="Special:用户查核/${user}">查核</a></span>）</span>`,
                     `<a href="/${encodeURIComponent(title)}" title="${title}">${title}</a>`,
                     `<span title="${_action}">${action}</span>`,
-                    `<a href="/Special:%E6%BB%A5%E7%94%A8%E8%BF%87%E6%BB%A4%E5%99%A8/${encodeURIComponent(filterID)}" title="Special:滥用过滤器/${filterID}">过滤器${filterID}</a>`,
+                    `<a href="/Special:%E6%BB%A5%E7%94%A8%E8%BF%87%E6%BB%A4%E5%99%A8/${encodeURIComponent(filterID)}" title="Special:滥用过滤器/${filterID}">${wgULS("过滤器", "過濾器")}${filterID}</a>`,
                     description,
                     `<span title="${_result}">${result.join("、")}</span>`,
-                    `<a href="/Special:%E6%BB%A5%E7%94%A8%E6%97%A5%E5%BF%97/${encodeURIComponent(id)}" title="Special:滥用日志/${id}">详情</a> | <a href="/Special:%E6%BB%A5%E7%94%A8%E8%BF%87%E6%BB%A4%E5%99%A8/examine/log/${encodeURIComponent(id)}" title="Special:滥用过滤器/examine/log/${id}">检查</a>${_result.includes("block") ? ` | <span class="mw-logevent-actionlink"><a href="/Special:%E8%A7%A3%E9%99%A4%E5%B0%81%E7%A6%81/${encodeURIComponent(user)}" title="Special:解除封禁/${user}">解封</a> | <a href="/Special:%E5%B0%81%E7%A6%81/${encodeURIComponent(user)}" title="Special:封禁/${user}">更改封禁</a></span>` : ""}`,
+                    `<a href="/Special:%E6%BB%A5%E7%94%A8%E6%97%A5%E5%BF%97/${encodeURIComponent(id)}" title="Special:滥用日志/${id}">${wgULS("详情", "詳情")}</a> | <a href="/Special:%E6%BB%A5%E7%94%A8%E8%BF%87%E6%BB%A4%E5%99%A8/examine/log/${encodeURIComponent(id)}" title="Special:滥用过滤器/examine/log/${id}">${wgULS("检查", "檢查")}</a>${_result.includes("block") ? ` | <span class="mw-logevent-actionlink"><a href="/Special:%E8%A7%A3%E9%99%A4%E5%B0%81%E7%A6%81/${encodeURIComponent(user)}" title="Special:解除封禁/${user}">解封</a> | <a href="/Special:%E5%B0%81%E7%A6%81/${encodeURIComponent(user)}" title="Special:封禁/${user}">更改封禁</a></span>` : ""}`,
                 ].forEach((data, index) => {
                     abuselogevent.children("td").eq(index).html(data);
                 });
                 if (lastAbuseLogIdFromLocalStorage !== -1 && id > lastAbuseLogIdFromLocalStorage) {
-                    abuselogevent.attr("data-new-log", "true").children().attr("title", "上次查看后出现的新的滥用日志");
+                    abuselogevent.attr("data-new-log", "true").children().attr("title", wgULS("上次查看后出现的新的滥用日志", "上次查看後出現的新的濫用日誌"));
                 }
                 if (id > lastAbuseLogIdFromAbuseLogEvents) {
                     lastAbuseLogIdFromAbuseLogEvents = id;
@@ -455,12 +456,12 @@ $(() => (async () => {
 
             if (abuselogeventsContainer.find('[data-new-log="true"]').length === 0) {
                 abuselogeventsContainerRoot.addClass("nothing-new");
-                abuselogCaption.append(" [自今日上次查看以来无新的记录]");
+                abuselogCaption.append(wgULS(" [自今日上次查看以来无新的记录]", " [自今日上次查看以來無新的紀錄]"));
             }
             if (lastAbuseLogIdFromAbuseLogEvents > lastAbuseLogIdFromLocalStorage) {
                 localStorage.setItem("AnnTools-Backlog-lastAbuseLogId", `${lastAbuseLogIdFromAbuseLogEvents}`);
             }
-            return { detail: `已加载${abuselogevents.length}条记录`, scrollFlag: true };
+            return { detail: wgULS(`已加载${abuselogevents.length}条记录`, `已載入${abuselogevents.length}筆紀錄`), scrollFlag: true };
         };
 
         const loadDeletionSection = async () => {
@@ -491,7 +492,7 @@ $(() => (async () => {
                 cmtitle: "Category:即将删除的页面",
             }];
             let finishedSites = 0;
-            updateSectionState("deletion", "loading", `请求中（${finishedSites}/${targets.length}个站点）`);
+            updateSectionState("deletion", "loading", wgULS(`请求中（${finishedSites}/${targets.length}个站点）`, `請求中（${finishedSites}/${targets.length}個站點）`));
 
             const result = await Promise.all(targets.map(async ({ domain, cmtitle }) => {
                 try {
@@ -529,7 +530,7 @@ $(() => (async () => {
                     return { domain, cmtitle, count: -1 };
                 } finally {
                     finishedSites += 1;
-                    updateSectionState("deletion", "loading", `请求中（${finishedSites}/${targets.length}个站点）`);
+                    updateSectionState("deletion", "loading", wgULS(`请求中（${finishedSites}/${targets.length}个站点）`, `請求中（${finishedSites}/${targets.length}個站點）`));
                 }
             }));
 
@@ -541,21 +542,21 @@ $(() => (async () => {
             const pageAwaitingDelectionContainer = $("<div/>").addClass("pageAwaitingDelection-table");
             body.append(pageAwaitingDelectionContainerRoot);
             pageAwaitingDelectionContainerRoot.append(pageAwaitingDelectionContainer);
-            pageAwaitingDelectionContainer.html('<div class="pageAwaitingDelection-caption">即将删除的页面统计</div><div class="br"></div>');
+            pageAwaitingDelectionContainer.html(`<div class="pageAwaitingDelection-caption">${wgULS("即将删除的页面统计", "即將刪除的頁面統計")}</div><div class="br"></div>`);
             result.forEach(({ domain, cmtitle, count }, index) => {
                 const self = $("<div/>");
                 if (index === splitIndex) {
                     pageAwaitingDelectionContainer.append('<div class="br"></div>');
                 }
                 pageAwaitingDelectionContainer.append(self);
-                self.html(`<a href="https://${domain}/${encodeURIComponent(cmtitle)}" target="_blank" rel="nofollow noreferrer noopener" class="external text">${domain.match(/^[^.]+/)[0]}:${cmtitle}: ${count}页面</a>`);
+                self.html(`<a href="https://${domain}/${encodeURIComponent(cmtitle)}" target="_blank" rel="nofollow noreferrer noopener" class="external text">${domain.match(/^[^.]+/)[0]}:${cmtitle}: ${count}${wgULS("页面", "頁面")}</a>`);
                 if (count > 0) {
                     self.addClass("has-page");
                 } else if (count === -1) {
                     self.addClass("warning");
                 }
             });
-            return { detail: `已完成${targets.length}个站点统计`, scrollFlag: false };
+            return { detail: wgULS(`已完成${targets.length}个站点统计`, `已完成${targets.length}個站點統計`), scrollFlag: false };
         };
 
         await Promise.all([
