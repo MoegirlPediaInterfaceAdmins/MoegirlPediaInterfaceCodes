@@ -5,6 +5,7 @@ import { showError } from "./messageDialog.ts";
 import { openWindow } from "./openWindow.ts";
 import { gotoNewSection } from "./send.ts";
 import { PreviewDialog } from "./previewDialog.ts";
+import { AmbiguousSubmissionStore } from "./submissionState.ts";
 import type { MainDialogCloseResult, MainDialogData, PreviewDialogCloseResult, PreviewDialogData } from "./types.ts";
 
 (() => {
@@ -33,9 +34,10 @@ import type { MainDialogCloseResult, MainDialogData, PreviewDialogCloseResult, P
      * 发送成功则一并关掉主对话框，提示 REDIRECT_DELAY 后再跳到新章节。
      * @param data 预览数据
      * @param mainDialog 主对话框实例
+     * @param ambiguousStore 主表单会话内的结果未知记录
      */
-    const openPreview = (data: PreviewDialogData, mainDialog: MainDialog): void => {
-        openWindow<PreviewDialogCloseResult>(new PreviewDialog({ size: DIALOG_SIZE }), data, (result) => {
+    const openPreview = (data: PreviewDialogData, mainDialog: MainDialog, ambiguousStore: AmbiguousSubmissionStore): void => {
+        openWindow<PreviewDialogCloseResult>(new PreviewDialog({ size: DIALOG_SIZE }), { ...data, ambiguousStore }, (result) => {
             if (result?.action === "sent") {
                 mainDialog.close();
                 mw.notify(wgULS("发送成功，3 秒后跳转", "傳送成功，3 秒後跳轉"), { type: "success" });
@@ -49,12 +51,13 @@ import type { MainDialogCloseResult, MainDialogData, PreviewDialogCloseResult, P
 
     /** 打开主对话框。 */
     const openDialog = (): void => {
+        const ambiguousStore = new AmbiguousSubmissionStore();
         const mainDialog = new MainDialog({ size: DIALOG_SIZE });
         const data: MainDialogData = {
             targetUser: wgRelevantUserName,
             configPromise: prefetchConfig(),
             onPreview: (previewData): void => {
-                openPreview(previewData, mainDialog);
+                openPreview(previewData, mainDialog, ambiguousStore);
             },
         };
         openWindow<MainDialogCloseResult>(mainDialog, data, (result) => {

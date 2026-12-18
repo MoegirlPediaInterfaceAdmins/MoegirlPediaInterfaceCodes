@@ -3,13 +3,14 @@ import { toErrorMessage } from "./errors.ts";
 import { confirmAmbiguousRetry, confirmRetry, showError } from "./messageDialog.ts";
 import { fetchLastSectionAnchor, sendEdit } from "./send.ts";
 import type { SendParams } from "./send.ts";
+import { AmbiguousSubmissionStore } from "./submissionState.ts";
 import type { PreviewDialogData } from "./types.ts";
 
 /**
  * 预览对话框：展示 action=parse 渲染出的 HTML，可折叠查看待提交正文，并执行发送。
  *
  * 发送失败时本对话框保持开启、输入原样保留，「重试」直接在同一流程内重新提交；
- * 结果未知时先提示核对讨论页历史，并在同一份提交的预览期间保留该状态；
+ * 结果未知时先提示核对讨论页历史，并在主表单会话内按提交内容保留该状态；
  * 之后每次重新发送前都要再次确认，只有明确选择「仍要重试」才重新提交。
  */
 class PreviewDialog extends OO.ui.ProcessDialog {
@@ -29,8 +30,8 @@ class PreviewDialog extends OO.ui.ProcessDialog {
 
     private sendParams: SendParams | null = null;
     private sending = false;
-    /** 当前这份提交最近一次出现结果未知的说明；为 null 表示尚未出现结果未知。 */
-    private ambiguousDetail: string | null = null;
+    /** 主表单会话内的结果未知记录；同一份提交重新预览时沿用。 */
+    private ambiguousStore = new AmbiguousSubmissionStore();
 
     private htmlPanel!: OO.ui.PanelLayout;
     private contentPanel!: OO.ui.PanelLayout;
@@ -96,7 +97,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                 text: payload.submittedText,
                 summary: payload.editSummary,
             };
-            this.ambiguousDetail = null;
+            this.ambiguousStore = payload.ambiguousStore ?? new AmbiguousSubmissionStore();
         }, this);
     }
 
@@ -137,8 +138,9 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                     // 只有在本轮流程中刚刚对「结果未知」选过「仍要重试」，才跳过下一次发送前的重复确认。
                     let confirmedAmbiguous = false;
                     for (;;) {
-                        if (this.ambiguousDetail !== null && !confirmedAmbiguous) {
-                            if (await confirmAmbiguousRetry(wgULS("发送结果未知", "傳送結果未知"), this.ambiguousDetail) !== "retry") {
+                        const knownDetail = this.ambiguousStore.get(params);
+                        if (knownDetail !== null && !confirmedAmbiguous) {
+                            if (await confirmAmbiguousRetry(wgULS("发送结果未知", "傳送結果未知"), knownDetail) !== "retry") {
                                 this.setSending(false);
                                 return;
                             }
@@ -153,7 +155,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                             return;
                         }
                         if (result.ambiguous) {
-                            this.ambiguousDetail = result.detail;
+                            this.ambiguousStore.set(params, result.detail);
                             if (await confirmAmbiguousRetry(wgULS("发送结果未知", "傳送結果未知"), result.detail) !== "retry") {
                                 this.setSending(false);
                                 return;
