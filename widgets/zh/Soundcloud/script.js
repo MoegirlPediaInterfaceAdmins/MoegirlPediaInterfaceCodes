@@ -1,41 +1,9 @@
 "use strict";
-(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.site-lib"], () => {
+(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.libIframePlayer"], () => {
     try {
         const layouts = ["classic", "visual"];
         const truthy = [1, "1", "true", "yes", "on"];
-        const placeholderToggle = (iframe) => {
-            if (iframe.data("displayFlag")) {
-                iframe.data("displayFlag", false);
-                iframe.data("placeholder").fadeOut(370);
-            }
-        };
         const colorVerify = (str, defaultStr) => typeof str === "string" && /^[\da-f]{6}$/i.test(str) ? str : defaultStr;
-        let lazyLoadObserver;
-        if (Reflect.has(window, "IntersectionObserver")
-            && Reflect.has(window, "IntersectionObserverEntry")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "intersectionRatio")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "isIntersecting")) {
-            lazyLoadObserver = new IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        entry.target.src = entry.target.dataset.src;
-                        setTimeout(() => {
-                            placeholderToggle($(entry.target));
-                        }, 13070);
-                        lazyLoadObserver.unobserve(entry.target);
-                    }
-                });
-            });
-        } else {
-            lazyLoadObserver = {
-                observe: (target) => {
-                    target.src = target.dataset.src;
-                    setTimeout(() => {
-                        placeholderToggle($(target));
-                    }, 13070);
-                },
-            };
-        }
         const run = () => {
             $(".soundcloud:not(.exec)").each((_, that) => {
                 const self = $(that);
@@ -54,7 +22,8 @@
                 let height = parseInt(that.dataset.height);
                 let float = that.dataset.float;
                 if (!/^\d+$/.test(id)) {
-                    return self.addClass("soundcloud-error").text("Error in widget:Soundcloud: Invalid id.");
+                    self.addClass("soundcloud-error").text("Error in widget:Soundcloud: Invalid id.");
+                    return;
                 }
                 const title = that.dataset.title;
                 const link = that.dataset.link;
@@ -91,8 +60,6 @@
                     } catch { }
                 }
 
-                const iframe = $("<iframe/>");
-
                 const src = new URL("https://w.soundcloud.com/player/", location.href);
 
                 src.searchParams.set("url", `https://api.soundcloud.com/tracks/${id}`);
@@ -108,24 +75,15 @@
                     src.searchParams.set(layout, "true");
                 }
 
-                iframe.attr("data-src", `${src}`);
-                iframe.height(height);
-                if (width === "auto") {
-                    iframe.css("width", "auto");
-                } else {
-                    iframe.width(width);
-                }
-                self.prepend(iframe);
-                const div = $("<div/>").addClass("soundcloud-loading-overlay").width(iframe.width()).height(height)
-                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
-                iframe.data({
-                    placeholder: div,
-                    displayFlag: true,
+                iframePlayer.mount(that, {
+                    src: src.href,
+                    width: `${width}px`,
+                    height: `${height}px`,
+                    overlaySize: true,
+                    prepend: true,
+                    iframeClass: "soundcloud-iframe",
+                    overlayClass: "soundcloud-loading-overlay",
                 });
-                iframe[0].addEventListener("load", () => {
-                    placeholderToggle(iframe);
-                });
-                lazyLoadObserver.observe(iframe[0]);
             });
         };
         $(run);

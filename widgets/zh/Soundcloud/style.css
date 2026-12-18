@@ -3,34 +3,32 @@
     position: relative;
 }
 
-.soundcloud>* {
+.soundcloud > * {
     vertical-align: middle;
 }
 
 .soundcloud iframe {
-    border: none;
     margin: 0;
-    max-width: 100%;
 }
 
-body .soundcloud>a>img {
-    height: 1rem!important;
+body .soundcloud > a > img {
+    height: 1rem !important;
     margin-left: .25rem;
-    max-width: none!important;
+    max-width: none !important;
 }
 
-.soundcloud>a {
+.soundcloud > a {
     position: absolute;
     top: 13px;
 }
 
-.soundcloud[data-size="big"]>a {
+.soundcloud[data-size="big"] > a {
     top: 23px;
 }
 
-.soundcloud[data-type="0"]>a,
-.soundcloud[data-type="1"]>a,
-.soundcloud[data-type="4"]>a {
+.soundcloud[data-type="0"] > a,
+.soundcloud[data-type="1"] > a,
+.soundcloud[data-type="4"] > a {
     top: 26px;
 }
 
@@ -44,42 +42,16 @@ body .soundcloud>a>img {
     padding-right: 33px;
 }
 
-.soundcloud-loading-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 99;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    max-width: 100%;
-    background: var(--theme-background-color, var(--background-color-base, #fff));
-    color: var(--theme-text-color, var(--color-base, #202122));
-    text-align: center;
-}
-
 .soundcloud-error {
     color: var(--color-error, #b32424);
-}
-
-.soundcloud iframe {
-    color-scheme: light;
 }
 
 html:is(.dark, .skin-theme-clientpref-night) .soundcloud-error {
     color: var(--color-error, #ff8983);
 }
 
-html:is(.dark, .skin-theme-clientpref-night) .soundcloud iframe {
-    color-scheme: dark;
-}
-
 @media (prefers-color-scheme: dark) {
     html.skin-theme-clientpref-os .soundcloud-error {
         color: var(--color-error, #ff8983);
-    }
-
-    html.skin-theme-clientpref-os .soundcloud iframe {
-        color-scheme: dark;
     }
 }

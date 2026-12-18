@@ -1,22 +1,20 @@
 .bandcamp {
     position: relative;
     display: flex;
-    flex-wrap:wrap;
+    flex-wrap: wrap;
     place-content: flex-start flex-start;
     align-items: flex-start;
     max-width: 100%;
 }
 
 .bandcamp iframe {
-    border: none;
     margin: 0;
-    max-width: 100%;
 }
 
 body .bandcamp .subinfo img {
-    height: 1rem!important;
+    height: 1rem !important;
     margin-left: .25rem;
-    max-width: none!important;
+    max-width: none !important;
 }
 
 .bandcamp .subinfo {
@@ -33,43 +31,17 @@ body .bandcamp .subinfo img {
     padding-right: 33px;
 }
 
-.bandcamp-loading-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 99;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    max-width: 100%;
-    background: var(--theme-background-color, var(--background-color-base, #fff));
-    color: var(--theme-text-color, var(--color-base, #202122));
-    text-align: center;
-}
-
 .bandcamp-error {
     color: var(--color-error, #b32424);
-}
-
-.bandcamp iframe {
-    color-scheme: light;
 }
 
 html:is(.dark, .skin-theme-clientpref-night) .bandcamp-error {
     color: var(--color-error, #ff8983);
 }
 
-html:is(.dark, .skin-theme-clientpref-night) .bandcamp iframe {
-    color-scheme: dark;
-}
-
 @media (prefers-color-scheme: dark) {
     html.skin-theme-clientpref-os .bandcamp-error {
         color: var(--color-error, #ff8983);
-    }
-
-    html.skin-theme-clientpref-os .bandcamp iframe {
-        color-scheme: dark;
     }
 }
 

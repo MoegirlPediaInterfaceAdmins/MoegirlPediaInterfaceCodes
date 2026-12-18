@@ -1,16 +1,14 @@
 .spotify {
     position: relative;
     display: flex;
-    flex-wrap:wrap;
+    flex-wrap: wrap;
     place-content: flex-start flex-start;
     align-items: flex-start;
     max-width: 100%;
 }
 
 .spotify iframe {
-    border: none;
     margin: 0;
-    max-width: 100%;
 }
 
 .spotify iframe,
@@ -19,9 +17,9 @@
 }
 
 body .spotify .subinfo img {
-    height: 1rem!important;
+    height: 1rem !important;
     margin-left: .25rem;
-    max-width: none!important;
+    max-width: none !important;
 }
 
 .spotify .subinfo {
@@ -38,42 +36,16 @@ body .spotify .subinfo img {
     padding-right: 33px;
 }
 
-.spotify-loading-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 99;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    max-width: 100%;
-    background: var(--theme-background-color, var(--background-color-base, #fff));
-    color: var(--theme-text-color, var(--color-base, #202122));
-    text-align: center;
-}
-
 .spotify-error {
     color: var(--color-error, #b32424);
-}
-
-.spotify iframe {
-    color-scheme: light;
 }
 
 html:is(.dark, .skin-theme-clientpref-night) .spotify-error {
     color: var(--color-error, #ff8983);
 }
 
-html:is(.dark, .skin-theme-clientpref-night) .spotify iframe {
-    color-scheme: dark;
-}
-
 @media (prefers-color-scheme: dark) {
     html.skin-theme-clientpref-os .spotify-error {
         color: var(--color-error, #ff8983);
-    }
-
-    html.skin-theme-clientpref-os .spotify iframe {
-        color-scheme: dark;
     }
 }

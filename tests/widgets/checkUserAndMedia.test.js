@@ -1,11 +1,10 @@
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { loadIframePlayer } from "./iframePlayerHelper.js";
-
-const libPlayerWidgets = new Set(["AcfunVideo", "YoukuVideo"]);
 
 let window;
 afterEach(() => window?.close());
@@ -16,12 +15,20 @@ const setup = async (name, html) => {
     const $ = window.$ = jQueryFactory(window);
     $.fx.off = true;
     window.wgULS = (hans) => hans;
-    if (libPlayerWidgets.has(name) || source.includes("ext.gadget.libIframePlayer")) {
-        loadIframePlayer(window);
-    }
+    const usesLibPlayer = source.includes("ext.gadget.libIframePlayer");
+    const playerHelper = usesLibPlayer ? loadIframePlayer(window) : null;
     window.eval(source);
     const [[, initialize]] = window.RLQ;
-    return { $, initialize };
+    return {
+        $,
+        initialize: async () => {
+            await initialize();
+            if (usesLibPlayer) {
+                await setImmediate();
+                playerHelper.latestObserver().triggerAll(true);
+            }
+        },
+    };
 };
 
 it("keeps BatchCheckUser results private and automatically looks up IPs only when a check is submitted with location enabled", async () => {
@@ -148,7 +155,7 @@ it("continues rendering FateCalculator controls after a malformed field", async 
 it("allows Soundcloud to initialize before ResourceLoader is ready", async () => {
     const { $, initialize } = await setup("Soundcloud", '<div class="soundcloud" data-id="321" data-layout="classic"></div>');
     window.mw = { hook: () => ({ add: (run) => run() }) };
-    initialize();
+    await initialize();
     expect(new URL($("iframe")[0].src).searchParams.get("url")).toBe("https://api.soundcloud.com/tracks/321");
 });
 
