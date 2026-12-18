@@ -13,6 +13,11 @@
     max-width: 100%;
 }
 
+.spotify iframe,
+.spotify-loading-overlay {
+    border-radius: 12px;
+}
+
 body .spotify .subinfo img {
     height: 1rem!important;
     margin-left: .25rem;
