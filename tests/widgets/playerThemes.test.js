@@ -9,14 +9,14 @@ const readWidget = (name, file) => readFile(new URL(`../../widgets/zh/${name}/${
 let window;
 afterEach(() => window?.close());
 
-const openWidget = async (name, markup, theme = "", selectVariant = (hans) => hans) => {
+const openWidget = async (name, markup, theme = "", selectVariant = (hans) => hans, ajax = () => Promise.resolve()) => {
     const [source, css] = await Promise.all([readWidget(name, "script.js"), readWidget(name, "style.css")]);
     const html = `<!doctype html><html class="${theme}"><head><style>${css}</style></head><body>${markup}</body></html>`;
     ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://example.org/" }));
     window.$ = jQueryFactory(window);
     window.wgULS = selectVariant;
     window.$.fx.off = true;
-    window.$.ajax = () => {};
+    window.$.ajax = ajax;
     const callbacks = [];
     window.mw = {
         config: { get: () => 0 },
@@ -173,5 +173,48 @@ it.each([
         document.documentElement.className = theme;
         expect(window.getComputedStyle(iframe).borderRadius).toBe(radius);
         expect(window.getComputedStyle(overlay).borderRadius).toBe(radius);
+    }
+});
+
+it("matches unspecified Vimeo player sizes to oEmbed metadata without reloading", async () => {
+    const ajax = vi.fn().mockResolvedValue({ width: 320, height: 320, html: "<ignored>" });
+    const document = await openWidget("Vimeo", `
+        <span class="widget-vimeo-embed" data-video-id="8758454"></span>
+        <span class="widget-vimeo-embed" data-video-id="8758454" data-width="" data-height=""></span>
+        <span class="widget-vimeo-embed" data-video-id="8758454" data-width="640" data-height="360"></span>
+        <span class="widget-vimeo-embed" data-video-id="8758454" data-width="480"></span>
+    `, "", undefined, ajax);
+    const [first, sameVideo, explicit, widthOnly] = document.querySelectorAll("iframe");
+    const src = first.src;
+    await vi.waitFor(() => expect(first.style.aspectRatio).toBe("320 / 320"));
+    expect(ajax).toHaveBeenCalledExactlyOnceWith({
+        url: "https://vimeo.com/api/oembed.json",
+        data: { url: "https://vimeo.com/8758454" },
+        dataType: "json",
+        timeout: 4000,
+    });
+    expect(window.getComputedStyle(first).height).toBe("auto");
+    expect(window.getComputedStyle(first).maxWidth).toBe("100%");
+    expect(sameVideo.style.aspectRatio).toBe("320 / 320");
+    expect(first.src).toBe(src);
+    expect(explicit.width).toBe("640");
+    expect(explicit.height).toBe("360");
+    expect(explicit.style.aspectRatio).toBe("");
+    expect(widthOnly.width).toBe("480");
+    expect(widthOnly.style.aspectRatio).toBe("");
+});
+
+it("retains Vimeo's fallback dimensions when metadata is unavailable or invalid", async () => {
+    const ajax = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ width: 0, height: 300 });
+    const document = await openWidget("Vimeo", `
+        <span class="widget-vimeo-embed" data-video-id="8758454"></span>
+        <span class="widget-vimeo-embed" data-video-id="9123456"></span>
+    `, "", undefined, ajax);
+    expect(ajax).toHaveBeenCalledTimes(2);
+    for (const iframe of document.querySelectorAll("iframe")) {
+        expect(iframe.width).toBe("400");
+        expect(iframe.height).toBe("300");
+        expect(iframe.style.aspectRatio).toBe("");
+        expect(iframe.src).toContain("transparent=0");
     }
 });
