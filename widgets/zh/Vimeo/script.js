@@ -19,7 +19,7 @@
                 return;
             }
             const player = document.createElement("iframe");
-            player.src = `https://player.vimeo.com/video/${id}?title=0&byline=0&portrait=0`;
+            player.src = `https://player.vimeo.com/video/${id}?title=0&byline=0&portrait=0&transparent=0`;
             player.allowFullscreen = true;
             player.setAttribute("webkitallowfullscreen", "");
             player.style.border = "none";

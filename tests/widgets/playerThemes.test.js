@@ -128,7 +128,7 @@ it("lets LrcPlayer audio controls follow the skin without a user-agent override"
 
 it.each([
     ["YouTube", '<span class="widget-youtube-embed" data-video-id="cAGN1USaUf8"></span>', "https://www.youtube.com/embed/cAGN1USaUf8"],
-    ["Vimeo", '<span class="widget-vimeo-embed" data-video-id="8758454"></span>', "https://player.vimeo.com/video/8758454?title=0&byline=0&portrait=0"],
+    ["Vimeo", '<span class="widget-vimeo-embed" data-video-id="8758454"></span>', "https://player.vimeo.com/video/8758454?title=0&byline=0&portrait=0&transparent=0"],
 ])("passes the scheme to the %s iframe without changing its URL", async (name, markup, url) => {
     const document = await openWidget(name, markup, "skin-theme-clientpref-night");
     const iframe = document.querySelector("iframe");
