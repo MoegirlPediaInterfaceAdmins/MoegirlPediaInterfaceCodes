@@ -150,6 +150,7 @@ const config = [
                 libRequestAnimationFrame: false,
                 libGetPageNames: false,
                 libPrefixNumber: false,
+                iframePlayer: false,
             },
         },
     },
