@@ -47,6 +47,8 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **JS / TS 风格**：`src/` 与 `scripts/` 常见简写类型转换（`+val`、`!!val`、`` `${val}` ``）；但在 `packages/` 的严格 TS ESLint（`strict-type-checked` / `restrict-template-expressions`）下禁止在模板字符串中插值 `unknown`、`boolean`、可空值或对象，应使用 `String(val)`、`Boolean(val)` 等显式转换。修改已有代码时保留原有中文注释，新增注释推荐使用中文。
 
+* **不过度防御**
+
 * **CSS / SCSS**：不要手写浏览器厂商前缀（PostCSS 按 `.browserslistrc` 自动处理）；默认情况下，样式需同时兼容 **MoeSkin** 与 **Vector-2022**，同时兼容**浅色 / 深色模式**。
 
 * **面向用户的界面文案与简繁适配**：各简繁变体文案完全一致时，界面文案可以直接写，不强制使用 `wgULS()`；字形或地区用语不同时使用 `wgULS()`（切勿直接读取 `mw.config.get("wgUserLanguage")` 做简繁判断——运维已将其归一化为 `"zh"`，目前 `wgULS()` 已临时指向 `wgUVS()` 按 `wgUserVariant` 生效）。
