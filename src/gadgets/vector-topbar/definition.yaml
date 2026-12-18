@@ -1,0 +1,41 @@
+ResourceLoader: true
+
+hidden: false
+
+default: true
+
+supportsUrlLoad: false
+
+skins:
+  - vector-2022
+
+actions: []
+
+categories: []
+
+namespaces: []
+
+contentModels: []
+
+type: general
+
+package: false
+
+rights:
+  - patrol
+
+peers: []
+
+dependencies:
+  - mediawiki.util
+  - ext.gadget.site-lib
+
+_sites:
+  - zh
+  - commons
+
+_section: skin
+
+_files:
+  - Gadget-vector-topbar.css
+  - Gadget-vector-topbar.js
