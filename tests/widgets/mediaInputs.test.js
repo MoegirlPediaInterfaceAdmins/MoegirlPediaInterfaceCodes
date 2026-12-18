@@ -1,13 +1,17 @@
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import moment from "moment";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { loadIframePlayer } from "./iframePlayerHelper.js";
+
 let window;
 afterEach(() => window?.close());
 
 const initialize = async (name, html, configure) => {
+    const source = await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8");
     ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://example.test/" }));
     const $ = jQueryFactory(window);
     Object.assign(window, {
@@ -17,8 +21,14 @@ const initialize = async (name, html, configure) => {
         mw: { hook: () => ({ add: (run) => run() }) },
     });
     configure?.($);
-    window.eval(await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8"));
+    const usesLibPlayer = source.includes("ext.gadget.libIframePlayer");
+    const playerHelper = usesLibPlayer ? loadIframePlayer(window) : null;
+    window.eval(source);
     await window.RLQ[0][1]();
+    if (usesLibPlayer) {
+        await setImmediate();
+        playerHelper.latestObserver().triggerAll(true);
+    }
     return $;
 };
 

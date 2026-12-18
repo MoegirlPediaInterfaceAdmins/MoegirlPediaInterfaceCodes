@@ -1,22 +1,20 @@
 .music163 {
     position: relative;
     display: flex;
-    flex-wrap:wrap;
+    flex-wrap: wrap;
     place-content: flex-start flex-start;
     align-items: flex-start;
     max-width: 100%;
 }
 
 .music163 iframe {
-    border: none;
     margin: 0;
-    max-width: 100%;
 }
 
 body .music163 .subinfo img {
-    height: 1rem!important;
+    height: 1rem !important;
     margin-left: .25rem;
-    max-width: none!important;
+    max-width: none !important;
 }
 
 .music163 .subinfo {
@@ -41,42 +39,16 @@ body .music163 .subinfo img {
     justify-content: flex-end;
 }
 
-.music163-loading-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 99;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    max-width: 100%;
-    background: var(--theme-background-color, var(--background-color-base, #fff));
-    color: var(--theme-text-color, var(--color-base, #202122));
-    text-align: center;
-}
-
 .music163-error {
     color: var(--color-error, #b32424);
-}
-
-.music163 iframe {
-    color-scheme: light;
 }
 
 html:is(.dark, .skin-theme-clientpref-night) .music163-error {
     color: var(--color-error, #ff8983);
 }
 
-html:is(.dark, .skin-theme-clientpref-night) .music163 iframe {
-    color-scheme: dark;
-}
-
 @media (prefers-color-scheme: dark) {
     html.skin-theme-clientpref-os .music163-error {
         color: var(--color-error, #ff8983);
-    }
-
-    html.skin-theme-clientpref-os .music163 iframe {
-        color-scheme: dark;
     }
 }

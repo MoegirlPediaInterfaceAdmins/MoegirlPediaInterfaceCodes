@@ -1,6 +1,6 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], () => {
+window.RLQ.push([["ext.gadget.libIframePlayer", "ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], () => {
     try {
         const types = ["large", "compact"];
         const embedPodcastdomain = "https://open.spotify.com/embed-podcast";
@@ -30,46 +30,6 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], 
             }
             return false;
         };
-        const placeholderToggle = (iframe) => {
-            if (iframe.data("displayFlag")) {
-                iframe.data("displayFlag", false);
-                iframe.data("placeholder").fadeOut(370);
-            }
-        };
-        const loadPlayer = (target) => {
-            const src = new URL(target.dataset.src);
-            // 播放器初次加载时选色；切换站点主题不重载已经打开的播放器。
-            if (getComputedStyle(target).colorScheme === "dark") {
-                src.searchParams.set("theme", "0");
-            }
-            target.src = src.href;
-        };
-        let lazyLoadObserver;
-        if (Reflect.has(window, "IntersectionObserver")
-            && Reflect.has(window, "IntersectionObserverEntry")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "intersectionRatio")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "isIntersecting")) {
-            lazyLoadObserver = new IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        loadPlayer(entry.target);
-                        setTimeout(() => {
-                            placeholderToggle($(entry.target));
-                        }, 13070);
-                        lazyLoadObserver.unobserve(entry.target);
-                    }
-                });
-            });
-        } else {
-            lazyLoadObserver = {
-                observe: (target) => {
-                    loadPlayer(target);
-                    setTimeout(() => {
-                        placeholderToggle($(target));
-                    }, 13070);
-                },
-            };
-        }
         const run = () => {
             $(".spotify:not(.exec)").each((_, that) => {
                 const self = $(that);
@@ -82,11 +42,13 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], 
                     width = parseInt(that.dataset.width);
                 // 检测ID是否合法，不合法则抛出异常。
                 if (typeof uri !== "string") {
-                    return self.addClass("spotify-error").text("Error in widget:Spotify: Invalid id.");
+                    self.addClass("spotify-error").text("Error in widget:Spotify: Invalid id.");
+                    return;
                 }
                 // 检测类型是否合法（在类型表内），不合法则抛出异常。
                 if (!types.includes(type)) {
-                    return self.addClass("spotify-error").text("Error in widget:Spotify: Invalid type.");
+                    self.addClass("spotify-error").text("Error in widget:Spotify: Invalid type.");
+                    return;
                 }
                 // 检测宽度是否合法（纯数字、260 < width < 510），不合法则使用默认值。
                 if (isNaN(width) || width < 250 || width > 640) {
@@ -109,24 +71,28 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], 
                 const notice = $("<a>").attr("href", "#").addClass("spotifyCopyrightNotice").text(wgULS("会员提示", "會員提示"));
                 self.empty().append($("<div>").addClass("subinfo").append(link, $("<br>"), "[", notice, "]"))
                     .attr("title", `${title || that.title || `id ${uri.replaceAll("/", ":")}`} - Spotify`);
-                const iframe = $("<iframe/>");
                 const isPodcast = /^(?:episode|show)\//.test(uri);
                 const src = `${isPodcast ? embedPodcastdomain : embedNormaldomain}/${uri}`;
-                iframe.attr({
-                    "data-src": src,
-                    allowtransparency: "true",
-                    allow: "encrypted-media",
-                });
-                iframe.width(width).height(height);
-                const div = $("<div/>").addClass("spotify-loading-overlay").width(width).height(height)
-                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
-                iframe.data({
-                    placeholder: div,
-                    displayFlag: true,
-                });
-                self.prepend(iframe);
-                iframe[0].addEventListener("load", () => {
-                    placeholderToggle(iframe);
+                iframePlayer.mount(that, {
+                    src,
+                    width: `${width}px`,
+                    height: `${height}px`,
+                    overlaySize: true,
+                    prepend: true,
+                    iframeClass: "spotify-iframe",
+                    overlayClass: "spotify-loading-overlay",
+                    iframeAttrs: {
+                        allowtransparency: "true",
+                        allow: "encrypted-media",
+                    },
+                    transformSrc: (rawSrc, iframe) => {
+                        const url = new URL(rawSrc);
+                        // 播放器初次加载时选色；切换站点主题不重载已经打开的播放器。
+                        if (getComputedStyle(iframe).colorScheme === "dark") {
+                            url.searchParams.set("theme", "0");
+                        }
+                        return url.href;
+                    },
                 });
                 notice.on("click", (event) => {
                     event.preventDefault();
@@ -135,7 +101,6 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], 
                         "Spotify 限制了非會員使用者在站外播放音樂。如果您未在 Spotify 網站登入，或登入的是非會員帳號，則只能播放前 30 秒。<br>此時建議點擊播放器右側的 Spotify 圖示，前往歌曲頁面欣賞。",
                     ));
                 });
-                lazyLoadObserver.observe(iframe[0]);
             });
         };
         $(run);
