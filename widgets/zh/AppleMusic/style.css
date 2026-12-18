@@ -13,6 +13,11 @@
     max-width: 100%;
 }
 
+.appleMusic iframe,
+.appleMusic-loading-overlay {
+    border-radius: 10px;
+}
+
 body .appleMusic .subinfo img {
     height: 1rem!important;
     margin-left: .25rem;
