@@ -17,12 +17,11 @@ const runLink = workflowLink;
 const needs = JSON.parse(process.env.NEEDS || "{}") ?? {};
 const didFail = (jobName) => needs[jobName]?.result === "failure";
 const failedChecks = ["lint_static", "test_unit", "validate_artifacts"].filter(didFail);
-const failedJobNames = [
-    ...["postCommit"].filter(didFail),
-    ...failedChecks,
-    // 三路没有明确失败时保留汇总，如某一路被取消、意外跳过或汇总自身失败。
-    ...(failedChecks.length === 0 && didFail("linter_test") ? ["linter_test"] : []),
-];
+const failedJobNames = ["postCommit", ...failedChecks].filter(didFail);
+// 三路没有明确失败时保留汇总，如某一路被取消、意外跳过或汇总自身失败。
+if (failedChecks.length === 0 && didFail("linter_test")) {
+    failedJobNames.push("linter_test");
+}
 
 exitIf(failedJobNames.length === 0, "No failed jobs found in needs, exit.");
 dump("Failed jobs:", failedJobNames);
