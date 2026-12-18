@@ -21,15 +21,15 @@ $(() => {
     controls.find(".cdx-card__text__description").text(wgULS("是否需要加载用户贡献分布（对编辑数量较多的用户慎重使用！）", "是否需要載入使用者貢獻分布（對編輯數量較多的使用者慎重使用！）"));
     controls.find("#queryMergedContributions").text(wgULS("合并", "合併"));
 
-    const readSite = async (site, merged, loading) => {
+    const readSite = async (site, loading) => {
         const local = site === localSite;
-        const api = local ? localApi : new mw.ForeignApi(endpoints[site], { ajax: { timeout: 30000 } });
+        const api = local ? localApi : new mw.ForeignApi(endpoints[site], options);
         let namespaces = Object.fromEntries(Object.entries(libLocalizedNamespaces).map(([id, name]) => [id, { name }]));
         let rights;
-        if (local && !merged) {
+        if (local) {
             rights = await mw.user.getRights();
         } else {
-            // 合并时用两站的规范命名空间名配对，不把恰好同号的不同命名空间合并。
+            // 跨站时用目标站的权限和命名空间显示名称。
             const { query: { namespaces: remoteNamespaces, userinfo } } = await api.get({
                 action: "query",
                 meta: "siteinfo|userinfo",
@@ -74,7 +74,7 @@ $(() => {
         p.empty().append(loading);
         const sites = merged ? ["zh", "commons"] : [mode];
         // 两边都完成才显示合计。失败后等另一路结束，避免重试同时启动重复分页。
-        const results = await Promise.allSettled(sites.map((site) => readSite(site, merged, loading)));
+        const results = await Promise.allSettled(sites.map((site) => readSite(site, loading)));
         const failed = results.flatMap((result, i) => result.status === "rejected" ? [{ site: sites[i], error: result.reason }] : []);
         if (failed.length > 0) {
             mw.log.warn("[QueryContributions] 查询贡献失败", failed);
@@ -85,21 +85,19 @@ $(() => {
         const data = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
         const isPatrolViewable = data.every((site) => site.isPatrolViewable);
         const nslist = new Map();
-        const readNamespace = (site, namespaces, id) => {
+        const readNamespace = (namespaces, id) => {
             const namespace = namespaces[id];
-            const canonical = namespace?.canonical;
-            const key = !merged ? id : id === 0 ? "main" : canonical ? `canonical:${canonical}` : `${site}:${id}`;
-            if (!nslist.has(key)) {
+            if (!nslist.has(id)) {
                 const name = id === 0 ? mw.msg("blanknamespace") : upperFirstCase(namespace?.name || String(id));
-                nslist.set(key, { id, name, count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() });
+                nslist.set(id, { id, name, count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() });
             }
-            return nslist.get(key);
+            return nslist.get(id);
         };
         const globalInfo = { count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() };
         for (const { site, namespaces, list } of data) {
             globalInfo.count += list.length;
             for (const item of list) {
-                const stats = readNamespace(site, namespaces, item.ns);
+                const stats = readNamespace(namespaces, item.ns);
                 stats.count++;
                 for (const flag of ["patrolled", "autopatrolled", "new"]) {
                     if (Reflect.has(item, flag)) {
@@ -141,11 +139,11 @@ $(() => {
                     // 中文站单查保留原来的 GitHub 统计；合并时单列，不计入两站的站内编辑。
                     if (!merged) {
                         if (interfaceCounts?.all) {
-                            readNamespace("zh", chinese.namespaces, 8).count += interfaceCounts.all;
+                            readNamespace(chinese.namespaces, 8).count += interfaceCounts.all;
                         }
                         const widgetNamespace = localSite === "zh" ? mw.config.get("wgNamespaceIds")?.widget : Number(Object.keys(chinese.namespaces).find((id) => chinese.namespaces[id].canonical?.toLowerCase() === "widget"));
                         if (Number.isInteger(widgetNamespace) && widgetCounts?.all) {
-                            readNamespace("zh", chinese.namespaces, widgetNamespace).count += widgetCounts.all;
+                            readNamespace(chinese.namespaces, widgetNamespace).count += widgetCounts.all;
                         }
                     }
                     githubEdits = {
