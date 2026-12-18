@@ -3,7 +3,10 @@ import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { expect, test, vi } from "vitest";
 
-test("preserves badge order, skips stale and malformed links, and coalesces refreshes", async () => {
+test.each([
+    [false, "职", "界"],
+    [true, "職", "介"],
+])("preserves badge rendering and refresh behavior (traditional: %s)", async (traditional, staffLabel, interfaceLabel) => {
     const { window } = new JSDOM("<main></main>", { url: "https://example.org/", runScripts: "outside-only" });
     try {
         const $ = jQueryFactory(window);
@@ -27,7 +30,7 @@ test("preserves badge order, skips stale and malformed links, and coalesces refr
                     stored.set(key, value);
                 };
             },
-            wgULS: (zh) => zh,
+            wgULS: (hans, hant) => traditional ? hant : hans,
             mw: {
                 config: { get: () => ({ wgUserName: "Test" }) },
                 log: { warn },
@@ -56,6 +59,11 @@ test("preserves badge order, skips stale and malformed links, and coalesces refr
             + link("removed", "/User:Removed");
         window.eval(await readFile(new URL("../../src/gadgets/usergroup/Gadget-usergroup.js", import.meta.url), "utf8"));
         await vi.waitFor(() => expect(yieldThread).toHaveBeenCalledOnce());
+        const [css] = window.mw.loader.addStyleTag.mock.calls[0];
+        expect(css).toContain(`html .markrights-staff::after { content: "${staffLabel}"; }`);
+        expect(css).toContain(`html .markrights-interface-admin::after { content: "${interfaceLabel}"; }`);
+        expect(css).toContain('html .markrights-sysop::after { content: "管"; }');
+        expect(css).not.toMatch(/!important|html\[lang/);
         const removed = window.document.querySelector("#removed");
         removed.closest("p").remove();
         main.insertAdjacentHTML("beforeend", link("new", "/User:Bob"));

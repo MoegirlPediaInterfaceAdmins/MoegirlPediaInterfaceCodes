@@ -23,87 +23,25 @@
         ["goodeditor", "#1aa179"],
         ["special-contributor", "#595c5f"],
     ].reverse();
-    // 以下为上方用户组需要显示的文字列表，每个用户组需至少指定`zh`一种语言变种用以fallback，
-    // 语言变种名称请使用**全小写**
+    // 仅初始化默认标识；保留 .markrights-用户组::after，供个人 CSS 覆盖。
     const groupStr = {
-        bureaucrat: {
-            zh: "行",
-        },
-        checkuser: {
-            zh: "查",
-        },
-        suppress: {
-            zh: "监",
-            "zh-hant": "監",
-            "zh-tw": "監",
-            "zh-hk": "監",
-        },
-        sysop: {
-            zh: "管",
-        },
-        patroller: {
-            zh: "维",
-            "zh-hant": "維",
-            "zh-tw": "維",
-            "zh-hk": "維",
-        },
-        bot: {
-            zh: "机",
-            "zh-hant": "機",
-            "zh-tw": "機",
-            "zh-hk": "機",
-        },
-        flood: {
-            zh: "机",
-            "zh-hant": "機",
-            "zh-tw": "機",
-            "zh-hk": "機",
-        },
-        goodeditor: {
-            zh: "优",
-            "zh-hant": "優",
-            "zh-tw": "優",
-            "zh-hk": "優",
-        },
-        honoredmaintainer: {
-            zh: "荣",
-            "zh-hant": "榮",
-            "zh-tw": "榮",
-            "zh-hk": "榮",
-        },
-        "file-maintainer": {
-            zh: "档",
-            "zh-hant": "檔",
-            "zh-tw": "檔",
-            "zh-hk": "檔",
-        },
-        "interface-admin": {
-            zh: "界",
-            "zh-hant": "介",
-            "zh-tw": "介",
-            "zh-hk": "介",
-        },
-        techeditor: {
-            zh: "技",
-        },
-        "ipblock-exempt": {
-            zh: "免",
-        },
-        "manually-confirmed": {
-            zh: "手",
-        },
-        extendedconfirmed: {
-            zh: "延",
-        },
-        staff: {
-            zh: "职",
-            "zh-hant": "職",
-            "zh-tw": "職",
-            "zh-hk": "職",
-        },
-        "special-contributor": {
-            zh: "特",
-        },
+        bureaucrat: "行",
+        checkuser: "查",
+        suppress: wgULS("监", "監"),
+        sysop: "管",
+        patroller: wgULS("维", "維"),
+        bot: wgULS("机", "機"),
+        flood: wgULS("机", "機"),
+        goodeditor: wgULS("优", "優"),
+        honoredmaintainer: wgULS("荣", "榮"),
+        "file-maintainer": wgULS("档", "檔"),
+        "interface-admin": wgULS("界", "介"),
+        techeditor: "技",
+        "ipblock-exempt": "免",
+        "manually-confirmed": "手",
+        extendedconfirmed: "延",
+        staff: wgULS("职", "職"),
+        "special-contributor": "特",
     };
     const groupsKey = groups.map(([group]) => group);
     const blockLogFlags = [
@@ -431,11 +369,8 @@
     for (const [group, color] of groups) {
         style.push(`.markrights-${group} { color: ${color}; }`);
     }
-    for (const [group, strList] of Object.entries(groupStr)) {
-        style.push(`html .markrights-${group}::after { content: "${strList.zh}"; }`);
-        for (const [lang, str] of Object.entries(strList)) {
-            style.push(`html[lang=${lang.toLowerCase()} i] .markrights-${group}::after { content: "${str}"; }`);
-        }
+    for (const [group, str] of Object.entries(groupStr)) {
+        style.push(`html .markrights-${group}::after { content: "${str}"; }`);
     }
     mw.loader.addStyleTag(style.join("\n"));
 })();
