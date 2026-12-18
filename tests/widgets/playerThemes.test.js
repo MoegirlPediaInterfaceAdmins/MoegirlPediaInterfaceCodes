@@ -161,3 +161,14 @@ it("requests Apple Music auto theme without losing its song parameter", async ()
     expect(originalLink.searchParams.get("theme")).toBe(null);
     expect(originalLink.searchParams.get("i")).toBe("456");
 });
+
+it("clips Apple Music's iframe corners and loading overlay in both schemes", async () => {
+    const document = await openWidget("AppleMusic", '<div class="appleMusic" data-id="123" data-song="456"></div>', "dark");
+    const iframe = document.querySelector("iframe");
+    const overlay = document.querySelector(".appleMusic-loading-overlay");
+    for (const theme of ["dark", "skin-theme-clientpref-day"]) {
+        document.documentElement.className = theme;
+        expect(window.getComputedStyle(iframe).borderRadius).toBe("10px");
+        expect(window.getComputedStyle(overlay).borderRadius).toBe("10px");
+    }
+});
