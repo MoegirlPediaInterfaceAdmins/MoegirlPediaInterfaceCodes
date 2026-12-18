@@ -44,8 +44,8 @@
     - Searchbox-integration
     - mwPanel
     - moeskin-topbar
-    - sidebarHidden
     - vector-topbar
+    - sidebarHidden
 
 - name: user
   gadgets:
