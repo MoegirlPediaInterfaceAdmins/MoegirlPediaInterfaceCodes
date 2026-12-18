@@ -15,12 +15,10 @@ const runId = process.env.GITHUB_RUN_ID;
 const runNumber = process.env.GITHUB_RUN_NUMBER;
 const runLink = workflowLink;
 const needs = JSON.parse(process.env.NEEDS || "{}") ?? {};
-const didFail = (jobName) => needs[jobName]?.result === "failure";
-const failedChecks = ["lint_static", "test_unit", "validate_artifacts"].filter(didFail);
-const failedJobNames = ["postCommit", ...failedChecks].filter(didFail);
-// 三路没有明确失败时保留汇总，如某一路被取消、意外跳过或汇总自身失败。
-if (failedChecks.length === 0 && didFail("linter_test")) {
-    failedJobNames.push("linter_test");
+const checks = ["lint_static", "test_unit", "validate_artifacts"];
+const failedJobNames = checks.filter((jobName) => ["failure", "cancelled", "skipped"].includes(needs[jobName]?.result));
+if (needs.postCommit?.result === "failure") {
+    failedJobNames.unshift("postCommit");
 }
 
 exitIf(failedJobNames.length === 0, "No failed jobs found in needs, exit.");
@@ -74,15 +72,16 @@ try {
 
 const sections = [];
 for (const jobName of failedJobNames) {
-    const job = jobs.find(({ name, conclusion }) => name === jobName && conclusion === "failure");
+    const result = needs[jobName].result;
+    const job = jobs.find(({ name, conclusion }) => name === jobName && conclusion === result);
     const failedSteps = (job?.steps ?? [])
         .filter(({ conclusion }) => conclusion === "failure")
         .map((step) => `- \`#${step.number}\` ${step.name}`);
     const jobId = job?.id;
     const jobLink = Number.isSafeInteger(jobId) && jobId > 0 ? `${runLink}/job/${jobId}` : null;
     const failedStepDetails = (job?.steps ?? []).filter(({ conclusion }) => conclusion === "failure");
-    const stepDetails = jobLink ? parseJobLog(await getJobLog(jobId), failedStepDetails) : [];
-    sections.push({ jobName, failedSteps, stepDetails, jobLink });
+    const stepDetails = jobLink && result === "failure" ? parseJobLog(await getJobLog(jobId), failedStepDetails) : [];
+    sections.push({ jobName, failedSteps, stepDetails, jobLink, result });
 }
 endGroup();
 
@@ -91,7 +90,7 @@ const renderBody = (withDetails) => [
     "",
     `工作流运行 [post commit CI #${runNumber}](${runLink}) 失败，与 PR [#${pullNumber}](https://github.com/${owner}/${repo}/pull/${pullNumber}) 相关联。`,
     "",
-    ...sections.map(({ jobName, failedSteps, stepDetails, jobLink }) => buildSection(jobName, failedSteps, withDetails ? stepDetails : [], jobLink)),
+    ...sections.map(({ jobName, failedSteps, stepDetails, jobLink, result }) => buildSection(jobName, failedSteps, withDetails ? stepDetails : [], jobLink, result)),
     "> 本评论由 GitHub Actions 自动生成。请修复上述报错后重新推送。",
 ].join("\n\n");
 
