@@ -1,6 +1,5 @@
 "use strict";
-window.RLQ ||= [];
-window.RLQ.push(() => $(() => {
+(window.RLQ ||= []).push(["jquery", () => $(() => {
     const observer = new IntersectionObserver((entries) => {
         [...entries].forEach((entry) => {
             /**
@@ -52,4 +51,4 @@ window.RLQ.push(() => $(() => {
     for (const ele of document.querySelectorAll(".qqVideo")) {
         observer.observe(ele);
     }
-}));
+})]);

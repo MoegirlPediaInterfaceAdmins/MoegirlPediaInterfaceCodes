@@ -61,7 +61,7 @@
                 const dataset = ele.dataset,
                     id = dataset.id ?? "",
                     selfbox = $(ele);
-                if (!/^[a-z\d]+$/i.test(id)) {
+                if (!/^[a-z\d]+={0,2}$/i.test(id)) {
                     return ele.outerHTML = "<i>id错误</i>";
                 }
                 const { title } = dataset;
