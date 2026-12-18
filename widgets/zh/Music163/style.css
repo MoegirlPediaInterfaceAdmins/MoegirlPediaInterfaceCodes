@@ -63,11 +63,19 @@ body .music163 .subinfo img {
     color-scheme: light;
 }
 
+html:is(.dark, .skin-theme-clientpref-night) .music163-error {
+    color: var(--color-error, #ff8983);
+}
+
 html:is(.dark, .skin-theme-clientpref-night) .music163 iframe {
     color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .music163-error {
+        color: var(--color-error, #ff8983);
+    }
+
     html.skin-theme-clientpref-os .music163 iframe {
         color-scheme: dark;
     }

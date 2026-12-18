@@ -79,8 +79,16 @@ it.each([
     expect(overlay.textContent).toBe("正在載入中，若長時間空白則表示網路有問題……");
     expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(38, 38, 38)");
     expect(window.getComputedStyle(iframe).colorScheme).toBe("dark");
+    const invalidId = document.createElement("div");
+    invalidId.className = `${prefix}-error`;
+    document.body.append(invalidId);
+    expect(window.getComputedStyle(invalidId).color).toBe("rgb(255, 137, 131)");
+    document.documentElement.style.setProperty("--color-error", "#f46067");
+    expect(window.getComputedStyle(invalidId).color).toBe("rgb(244, 96, 103)");
+    document.documentElement.style.removeProperty("--color-error");
     document.documentElement.className = "skin-theme-clientpref-day";
     expect(window.getComputedStyle(iframe).colorScheme).toBe("light");
+    expect(window.getComputedStyle(invalidId).color).toBe("rgb(179, 36, 36)");
     iframe.dispatchEvent(new window.Event("load"));
     expect(window.getComputedStyle(overlay).display).toBe("none");
 });

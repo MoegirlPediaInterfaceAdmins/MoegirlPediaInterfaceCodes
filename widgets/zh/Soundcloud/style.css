@@ -66,11 +66,19 @@ body .soundcloud>a>img {
     color-scheme: light;
 }
 
+html:is(.dark, .skin-theme-clientpref-night) .soundcloud-error {
+    color: var(--color-error, #ff8983);
+}
+
 html:is(.dark, .skin-theme-clientpref-night) .soundcloud iframe {
     color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .soundcloud-error {
+        color: var(--color-error, #ff8983);
+    }
+
     html.skin-theme-clientpref-os .soundcloud iframe {
         color-scheme: dark;
     }
