@@ -71,17 +71,17 @@ it("keeps BatchCheckUser results private and automatically looks up IPs only whe
     expect(page.resultCards[0].rejected).toBe(true);
 });
 
-it.each([["AcfunVideo", "acfun", "ac1234"], ["YoukuVideo", "youku", "X1234"]])("handles missing IDs and toggles %s on normal clicks", async (name, prefix, id) => {
-    const { $, initialize } = await setup(name, `
-        <div class="${prefix}-video-container"></div>
-        <div class="${prefix}-video-container" data-id="${id}">
-            <div class="${prefix}-title"><span class="${prefix}-toggle">显示视频</span></div>
-            <div class="${prefix}-iframe-container" style="display:none"></div>
+it("handles missing YoukuVideo IDs and toggles on normal clicks", async () => {
+    const { $, initialize } = await setup("YoukuVideo", `
+        <div class="youku-video-container"></div>
+        <div class="youku-video-container" data-id="X1234">
+            <div class="youku-title"><span class="youku-toggle">显示视频</span></div>
+            <div class="youku-iframe-container" style="display:none"></div>
         </div>`);
     window.mw = { hook: () => ({ add: (run) => run() }) };
     initialize();
     expect($("i").text()).toBe("id错误");
-    const toggle = $(`.${prefix}-toggle`);
+    const toggle = $(".youku-toggle");
     toggle.trigger("click");
     expect(toggle.text()).toBe("隐藏视频");
     toggle.trigger("click");

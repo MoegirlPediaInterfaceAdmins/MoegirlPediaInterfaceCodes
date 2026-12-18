@@ -1,5 +1,0 @@
-Purpose:
-加载 AcFun 视频播放器。
-
-For:
-* [[Template:AcfunVideo]]
