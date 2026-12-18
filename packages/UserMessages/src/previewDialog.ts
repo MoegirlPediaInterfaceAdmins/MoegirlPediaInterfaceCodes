@@ -1,14 +1,17 @@
 import { DIALOG_SIZE, MAX_PREVIEW_BODY_HEIGHT } from "./constants.ts";
 import { toErrorMessage } from "./errors.ts";
-import { confirmRetry, showError } from "./messageDialog.ts";
+import { confirmAmbiguousRetry, confirmRetry, showError } from "./messageDialog.ts";
 import { fetchLastSectionAnchor, sendEdit } from "./send.ts";
 import type { SendParams } from "./send.ts";
+import { AmbiguousSubmissionStore } from "./submissionState.ts";
 import type { PreviewDialogData } from "./types.ts";
 
 /**
  * 预览对话框：展示 action=parse 渲染出的 HTML，可折叠查看待提交正文，并执行发送。
  *
- * 发送失败时本对话框保持开启、输入原样保留，「重试」直接在同一流程内重新提交。
+ * 发送失败时本对话框保持开启、输入原样保留，「重试」直接在同一流程内重新提交；
+ * 结果未知时先提示核对讨论页历史，并在主表单会话内按提交内容保留该状态；
+ * 之后每次重新发送前都要再次确认，只有明确选择「仍要重试」才重新提交。
  */
 class PreviewDialog extends OO.ui.ProcessDialog {
     /** 见 MainDialog 中关于 static 必须写全的说明。 */
@@ -27,6 +30,8 @@ class PreviewDialog extends OO.ui.ProcessDialog {
 
     private sendParams: SendParams | null = null;
     private sending = false;
+    /** 主表单会话内的结果未知记录；同一份提交重新预览时沿用。 */
+    private ambiguousStore = new AmbiguousSubmissionStore();
 
     private htmlPanel!: OO.ui.PanelLayout;
     private contentPanel!: OO.ui.PanelLayout;
@@ -92,6 +97,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                 text: payload.submittedText,
                 summary: payload.editSummary,
             };
+            this.ambiguousStore = payload.ambiguousStore ?? new AmbiguousSubmissionStore();
         }, this);
     }
 
@@ -129,7 +135,17 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                 }
                 this.setSending(true);
                 try {
+                    // 只有在本轮流程中刚刚对「结果未知」选过「仍要重试」，才跳过下一次发送前的重复确认。
+                    let confirmedAmbiguous = false;
                     for (;;) {
+                        const knownDetail = this.ambiguousStore.get(params);
+                        if (knownDetail !== null && !confirmedAmbiguous) {
+                            if (await confirmAmbiguousRetry(wgULS("发送结果未知", "傳送結果未知"), knownDetail) !== "retry") {
+                                this.setSending(false);
+                                return;
+                            }
+                        }
+                        confirmedAmbiguous = false;
                         const result = await sendEdit(params);
                         if (result.ok) {
                             // 锚点必须在关框前回读：用户看到的是连续的「发送中…」，而不是框已关闭却在干等
@@ -137,6 +153,15 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                             // 对话框即将关闭，无需恢复按钮状态
                             this.close({ action: "sent", anchor });
                             return;
+                        }
+                        if (result.ambiguous) {
+                            this.ambiguousStore.set(params, result.detail);
+                            if (await confirmAmbiguousRetry(wgULS("发送结果未知", "傳送結果未知"), result.detail) !== "retry") {
+                                this.setSending(false);
+                                return;
+                            }
+                            confirmedAmbiguous = true;
+                            continue;
                         }
                         if (await confirmRetry(wgULS("发送失败", "傳送失敗"), result.detail) !== "retry") {
                             this.setSending(false);

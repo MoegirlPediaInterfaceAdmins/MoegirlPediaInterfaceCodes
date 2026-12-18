@@ -1,3 +1,5 @@
+import type { AmbiguousSubmissionStore } from "./submissionState.ts";
+
 /**
  * 参数控件类型。
  * page / user 分别用标题、用户名联想输入框，multiline 用多行文本框，其余为单行文本框。
@@ -81,10 +83,12 @@ interface PreviewDialogData {
     submittedText: string;
     /** 编辑摘要 */
     editSummary: string;
+    /** 主表单会话内的结果未知记录（由入口注入；缺省时预览框自行创建） */
+    ambiguousStore?: AmbiguousSubmissionStore;
 }
 
 /** 主对话框在渲染预览之前能产出的部分。 */
-type PreviewSubmission = Omit<PreviewDialogData, "title" | "previewHtml"> & { templateTitle: string };
+type PreviewSubmission = Omit<PreviewDialogData, "title" | "previewHtml" | "ambiguousStore"> & { templateTitle: string };
 
 /**
  * 主对话框的关闭结果。
@@ -105,8 +109,13 @@ interface PreviewDialogCloseResult {
     anchor?: string;
 }
 
-/** 发送结果。失败不抛错，以便「重试」。 */
-type SendResult = { ok: true; newrevid: number | undefined } | { ok: false; code: string; detail: string };
+/**
+ * 发送结果。失败不抛错，以便「重试」；
+ * ambiguous 表示传输异常或响应未确认成功，提醒可能已经发出。
+ */
+type SendResult =
+    | { ok: true; newrevid: number }
+    | { ok: false; code: string; detail: string; ambiguous: boolean };
 
 export type {
     ConfigResult,
