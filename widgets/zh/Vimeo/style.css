@@ -1,0 +1,13 @@
+.widget-vimeo-embed iframe {
+    color-scheme: light;
+}
+
+html:is(.dark, .skin-theme-clientpref-night) .widget-vimeo-embed iframe {
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .widget-vimeo-embed iframe {
+        color-scheme: dark;
+    }
+}

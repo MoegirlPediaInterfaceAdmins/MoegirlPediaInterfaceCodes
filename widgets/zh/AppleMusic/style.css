@@ -32,3 +32,35 @@ body .appleMusic .subinfo img {
     float: right;
     padding-right: 33px;
 }
+
+.appleMusic-loading-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 99;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    background: var(--theme-background-color, var(--background-color-base, #fff));
+    color: var(--theme-text-color, var(--color-base, #202122));
+    text-align: center;
+}
+
+.appleMusic-error {
+    color: var(--color-error, #b32424);
+}
+
+.appleMusic iframe {
+    color-scheme: light;
+}
+
+html:is(.dark, .skin-theme-clientpref-night) .appleMusic iframe {
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .appleMusic iframe {
+        color-scheme: dark;
+    }
+}

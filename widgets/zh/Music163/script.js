@@ -50,7 +50,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                     heightType;
                 // 检测ID是否合法（纯数字），不合法则抛出异常。
                 if (!/^\d+$/.test(id)) {
-                    return self.css("color", "red").text("Error in widget:Music163: Invalid id.");
+                    return self.addClass("music163-error").text("Error in widget:Music163: Invalid id.");
                 }
                 // 检测宽度是否合法（纯数字、260 < width < 510），不合法则使用默认值。
                 if (isNaN(width) || width < 260 || width > 510) {
@@ -97,22 +97,8 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 const iframe = $("<iframe/>");
                 iframe.attr("data-src", `//music.163.com/outchain/player?type=${type}&id=${id}&auto=0&height=${heightType}`);
                 iframe.width(width).height(height);
-                const div = $("<div/>");
-                div.width(width).height(height).css({
-                    position: "absolute",
-                    top: "0",
-                    left: "0",
-                    "z-index": "99",
-                    display: "flex",
-                    "align-items": "center",
-                    background: "rgba(255, 255, 255, .37)",
-                });
-                const text = $("<div/>");
-                text.css({
-                    "text-align": "center",
-                    width: "100%",
-                }).text("正在加载中，若长时间空白则说明是网络问题……");
-                div.append(text).appendTo(self);
+                const div = $("<div/>").addClass("music163-loading-overlay").width(width).height(height)
+                    .text("正在加载中，若长时间空白则说明是网络问题……").appendTo(self);
                 iframe.data({
                     placeholder: div,
                     displayFlag: true,

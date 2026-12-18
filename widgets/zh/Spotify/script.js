@@ -36,6 +36,14 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                 iframe.data("placeholder").fadeOut(370);
             }
         };
+        const loadPlayer = (target) => {
+            const src = new URL(target.dataset.src);
+            // 播放器初次加载时选色；切换站点主题不重载已经打开的播放器。
+            if (getComputedStyle(target).colorScheme === "dark") {
+                src.searchParams.set("theme", "0");
+            }
+            target.src = src.href;
+        };
         let lazyLoadObserver;
         if (Reflect.has(window, "IntersectionObserver")
             && Reflect.has(window, "IntersectionObserverEntry")
@@ -44,7 +52,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
             lazyLoadObserver = new IntersectionObserver((entries) => {
                 entries.forEach((entry) => {
                     if (entry.isIntersecting) {
-                        entry.target.src = entry.target.dataset.src;
+                        loadPlayer(entry.target);
                         setTimeout(() => {
                             placeholderToggle($(entry.target));
                         }, 13070);
@@ -55,7 +63,7 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
         } else {
             lazyLoadObserver = {
                 observe: (target) => {
-                    target.src = target.dataset.src;
+                    loadPlayer(target);
                     setTimeout(() => {
                         placeholderToggle($(target));
                     }, 13070);
@@ -74,11 +82,11 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                     width = parseInt(that.dataset.width);
                 // 检测ID是否合法，不合法则抛出异常。
                 if (typeof uri !== "string") {
-                    return self.css("color", "red").text("Error in widget:Spotify: Invalid id.");
+                    return self.addClass("spotify-error").text("Error in widget:Spotify: Invalid id.");
                 }
                 // 检测类型是否合法（在类型表内），不合法则抛出异常。
                 if (!types.includes(type)) {
-                    return self.css("color", "red").text("Error in widget:Spotify: Invalid type.");
+                    return self.addClass("spotify-error").text("Error in widget:Spotify: Invalid type.");
                 }
                 // 检测宽度是否合法（纯数字、260 < width < 510），不合法则使用默认值。
                 if (isNaN(width) || width < 250 || width > 640) {
@@ -110,22 +118,8 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery"], () => {
                     allow: "encrypted-media",
                 });
                 iframe.width(width).height(height);
-                const div = $("<div/>");
-                div.width(width).height(height).css({
-                    position: "absolute",
-                    top: "0",
-                    left: "0",
-                    "z-index": "99",
-                    display: "flex",
-                    "align-items": "center",
-                    background: "rgba(255, 255, 255, .37)",
-                });
-                const text = $("<div/>");
-                text.css({
-                    "text-align": "center",
-                    width: "100%",
-                }).text("正在加载中，若长时间空白则说明是网络问题……");
-                div.append(text).appendTo(self);
+                const div = $("<div/>").addClass("spotify-loading-overlay").width(width).height(height)
+                    .text("正在加载中，若长时间空白则说明是网络问题……").appendTo(self);
                 iframe.data({
                     placeholder: div,
                     displayFlag: true,

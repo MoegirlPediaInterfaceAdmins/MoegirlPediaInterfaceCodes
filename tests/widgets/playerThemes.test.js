@@ -1,0 +1,146 @@
+import { readFile } from "node:fs/promises";
+import { URL } from "node:url";
+import { jQueryFactory } from "jquery/factory";
+import { JSDOM } from "jsdom";
+import { afterEach, expect, it, vi } from "vitest";
+
+const readWidget = (name, file) => readFile(new URL(`../../widgets/zh/${name}/${file}`, import.meta.url), "utf8");
+
+let window;
+afterEach(() => window?.close());
+
+const openWidget = async (name, markup, theme = "") => {
+    const [source, css] = await Promise.all([readWidget(name, "script.js"), readWidget(name, "style.css")]);
+    const html = `<!doctype html><html class="${theme}"><head><style>${css}</style></head><body>${markup}</body></html>`;
+    ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://example.org/" }));
+    window.$ = jQueryFactory(window);
+    window.$.fx.off = true;
+    window.$.ajax = () => {};
+    const callbacks = [];
+    window.mw = {
+        config: { get: () => 0 },
+        hook: () => ({ add: (listener) => callbacks.push(listener) }),
+    };
+    window.eval(source);
+    await window.RLQ[0][1]();
+    const { document } = window;
+    for (const listener of callbacks) {
+        listener(window.$(document.body));
+    }
+    return document;
+};
+
+it.each([
+    ["AcfunVideo", "acfun", "77591"],
+    ["BilibiliVideo", "bilibili", "BV1CtC8zmEPg"],
+    ["YoukuVideo", "youku", "XNTIwNTI0NTc2"],
+])("applies the skin's palette to %s without changing the loading lifecycle", async (name, prefix, id) => {
+    const document = await openWidget(name, `
+        <div class="${prefix}-video-container" data-id="${id}">
+            <div class="${prefix}-title"><span class="${prefix}-toggle"></span></div>
+            <div class="${prefix}-iframe-container"></div>
+        </div>`);
+    const overlay = document.querySelector(`.${prefix}-loading-overlay`);
+    const iframe = document.querySelector("iframe");
+    expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(255, 255, 255)");
+    for (const [background, foreground] of [
+        ["--theme-background-color", "--theme-text-color"],
+        ["--background-color-base", "--color-base"],
+    ]) {
+        document.documentElement.style.setProperty(background, "#262626");
+        document.documentElement.style.setProperty(foreground, "#e4e4e4");
+        expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(38, 38, 38)");
+        expect(window.getComputedStyle(overlay).color).toBe("rgb(228, 228, 228)");
+        document.documentElement.style.removeProperty(background);
+        document.documentElement.style.removeProperty(foreground);
+    }
+    iframe.dispatchEvent(new window.Event("load"));
+    expect(window.getComputedStyle(overlay).display).toBe("none");
+});
+
+it.each([
+    ["AppleMusic", "appleMusic", 'data-id="123"'],
+    ["Bandcamp", "bandcamp", 'data-id="123" data-layout="Slim"'],
+    ["Music163", "music163", 'data-id="123"'],
+    ["Soundcloud", "soundcloud", 'data-id="123" data-layout="classic"'],
+    ["Spotify", "spotify", 'data-id="spotify:track:4uLU6hMCjMI75M1A2tKUQC"'],
+])("the local %s overlay is themed and the iframe receives the current scheme", async (name, prefix, data) => {
+    const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "dark");
+    document.documentElement.style.setProperty("--theme-background-color", "#262626");
+    document.documentElement.style.setProperty("--theme-text-color", "#e4e4e4");
+    const overlay = document.querySelector(`.${prefix}-loading-overlay`);
+    const iframe = document.querySelector("iframe");
+    expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(38, 38, 38)");
+    expect(window.getComputedStyle(iframe).colorScheme).toBe("dark");
+    document.documentElement.className = "skin-theme-clientpref-day";
+    expect(window.getComputedStyle(iframe).colorScheme).toBe("light");
+    iframe.dispatchEvent(new window.Event("load"));
+    expect(window.getComputedStyle(overlay).display).toBe("none");
+});
+
+it("uses Bandcamp provider theme defaults without overriding explicit colors", async () => {
+    const document = await openWidget("Bandcamp", `
+        <div class="bandcamp" data-id="123" data-layout="Slim"></div>
+        <div class="bandcamp" data-id="456" data-layout="Slim" data-background-color="ffffff" data-link-color="aa0000"></div>
+    `, "skin-theme-clientpref-night");
+    const [byTheme, custom] = [...document.querySelectorAll("iframe")].map((iframe) => iframe.src);
+    expect(byTheme).toContain("/bgcol=333333/linkcol=8ab4ff/");
+    expect(custom).toContain("/bgcol=ffffff/linkcol=aa0000/");
+    document.documentElement.className = "skin-theme-clientpref-day";
+    expect(document.querySelector("iframe").src).toBe(byTheme);
+});
+
+it("lets Html5media native controls follow the skin without replacing the video", async () => {
+    const document = await openWidget("Html5media", '<div class="widget-html5media-embed" data-media-url="/video.webm"></div>');
+    const video = document.querySelector("video");
+    expect(video.controls).toBe(true);
+    expect(window.getComputedStyle(video).colorScheme).toBe("light");
+    document.documentElement.className = "skin-theme-clientpref-night";
+    expect(window.getComputedStyle(video).colorScheme).toBe("dark");
+    expect(document.querySelector("video")).toBe(video);
+});
+
+it("lets LrcPlayer audio controls follow the skin without a user-agent override", async () => {
+    const document = await openWidget("LrcPlayer", '<div class="lrcPlayer" data-audiosrc="/audio.ogg" data-title="Sample"></div>', "dark");
+    await vi.waitFor(() => expect(document.querySelector("audio")?.controls).toBe(true));
+    const audio = document.querySelector("audio");
+    expect(audio.getAttribute("src")).toBe("https://example.org/audio.ogg");
+    expect(window.getComputedStyle(audio).colorScheme).toBe("dark");
+    document.documentElement.className = "skin-theme-clientpref-day";
+    expect(window.getComputedStyle(audio).colorScheme).toBe("light");
+    expect(document.querySelector("audio")).toBe(audio);
+});
+
+it.each([
+    ["YouTube", '<span class="widget-youtube-embed" data-video-id="cAGN1USaUf8"></span>', "https://www.youtube.com/embed/cAGN1USaUf8"],
+    ["Vimeo", '<span class="widget-vimeo-embed" data-video-id="8758454"></span>', "https://player.vimeo.com/video/8758454?title=0&byline=0&portrait=0"],
+])("passes the scheme to the %s iframe without changing its URL", async (name, markup, url) => {
+    const document = await openWidget(name, markup, "skin-theme-clientpref-night");
+    const iframe = document.querySelector("iframe");
+    expect(iframe.src).toBe(url);
+    expect(window.getComputedStyle(iframe).colorScheme).toBe("dark");
+    document.documentElement.className = "skin-theme-clientpref-day";
+    expect(window.getComputedStyle(iframe).colorScheme).toBe("light");
+    expect(document.querySelector("iframe")).toBe(iframe);
+});
+
+it.each(["spotify:track:4uLU6hMCjMI75M1A2tKUQC", "spotify:episode:7makk4oTQel546B0PZlDM5"])(
+    "requests Spotify's dark player for %s without reloading on theme changes", async (id) => {
+        const markup = `<div class="spotify" data-id="${id}"></div>`;
+        const document = await openWidget("Spotify", markup, "dark");
+        const iframe = document.querySelector("iframe");
+        const src = iframe.src;
+        expect(new URL(src).searchParams.get("theme")).toBe("0");
+        document.documentElement.className = "skin-theme-clientpref-day";
+        expect(iframe.src).toBe(src);
+    });
+
+it("requests Apple Music auto theme without losing its song parameter", async () => {
+    const document = await openWidget("AppleMusic", '<div class="appleMusic" data-id="123" data-song="456"></div>');
+    const src = new URL(document.querySelector("iframe").src);
+    expect(src.searchParams.get("theme")).toBe("auto");
+    expect(src.searchParams.get("i")).toBe("456");
+    const originalLink = new URL(document.querySelector(".subinfo a").href);
+    expect(originalLink.searchParams.get("theme")).toBe(null);
+    expect(originalLink.searchParams.get("i")).toBe("456");
+});
