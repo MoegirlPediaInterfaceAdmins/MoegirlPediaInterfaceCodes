@@ -32,6 +32,11 @@
     margin-top: 0.2em;
 }
 
+/* 用 Wikimedia Codex 的 database 图标替换「积压工作」的透明占位图。 */
+#pt-backlog > a > .mw-ui-icon-vector-gadget-pt-backlog {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d=%22M18 20H2V0h16zM4 18h12v-4H4zm0-6h12V8H4zm0-6h12V2H4z%22/%3E%3Ccircle cx=%227%22 cy=%224%22 r=%221%22/%3E%3Ccircle cx=%227%22 cy=%2210%22 r=%221%22/%3E%3Ccircle cx=%227%22 cy=%2216%22 r=%221%22/%3E%3C/svg%3E");
+}
+
 /* 页脚 */
 #footer-info-copyright {
     background: url("//storage.moegirl.org.cn/moegirl/commons/e/e4/Mgp_qrcode_wechat.png") 0 15px no-repeat;
