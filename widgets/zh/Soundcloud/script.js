@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["jquery", "mediawiki.base"], () => {
+(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.site-lib"], () => {
     try {
         const layouts = ["classic", "visual"];
         const truthy = [1, "1", "true", "yes", "on"];
@@ -54,7 +54,7 @@
                 let height = parseInt(that.dataset.height);
                 let float = that.dataset.float;
                 if (!/^\d+$/.test(id)) {
-                    return self.css("color", "red").text("Error in widget:Soundcloud: Invalid id.");
+                    return self.addClass("soundcloud-error").text("Error in widget:Soundcloud: Invalid id.");
                 }
                 const title = that.dataset.title;
                 const link = that.dataset.link;
@@ -116,22 +116,8 @@
                     iframe.width(width);
                 }
                 self.prepend(iframe);
-                const div = $("<div/>");
-                div.width(iframe.width()).height(height).css({
-                    position: "absolute",
-                    top: "0",
-                    left: "0",
-                    "z-index": "99",
-                    display: "flex",
-                    "align-items": "center",
-                    background: "rgba(255, 255, 255, .37)",
-                });
-                const text = $("<div/>");
-                text.css({
-                    "text-align": "center",
-                    width: "100%",
-                }).text("正在加载中，若长时间空白则说明是网络问题……");
-                div.append(text).appendTo(self);
+                const div = $("<div/>").addClass("soundcloud-loading-overlay").width(iframe.width()).height(height)
+                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
                 iframe.data({
                     placeholder: div,
                     displayFlag: true,

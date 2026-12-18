@@ -10,7 +10,7 @@ const mount = async (name, html, extra = {}) => {
     ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
     const $ = jQueryFactory(window);
     $.client = { profile: () => ({ name: "chrome", versionNumber: 100 }) };
-    Object.assign(window, { $, mw: { hook: () => ({ add: (run) => run() }) }, ...extra });
+    Object.assign(window, { $, wgULS: (hans) => hans, mw: { hook: () => ({ add: (run) => run() }) }, ...extra });
     window.eval(await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8"));
     const entry = window.RLQ?.[0];
     await (Array.isArray(entry) ? entry[1] : entry)?.();
@@ -24,7 +24,7 @@ it("AppleMusic creates matched track links and isolates invalid storefronts", as
         <div class="appleMusic" data-area="jp" data-id="2" data-song="3" data-title="One &amp; Two"></div>
     `);
     expect($("iframe")).toHaveLength(1);
-    expect($("iframe").attr("src")).toBe("https://embed.music.apple.com/jp/album/2?i=3");
+    expect($("iframe").attr("src")).toBe("https://embed.music.apple.com/jp/album/2?i=3&theme=auto");
     expect($("a.external").attr("href")).toBe("https://music.apple.com/jp/album/2?i=3");
     expect($(".appleMusic").last().attr("title")).toBe("One & Two - Apple Music");
 });

@@ -1,6 +1,6 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog"], () => {
+window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog", "ext.gadget.site-lib"], () => {
     try {
         const placeholderToggle = (iframe) => {
             if (iframe.data("displayFlag")) {
@@ -47,10 +47,10 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog"], () =>
                 const isSong = /^\d+$/.test(song);
                 const height = isSong ? 150 : 450;
                 if (!/^[a-z]{2}$/i.test(area)) {
-                    return self.css("color", "red").text("Error in widget:AppleMusic: Invalid area.");
+                    return self.addClass("appleMusic-error").text("Error in widget:AppleMusic: Invalid area.");
                 }
                 if (!/^\d+$/.test(id)) {
-                    return self.css("color", "red").text("Error in widget:AppleMusic: Invalid id.");
+                    return self.addClass("appleMusic-error").text("Error in widget:AppleMusic: Invalid id.");
                 }
                 if (!["left", "right"].includes(float)) {
                     float = "none";
@@ -71,25 +71,11 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog"], () =>
                 const iframe = $("<iframe/>");
                 iframe.attr({
                     allow: "encrypted-media; clipboard-write",
-                    "data-src": `https://embed.music.apple.com${path}`,
+                    "data-src": `https://embed.music.apple.com${path}${isSong ? "&" : "?"}theme=auto`,
                 });
                 iframe.width(width).height(height);
-                const div = $("<div/>");
-                div.width(width).height(height).css({
-                    position: "absolute",
-                    top: "0",
-                    left: "0",
-                    "z-index": "99",
-                    display: "flex",
-                    "align-items": "center",
-                    background: "rgba(255, 255, 255, .37)",
-                });
-                const text = $("<div/>");
-                text.css({
-                    "text-align": "center",
-                    width: "100%",
-                }).text("正在加载中，若长时间空白则说明是网络问题……");
-                div.append(text).appendTo(self);
+                const div = $("<div/>").addClass("appleMusic-loading-overlay").width(width).height(height)
+                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
                 iframe.data({
                     placeholder: div,
                     displayFlag: true,

@@ -1,7 +1,7 @@
 "use strict";
 
 window.RLQ ||= [];
-window.RLQ.push([["jquery", "jquery.client"], () => {
+window.RLQ.push(["jquery", () => {
     $(() => {
         const mediaUrl = (value) => {
             if (!value?.trim()) {
@@ -55,12 +55,6 @@ window.RLQ.push([["jquery", "jquery.client"], () => {
             };
             if (data.title) {
                 renderHeading(data.title, data.artist, data.album);
-            }
-            // if ($.client.profile().layout !== 'webkit') return;
-            if ($.client.profile().versionNumber < 55 && $.client.profile().name === "chrome") {
-                self.addClass("dark");
-            } else {
-                self.addClass("light");
             }
             if (lrcUrl) {
                 $.ajax({

@@ -51,22 +51,6 @@
     overflow: hidden scroll;
 }
 
-.lrcPlayer ol::-webkit-scrollbar {
-    width: 12px;
-    background-color: #434343;
-}
-
-.lrcPlayer ol::-webkit-scrollbar-thumb {
-    border-radius: 10px;
-    background-color: rgb(0 0 0 / 50%);
-    border: #f5f5f5 1px solid;
-}
-
-.lrcPlayer ol::-webkit-scrollbar-track {
-    /* border-radius: 10px; */
-    background-color: #f5f5f5;
-}
-
 .lrcPlayer li {
     margin: 0;
     text-align: center;
@@ -79,35 +63,22 @@
     opacity: 1;
     font-size: 24px;
 }
-/* 主题设置 */
-.lrcPlayer.dark,
-.lrcPlayer.dark audio::-webkit-media-controls-panel {
-    background-color: #434343;
+
+.lrcPlayer {
+    background: var(--theme-background-color, var(--background-color-base, #fff));
+    color: var(--theme-text-color, var(--color-base, #202122));
 }
 
-.lrcPlayer.dark .title,
-.lrcPlayer.dark .subtitle,
-.lrcPlayer.dark li {
-    color: white;
+.lrcPlayer audio {
+    color-scheme: light;
 }
 
-.lrcPlayer.dark ol::-webkit-scrollbar-thumb,
-.lrcPlayer.dark ol::-webkit-scrollbar-track {
-    -webkit-box-shadow: inset 0 0 6px #434343;
+html:is(.dark, .skin-theme-clientpref-night) .lrcPlayer audio {
+    color-scheme: dark;
 }
 
-.lrcPlayer.light .title,
-.lrcPlayer.light .subtitle,
-.lrcPlayer.light li {
-    color: #5A5A5A;
-}
-
-.lrcPlayer.light,
-.lrcPlayer.light audio::-webkit-media-controls-panel {
-    background-color: #FAFAFA;
-}
-
-.lrcPlayer.light ol::-webkit-scrollbar-thumb,
-.lrcPlayer.light ol::-webkit-scrollbar-track {
-    -webkit-box-shadow: inset 0 0 6px #FAFAFA;
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .lrcPlayer audio {
+        color-scheme: dark;
+    }
 }

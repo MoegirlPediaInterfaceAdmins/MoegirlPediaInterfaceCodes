@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["mediawiki.base", "jquery"], () => {
+(window.RLQ ||= []).push([["mediawiki.base", "jquery", "ext.gadget.site-lib"], () => {
     try {
         const isNaN = Number.isNaN || window.isNaN;
         const cssLengthUnitValidator = (length, defaultValue, callback) => {
@@ -104,24 +104,8 @@
                     "max-height": maxHeight,
                 });
                 iframe.appendTo(iframeContainer);
-                const div = $("<div/>");
-                div.css({
-                    position: "absolute",
-                    top: "0",
-                    left: "0",
-                    bottom: "0",
-                    right: "0",
-                    "z-index": "99",
-                    display: "flex",
-                    "align-items": "center",
-                    background: "rgba(255, 255, 255, .37)",
-                });
-                const text = $("<div/>");
-                text.css({
-                    "text-align": "center",
-                    width: "100%",
-                }).text("正在加载中，若长时间空白则说明是网络问题……");
-                div.append(text).appendTo(iframeContainer);
+                const div = $("<div/>").addClass("acfun-loading-overlay")
+                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(iframeContainer);
                 iframe.data({
                     placeholder: div,
                     displayFlag: true,

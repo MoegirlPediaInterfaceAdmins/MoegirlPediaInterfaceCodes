@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["ext.gadget.libOOUIDialog", "jquery"], () => {
+(window.RLQ ||= []).push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], () => {
     try {
         let isAlerted = false;
         const layouts = ["Slim", "Artwork-only", "Standard"];
@@ -160,11 +160,11 @@
                 const id = that.dataset.id;
                 const track = that.dataset.track;
                 if (!/^\d+$/.test(id)) {
-                    return self.css("color", "red").text("Error in widget:Bandcamp: Invalid id.");
+                    return self.addClass("bandcamp-error").text("Error in widget:Bandcamp: Invalid id.");
                 }
                 const layout = that.dataset.layout;
                 if (!layouts.includes(layout)) {
-                    self.css("color", "red").text("Error in widget:Bandcamp: Invalid layout.");
+                    self.addClass("bandcamp-error").text("Error in widget:Bandcamp: Invalid layout.");
                     if (!isAlerted) {
                         isAlerted = true;
                         if (typeof oouiDialog !== "undefined") {
@@ -175,8 +175,11 @@
                 }
                 const title = that.dataset.title;
                 const link = that.dataset.link;
-                const backgroundColor = colorVerify(that.dataset.backgroundColor, "ffffff");
-                const linkColor = colorVerify(that.dataset.linkColor, "7137dc");
+                const styles = getComputedStyle(that);
+                const hasCustomBackground = colorVerify(that.dataset.backgroundColor, "") !== "";
+                const backgroundColor = colorVerify(that.dataset.backgroundColor, styles.getPropertyValue("--bandcamp-background").trim() || "ffffff");
+                const defaultLinkColor = hasCustomBackground ? "" : styles.getPropertyValue("--bandcamp-link").trim();
+                const linkColor = colorVerify(that.dataset.linkColor, defaultLinkColor || "7137dc");
                 const artwork = that.dataset.artwork;
                 const needTracklist = truthy.includes(that.dataset.tracklist);
                 const layoutRanges = acceptableWidthAndHeight[layout];
@@ -287,22 +290,8 @@
                     iframe.width(width);
                 }
                 self.prepend(iframe);
-                const div = $("<div/>");
-                div.width(iframe.width()).height(height).css({
-                    position: "absolute",
-                    top: "0",
-                    left: "0",
-                    "z-index": "99",
-                    display: "flex",
-                    "align-items": "center",
-                    background: "rgba(255, 255, 255, .37)",
-                });
-                const text = $("<div/>");
-                text.css({
-                    "text-align": "center",
-                    width: "100%",
-                }).text("正在加载中，若长时间空白则说明是网络问题……");
-                div.append(text).appendTo(self);
+                const div = $("<div/>").addClass("bandcamp-loading-overlay").width(iframe.width()).height(height)
+                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
                 iframe.data({
                     placeholder: div,
                     displayFlag: true,

@@ -1,0 +1,13 @@
+.widget-html5media-embed video {
+    color-scheme: light;
+}
+
+html:is(.dark, .skin-theme-clientpref-night) .widget-html5media-embed video {
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .widget-html5media-embed video {
+        color-scheme: dark;
+    }
+}
