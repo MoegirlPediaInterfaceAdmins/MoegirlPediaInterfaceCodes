@@ -24,7 +24,7 @@ it("AppleMusic creates matched track links and isolates invalid storefronts", as
         <div class="appleMusic" data-area="jp" data-id="2" data-song="3" data-title="One &amp; Two"></div>
     `);
     expect($("iframe")).toHaveLength(1);
-    expect($("iframe").attr("src")).toBe("https://embed.music.apple.com/jp/album/2?i=3");
+    expect($("iframe").attr("src")).toBe("https://embed.music.apple.com/jp/album/2?i=3&theme=auto");
     expect($("a.external").attr("href")).toBe("https://music.apple.com/jp/album/2?i=3");
     expect($(".appleMusic").last().attr("title")).toBe("One & Two - Apple Music");
 });
