@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], () => {
+(window.RLQ ||= []).push([["ext.gadget.libIframePlayer", "ext.gadget.libOOUIDialog", "jquery"], () => {
     try {
         let isAlerted = false;
         const layouts = ["Slim", "Artwork-only", "Standard"];
@@ -120,39 +120,7 @@
                 },
             },
         };
-        const placeholderToggle = (iframe) => {
-            if (iframe.data("displayFlag")) {
-                iframe.data("displayFlag", false);
-                iframe.data("placeholder").fadeOut(370);
-            }
-        };
         const colorVerify = (str, defaultStr) => typeof str === "string" && /^[\da-f]{6}$/i.test(str) ? str : defaultStr;
-        let lazyLoadObserver;
-        if (Reflect.has(window, "IntersectionObserver")
-            && Reflect.has(window, "IntersectionObserverEntry")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "intersectionRatio")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "isIntersecting")) {
-            lazyLoadObserver = new IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        entry.target.src = entry.target.dataset.src;
-                        setTimeout(() => {
-                            placeholderToggle($(entry.target));
-                        }, 13070);
-                        lazyLoadObserver.unobserve(entry.target);
-                    }
-                });
-            });
-        } else {
-            lazyLoadObserver = {
-                observe: (target) => {
-                    target.src = target.dataset.src;
-                    setTimeout(() => {
-                        placeholderToggle($(target));
-                    }, 13070);
-                },
-            };
-        }
         const run = () => {
             $(".bandcamp:not(.exec)").each((_, that) => {
                 const self = $(that);
@@ -160,7 +128,8 @@
                 const id = that.dataset.id;
                 const track = that.dataset.track;
                 if (!/^\d+$/.test(id)) {
-                    return self.addClass("bandcamp-error").text("Error in widget:Bandcamp: Invalid id.");
+                    self.addClass("bandcamp-error").text("Error in widget:Bandcamp: Invalid id.");
+                    return;
                 }
                 const layout = that.dataset.layout;
                 if (!layouts.includes(layout)) {
@@ -255,7 +224,6 @@
                     } catch { }
                 }
 
-                const iframe = $("<iframe/>");
                 let src = "https://bandcamp.com/EmbeddedPlayer";
                 if (/^\d+$/.test(id)) {
                     src += `/album=${id}`;
@@ -282,24 +250,15 @@
                         src += "/artwork=none";
                     }
                 }
-                iframe.attr("data-src", `${src}/transparent=true/`);
-                iframe.height(height);
-                if (width === "auto") {
-                    iframe.css("width", "auto");
-                } else {
-                    iframe.width(width);
-                }
-                self.prepend(iframe);
-                const div = $("<div/>").addClass("bandcamp-loading-overlay").width(iframe.width()).height(height)
-                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
-                iframe.data({
-                    placeholder: div,
-                    displayFlag: true,
+                iframePlayer.mount(that, {
+                    src: `${src}/transparent=true/`,
+                    width: width === "auto" ? "auto" : `${width}px`,
+                    height: `${height}px`,
+                    overlaySize: true,
+                    prepend: true,
+                    iframeClass: "bandcamp-iframe",
+                    overlayClass: "bandcamp-loading-overlay",
                 });
-                iframe[0].addEventListener("load", () => {
-                    placeholderToggle(iframe);
-                });
-                lazyLoadObserver.observe(iframe[0]);
             });
         };
         $(run);

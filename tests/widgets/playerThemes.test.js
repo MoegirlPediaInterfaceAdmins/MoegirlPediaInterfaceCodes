@@ -101,7 +101,7 @@ it.each([
     const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "dark", (_hans, hant) => hant);
     document.documentElement.style.setProperty("--theme-background-color", "#262626");
     document.documentElement.style.setProperty("--theme-text-color", "#e4e4e4");
-    const overlay = document.querySelector(`.${prefix}-loading-overlay`);
+    const overlay = document.querySelector(".iframe-player-loading");
     const iframe = document.querySelector("iframe");
     expect(overlay.textContent).toBe("正在載入中，若長時間空白則表示網路有問題……");
     expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(38, 38, 38)");
@@ -195,7 +195,7 @@ it.each([
 ])("clips %s iframe corners and its loading overlay in both schemes", async (name, prefix, data, radius) => {
     const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "dark");
     const iframe = document.querySelector("iframe");
-    const overlay = document.querySelector(`.${prefix}-loading-overlay`);
+    const overlay = document.querySelector(".iframe-player-loading");
     for (const theme of ["dark", "skin-theme-clientpref-day"]) {
         document.documentElement.className = theme;
         expect(window.getComputedStyle(iframe).borderRadius).toBe(radius);

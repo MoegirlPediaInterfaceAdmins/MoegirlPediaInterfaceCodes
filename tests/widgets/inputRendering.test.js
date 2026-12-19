@@ -1,20 +1,30 @@
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
+
+import { loadIframePlayer } from "./iframePlayerHelper.js";
 
 let window;
 afterEach(() => window?.close());
 
 const mount = async (name, html, extra = {}) => {
+    const source = await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8");
     ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
     const $ = jQueryFactory(window);
     $.client = { profile: () => ({ name: "chrome", versionNumber: 100 }) };
     Object.assign(window, { $, wgULS: (hans) => hans, mw: { hook: () => ({ add: (run) => run() }) }, ...extra });
-    window.eval(await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8"));
+    const usesLibPlayer = source.includes("ext.gadget.libIframePlayer");
+    const playerHelper = usesLibPlayer ? loadIframePlayer(window) : null;
+    window.eval(source);
     const entry = window.RLQ?.[0];
     await (Array.isArray(entry) ? entry[1] : entry)?.();
     await new Promise((resolve) => $(resolve));
+    if (usesLibPlayer) {
+        await setImmediate();
+        playerHelper.latestObserver().triggerAll(true);
+    }
     return $;
 };
 
