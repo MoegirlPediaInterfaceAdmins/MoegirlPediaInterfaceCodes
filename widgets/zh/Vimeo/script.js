@@ -42,10 +42,14 @@
             }
             const trimmedWidth = width.trim();
             const trimmedHeight = height.trim();
+            // 合法百分比要交给库的流式 stage：默认 stage 是 fit-content，只靠 iframe 属性的百分比会按收缩后的 stage 计算而塌缩。
+            // 模板以 urlencode 输出参数，这里的值已经 decodeURIComponent 还原。
+            const fluidWidth = /^\d+(?:\.\d+)?%$/.test(trimmedWidth) ? { width: trimmedWidth } : {};
             const player = iframePlayer.mount(element, {
                 src: `https://player.vimeo.com/video/${id}?title=0&byline=0&portrait=0&transparent=0`,
                 iframeClass: "vimeo-iframe",
                 overlayClass: "vimeo-loading-overlay",
+                ...fluidWidth,
                 // 尺寸沿用迁移前的 HTML 属性写法：显式 0 保持为 0，默认 400×300 也由属性提供；写成内联 CSS 会覆盖属性。
                 iframeAttrs: {
                     title: "Vimeo",
