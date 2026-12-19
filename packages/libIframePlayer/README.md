@@ -10,10 +10,10 @@
 ## 公开接口（`window.iframePlayer`）
 
 - `iframePlayer.validateLength(length, defaultValue)`：校验带合法 CSS 长度单位的正数，纯数字自动补 `px`，非法或空值回退到默认值，返回 `{ valid, value }`。
-- `iframePlayer.mount(root, options)`：在容器内创建 `iframe`（`.iframe-player-iframe`）与加载层（`.iframe-player-loading`），返回 `player` 实例：
-  - `player.preload.add(handler)` / `remove(handler)`：在当前微任务收集异步前置处理器，全部完成后再展开（若开启 `autoExpand`）并进入视口观察；处理器可通过 `player.src` 改写待加载地址，单个处理器抛出异常不影响后续处理器，且会回退使用兜底地址。
-  - `player.iframe` / `player.overlay` / `player.container`：暴露创建的 DOM 节点，便于微件按需调整比例或类名。
-  - `player.expand()` / `player.collapse()` / `player.toggle()` / `player.enterWidescreen()` / `player.exitWidescreen()`：手动控制展开与宽屏状态。
+- `iframePlayer.mount(root, options)`：在容器内创建 `iframe`（`.iframe-player-iframe`）与加载层（`.iframe-player-loading`），返回 `player` 实例（省略 `mount` 或显式传入根节点时，会在内部创建 `.iframe-player-stage` 包装层以隔离折叠状态与根内控制按钮，并在缺少 `IntersectionObserver` / `isIntersecting` 能力时直接加载）：
+  - `player.preload.add(handler)` / `remove(handler)`：在当前微任务收集异步前置处理器，全部完成后再展开（若开启 `autoExpand` 且期间未被用户手动切换）并进入视口观察；处理器可通过 `player.src` 改写待加载地址，单个处理器抛出异常时会回滚地址并继续执行其余处理器。
+  - `player.iframe` / `player.overlay` / `player.container`：暴露创建的 DOM 节点与实际播放器容器，便于微件按需调整比例或类名。
+  - `player.expand()` / `player.collapse()` / `player.toggle()` / `player.enterWidescreen()` / `player.exitWidescreen()`：手动控制展开与宽屏状态；可通过 `showText` / `hideText` 自定义切换按钮文案。
 
 ## 目录结构
 

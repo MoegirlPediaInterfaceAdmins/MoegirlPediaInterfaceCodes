@@ -7,10 +7,10 @@ import type {
     TargetLike,
 } from "./types.ts";
 import { validateLength } from "./validateLength.ts";
-import type { DimensionsStore, WidescreenRegistry } from "./widescreen.ts";
+import type { ElementDimensions, RestoreInlineStyles, WidescreenRegistry } from "./widescreen.ts";
 import {
-    applyDimensions,
     readDimensions,
+    saveInlineStyles,
     setMaxHeight,
     setTrueHeight,
 } from "./widescreen.ts";
@@ -21,6 +21,7 @@ const OVERLAY_FADE_DURATION = 370;
 const DEFAULT_ASPECT_RATIO = 16 / 9;
 // 665px 除以 0.73 约等于 911px，容器宽于此值时宽屏取 73%，避免过宽挤出视口。
 const DEFAULT_WIDESCREEN_MIN_WIDTH = 911;
+const POSITIONED_VALUES = new Set(["relative", "absolute", "fixed", "sticky"]);
 
 const toJQuery = (target: TargetLike): JQuery =>
     typeof target === "string" ? $(target) : $(target);
@@ -28,10 +29,13 @@ const toJQuery = (target: TargetLike): JQuery =>
 const resolveTarget = ($root: JQuery, target: TargetLike): JQuery =>
     typeof target === "string" ? $root.find(target) : toJQuery(target);
 
-const getContainerElement = ($container: JQuery): HTMLElement => {
-    const element = $container.get(0);
+const getSingleElement = ($target: JQuery, label: string): HTMLElement => {
+    if ($target.length > 1) {
+        throw new Error(`libIframePlayer: ${label} must match a single element`);
+    }
+    const element = $target.get(0);
     if (!element) {
-        throw new Error("libIframePlayer: mount target does not exist");
+        throw new Error(`libIframePlayer: ${label} does not exist`);
     }
     return element;
 };
@@ -39,19 +43,44 @@ const getContainerElement = ($container: JQuery): HTMLElement => {
 export interface CreateIframePlayerOptions {
     lazyLoader: LazyLoadController;
     widescreenRegistry: WidescreenRegistry;
-    dimensionsStore: DimensionsStore;
 }
 
 export const createIframePlayer = ({
     lazyLoader,
     widescreenRegistry,
-    dimensionsStore,
 }: CreateIframePlayerOptions): IframePlayerApi => {
     const mount = (root: TargetLike, options: IframePlayerMountOptions = {}): IframePlayerInstance => {
         const $root = toJQuery(root);
-        const rootElement = getContainerElement($root);
-        const $container = options.mount !== undefined ? resolveTarget($root, options.mount) : $root;
-        const container = getContainerElement($container);
+        const rootElement = getSingleElement($root, "mount target");
+        const $requestedMount = options.mount !== undefined ? resolveTarget($root, options.mount) : $root;
+        const requestedMountElement = getSingleElement($requestedMount, "mount target");
+        const usesDefaultStage = requestedMountElement === rootElement;
+
+        // 省略 mount 或显式传入根节点时创建内部 stage，把可折叠播放器内容与根内控制按钮、调用方样式分离。
+        let container = requestedMountElement;
+        if (usesDefaultStage) {
+            const stage = document.createElement("div");
+            stage.className = "iframe-player-stage";
+            if (options.prepend) {
+                rootElement.prepend(stage);
+            } else {
+                rootElement.append(stage);
+            }
+            container = stage;
+        }
+        const $container = $(container);
+        if (!usesDefaultStage) {
+            const containerPosition = $container.css("position");
+            if (!POSITIONED_VALUES.has(containerPosition)) {
+                container.classList.add("iframe-player-overlay-anchor");
+            }
+        }
+
+        // 显式百分比或含父级相对函数的宽度在 fit-content 容器内会按 iframe 固有宽度塌缩，改由流式块容器承载。
+        if (usesDefaultStage && !options.sizeContainer && options.width !== undefined && /[%()]/.test(options.width)) {
+            container.classList.add("iframe-player-stage-fluid");
+        }
+
         const $toggleButton = options.toggle !== undefined ? resolveTarget($root, options.toggle) : null;
         const widescreenOption = options.widescreen ?? null;
         const $widescreenButton = widescreenOption ? resolveTarget($root, widescreenOption.button) : null;
@@ -71,13 +100,31 @@ export const createIframePlayer = ({
             ? `iframe-player-iframe ${options.iframeClass}`
             : "iframe-player-iframe";
         iframe.allowFullscreen = options.allowFullscreen !== false;
+
+        let currentSrc = options.src ?? "";
+        let deferredSrcdoc: string | null = null;
         if (options.iframeAttrs) {
             for (const [name, value] of Object.entries(options.iframeAttrs)) {
-                if (value !== undefined && value !== null) {
-                    iframe.setAttribute(name, String(value));
+                if (value === undefined || value === null) {
+                    continue;
                 }
+                const lowerName = name.toLowerCase();
+                const stringValue = String(value);
+                // 延迟 src/srcdoc 到真正加载时再写入，防止绕过 preload 与视口观察提前触发加载。
+                if (lowerName === "srcdoc") {
+                    deferredSrcdoc = stringValue;
+                    continue;
+                }
+                if (lowerName === "src") {
+                    if (currentSrc === "") {
+                        currentSrc = stringValue;
+                    }
+                    continue;
+                }
+                iframe.setAttribute(name, stringValue);
             }
         }
+
         if (options.width !== undefined) {
             iframe.style.width = options.width;
         }
@@ -93,16 +140,16 @@ export const createIframePlayer = ({
 
         if (options.sizeContainer) {
             if (options.width !== undefined) {
-                $container.css("width", options.width);
+                container.style.width = options.width;
             }
             if (options.height !== undefined) {
-                $container.css("height", options.height);
+                container.style.height = options.height;
             }
             if (options.maxWidth !== undefined) {
-                $container.css("max-width", options.maxWidth);
+                container.style.maxWidth = options.maxWidth;
             }
             if (options.maxHeight !== undefined) {
-                $container.css("max-height", options.maxHeight);
+                container.style.maxHeight = options.maxHeight;
             }
         }
 
@@ -126,19 +173,26 @@ export const createIframePlayer = ({
             }
         }
 
+        // 使用原生 DOM 插入，确保 iframe 与遮罩始终同属唯一容器且不会被 jQuery 克隆到多个节点。
         if (options.prepend) {
-            $root.prepend(iframe);
+            container.prepend(iframe, overlay);
         } else {
-            $container.append(iframe);
+            container.append(iframe, overlay);
         }
-        $container.append(overlay);
 
         const $iframe = $(iframe);
-        let currentSrc = options.src ?? "";
+        const showText = options.showText ?? "显示视频";
+        const hideText = options.hideText ?? "隐藏视频";
+        const srcState = { current: currentSrc };
+        let readyToLoad = false;
         let loadTriggered = false;
         let overlayVisible = true;
         let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
         let isWidescreen = false;
+        let userToggled = false;
+        let restoreExpandedRootWidth: RestoreInlineStyles | null = null;
+        let restoreWidescreenStyles: RestoreInlineStyles | null = null;
+        let savedRootDimensions: ElementDimensions | null = null;
         const preloadHandlers: ((player: IframePlayerInstance) => unknown)[] = [];
 
         const hideOverlay = (): void => {
@@ -153,7 +207,7 @@ export const createIframePlayer = ({
             $(overlay).fadeOut(OVERLAY_FADE_DURATION);
         };
 
-        // 只有真正给 iframe 赋值 src 之后，load 事件才会隐藏加载层，避免 about:blank 误触发。
+        // 只有真正给 iframe 赋值 src 或 srcdoc 之后，load 事件才会隐藏加载层，避免 about:blank 误触发。
         iframe.addEventListener("load", () => {
             if (!loadTriggered) {
                 return;
@@ -161,16 +215,30 @@ export const createIframePlayer = ({
             hideOverlay();
         });
 
-        const triggerLoad = (): void => {
-            if (loadTriggered || !currentSrc) {
+        const tryLoad = (): void => {
+            if (!readyToLoad || loadTriggered || srcState.current === "" && deferredSrcdoc === null) {
                 return;
             }
-            loadTriggered = true;
-            const finalSrc = typeof options.transformSrc === "function"
-                ? options.transformSrc(currentSrc, iframe)
-                : currentSrc;
-            iframe.src = finalSrc;
-            fallbackTimer = setTimeout(hideOverlay, FALLBACK_LOAD_TIMEOUT);
+            try {
+                if (srcState.current !== "") {
+                    const nextSrc = typeof options.transformSrc === "function"
+                        ? options.transformSrc(srcState.current, iframe)
+                        : srcState.current;
+                    if (!nextSrc) {
+                        hideOverlay();
+                        return;
+                    }
+                    iframe.src = nextSrc;
+                }
+                if (deferredSrcdoc !== null) {
+                    iframe.srcdoc = deferredSrcdoc;
+                }
+                loadTriggered = true;
+                fallbackTimer = setTimeout(hideOverlay, FALLBACK_LOAD_TIMEOUT);
+            } catch (error) {
+                hideOverlay();
+                console.warn("libIframePlayer could not load an iframe:", error);
+            }
         };
 
         const applyWidescreenLayout = (): void => {
@@ -178,30 +246,33 @@ export const createIframePlayer = ({
             const contentWidth = $maxWidthRoot.length ? $maxWidthRoot.width() ?? 0 : parentWidth;
             $root.css("width", parentWidth > Math.min(widescreenMinWidth, contentWidth) ? "73%" : "100%");
             setTrueHeight($root, aspectRatio, savedRootDimensions ?? readDimensions($root));
+            if ($titleBar?.length) {
+                $container.height(Math.max(0, ($root.height() ?? 0) - ($titleBar.outerHeight(true) ?? 0)));
+            }
             setMaxHeight($root, $container);
         };
-
-        let savedRootDimensions: { width: number; height: number } | null = null;
 
         const enterWidescreen = (): void => {
             if (!widescreenOption || !$widescreenButton?.length || isWidescreen || !$root.hasClass("onshow")) {
                 return;
             }
             isWidescreen = true;
+            savedRootDimensions = readDimensions($root);
+            // 在修改任何尺寸属性之前保存原内联声明（含 !important 优先级），退出宽屏时精确还原。
+            const restoreRoot = saveInlineStyles(rootElement, ["width", "height"]);
+            const restoreContainer = saveInlineStyles(container, ["width", "height", "max-height"]);
+            const restoreIframe = saveInlineStyles(iframe, ["width", "height"]);
+            restoreWidescreenStyles = () => {
+                restoreRoot();
+                restoreContainer();
+                restoreIframe();
+            };
             $root.addClass("widescreen");
             $widescreenButton.text(widescreenOption.enterText ?? "退出宽屏");
-            savedRootDimensions = readDimensions($root);
-            applyWidescreenLayout();
-            dimensionsStore.remember(rootElement, savedRootDimensions);
-            dimensionsStore.remember(iframe, readDimensions($iframe));
-            dimensionsStore.remember(container, readDimensions($container));
             $iframe.css({ width: "100%", height: "100%" });
             $container.css({ width: "100%", height: "100%" });
-            if ($titleBar?.length) {
-                $container.height(($root.height() ?? 0) - ($titleBar.height() ?? 0));
-            }
-            setMaxHeight($root, $container);
-            widescreenRegistry.register(applyWidescreenLayout);
+            applyWidescreenLayout();
+            widescreenRegistry.register(rootElement, applyWidescreenLayout);
         };
 
         const exitWidescreen = (): void => {
@@ -212,39 +283,32 @@ export const createIframePlayer = ({
             widescreenRegistry.unregister(applyWidescreenLayout);
             $root.removeClass("widescreen");
             $widescreenButton.text(widescreenOption.exitText ?? "显示宽屏");
-            const restoredContainer = dimensionsStore.recall(container);
-            const restoredIframe = dimensionsStore.recall(iframe);
-            const restoredRoot = dimensionsStore.recall(rootElement);
-            for (const [dimensions, $target] of [
-                [restoredContainer, $container],
-                [restoredIframe, $iframe],
-                [restoredRoot, $root],
-            ] as const) {
-                if (dimensions) {
-                    applyDimensions($target, dimensions);
-                }
-            }
+            restoreWidescreenStyles?.();
+            restoreWidescreenStyles = null;
         };
 
         const expand = ({ auto = false } = {}): void => {
+            if (!auto) {
+                userToggled = true;
+            }
             if ($root.hasClass("onshow")) {
                 return;
             }
             if (!auto) {
+                // 手动展开前保存根节点原内联 width，收起时仅恢复这一项，不动调用方其他样式。
+                restoreExpandedRootWidth = saveInlineStyles(rootElement, ["width"]);
                 $root.width($container.outerWidth(true) ?? 0);
             }
             $root.addClass("onshow");
             $container.show();
             if ($toggleButton?.length) {
-                $toggleButton.text("隐藏视频");
-            }
-            if (auto) {
-                $root.removeAttr("style");
+                $toggleButton.text(hideText);
             }
             $(window).trigger("resize");
         };
 
         const collapse = (): void => {
+            userToggled = true;
             if (!$root.hasClass("onshow")) {
                 return;
             }
@@ -254,12 +318,16 @@ export const createIframePlayer = ({
             $root.removeClass("onshow");
             $container.hide();
             if ($toggleButton?.length) {
-                $toggleButton.text("显示视频");
+                $toggleButton.text(showText);
             }
-            $root.removeAttr("style");
+            if (restoreExpandedRootWidth !== null) {
+                restoreExpandedRootWidth();
+                restoreExpandedRootWidth = null;
+            }
         };
 
         const toggle = (): void => {
+            userToggled = true;
             if ($root.hasClass("onshow")) {
                 collapse();
             } else {
@@ -305,12 +373,13 @@ export const createIframePlayer = ({
             container,
             preload,
             get src() {
-                return currentSrc;
+                return srcState.current;
             },
             set src(value: string) {
                 // 仅在 iframe 尚未开始加载前改写地址，避免打断正在播放的视频。
                 if (!loadTriggered) {
-                    currentSrc = value;
+                    srcState.current = value;
+                    tryLoad();
                 }
             },
             expand,
@@ -320,19 +389,29 @@ export const createIframePlayer = ({
             exitWidescreen,
         };
 
+        const runPreloadHandler = async (handler: (player: IframePlayerInstance) => unknown): Promise<void> => {
+            const previousSrc = srcState.current;
+            try {
+                await handler(player);
+            } catch (error) {
+                // 处理器失败时回滚其对 src 的修改，确保仍按原备用地址加载。
+                Reflect.set(srcState, "current", previousSrc);
+                console.warn("libIframePlayer preload handler failed:", error);
+            }
+        };
+
         const start = async (): Promise<void> => {
             const handlers = preloadHandlers.slice();
             for (const handler of handlers) {
-                try {
-                    await handler(player);
-                } catch (error) {
-                    console.warn("libIframePlayer preload handler failed:", error);
-                }
+                await runPreloadHandler(handler);
             }
-            if (options.autoExpand) {
+            if (options.autoExpand && !userToggled) {
                 expand({ auto: true });
             }
-            lazyLoader.schedule(iframe, triggerLoad);
+            lazyLoader.schedule(iframe, () => {
+                readyToLoad = true;
+                tryLoad();
+            });
         };
 
         // 延迟到当前微任务再运行 preload，保证调用方在 mount() 返回后同步注册的处理器都能生效。

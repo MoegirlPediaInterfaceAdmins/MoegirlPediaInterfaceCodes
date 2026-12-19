@@ -4,6 +4,24 @@
     color-scheme: light;
 }
 
+.iframe-player-overlay-anchor {
+    position: relative;
+}
+
+.iframe-player-stage {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.iframe-player-stage-fluid {
+    width: auto;
+}
+
+.iframe-player-stage > .iframe-player-iframe {
+    display: block;
+}
+
 .iframe-player-loading {
     position: absolute;
     inset: 0;

@@ -1,9 +1,8 @@
 export type TargetLike = string | HTMLElement | JQuery;
 
-export interface IframePlayerLengthResult {
-    valid: boolean;
-    value: string | undefined;
-}
+export type IframePlayerLengthResult =
+    | { valid: true; value: string }
+    | { valid: false; value: string | undefined };
 
 export interface IframePlayerWidescreenOptions {
     button: TargetLike;
@@ -25,6 +24,8 @@ export interface IframePlayerMountOptions {
     aspectRatio?: number;
     autoExpand?: boolean;
     toggle?: TargetLike;
+    showText?: string;
+    hideText?: string;
     widescreen?: IframePlayerWidescreenOptions;
     allowFullscreen?: boolean;
     iframeAttrs?: Record<string, string | number | boolean | null | undefined>;

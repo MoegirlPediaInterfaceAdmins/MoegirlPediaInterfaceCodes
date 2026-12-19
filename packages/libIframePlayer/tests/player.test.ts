@@ -19,7 +19,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-const createEnvironment = (html: string, { mockLayout = false } = {}) => {
+const createEnvironment = (html: string, { mockLayout = false, withObserver = true, withEntryProperty = true } = {}) => {
     document.body.innerHTML = html;
     const observers: MockIntersectionObserver[] = [];
 
@@ -64,7 +64,18 @@ const createEnvironment = (html: string, { mockLayout = false } = {}) => {
         };
     }
 
-    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+    if (withObserver) {
+        vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+    } else {
+        vi.stubGlobal("IntersectionObserver", undefined);
+    }
+    if (!withEntryProperty) {
+        class EmptyEntry {
+            readonly placeholder = true;
+        }
+        vi.stubGlobal("IntersectionObserverEntry", EmptyEntry);
+    }
+
     const api = createRuntime();
 
     const getNumericStyle = (element: HTMLElement | undefined, property: "width" | "height"): number => {
@@ -84,7 +95,8 @@ const createEnvironment = (html: string, { mockLayout = false } = {}) => {
             return getMockDimension(this[0], "mockWidth", 665);
         };
         proto.outerHeight = function outerHeight(this: JQuery): number {
-            return getMockDimension(this[0], "mockHeight", 0);
+            const first = this[0];
+            return heights.get(first) ?? getMockDimension(first, "mockHeight", 0);
         };
         proto.width = function width(this: JQuery, value?: number | string): number | JQuery {
             const first = this[0];
@@ -100,8 +112,7 @@ const createEnvironment = (html: string, { mockLayout = false } = {}) => {
         proto.height = function height(this: JQuery, value?: number | string): number | JQuery {
             const first = this[0];
             if (value === undefined) {
-                const styleHeight = getNumericStyle(first, "height");
-                return styleHeight > 0 ? styleHeight : heights.get(first) ?? getMockDimension(first, "mockHeight", 0);
+                return heights.get(first) ?? (getNumericStyle(first, "height") || getMockDimension(first, "mockHeight", 0));
             }
             return this.each((_, element) => {
                 element.style.height = `${String(value)}px`;
@@ -119,7 +130,7 @@ const createEnvironment = (html: string, { mockLayout = false } = {}) => {
         return observer;
     };
 
-    return { api, latestObserver };
+    return { api, latestObserver, observers };
 };
 
 describe("iframePlayer.mount", () => {
@@ -193,53 +204,233 @@ describe("iframePlayer.mount", () => {
         second.iframe.dispatchEvent(new Event("load"));
     });
 
-    it("支持在 preload 阶段改写播放地址、移除处理器，并在异常时继续执行和回退", async () => {
+    it("在缺少 IntersectionObserver 或 isIntersecting 特性时直接回退加载并启动遮罩超时", async () => {
+        vi.useFakeTimers();
+        for (const envOptions of [{ withObserver: false }, { withObserver: true, withEntryProperty: false }]) {
+            const { api, observers } = createEnvironment("<div class=\"fallback\"></div>", envOptions);
+            const root = requireElement(document.querySelector<HTMLElement>(".fallback"));
+            const player = api.mount(root, {
+                src: "https://example.test/fallback",
+                transformSrc: (src) => `${src}?direct=1`,
+            });
+            await flushMicrotasks();
+
+            expect(observers).toHaveLength(0);
+            expect(player.iframe.src).toBe("https://example.test/fallback?direct=1");
+            expect(getComputedStyle(player.overlay).display).not.toBe("none");
+            vi.advanceTimersByTime(13070);
+            expect(getComputedStyle(player.overlay).display).toBe("none");
+        }
+    });
+
+    it("支持首次进入视口后再延迟赋值 src，以及 transformSrc 异常时隔离故障并允许后续重试", async () => {
         const { api, latestObserver } = createEnvironment(`
-            <div class="a"></div>
-            <div class="b"></div>
+            <div class="late"></div>
+            <div class="broken"></div>
+            <div class="healthy"></div>
+            <div class="empty-transform"></div>
         `);
         const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-        const order: string[] = [];
 
-        const playerA = api.mount(requireElement(document.querySelector<HTMLElement>(".a")), {
-            src: "https://example.test/fallback-a",
-        });
-        const removed = vi.fn();
-        playerA.preload.add(removed);
-        playerA.preload.remove(removed);
-        playerA.preload.add(async (player) => {
-            await Promise.resolve();
-            order.push("a-first");
-            player.src = "https://example.test/resolved-a";
-        });
+        // 1. 首次进视口时 src 为空，稍后赋值仍应触发加载
+        const latePlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".late")), { src: "" });
+        await flushMicrotasks();
+        const obs = latestObserver();
+        obs.trigger(latePlayer.iframe, true);
+        expect(latePlayer.iframe.getAttribute("src")).toBeNull();
 
-        const playerB = api.mount(requireElement(document.querySelector<HTMLElement>(".b")), {
-            src: "https://example.test/fallback-b",
-        });
-        playerB.preload.add(() => {
-            order.push("b-failing");
-            return Promise.reject(new Error("network error"));
-        });
-        playerB.preload.add(() => {
-            order.push("b-after-error");
-            return undefined;
-        });
+        latePlayer.src = "https://example.test/arrived-late";
+        expect(latePlayer.iframe.src).toBe("https://example.test/arrived-late");
 
-        expect(latestObserver).toThrow();
-        await vi.waitFor(() => {
-            expect(order).toContain("b-after-error");
+        // 2. transformSrc 抛错不阻断同批其他实例，且后续修正再赋值可恢复加载
+        let shouldFail = true;
+        const brokenPlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".broken")), {
+            src: "https://example.test/broken",
+            transformSrc: (src) => {
+                if (shouldFail) {
+                    throw new Error("boom");
+                }
+                return `${src}?recovered=1`;
+            },
         });
-        await vi.waitFor(() => {
-            expect(order).toContain("a-first");
+        const healthyPlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".healthy")), {
+            src: "https://example.test/healthy",
         });
-        expect(removed).not.toHaveBeenCalled();
-        expect(order.indexOf("b-failing")).toBeLessThan(order.indexOf("b-after-error"));
+        const emptyTransformPlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".empty-transform")), {
+            src: "https://example.test/empty",
+            transformSrc: () => "",
+        });
+        await flushMicrotasks();
+        const batchObserver = latestObserver();
+        batchObserver.trigger(brokenPlayer.iframe, true);
+        batchObserver.trigger(healthyPlayer.iframe, true);
+        batchObserver.trigger(emptyTransformPlayer.iframe, true);
+
+        expect(healthyPlayer.iframe.src).toBe("https://example.test/healthy");
+        expect(brokenPlayer.iframe.getAttribute("src")).toBeNull();
+        expect(getComputedStyle(brokenPlayer.overlay).display).toBe("none");
+        expect(emptyTransformPlayer.iframe.getAttribute("src")).toBeNull();
+        expect(getComputedStyle(emptyTransformPlayer.overlay).display).toBe("none");
         expect(warn).toHaveBeenCalledTimes(1);
 
-        latestObserver().trigger(playerA.iframe, true);
-        latestObserver().trigger(playerB.iframe, true);
-        expect(playerA.iframe.src).toBe("https://example.test/resolved-a");
-        expect(playerB.iframe.src).toBe("https://example.test/fallback-b");
+        shouldFail = false;
+        brokenPlayer.src = "https://example.test/broken-retry";
+        expect(brokenPlayer.iframe.src).toBe("https://example.test/broken-retry?recovered=1");
+    });
+
+    it("延迟 iframeAttrs 中的 src 与 srcdoc 到加载流程，并在 preload 失败时恢复备用地址", async () => {
+        const { api, latestObserver } = createEnvironment(`
+            <div class="attr-src"></div>
+            <div class="attr-srcdoc"></div>
+        `);
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        const attrSrcPlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".attr-src")), {
+            iframeAttrs: { src: "https://example.test/from-attr", title: undefined },
+        });
+        const explicitSrcPlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".attr-src")), {
+            src: "https://example.test/explicit-src",
+            iframeAttrs: { src: "https://example.test/ignored-attr" },
+        });
+        const attrSrcdocPlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".attr-srcdoc")), {
+            iframeAttrs: { srcdoc: "<p>hello</p>" },
+        });
+        attrSrcPlayer.preload.add((player) => {
+            player.src = "https://example.test/bad-preload";
+            throw new Error("preload failed");
+        });
+        attrSrcPlayer.preload.add(() => {
+            // 上一步失败已恢复备用地址，这里保持不改写
+        });
+        attrSrcdocPlayer.preload.add(vi.fn());
+        attrSrcdocPlayer.preload.remove(vi.fn());
+        attrSrcdocPlayer.preload.remove(() => undefined);
+
+        await vi.waitFor(() => {
+            expect(latestObserver().observe).toHaveBeenCalledWith(attrSrcPlayer.iframe);
+            expect(latestObserver().observe).toHaveBeenCalledWith(attrSrcdocPlayer.iframe);
+        });
+        expect(attrSrcPlayer.iframe.getAttribute("src")).toBeNull();
+        expect(attrSrcdocPlayer.iframe.getAttribute("srcdoc")).toBeNull();
+
+        const observer = latestObserver();
+        observer.trigger(attrSrcPlayer.iframe, true);
+        observer.trigger(explicitSrcPlayer.iframe, true);
+        observer.trigger(attrSrcdocPlayer.iframe, true);
+
+        expect(attrSrcPlayer.iframe.src).toBe("https://example.test/from-attr");
+        expect(explicitSrcPlayer.iframe.src).toBe("https://example.test/explicit-src");
+        expect(attrSrcdocPlayer.iframe.srcdoc).toBe("<p>hello</p>");
+    });
+
+    it("支持默认挂载与子容器挂载的折叠、prepend 顺序、定位包含块、按钮文案与百分比宽高，且拒绝多根元素", async () => {
+        const { api, latestObserver } = createEnvironment(`
+            <div class="default-mount" style="margin: 4px">
+                <span class="toggle">展开音频</span>
+            </div>
+            <div class="nested-host">
+                <div class="subinfo">外链</div>
+                <div class="nested-mount" style="position: relative">
+            </div>
+            <div class="percent-host" style="position: relative"></div>
+            <div class="multi"></div>
+            <div class="multi"></div>
+        `);
+
+        // 多根选择器应直接拒绝，防止克隆出无法加载的副本
+        expect(() => api.mount(".multi")).toThrow("mount target must match a single element");
+        expect(() => api.mount(requireElement(document.querySelector<HTMLElement>(".nested-host")), {
+            mount: ".multi",
+        })).toThrow("mount target must match a single element");
+
+        // 默认挂载：创建内部 stage，折叠时隐藏 stage 而保留控制按钮可见与根节点原有样式
+        const defaultRoot = requireElement(document.querySelector<HTMLElement>(".default-mount"));
+        const toggleBtn = requireElement(defaultRoot.querySelector<HTMLElement>(".toggle"));
+        const defaultPlayer = api.mount(defaultRoot, {
+            src: "https://example.test/default",
+            toggle: toggleBtn,
+            showText: "展开音频",
+            hideText: "收起音频",
+        });
+        await flushMicrotasks();
+
+        expect(defaultPlayer.container).not.toBe(defaultRoot);
+        expect(defaultPlayer.container.classList.contains("iframe-player-stage")).toBe(true);
+        expect(defaultPlayer.iframe.parentElement).toBe(defaultPlayer.container);
+        expect(defaultPlayer.overlay.parentElement).toBe(defaultPlayer.container);
+
+        // 预加载期间用户手动切换状态后，autoExpand 不再覆盖用户选择
+        const toggleAutoRoot = document.createElement("div");
+        document.body.append(toggleAutoRoot);
+        let resolvePreload: (() => void) | undefined;
+        const userChoicePlayer = api.mount(toggleAutoRoot, {
+            src: "https://example.test/user-choice",
+            toggle: document.createElement("button"),
+            autoExpand: true,
+        });
+        userChoicePlayer.preload.add(async () => {
+            await new Promise<void>((resolve) => {
+                resolvePreload = resolve;
+            });
+        });
+        await flushMicrotasks();
+        userChoicePlayer.toggle();
+        userChoicePlayer.toggle();
+        resolvePreload?.();
+        await flushMicrotasks();
+        expect(toggleAutoRoot.classList.contains("onshow")).toBe(false);
+
+        // 默认挂载展开后再折叠：控制按钮仍在根节点内保持可见，根节点原有 margin 不丢失
+        toggleBtn.click();
+        expect(defaultRoot.classList.contains("onshow")).toBe(true);
+        expect(toggleBtn.textContent).toBe("收起音频");
+        toggleBtn.click();
+        expect(defaultRoot.classList.contains("onshow")).toBe(false);
+        expect(defaultPlayer.container.style.display).toBe("none");
+        expect(defaultRoot.style.display).toBe("");
+        expect(defaultRoot.style.margin).toBe("4px");
+        expect(toggleBtn.textContent).toBe("展开音频");
+
+        // 显式子容器 + prepend：iframe 与遮罩同属子容器，已定位容器不重复添加 anchor 类
+        const nestedHost = requireElement(document.querySelector<HTMLElement>(".nested-host"));
+        const nestedMount = requireElement(nestedHost.querySelector<HTMLElement>(".nested-mount"));
+        const nestedPlayer = api.mount(nestedHost, {
+            mount: nestedMount,
+            src: "https://example.test/nested",
+            prepend: true,
+        });
+        await flushMicrotasks();
+        expect(nestedPlayer.iframe.parentElement).toBe(nestedMount);
+        expect(nestedPlayer.overlay.parentElement).toBe(nestedMount);
+        expect(nestedMount.firstElementChild).toBe(nestedPlayer.iframe);
+        expect(nestedMount.lastElementChild).toBe(nestedPlayer.overlay);
+        expect(nestedMount.classList.contains("iframe-player-overlay-anchor")).toBe(false);
+
+        // 静态子容器挂载时补充 iframe-player-overlay-anchor 建立定位包含块
+        const staticMount = document.createElement("div");
+        nestedHost.append(staticMount);
+        const staticPlayer = api.mount(nestedHost, {
+            mount: staticMount,
+            src: "https://example.test/static-mount",
+        });
+        await flushMicrotasks();
+        expect(staticPlayer.container.classList.contains("iframe-player-overlay-anchor")).toBe(true);
+        expect(staticPlayer.iframe.parentElement).toBe(staticMount);
+        expect(staticPlayer.overlay.parentElement).toBe(staticMount);
+
+        // 默认 stage 配合显式百分比宽度时使用 fluid 类避免 fit-content 塌缩
+        const percentHost = requireElement(document.querySelector<HTMLElement>(".percent-host"));
+        const percentPlayer = api.mount(percentHost, {
+            src: "https://example.test/percent",
+            width: "80%",
+            height: "50%",
+        });
+        await flushMicrotasks();
+        expect(percentPlayer.container.classList.contains("iframe-player-stage")).toBe(true);
+        expect(percentPlayer.container.classList.contains("iframe-player-stage-fluid")).toBe(true);
+        expect(percentPlayer.iframe.style.width).toBe("80%");
+        expect(percentPlayer.iframe.style.height).toBe("50%");
+        expect(latestObserver().observe).toHaveBeenCalledWith(percentPlayer.iframe);
     });
 
     it("在即将加载前调用 transformSrc，支持按插入顺序 prepend 与设置加载层尺寸", async () => {
@@ -258,22 +449,22 @@ describe("iframePlayer.mount", () => {
         player.iframe.dataset.scheme = "dark";
 
         await flushMicrotasks();
-        expect(audio.firstElementChild).toBe(player.iframe);
+        expect(player.container.firstElementChild).toBe(player.iframe);
         expect(player.overlay.style.width).toBe("660px");
         expect(player.overlay.style.height).toBe("150px");
-        expect(audio.style.width).toBe("");
+        expect(player.container.style.width).toBe("");
 
         latestObserver().trigger(player.iframe, true);
         expect(player.iframe.src).toBe("https://example.test/audio?scheme=dark");
     });
 
-    it("支持手动切换展开与 preload 结束后的自动展开", async () => {
+    it("支持手动切换展开与 preload 结束后的自动展开，且不破坏调用方内联样式", async () => {
         const { api, latestObserver } = createEnvironment(`
-            <div class="manual" style="display:none">
+            <div class="manual" style="display:none; margin: 6px">
                 <div class="title"><span class="toggle">显示视频</span></div>
                 <div class="stage" style="display:none"></div>
             </div>
-            <div class="auto" data-auto-expand="true" style="display:none">
+            <div class="auto" data-auto-expand="true" style="display:none; margin: 8px">
                 <div class="title"><span class="toggle">显示视频</span></div>
                 <div class="stage" style="display:none"></div>
             </div>
@@ -298,6 +489,7 @@ describe("iframePlayer.mount", () => {
         toggle.click();
         expect(manual.classList.contains("onshow")).toBe(false);
         expect(requireElement(manual.querySelector<HTMLElement>(".stage")).style.display).toBe("none");
+        expect(manual.style.margin).toBe("6px");
         expect(toggle.textContent).toBe("显示视频");
 
         const auto = requireElement(document.querySelector<HTMLElement>(".auto"));
@@ -321,17 +513,17 @@ describe("iframePlayer.mount", () => {
         expect(auto.classList.contains("onshow")).toBe(true);
         expect(requireElement(auto.querySelector<HTMLElement>(".stage")).style.display).not.toBe("none");
         expect(requireElement(auto.querySelector<HTMLElement>(".toggle")).textContent).toBe("隐藏视频");
-        expect(auto.getAttribute("style")).toBeNull();
+        expect(auto.style.margin).toBe("8px");
         expect(latestObserver().observe).toHaveBeenCalledWith(autoPlayer.iframe);
     });
 
-    it("支持进入宽屏、退出宽屏与窗口 resize 时按比例重算尺寸", () => {
+    it("支持宽屏带标题栏 resize 重算容器高度，并在退出时精确恢复原百分比宽度与 max-height", () => {
         const { api } = createEnvironment(`
             <div id="mw-content-text" data-mock-width="1000">
                 <div class="wrapper" data-mock-width="1000">
-                    <div class="video" data-mock-width="665" data-mock-height="441">
+                    <div class="video" style="width: 80% !important; height: 441px" data-mock-width="665" data-mock-height="441">
                         <div class="title" data-mock-height="30"><span class="widescreen">显示宽屏</span></div>
-                        <div class="stage" data-mock-width="651" data-mock-height="411"></div>
+                        <div class="stage" style="width: 651px; max-height: 500px" data-mock-width="651" data-mock-height="411"></div>
                     </div>
                 </div>
             </div>
@@ -359,7 +551,7 @@ describe("iframePlayer.mount", () => {
         expect(root.classList.contains("widescreen")).toBe(false);
         expect(player.src).toBe("https://example.test/wide");
 
-        // 展开后进入宽屏：非画面高度 = 441 - 665 * 9 / 16 = 67.1875
+        // 展开后进入宽屏：非画面高度 = 441 - 665 * 9 / 16 = 67.1875，扣除标题栏 30px 后容器高 411px
         $(root).addClass("onshow");
         button.click();
         expect(root.classList.contains("widescreen")).toBe(true);
@@ -369,33 +561,39 @@ describe("iframePlayer.mount", () => {
         expect(player.container.style.height).toBe("411px");
         expect(player.iframe.style.width).toBe("100%");
         expect(player.iframe.style.height).toBe("100%");
-        // 2 - Number.EPSILON 经 parseInt 向下取整后为 1px
         expect(player.container.style.maxHeight).toBe("calc(100% - 1px)");
 
-        // 改变布局宽度并触发 resize：父容器宽度 <= 911 时容器变为 100%，按比例重算根容器高度与 max-height
+        // 改变布局宽度并触发 resize：根宽变为 100%（730px），根高 730 * 9/16 + 67.1875 = 478.0625，容器高同步扣减标题栏 30px 为 448.0625px
         root.dataset.mockWidth = "730";
         requireElement(document.querySelector<HTMLElement>(".wrapper")).dataset.mockWidth = "800";
         $(window).trigger("resize");
         expect(root.style.width).toBe("100%");
         expect(Number.parseFloat(root.style.height)).toBeCloseTo(730 * 9 / 16 + (441 - 665 * 9 / 16), 3);
-        expect(player.container.style.maxHeight).toBe("calc(100% + 34px)");
+        expect(Number.parseFloat(player.container.style.height)).toBeCloseTo(730 * 9 / 16 + (441 - 665 * 9 / 16) - 30, 3);
+        expect(player.container.style.maxHeight).toBe("calc(100% - 1px)");
 
-        // 处于宽屏状态时收起，应自动退出宽屏并清除根容器内联样式
-        player.collapse();
-        expect(root.classList.contains("onshow")).toBe(false);
-        expect(root.classList.contains("widescreen")).toBe(false);
-        expect(root.getAttribute("style")).toBeNull();
-
-        // 再次展开并测试通过宽屏按钮退出宽屏，恢复原有尺寸
-        player.expand();
-        button.click();
-        expect(root.classList.contains("widescreen")).toBe(true);
+        // 退出宽屏：精确恢复进入前的内联 CSS（含 !important 优先级与原 max-height）
         button.click();
         expect(root.classList.contains("widescreen")).toBe(false);
         expect(button.textContent).toBe("显示宽屏");
-        expect(root.style.width).toBe("651px");
+        expect(root.style.getPropertyValue("width")).toBe("80%");
+        expect(root.style.getPropertyPriority("width")).toBe("important");
+        expect(root.style.height).toBe("441px");
         expect(player.container.style.width).toBe("651px");
+        expect(player.container.style.height).toBe("");
+        expect(player.container.style.maxHeight).toBe("500px");
         expect(player.iframe.style.width).toBe("665px");
+        expect(player.iframe.style.height).toBe("441px");
+
+        // 再次进入宽屏后直接收起：先退出宽屏恢复内联样式，再收起仅恢复展开前保存的 width
+        button.click();
+        expect(root.classList.contains("widescreen")).toBe(true);
+        player.collapse();
+        expect(root.classList.contains("onshow")).toBe(false);
+        expect(root.classList.contains("widescreen")).toBe(false);
+        expect(root.style.getPropertyValue("width")).toBe("80%");
+        expect(root.style.getPropertyPriority("width")).toBe("important");
+        expect(player.container.style.maxHeight).toBe("500px");
     });
 
     it("覆盖空挂载目标、auto 尺寸、加载后改址保护、重复状态切换与缺省宽屏选项", async () => {
@@ -413,9 +611,14 @@ describe("iframePlayer.mount", () => {
         })).toThrow("mount target does not exist");
 
         const edge = requireElement(document.querySelector<HTMLElement>(".edge"));
-        const playerDefaults = api.mount(edge);
+        const playerDefaults = api.mount(edge, { autoExpand: true });
         expect(playerDefaults.iframe).toBeInstanceOf(HTMLIFrameElement);
-        expect(playerDefaults.container).toBe(edge);
+        expect(playerDefaults.container).not.toBe(edge);
+        expect(playerDefaults.container.parentElement).toBe(edge);
+        await flushMicrotasks();
+        expect(edge.classList.contains("onshow")).toBe(true);
+        playerDefaults.collapse();
+        expect(playerDefaults.container.style.display).toBe("none");
 
         const player = api.mount(edge, {
             mount: ".stage",
@@ -459,31 +662,11 @@ describe("iframePlayer.mount", () => {
         player.exitWidescreen();
         expect(player.src).toBe("");
 
-        // preload 重复注册与重复移除、重复 expand / collapse / toggle
-        const handler = vi.fn();
-        player.preload.add(handler);
-        player.preload.add(handler);
-        player.preload.remove(handler);
-        player.preload.remove(handler);
-        player.preload.remove(vi.fn());
+        // 显式传入根节点自身作为 mount 也会自动创建 stage
+        const rootAsMount = api.mount(edge, { mount: edge, src: "https://example.test/root-mount" });
+        expect(rootAsMount.container).not.toBe(edge);
+        expect(rootAsMount.container.parentElement).toBe(edge);
 
-        const playerWithPreload = api.mount(edge, {
-            mount: ".stage",
-            src: "https://example.test/preload-dup",
-        });
-        playerWithPreload.preload.add(handler);
-        playerWithPreload.preload.add(handler);
-        await flushMicrotasks();
-        expect(handler).toHaveBeenCalledTimes(1);
-
-        player.expand();
-        player.expand();
-        player.collapse();
-        player.collapse();
-        player.toggle();
-        player.toggle();
-
-        // 已开始加载后改写 player.src 不覆盖 iframe.src
         const stage = requireElement(edge.querySelector<HTMLElement>(".stage"));
         const player2 = api.mount(edge, {
             mount: stage,

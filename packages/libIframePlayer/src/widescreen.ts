@@ -3,18 +3,25 @@ export interface ElementDimensions {
     height: number;
 }
 
-export interface DimensionsStore {
-    remember: (key: HTMLElement, dimensions: ElementDimensions) => void;
-    recall: (key: HTMLElement) => ElementDimensions | undefined;
-}
+export type RestoreInlineStyles = () => void;
 
-export const createDimensionsStore = (): DimensionsStore => {
-    const saved = new WeakMap<HTMLElement, ElementDimensions>();
-    return {
-        remember: (key, dimensions) => {
-            saved.set(key, dimensions);
-        },
-        recall: (key) => saved.get(key),
+export const saveInlineStyles = (
+    element: HTMLElement,
+    properties: readonly string[],
+): RestoreInlineStyles => {
+    const previous = properties.map((name) => [
+        name,
+        element.style.getPropertyValue(name),
+        element.style.getPropertyPriority(name),
+    ] as const);
+    return () => {
+        for (const [name, value, priority] of previous) {
+            if (value !== "") {
+                element.style.setProperty(name, value, priority);
+            } else {
+                element.style.removeProperty(name);
+            }
+        }
     };
 };
 
@@ -22,10 +29,6 @@ export const readDimensions = ($element: JQuery): ElementDimensions => ({
     width: $element.width() ?? 0,
     height: $element.height() ?? 0,
 });
-
-export const applyDimensions = ($element: JQuery, dimensions: ElementDimensions): void => {
-    $element.width(dimensions.width).height(dimensions.height);
-};
 
 export const setTrueHeight = (
     $element: JQuery,
@@ -49,12 +52,12 @@ export const setMaxHeight = ($root: JQuery, $container: JQuery): void => {
 };
 
 export interface WidescreenRegistry {
-    register: (update: () => void) => void;
+    register: (root: HTMLElement, update: () => void) => void;
     unregister: (update: () => void) => void;
-};
+}
 
 export const createWidescreenRegistry = (): WidescreenRegistry => {
-    const instances = new Set<() => void>();
+    const entries = new Map<() => void, HTMLElement>();
     let resizeBound = false;
 
     const ensureResizeListener = (): void => {
@@ -63,19 +66,24 @@ export const createWidescreenRegistry = (): WidescreenRegistry => {
         }
         resizeBound = true;
         $(window).on("resize", () => {
-            for (const update of instances) {
+            for (const [update, root] of entries) {
+                // 节点脱离文档后自动清理，避免动态替换微件时持有已移除的 DOM 子树。
+                if (!root.isConnected) {
+                    entries.delete(update);
+                    continue;
+                }
                 update();
             }
         });
     };
 
     return {
-        register: (update) => {
-            instances.add(update);
+        register: (root, update) => {
+            entries.set(update, root);
             ensureResizeListener();
         },
         unregister: (update) => {
-            instances.delete(update);
+            entries.delete(update);
         },
     };
 };
