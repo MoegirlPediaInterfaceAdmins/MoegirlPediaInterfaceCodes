@@ -44,10 +44,9 @@
             const trimmedHeight = height.trim();
             const player = iframePlayer.mount(element, {
                 src: `https://player.vimeo.com/video/${id}?title=0&byline=0&portrait=0&transparent=0`,
-                width: iframePlayer.validateLength(trimmedWidth, "400px").value,
-                height: iframePlayer.validateLength(trimmedHeight, "300px").value,
                 iframeClass: "vimeo-iframe",
                 overlayClass: "vimeo-loading-overlay",
+                // 尺寸沿用迁移前的 HTML 属性写法：显式 0 保持为 0，默认 400×300 也由属性提供；写成内联 CSS 会覆盖属性。
                 iframeAttrs: {
                     title: "Vimeo",
                     webkitallowfullscreen: "",
