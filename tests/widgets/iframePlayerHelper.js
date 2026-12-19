@@ -22,7 +22,7 @@ export const injectPlayerStyles = (window, widgetCss = "") => {
     window.document.head.append(style);
 };
 
-export const loadIframePlayer = (window) => {
+export const loadIframePlayer = (window, { withIntersectionObserver = true } = {}) => {
     const observers = [];
 
     class MockIntersectionObserver {
@@ -55,7 +55,19 @@ export const loadIframePlayer = (window) => {
         }
     }
 
-    window.IntersectionObserver = MockIntersectionObserver;
+    class MockIntersectionObserverEntry {
+        get isIntersecting() {
+            return false;
+        }
+    }
+
+    if (withIntersectionObserver) {
+        window.IntersectionObserver = MockIntersectionObserver;
+        window.IntersectionObserverEntry = MockIntersectionObserverEntry;
+    } else {
+        Reflect.deleteProperty(window, "IntersectionObserver");
+        Reflect.deleteProperty(window, "IntersectionObserverEntry");
+    }
     window.wgULS ||= (hans) => hans;
     window.eval(libSource);
     return {
