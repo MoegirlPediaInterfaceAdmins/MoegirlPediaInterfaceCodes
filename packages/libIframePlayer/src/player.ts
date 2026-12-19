@@ -87,7 +87,8 @@ export const createIframePlayer = ({
         const $titleBar = widescreenOption
             ? widescreenOption.titleBar !== undefined
                 ? resolveTarget($root, widescreenOption.titleBar)
-                : $widescreenButton?.length ? $widescreenButton.parent() : null
+                // 按钮直接挂在根节点下时，父级就是根节点自身；把它作为标题栏会把根节点的整个高度减去。只有独立的标题栏才减去高度。
+                : $widescreenButton?.length ? $widescreenButton.parent().not(rootElement) : null
             : null;
         const aspectRatio = widescreenOption?.aspectRatio ?? options.aspectRatio ?? DEFAULT_ASPECT_RATIO;
         const widescreenMinWidth = widescreenOption?.minWidth ?? DEFAULT_WIDESCREEN_MIN_WIDTH;
@@ -188,8 +189,9 @@ export const createIframePlayer = ({
         }
 
         const $iframe = $(iframe);
-        const showText = options.showText ?? "显示视频";
-        const hideText = options.hideText ?? "隐藏视频";
+        // 默认文案经过繁简转换（脚本写入的文字不经过站内的 LanguageConverter），调用方显式传入的文案保持原样。
+        const showText = options.showText ?? wgULS("显示视频", "顯示影片");
+        const hideText = options.hideText ?? wgULS("隐藏视频", "隱藏影片");
         const srcState = { current: currentSrc };
         let readyToLoad = false;
         let loadTriggered = false;
@@ -275,7 +277,7 @@ export const createIframePlayer = ({
                 restoreIframe();
             };
             $root.addClass("widescreen");
-            $widescreenButton.text(widescreenOption.enterText ?? "退出宽屏");
+            $widescreenButton.text(widescreenOption.enterText ?? wgULS("退出宽屏", "退出寬屏"));
             $iframe.css({ width: "100%", height: "100%" });
             $container.css({ width: "100%", height: "100%" });
             applyWidescreenLayout();
@@ -289,7 +291,7 @@ export const createIframePlayer = ({
             isWidescreen = false;
             widescreenRegistry.unregister(applyWidescreenLayout);
             $root.removeClass("widescreen");
-            $widescreenButton.text(widescreenOption.exitText ?? "显示宽屏");
+            $widescreenButton.text(widescreenOption.exitText ?? wgULS("显示宽屏", "顯示寬屏"));
             restoreWidescreenStyles?.();
             restoreWidescreenStyles = null;
         };
@@ -349,6 +351,10 @@ export const createIframePlayer = ({
             if (usesDefaultStage && !$root.hasClass("onshow")) {
                 $container.hide();
             }
+        } else if (usesDefaultStage && !$root.hasClass("onshow")) {
+            // 没有切换按钮时 stage 初始就可见，状态同步为展开。否则 collapse() 会提前返回，首次 toggle() 只添加标记而不改变画面，
+            // enterWidescreen 也会因为缺少 onshow 而不起作用。显式 mount 的显隐由调用方管理，这里不添加标记。
+            $root.addClass("onshow");
         }
         if ($widescreenButton?.length) {
             $widescreenButton.on("click", () => {

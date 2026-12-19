@@ -502,6 +502,119 @@ describe("iframePlayer.mount", () => {
         expect(alwaysPlayer.container.style.display).toBe("");
     });
 
+    it("无切换按钮的默认 stage 初始即标记展开，直接 collapse 与首次 toggle 都能收起", async () => {
+        const { api } = createEnvironment(`
+            <div class="always"></div>
+            <div class="explicit"><div class="stage"></div></div>
+        `);
+
+        const always = requireElement(document.querySelector<HTMLElement>(".always"));
+        const alwaysPlayer = api.mount(always, { src: "https://example.test/always" });
+        await flushMicrotasks();
+
+        // 画面可见时状态就是展开，collapse 不应因缺少 onshow 提前返回
+        expect(alwaysPlayer.container.style.display).toBe("");
+        expect(always.classList.contains("onshow")).toBe(true);
+        alwaysPlayer.collapse();
+        expect(always.classList.contains("onshow")).toBe(false);
+        expect(alwaysPlayer.container.style.display).toBe("none");
+        alwaysPlayer.expand();
+        expect(alwaysPlayer.container.style.display).toBe("");
+        alwaysPlayer.toggle();
+        expect(always.classList.contains("onshow")).toBe(false);
+        expect(alwaysPlayer.container.style.display).toBe("none");
+
+        // 另一个实例的首次 toggle 同样收起，而不是只补标记
+        const first = requireElement(document.createElement("div"));
+        document.body.append(first);
+        const firstPlayer = api.mount(first, { src: "https://example.test/first-toggle" });
+        firstPlayer.toggle();
+        expect(first.classList.contains("onshow")).toBe(false);
+        expect(firstPlayer.container.style.display).toBe("none");
+
+        // 显式 mount 的显隐归调用方所有，不替调用方加 onshow
+        const explicit = requireElement(document.querySelector<HTMLElement>(".explicit"));
+        api.mount(explicit, { mount: ".stage", src: "https://example.test/explicit" });
+        expect(explicit.classList.contains("onshow")).toBe(false);
+    });
+
+    it("默认控件文案按繁简变体转换，自定义文案原样使用", () => {
+        // 模拟繁体变体：wgULS 取第二个参数
+        vi.stubGlobal("wgULS", (hans: string, hant?: string) => hant ?? hans);
+        const { api } = createEnvironment(`
+            <div class="hant"><span class="toggle">顯示影片</span><span class="ws">顯示寬屏</span></div>
+            <div class="custom"><span class="toggle">展开音频</span><span class="ws">宽屏</span></div>
+        `);
+
+        const hant = requireElement(document.querySelector<HTMLElement>(".hant"));
+        const hantToggle = requireElement(hant.querySelector<HTMLElement>(".toggle"));
+        const hantWide = requireElement(hant.querySelector<HTMLElement>(".ws"));
+        const hantPlayer = api.mount(hant, {
+            src: "https://example.test/hant",
+            toggle: ".toggle",
+            widescreen: { button: ".ws" },
+        });
+        hantToggle.click();
+        expect(hantToggle.textContent).toBe("隱藏影片");
+        hantWide.click();
+        expect(hantWide.textContent).toBe("退出寬屏");
+        hantWide.click();
+        expect(hantWide.textContent).toBe("顯示寬屏");
+        hantPlayer.collapse();
+        expect(hantToggle.textContent).toBe("顯示影片");
+
+        const custom = requireElement(document.querySelector<HTMLElement>(".custom"));
+        const customToggle = requireElement(custom.querySelector<HTMLElement>(".toggle"));
+        const customWide = requireElement(custom.querySelector<HTMLElement>(".ws"));
+        api.mount(custom, {
+            src: "https://example.test/custom",
+            toggle: ".toggle",
+            showText: "展开音频",
+            hideText: "收起音频",
+            widescreen: { button: ".ws", enterText: "进入宽屏", exitText: "宽屏" },
+        });
+        customToggle.click();
+        expect(customToggle.textContent).toBe("收起音频");
+        customWide.click();
+        expect(customWide.textContent).toBe("进入宽屏");
+        customWide.click();
+        expect(customWide.textContent).toBe("宽屏");
+    });
+
+    it("宽屏按钮直接挂在根节点下时，不把根节点作为标题栏减去高度", () => {
+        const { api } = createEnvironment(`
+            <div id="mw-content-text" data-mock-width="1000">
+                <div class="wrapper" data-mock-width="1000">
+                    <div class="video" style="width: 665px" data-mock-width="665" data-mock-height="441"><span class="ws">显示宽屏</span></div>
+                </div>
+            </div>
+        `, { mockLayout: true });
+
+        const root = requireElement(document.querySelector<HTMLElement>(".video"));
+        const button = requireElement(root.querySelector<HTMLElement>(".ws"));
+        const player = api.mount(root, {
+            src: "https://example.test/wide-root-button",
+            widescreen: { button: ".ws" },
+        });
+
+        button.click();
+        expect(root.classList.contains("widescreen")).toBe(true);
+        expect(button.textContent).toBe("退出宽屏");
+        // 根节点下没有独立的标题栏，stage 占满根节点的整个高度；原先会减去根节点自身的高度，结果为 0
+        expect(player.container.style.height).toBe("100%");
+        expect(Number.parseFloat(player.container.style.height)).toBeGreaterThan(0);
+        expect(root.style.height).not.toBe("0px");
+        expect(player.iframe.style.height).toBe("100%");
+
+        button.click();
+        expect(root.classList.contains("widescreen")).toBe(false);
+        expect(button.textContent).toBe("显示宽屏");
+        expect(root.style.width).toBe("665px");
+        expect(root.style.height).toBe("");
+        expect(player.container.style.height).toBe("");
+        expect(player.container.style.width).toBe("");
+    });
+
     it("在即将加载前调用 transformSrc，支持按插入顺序 prepend 与设置加载层尺寸", async () => {
         const { api, latestObserver } = createEnvironment(`
             <div class="audio"><div class="subinfo">info</div></div>
