@@ -5,22 +5,41 @@ import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { injectPlayerStyles, loadIframePlayer } from "./iframePlayerHelper.js";
+
 const readWidget = (name, file) => readFile(new URL(`../../widgets/zh/${name}/${file}`, import.meta.url), "utf8");
+
+const libPlayerWidgets = new Set(["AcfunVideo", "BilibiliVideo", "YoukuVideo"]);
 
 let window;
 afterEach(() => window?.close());
 
 const openWidget = async (name, markup, theme = "", selectVariant = (hans) => hans, ajax = () => Promise.resolve()) => {
     const [source, css] = await Promise.all([readWidget(name, "script.js"), readWidget(name, "style.css")]);
-    const html = `<!doctype html><html class="${theme}"><head><style>${css}</style></head><body>${markup}</body></html>`;
+    const html = `<!doctype html><html class="${theme}"><head></head><body>${markup}</body></html>`;
     ({ window } = new JSDOM(html, { runScripts: "outside-only", url: "https://example.org/" }));
     window.$ = jQueryFactory(window);
     window.wgULS = selectVariant;
     window.$.fx.off = true;
     window.$.ajax = ajax;
+    const usesLibPlayer = libPlayerWidgets.has(name) || source.includes("ext.gadget.libIframePlayer");
+    let getLatestObserver;
+    if (usesLibPlayer) {
+        injectPlayerStyles(window, css);
+        ({ latestObserver: getLatestObserver } = loadIframePlayer(window));
+    } else {
+        const style = window.document.createElement("style");
+        style.textContent = css;
+        window.document.head.append(style);
+    }
     const callbacks = [];
     window.mw = {
-        config: { get: () => 0 },
+        config: {
+            get: (key) => ({
+                wgNamespaceNumber: 2,
+                wgCategories: [],
+            })[key] ?? 0,
+        },
         hook: () => ({ add: (listener) => callbacks.push(listener) }),
     };
     window.eval(source);
@@ -28,10 +47,17 @@ const openWidget = async (name, markup, theme = "", selectVariant = (hans) => ha
     if (source.includes("wgULS(")) {
         expect(dependencies).toContain("ext.gadget.site-lib");
     }
+    if (usesLibPlayer) {
+        expect(dependencies).toContain("ext.gadget.libIframePlayer");
+    }
     await initialize();
     const { document } = window;
     for (const listener of callbacks) {
         listener(window.$(document.body));
+    }
+    if (usesLibPlayer) {
+        await setImmediate();
+        getLatestObserver?.().triggerAll(true);
     }
     return document;
 };

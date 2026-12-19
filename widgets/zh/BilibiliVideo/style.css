@@ -19,10 +19,6 @@
     color: var(--theme-text-color, var(--color-base, #202122));
 }
 
-.bilibili-video-container iframe {
-    max-width: 100%;
-}
-
 .bilibili-title {
     padding: .2em 6.5em .2em 1em;
     position: relative;
@@ -45,7 +41,7 @@
     cursor: pointer;
 }
 
-.onshow .bilibili-widescreen{
+.onshow .bilibili-widescreen {
     display: block;
 }
 
@@ -93,24 +89,12 @@
     border-top-width: 1px;
 }
 
-.bilibili-loading-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 99;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--theme-background-color, var(--background-color-base, #fff));
-    color: var(--theme-text-color, var(--color-base, #202122));
-    text-align: center;
-}
-
 .bilibili-video-container:not([data-max-width]) .bilibili-iframe-container {
-    max-width: calc(100% - 12px)!important;
+    max-width: calc(100% - 12px) !important;
 }
 
 .bilibili-video-container:not([data-max-width]).onshow .bilibili-iframe-container {
-    max-height: calc(100% - 27px)!important;
+    max-height: calc(100% - 27px) !important;
 }
 
 .bilibili-video-container textarea {
@@ -150,18 +134,4 @@ html > body > .navpopup .bilibili-video-container > * {
 html > body > .navpopup .bilibili-video-container::before {
     content: "请不要在注释里使用 BilibiliVideo 模板";
     font-style: italic;
-}
-
-.bilibili-video-container iframe {
-    color-scheme: light;
-}
-
-html:is(.dark, .skin-theme-clientpref-night) .bilibili-video-container iframe {
-    color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .bilibili-video-container iframe {
-        color-scheme: dark;
-    }
 }
