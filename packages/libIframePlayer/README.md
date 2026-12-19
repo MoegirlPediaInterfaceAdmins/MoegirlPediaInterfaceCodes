@@ -26,8 +26,7 @@ src/
 ├── validateLength.ts     # CSS 长度校验纯函数
 ├── observer.ts           # 共享 IntersectionObserver 懒加载调度
 ├── widescreen.ts         # 共享 window resize 监听与宽屏尺寸计算
-├── types.ts              # 公开 API 与配置项类型定义
-└── globals.d.ts          # window.iframePlayer 全局声明与 *.css 模块声明
+└── types.ts              # 公开 API 与配置项类型定义（全局声明见 src/@types/libIframePlayer.d.ts）
 tests/                    # vitest（jsdom + istanbul 覆盖率）
 scripts/
 └── build.js              # Rolldown 构建、产物完整性检查与 --check-idempotent 幂等校验
