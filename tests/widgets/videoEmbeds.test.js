@@ -261,6 +261,8 @@ it("loads Vimeo before oEmbed settles and applies aspect ratio without reloading
         <div class="widget-vimeo-embed" data-video-id="789012"></div>
         <div class="widget-vimeo-embed" data-video-id="111" data-width="0" data-height="0"></div>
         <div class="widget-vimeo-embed" data-video-id="222" data-width=" 640 "></div>
+        <div class="widget-vimeo-embed" data-video-id="333" data-width="100%25"></div>
+        <div class="widget-vimeo-embed" data-video-id="444" data-width=" 50%25 " data-height="240"></div>
     </body></html>`, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
     const $ = window.$ = jQueryFactory(window);
     $.fx.off = true;
@@ -281,7 +283,7 @@ it("loads Vimeo before oEmbed settles and applies aspect ratio without reloading
     run(window.$(window.document.body));
 
     const [first, second] = [...window.document.querySelectorAll(".widget-vimeo-embed")];
-    await vi.waitFor(() => expect(latestObserver().observe).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(latestObserver().observe).toHaveBeenCalledTimes(6));
     const firstIframe = first.querySelector("iframe");
     const secondIframe = second.querySelector("iframe");
 
@@ -320,6 +322,24 @@ it("loads Vimeo before oEmbed settles and applies aspect ratio without reloading
     expect(zero.querySelector("iframe").style.width).toBe("");
     expect(zero.querySelector("iframe").style.height).toBe("");
     expect([widthOnly.querySelector("iframe").getAttribute("width"), widthOnly.querySelector("iframe").getAttribute("height")]).toEqual(["640", "300"]);
+
+    // 模板以 urlencode 输出宽度：合法百分比交给流式 stage（宽度写在 stage 上，iframe 填满），不再按 fit-content 的 stage 塌缩；
+    // 百分比宽度同时通过 HTML 属性保留。实际宽度需在浏览器中测量（jsdom 不做布局）。
+    const [fullWidth, halfWidth] = [...window.document.querySelectorAll(".widget-vimeo-embed")].slice(4);
+    for (const [node, percent] of [[fullWidth, "100%"], [halfWidth, "50%"]]) {
+        const stage = node.querySelector(".iframe-player-stage");
+        const frame = node.querySelector("iframe");
+        expect(stage.style.width).toBe(percent);
+        expect(stage.style.maxWidth).toBe("100%");
+        expect(frame.style.width).toBe("100%");
+        expect(frame.getAttribute("width")).toBe(percent);
+        expect(frame.parentElement).toBe(stage);
+        expect(frame.nextElementSibling.classList.contains("vimeo-loading-overlay")).toBe(true);
+    }
+    expect(halfWidth.querySelector("iframe").getAttribute("height")).toBe("240");
+    expect(halfWidth.querySelector("iframe").style.height).toBe("");
+    // 只给百分比宽度时不去查 oEmbed 比例
+    expect(resolvers.has("https://vimeo.com/333")).toBe(false);
 
     // 根节点保持块级，百分比或 calc() 宽度按父容器解析
     expect(window.getComputedStyle(first).display).toBe("block");
