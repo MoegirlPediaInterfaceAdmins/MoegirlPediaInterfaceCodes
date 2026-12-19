@@ -55,8 +55,9 @@
                     height: trimmedHeight || "300",
                 },
             });
+            // 尺寸查询不放进 preload：先按 400×300 开始加载，oEmbed 返回后只调整比例，不重载 iframe。
             if (!trimmedWidth && !trimmedHeight) {
-                player.preload.add(async () => {
+                void (async () => {
                     const size = await getSize(id);
                     if (size) {
                         // 清除兜底内联高度，交由 .vimeo-auto-ratio 的 height: auto 与 aspect-ratio 接管。
@@ -64,7 +65,7 @@
                         player.iframe.style.aspectRatio = `${size.width} / ${size.height}`;
                         player.iframe.classList.add("vimeo-auto-ratio");
                     }
-                });
+                })();
             }
         });
     });
