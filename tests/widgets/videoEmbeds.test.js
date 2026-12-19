@@ -32,14 +32,18 @@ it("waits for jQuery and libIframePlayer before initializing QQVideo, preserves 
     expect(dependencies).toContain("ext.gadget.libIframePlayer");
 
     window.$ = jQueryFactory(window);
+    injectPlayerStyles(window, await readFile(new URL("../../widgets/zh/QQVideo/style.css", import.meta.url), "utf8"));
     const { latestObserver } = loadIframePlayer(window);
     initialize();
     await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.any(Function)));
     expect(window.mw.hook).toHaveBeenCalledWith("wikipage.content");
 
+    // calc() 宽度由公共库的 stage 承载；根节点保持块级，calc(100% - 20px) 才会按父容器解析
     const iframe = target.querySelector("iframe");
     expect(iframe).not.toBeNull();
-    expect(iframe.style.width).toBe("calc(100% - 20px)");
+    expect(window.getComputedStyle(target).display).toBe("block");
+    expect(iframe.parentElement.style.width).toBe("calc(100% - 20px)");
+    expect(iframe.style.width).toBe("100%");
     expect(iframe.style.height).toBe("360px");
     expect(iframe.getAttribute("src")).toBeNull();
     latestObserver().trigger(iframe, false);
@@ -255,6 +259,8 @@ it("loads Vimeo before oEmbed settles and applies aspect ratio without reloading
     ({ window } = new JSDOM(`<!doctype html><html><head></head><body>
         <div class="widget-vimeo-embed" data-video-id="123456"></div>
         <div class="widget-vimeo-embed" data-video-id="789012"></div>
+        <div class="widget-vimeo-embed" data-video-id="111" data-width="0" data-height="0"></div>
+        <div class="widget-vimeo-embed" data-video-id="222" data-width=" 640 "></div>
     </body></html>`, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
     const $ = window.$ = jQueryFactory(window);
     $.fx.off = true;
@@ -275,7 +281,7 @@ it("loads Vimeo before oEmbed settles and applies aspect ratio without reloading
     run(window.$(window.document.body));
 
     const [first, second] = [...window.document.querySelectorAll(".widget-vimeo-embed")];
-    await vi.waitFor(() => expect(latestObserver().observe).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(latestObserver().observe).toHaveBeenCalledTimes(4));
     const firstIframe = first.querySelector("iframe");
     const secondIframe = second.querySelector("iframe");
 
@@ -284,8 +290,11 @@ it("loads Vimeo before oEmbed settles and applies aspect ratio without reloading
     latestObserver().trigger(secondIframe, true);
     const initialFirstSrc = "https://player.vimeo.com/video/123456?title=0&byline=0&portrait=0&transparent=0";
     expect(firstIframe.src).toBe(initialFirstSrc);
-    expect(firstIframe.style.width).toBe("400px");
-    expect(firstIframe.style.height).toBe("300px");
+    // 尺寸只经 HTML 属性给出（与迁移前一致），不写内联 CSS
+    expect(firstIframe.getAttribute("width")).toBe("400");
+    expect(firstIframe.getAttribute("height")).toBe("300");
+    expect(firstIframe.style.width).toBe("");
+    expect(firstIframe.style.height).toBe("");
 
     // resolve 合法尺寸：只更新比例与类名，不替换 iframe 实例也不改变 src
     resolvers.get("https://vimeo.com/123456")({ width: 640, height: 360 });
@@ -299,9 +308,21 @@ it("loads Vimeo before oEmbed settles and applies aspect ratio without reloading
 
     // 失败/非法尺寸保持 400x300 兜底且不添加自动比例类
     expect(second.querySelector("iframe")).toBe(secondIframe);
-    expect(secondIframe.style.width).toBe("400px");
-    expect(secondIframe.style.height).toBe("300px");
+    expect(secondIframe.getAttribute("width")).toBe("400");
+    expect(secondIframe.getAttribute("height")).toBe("300");
+    expect(secondIframe.style.width).toBe("");
+    expect(secondIframe.style.height).toBe("");
     expect(secondIframe.classList.contains("vimeo-auto-ratio")).toBe(false);
+
+    // 显式 0 保持 0×0，不会被内联回退尺寸覆盖；只给宽度时高度仍取默认值
+    const [zero, widthOnly] = [...window.document.querySelectorAll(".widget-vimeo-embed")].slice(2);
+    expect([zero.querySelector("iframe").getAttribute("width"), zero.querySelector("iframe").getAttribute("height")]).toEqual(["0", "0"]);
+    expect(zero.querySelector("iframe").style.width).toBe("");
+    expect(zero.querySelector("iframe").style.height).toBe("");
+    expect([widthOnly.querySelector("iframe").getAttribute("width"), widthOnly.querySelector("iframe").getAttribute("height")]).toEqual(["640", "300"]);
+
+    // 根节点保持块级，百分比或 calc() 宽度按父容器解析
+    expect(window.getComputedStyle(first).display).toBe("block");
 });
 
 it.each([
