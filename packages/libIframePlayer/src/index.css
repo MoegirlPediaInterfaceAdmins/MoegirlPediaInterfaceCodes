@@ -14,10 +14,6 @@
     max-width: 100%;
 }
 
-.iframe-player-stage-fluid {
-    width: auto;
-}
-
 .iframe-player-stage > .iframe-player-iframe {
     display: block;
 }

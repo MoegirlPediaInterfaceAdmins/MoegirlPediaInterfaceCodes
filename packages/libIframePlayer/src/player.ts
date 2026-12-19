@@ -76,10 +76,10 @@ export const createIframePlayer = ({
             }
         }
 
-        // 显式百分比或含父级相对函数的宽度在 fit-content 容器内会按 iframe 固有宽度塌缩，改由流式块容器承载。
-        if (usesDefaultStage && !options.sizeContainer && options.width !== undefined && /[%()]/.test(options.width)) {
-            container.classList.add("iframe-player-stage-fluid");
-        }
+        // 百分比或含父级相对函数的宽度若写在 fit-content 容器内的 iframe 上，会按 iframe 固有宽度塌缩；
+        // 交由默认 stage 承载后，iframe 与遮罩（inset: 0）填满同一个盒子，遮罩不会越过画面。
+        const fluidStage = usesDefaultStage && !options.sizeContainer
+            && options.width !== undefined && /[%()]/.test(options.width);
 
         const $toggleButton = options.toggle !== undefined ? resolveTarget($root, options.toggle) : null;
         const widescreenOption = options.widescreen ?? null;
@@ -125,14 +125,20 @@ export const createIframePlayer = ({
             }
         }
 
-        if (options.width !== undefined) {
-            iframe.style.width = options.width;
+        if (fluidStage) {
+            container.style.width = options.width ?? "";
+            container.style.maxWidth = options.maxWidth ?? "100%";
+            iframe.style.width = "100%";
+        } else {
+            if (options.width !== undefined) {
+                iframe.style.width = options.width;
+            }
+            if (options.maxWidth !== undefined) {
+                iframe.style.maxWidth = options.maxWidth;
+            }
         }
         if (options.height !== undefined) {
             iframe.style.height = options.height;
-        }
-        if (options.maxWidth !== undefined) {
-            iframe.style.maxWidth = options.maxWidth;
         }
         if (options.maxHeight !== undefined) {
             iframe.style.maxHeight = options.maxHeight;
@@ -165,7 +171,8 @@ export const createIframePlayer = ({
             "正在載入中，若長時間空白則表示網絡有問題……",
         );
         if (options.overlaySize) {
-            if (options.width !== undefined && options.width !== "auto") {
+            // 流式遮罩跟随 stage（inset: 0），再写原宽度会按 stage 的宽度二次折算。
+            if (!fluidStage && options.width !== undefined && options.width !== "auto") {
                 overlay.style.width = options.width;
             }
             if (options.height !== undefined && options.height !== "auto") {
@@ -294,8 +301,9 @@ export const createIframePlayer = ({
             if ($root.hasClass("onshow")) {
                 return;
             }
-            if (!auto) {
+            if (!auto && !usesDefaultStage) {
                 // 手动展开前保存根节点原内联 width，收起时仅恢复这一项，不动调用方其他样式。
+                // 默认 stage 的宽度本就依赖根节点（且此刻仍隐藏，测量到的百分比没有意义），不改写根宽度。
                 restoreExpandedRootWidth = saveInlineStyles(rootElement, ["width"]);
                 $root.width($container.outerWidth(true) ?? 0);
             }
@@ -337,6 +345,10 @@ export const createIframePlayer = ({
 
         if ($toggleButton?.length) {
             $toggleButton.on("click", toggle);
+            // 默认 stage 的显隐只由本库维护：带切换按钮而根尚未 onshow 时初始即隐藏，避免画面可见而按钮写着“显示”。
+            if (usesDefaultStage && !$root.hasClass("onshow")) {
+                $container.hide();
+            }
         }
         if ($widescreenButton?.length) {
             $widescreenButton.on("click", () => {

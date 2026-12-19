@@ -418,7 +418,7 @@ describe("iframePlayer.mount", () => {
         expect(staticPlayer.iframe.parentElement).toBe(staticMount);
         expect(staticPlayer.overlay.parentElement).toBe(staticMount);
 
-        // 默认 stage 配合显式百分比宽度时使用 fluid 类避免 fit-content 塌缩
+        // 默认 stage 配合百分比或 calc() 宽度时，宽度由 stage 承载，iframe 与遮罩填满同一个盒子
         const percentHost = requireElement(document.querySelector<HTMLElement>(".percent-host"));
         const percentPlayer = api.mount(percentHost, {
             src: "https://example.test/percent",
@@ -427,10 +427,79 @@ describe("iframePlayer.mount", () => {
         });
         await flushMicrotasks();
         expect(percentPlayer.container.classList.contains("iframe-player-stage")).toBe(true);
-        expect(percentPlayer.container.classList.contains("iframe-player-stage-fluid")).toBe(true);
-        expect(percentPlayer.iframe.style.width).toBe("80%");
+        expect(percentPlayer.container.style.width).toBe("80%");
+        expect(percentPlayer.iframe.style.width).toBe("100%");
         expect(percentPlayer.iframe.style.height).toBe("50%");
         expect(latestObserver().observe).toHaveBeenCalledWith(percentPlayer.iframe);
+
+        const calcPlayer = api.mount(percentHost, {
+            src: "https://example.test/calc",
+            width: "calc(100% - 20px)",
+            height: "120px",
+            maxWidth: "640px",
+            overlaySize: true,
+        });
+        await flushMicrotasks();
+        expect(calcPlayer.container.style.width).toBe("calc(100% - 20px)");
+        expect(calcPlayer.container.style.maxWidth).toBe("640px");
+        expect(calcPlayer.iframe.style.width).toBe("100%");
+        expect(calcPlayer.iframe.style.maxWidth).toBe("");
+        // 流式遮罩跟随 stage（inset: 0），再写原百分比会按 stage 宽度二次折算
+        expect(calcPlayer.overlay.style.width).toBe("");
+        expect(calcPlayer.overlay.style.height).toBe("120px");
+    });
+
+    it("默认 stage 带切换按钮时初始隐藏，与按钮文案保持一致", async () => {
+        const { api, latestObserver } = createEnvironment(`
+            <div class="plain"><span class="toggle">显示视频</span></div>
+            <div class="shown onshow"><span class="toggle">隐藏视频</span></div>
+            <div class="always"></div>
+        `);
+        const plain = requireElement(document.querySelector<HTMLElement>(".plain"));
+        const plainButton = requireElement(plain.querySelector<HTMLElement>(".toggle"));
+        const player = api.mount(plain, { src: "https://example.test/plain", toggle: plainButton });
+        await flushMicrotasks();
+
+        // 刚挂载：按钮写着“显示视频”，stage 不能已经可见
+        expect(player.container.style.display).toBe("none");
+        expect(plain.classList.contains("onshow")).toBe(false);
+        expect(plainButton.textContent).toBe("显示视频");
+        player.collapse();
+        expect(player.container.style.display).toBe("none");
+        expect(plainButton.textContent).toBe("显示视频");
+
+        // 按钮首击展开，再点普通折叠
+        plainButton.click();
+        expect(player.container.style.display).toBe("");
+        expect(plain.classList.contains("onshow")).toBe(true);
+        expect(plainButton.textContent).toBe("隐藏视频");
+        // 默认 stage 的宽度依赖根节点，展开时不回写根宽度（隐藏时量到的百分比宽度无意义）
+        expect(plain.style.width).toBe("");
+        latestObserver().trigger(player.iframe, true);
+        expect(player.iframe.src).toBe("https://example.test/plain");
+        player.collapse();
+        expect(player.container.style.display).toBe("none");
+        expect(plain.style.display).toBe("");
+        expect(plainButton.textContent).toBe("显示视频");
+
+        // 根已带 onshow 时不隐藏
+        const shown = requireElement(document.querySelector<HTMLElement>(".shown"));
+        const shownPlayer = api.mount(shown, { src: "https://example.test/shown", toggle: ".toggle" });
+        expect(shownPlayer.container.style.display).toBe("");
+
+        // autoExpand 在 preload 结束后展开
+        const auto = document.createElement("div");
+        auto.innerHTML = "<span class=\"toggle\">显示视频</span>";
+        document.body.append(auto);
+        const autoPlayer = api.mount(auto, { src: "https://example.test/auto", toggle: ".toggle", autoExpand: true });
+        expect(autoPlayer.container.style.display).toBe("none");
+        await flushMicrotasks();
+        expect(auto.classList.contains("onshow")).toBe(true);
+        expect(autoPlayer.container.style.display).toBe("");
+
+        // 无按钮的常显场景不受影响
+        const alwaysPlayer = api.mount(requireElement(document.querySelector<HTMLElement>(".always")), { src: "https://example.test/always" });
+        expect(alwaysPlayer.container.style.display).toBe("");
     });
 
     it("在即将加载前调用 transformSrc，支持按插入顺序 prepend 与设置加载层尺寸", async () => {
