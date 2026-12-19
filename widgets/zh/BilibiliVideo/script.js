@@ -179,7 +179,7 @@
                         height,
                         maxWidth,
                         maxHeight,
-                        autoExpand: !tIsInvalid && dataset.autoExpand === "true",
+                        autoExpand: tIsInvalid && dataset.autoExpand === "true",
                         toggle: selfbox.find(".bilibili-toggle"),
                         sizeContainer: true,
                         iframeClass: "bilibili-iframe",
