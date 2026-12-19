@@ -1,0 +1,42 @@
+.iframe-player-iframe {
+    border: 0;
+    max-width: 100%;
+    color-scheme: light;
+}
+
+.iframe-player-overlay-anchor {
+    position: relative;
+}
+
+.iframe-player-stage {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.iframe-player-stage > .iframe-player-iframe {
+    display: block;
+}
+
+.iframe-player-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 99;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    background: var(--theme-background-color, var(--background-color-base, #fff));
+    color: var(--theme-text-color, var(--color-base, #202122));
+    text-align: center;
+}
+
+html:is(.dark, .skin-theme-clientpref-night) .iframe-player-iframe {
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .iframe-player-iframe {
+        color-scheme: dark;
+    }
+}
