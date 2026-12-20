@@ -20,7 +20,7 @@ vi.mock("node:fs", () => ({
 }));
 
 vi.mock("#modules/readDir.js", () => ({
-    "default": () => state.readDirFiles,
+    "default": (dir) => state.readDirFiles.filter((filePath) => filePath.replaceAll("\\", "/").startsWith(`${dir}/`)),
 }));
 
 vi.mock("#modules/yamlModule.js", () => ({
@@ -169,5 +169,16 @@ describe("detectHardcodedOutdatedNPMPackages", () => {
         expect(rejection).toBeNull();
         expect(octokitMocks.createIssue).toHaveBeenCalledOnce();
         expect(process.exitCode).toBe(0);
+    });
+
+    it("同时扫描 widgets 目录并以仓库相对路径建 issue", async () => {
+        state.readDirFiles = ["widgets/zh/Fake/script.js"];
+        state.fsSource = "const url = \"https://cdn.jsdelivr.net/npm/echarts@5.1.2/dist/echarts.min.js\";\n";
+        state.latest = "6.1.0";
+        const rejection = await importScript();
+        expect(rejection).toBeNull();
+        expect(octokitMocks.createIssue).toHaveBeenCalledOnce();
+        expect(octokitMocks.createIssue.mock.calls[0][1]).toContain("widgets/zh/Fake/script.js");
+        expect(octokitMocks.createIssue.mock.calls[0][3]).toContain("echarts): 5.1.2 -> 6.1.0");
     });
 });
