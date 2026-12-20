@@ -52,7 +52,7 @@ it("uses the same encoded Spotify playlist path for the player and the link", as
     for (const element of $(".spotify").slice(0, 2)) {
         expect(element.querySelector("a").href).toBe(`https://open.spotify.com/${path}`);
         expect(element.querySelector("iframe").src).toBe(`https://open.spotify.com/embed/${path}`);
-        expect(element.querySelector(".spotifyCopyrightNotice").textContent).toBe("会员提示");
+        expect(element.querySelector(".spotifyCopyrightNotice").textContent).toBe("著作权提示");
     }
     expect($("iframe").last().attr("src")).toBe(`https://open.spotify.com/embed-podcast/episode/${id}`);
     expect($(".spotify").last().text()).toContain("Invalid id");
