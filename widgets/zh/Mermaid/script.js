@@ -24,7 +24,7 @@
 
             let pendingRequest;
             const requestMermaid = async () => {
-                await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script");
+                await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script", undefined, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
 
                 window.mermaid.initialize({
                     startOnLoad: false,

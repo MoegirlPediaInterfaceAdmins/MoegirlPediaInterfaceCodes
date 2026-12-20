@@ -507,7 +507,7 @@ $(() => (async () => {
 
             if (!window.OpenCC && this.config.useOpenCC) {
                 // Load in order to prevent reference error
-                await libCachedCode.injectCachedCode("https://npm.elemecdn.com/opencc-js@latest", "script");
+                await libCachedCode.injectCachedCode("https://npm.elemecdn.com/opencc-js@latest", "script", undefined, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
                 /* global OpenCC */
             }
 
