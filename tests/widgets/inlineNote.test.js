@@ -93,3 +93,57 @@ it("gives readers time to move into the popup and hides after leaving it", () =>
     vi.advanceTimersByTime(500);
     expect(popups[0].toggle).toHaveBeenLastCalledWith(false);
 });
+
+it("dismisses sticky touch hover on an outside tap without swallowing links or changing mouse behavior", () => {
+    vi.useFakeTimers();
+    const { $, popups } = setup(`
+        <span class="moe-inline-note"><span class="label">New</span><span class="moe-inline-note-content"><a href="#destination">Note</a></span></span>
+        <button class="outside">Outside</button>
+    `);
+    const $trigger = $(".moe-inline-note");
+    $trigger[0].getClientRects = () => lines;
+    const originalIs = $.fn.is;
+    vi.spyOn($.fn, "is").mockImplementation(function (selector) {
+        // 模拟触屏把 :hover 留在注解触发文字上的情况。
+        return selector === ":hover" && this[0] === $trigger[0] || Reflect.apply(originalIs, this, [selector]);
+    });
+    const pointerDown = (target, pointerType = "touch") => target.dispatchEvent(new window.PointerEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        pointerType,
+    }));
+
+    // 触屏点击触发文字后，浏览器补发兼容鼠标事件以打开浮层。
+    expect(pointerDown($(".label")[0])).toBe(true);
+    $trigger.trigger($.Event("mousemove", { clientY: 12 }));
+    const [popup] = popups;
+    expect(popup.toggle).toHaveBeenLastCalledWith(true);
+
+    expect(pointerDown($(".label")[0])).toBe(true);
+    const link = popup.$element.find("a")[0];
+    const click = vi.fn();
+    link.addEventListener("click", click);
+    expect(pointerDown(link)).toBe(true);
+    expect(link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(true);
+    expect(click).toHaveBeenCalledOnce();
+    expect(popup.toggle).not.toHaveBeenCalledWith(false);
+
+    const outside = $(".outside")[0];
+    expect(pointerDown(outside, "mouse")).toBe(true);
+    expect(popup.toggle).not.toHaveBeenCalledWith(false);
+    $trigger.trigger("mouseleave");
+    vi.advanceTimersByTime(500);
+    expect(popup.toggle).not.toHaveBeenCalledWith(false);
+
+    // 即使外部组件在冒泡阶段停止传播，触屏仍可关闭浮层。
+    outside.addEventListener("pointerdown", (event) => event.stopPropagation());
+    $trigger.trigger("mouseleave");
+    expect(pointerDown(outside)).toBe(true);
+    expect(popup.toggle).toHaveBeenLastCalledWith(false);
+    vi.advanceTimersByTime(500);
+    expect(popup.toggle.mock.calls).toEqual([[true], [false]]);
+
+    $trigger.trigger($.Event("mousemove", { clientY: 12 }));
+    expect(popups).toHaveLength(1);
+    expect(popup.toggle).toHaveBeenLastCalledWith(true);
+});
