@@ -76,3 +76,40 @@ test("MoeSkin 锁可点开并保留查看原因与编辑请求链接", async () 
     expect(links[0].getAttribute("href")).toBe("https://example.test/index.php?title=Test&action=edit");
     expect(links[1].textContent).toBe("提出编辑请求");
 });
+
+test("关闭前复查鼠标和焦点，离开浮层后才关闭", async () => {
+    const { document, $ } = await setup({ skin: "moeskin", wgUserName: "Example" });
+    vi.useFakeTimers();
+    const trigger = document.querySelector(".page-info-protection");
+    trigger.focus();
+    trigger.click();
+    const popup = document.querySelector(".page-info-protection-popup");
+    let hovered = popup;
+    const match = $.fn.is;
+    vi.spyOn($.fn, "is").mockImplementation(function (selector) {
+        return selector === ":hover" ? this[0] === hovered : Reflect.apply(match, this, [selector]);
+    });
+    try {
+        trigger.blur();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(popup.hidden).toBe(false);
+
+        hovered = trigger;
+        $(popup).trigger("mouseleave");
+        await vi.advanceTimersByTimeAsync(500);
+        expect(popup.hidden).toBe(false);
+
+        hovered = null;
+        popup.querySelector("a").focus();
+        $(popup).trigger("mouseleave");
+        await vi.advanceTimersByTimeAsync(500);
+        expect(popup.hidden).toBe(false);
+
+        popup.querySelector("a").blur();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(popup.hidden).toBe(true);
+    } finally {
+        $.fn.is.mockRestore();
+        vi.useRealTimers();
+    }
+});

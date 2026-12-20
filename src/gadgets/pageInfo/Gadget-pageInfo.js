@@ -142,7 +142,11 @@
     };
     const scheduleClose = () => {
         clearTimeout(hideTimer);
-        hideTimer = setTimeout(closePopup, 500);
+        hideTimer = setTimeout(() => {
+            if (popup && !popup.$element.is(":hover") && !$protectionInfoContainer.is(":hover") && !popup.$element[0].contains(document.activeElement)) {
+                closePopup();
+            }
+        }, 500);
     };
     const openPopup = () => {
         clearTimeout(hideTimer);
