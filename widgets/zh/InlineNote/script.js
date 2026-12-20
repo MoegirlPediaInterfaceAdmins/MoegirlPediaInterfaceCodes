@@ -1,6 +1,7 @@
 "use strict";
 (window.RLQ ||= []).push([["jquery", "oojs-ui-core"], () => {
     const states = new WeakMap();
+    const openTargets = new Set();
     const makePopup = ($target, $content) => {
         // 保存原位置，导航弹窗需按移动前的上下文处理注解中的链接。
         $content.each((_, root) => {
@@ -28,19 +29,40 @@
 
         let hideTimer;
         const cancelHide = () => clearTimeout(hideTimer);
+        const hide = () => {
+            cancelHide();
+            if (openTargets.delete($target[0])) {
+                popup.toggle(false);
+            }
+        };
         const scheduleHide = () => {
             cancelHide();
             // 给鼠标在注解与浮层之间移动留出时间。
             hideTimer = setTimeout(() => {
                 if (!popup.$element.is(":hover") && !$target.is(":hover")) {
-                    popup.toggle(false);
+                    hide();
                 }
             }, 500);
         };
         popup.$element.on("mouseenter", cancelHide).on("mouseleave", scheduleHide);
 
-        return { popup, $marker, cancelHide, scheduleHide };
+        return { popup, $marker, cancelHide, hide, scheduleHide };
     };
+
+    // 触屏可能将 :hover 留在触发文字上，不能靠 mouseleave 关闭。
+    document.addEventListener("pointerdown", (event) => {
+        if (event.pointerType !== "touch") {
+            return;
+        }
+
+        // 使用捕获阶段，不拦截触屏的点击、链接或滚动。
+        for (const target of openTargets) {
+            const { popup, hide } = states.get(target);
+            if (!target.contains(event.target) && !popup.$element[0].contains(event.target)) {
+                hide();
+            }
+        }
+    }, { capture: true, passive: true });
 
     $(document).on("mouseenter mousemove mouseleave", ".moe-inline-note", (event) => {
         const target = event.currentTarget;
@@ -53,7 +75,7 @@
         // 跨行的触发文字以鼠标所在行片段为锚点，不用整个元素的包围盒。
         const rects = Array.from(target.getClientRects());
         if (!rects.length) {
-            state?.popup.toggle(false);
+            state?.hide();
             return;
         }
 
@@ -75,6 +97,7 @@
             top: rect.top + window.scrollY,
             height: rect.height,
         });
+        openTargets.add(target);
         popup.toggle(true);
         popup.updateDimensions();
     });
