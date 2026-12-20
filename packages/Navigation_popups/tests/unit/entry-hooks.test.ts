@@ -125,6 +125,7 @@ const hostWithLink = (name: string, options: { id?: string; classes?: string; at
 
 const fireAnnotationBeforeMove = (mw: MockMw, root: HTMLElement): void => {
     const $root = $(root);
+    $root.attr("data-moe-annotation-popup-content", "");
     if (root.isConnected) {
         $root.data("annotationTooltipOrigin", {
             ancestors: $root.parents().toArray(),
@@ -207,12 +208,12 @@ describe("入口的委托范围", () => {
         const f = await fresh({ bodyHtml: '<div id="content"></div>' });
         await waitSetup(f);
         const article = assume(document.getElementById("content"));
-        const annotation = hostWithLink("Footnote", { classes: "annotation-content", attach: false });
+        const annotation = hostWithLink("Footnote", { attach: false });
         const other = hostWithLink("Other", { attach: false });
         article.append(annotation.container);
-        const overlay = $("<div>").addClass("annotation-popup").appendTo(document.body);
+        const overlay = $("<div>").appendTo(document.body);
 
-        // 对应 site-js：先通知，再由 OOUI 把节点移到 body 下的浮层。
+        // 对应浮层组件：先通知，再由 OOUI 把节点移到 body 下的浮层。
         fireAnnotationBeforeMove(f.mw, annotation.container);
         overlay.append(annotation.container, other.container);
         expect(annotation.a.onmouseover).toBeNull();
@@ -229,9 +230,9 @@ describe("入口的委托范围", () => {
                 bodyHtml: '<div id="content"><div class="nopopups"></div><div id="toc"></div></div><aside></aside>',
             });
             await waitSetup(f);
-            const overlay = $("<div>").addClass("annotation-popup").appendTo(document.body);
+            const overlay = $("<div>").appendTo(document.body);
             for (const ancestor of [".nopopups", "#toc", "aside", null]) {
-                const { container, a } = hostWithLink("Excluded", { classes: "annotation-content", attach: false });
+                const { container, a } = hostWithLink("Excluded", { attach: false });
                 if (ancestor) {
                     $(ancestor).append(container);
                 }
@@ -253,7 +254,7 @@ describe("入口的委托范围", () => {
             await waitSetup(f);
             const overlay = $("<div>").appendTo(document.body);
             for (const ancestor of [".nopopups", "#toc", "#content"]) {
-                const { container, a } = hostWithLink("Footnote", { classes: "annotation-content", attach: false });
+                const { container, a } = hostWithLink("Footnote", { attach: false });
                 $(ancestor).append(container);
                 fireAnnotationBeforeMove(f.mw, container);
                 overlay.append(container);
@@ -273,7 +274,7 @@ describe("入口的委托范围", () => {
     it("初始化期间移走注解仍可使用随后登记的动态内容范围", async () => {
         const f = await fresh({ deferApiGet: true, bodyHtml: '<div id="content"></div>' });
         const source = $("<section>").appendTo(document.body);
-        const { container, a } = hostWithLink("DeferredAnnotation", { classes: "annotation-content", attach: false });
+        const { container, a } = hostWithLink("DeferredAnnotation", { attach: false });
         source.append(container);
         fireAnnotationBeforeMove(f.mw, container);
         document.body.append(container);
@@ -287,21 +288,18 @@ describe("入口的委托范围", () => {
     });
 
     it("晚载入时恢复多个已移出的注解范围，并在消费后清除原始位置", async () => {
-        const first = hostWithLink("First", { classes: "annotation-content", attach: false });
-        const blocked = hostWithLink("Blocked", { classes: "annotation-content", attach: false });
+        const first = hostWithLink("First", { attach: false });
+        const blocked = hostWithLink("Blocked", { attach: false });
         const inlineNote = hostWithLink("InlineNote", { classes: "moe-inline-note-content", attach: false });
         const pageInfo = hostWithLink("PageInfo", { classes: "page-info-protection-content", attach: false });
-        const last = hostWithLink("Last", { classes: "annotation-content", attach: false });
+        const last = hostWithLink("Last", { attach: false });
         const all = [first, blocked, inlineNote, pageInfo, last];
         const f = await fresh({
-            bodyHtml: '<div id="content"><div class="nopopups"></div></div><div class="annotation-popup"></div><div class="moe-inline-note-popup"></div><div class="page-info-protection-popup"></div>',
+            bodyHtml: '<div id="content"><div class="nopopups"></div></div><div class="other-popup"></div><div class="moe-inline-note-popup"></div><div class="page-info-protection-popup"></div>',
             beforeEntry: (mw) => {
                 for (const item of all) {
                     $(item === blocked ? ".nopopups" : "#content").append(item.container);
-                    const popupClass = item === inlineNote ? "moe-inline-note-popup" : item === pageInfo ? "page-info-protection-popup" : "annotation-popup";
-                    if (popupClass !== "annotation-popup") {
-                        item.container.setAttribute("data-moe-annotation-popup-content", "");
-                    }
+                    const popupClass = item === inlineNote ? "moe-inline-note-popup" : item === pageInfo ? "page-info-protection-popup" : "other-popup";
                     fireAnnotationBeforeMove(mw, item.container);
                     $(`.${popupClass}`).append(item.container);
                 }

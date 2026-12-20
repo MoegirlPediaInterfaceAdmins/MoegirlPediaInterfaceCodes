@@ -344,7 +344,7 @@ export const setupTooltips = (
     }
 };
 
-// 由 site-js 在同步搬移前保存来源；迟于 site-js 加载时也能读取。
+// 浮层组件在同步搬移前保存来源；导航弹窗晚载入时也能读取。
 interface AnnotationTooltipOrigin {
     ancestors: Element[];
     noPopups: boolean;
