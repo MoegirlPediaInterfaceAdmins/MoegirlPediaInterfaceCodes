@@ -40,6 +40,7 @@
         "@type/mermaid.d.ts",
         "@type/moeskin.d.ts",
         "@type/site-lib.d.ts",
+        "@type/types-mediawiki-compat.d.ts",
         "@type/types-mediawiki-response.d.ts",
         "Gadget/abusefilter33test",
         "Gadget/abusefilterResize",
