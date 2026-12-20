@@ -22,6 +22,7 @@
         "../src/@types/moeskin.d.ts",
         "../src/@types/assets.d.ts",
         "../src/@types/libIframePlayer.d.ts",
+        "../src/@types/types-mediawiki-compat.d.ts",
         "../node_modules/types-mediawiki"
     ]
 }
