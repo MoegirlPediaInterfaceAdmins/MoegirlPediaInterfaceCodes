@@ -124,7 +124,7 @@
 
 ## 已知问题
 
-运维为减少缓存体积，将请求归一化，这使得 `mw.config.get("wgUserLanguage")` 的值被统一为 `zh`，导致 `wgULS()` 完全失效。此属于预期行为，因此，目前暂时将其指向 `wgUVS()` 作为替代方案。
+运维为减少缓存体积，将请求归一化，这使得 `mw.config.get("wgUserLanguage")` 的值被统一为 `zh`，导致 `wgULS()` 完全失效。此属于预期行为，因此，目前暂时将其指向 `wgUVS()` 作为替代方案。但在特殊页面上不存在变体，`mw.config.get("wgUserVariant")` 的值为 `null`，故二者在此皆失效。
 
 ## 参与维护
 
