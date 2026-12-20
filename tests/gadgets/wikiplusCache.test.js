@@ -43,18 +43,27 @@ const setup = async () => {
     return { window, atDay, openPage, revalidated, legacy };
 };
 
-test("Wikiplus reuses the script on day 20 and downloads the updated bundle on day 30", async () => {
+test("Wikiplus serves its cached version without waiting for the day-30 refresh", async () => {
     const { window, atDay, openPage, revalidated } = await setup();
-    window.fetch.mockResolvedValueOnce(ok("old")).mockResolvedValueOnce(ok("new"));
+    const refresh = Promise.withResolvers();
+    window.fetch.mockResolvedValueOnce(ok("old")).mockReturnValueOnce(refresh.promise);
     expect(await openPage()).toBe("old");
     atDay(20);
     expect(await openPage()).toBe("old");
     expect(window.fetch).toHaveBeenCalledTimes(1);
     expect(revalidated.getItem(key)).toEqual({ code: "old", fetchedAt: 0 });
     atDay(30);
-    expect(await openPage()).toBe("new");
+    expect(await openPage()).toBe("old");
     expect(window.fetch).toHaveBeenNthCalledWith(2, url, { cache: "no-cache", signal: expect.any(window.AbortSignal) });
-    expect(revalidated.getItem(key)).toEqual({ code: "new", fetchedAt: 30 * day });
+    expect(revalidated.getItem(key)).toEqual({ code: "old", fetchedAt: 0 });
+    expect(await window.libCachedCode.getCachedCode(url)).toBe("old");
+    expect(window.fetch).toHaveBeenCalledTimes(2);
+    refresh.resolve(ok("new"));
+    await vi.waitFor(() => expect(revalidated.getItem(key)).toEqual({ code: "new", fetchedAt: 30 * day }));
+    expect(window.URL.createObjectURL).toHaveBeenCalledOnce();
+    expect(await window.libCachedCode.getCachedCode(url)).toBe("old");
+    expect(await openPage()).toBe("new");
+    expect(window.fetch).toHaveBeenCalledTimes(2);
 });
 
 test("failed refreshes preserve the code and download date, and retry on the next page", async () => {
@@ -68,8 +77,43 @@ test("failed refreshes preserve the code and download date, and retry on the nex
     expect(await openPage()).toBe("old");
     expect(await openPage()).toBe("old");
     expect(revalidated.getItem(key)).toEqual({ code: "old", fetchedAt: 0 });
+    expect(await openPage()).toBe("old");
+    await vi.waitFor(() => expect(revalidated.getItem(key)).toEqual({ code: "new", fetchedAt: 30 * day }));
     expect(await openPage()).toBe("new");
     expect(window.fetch).toHaveBeenCalledTimes(4);
+});
+
+test("after the grace period, callers wait for one refresh and only use stale code on error", async () => {
+    const { window, atDay, openPage, revalidated } = await setup();
+    revalidated.setItem(key, { code: "old", fetchedAt: 0 });
+    atDay(37);
+    const refresh = Promise.withResolvers();
+    window.fetch.mockReturnValueOnce(refresh.promise).mockRejectedValueOnce(new Error("offline"));
+    const page = openPage();
+    await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
+    const second = window.libCachedCode.getCachedCode(url);
+    expect(window.document.scripts).toHaveLength(0);
+    expect(window.fetch).toHaveBeenCalledOnce();
+    refresh.resolve(ok("new"));
+    expect(await second).toBe("new");
+    expect(await page).toBe("new");
+    expect(revalidated.getItem(key)).toEqual({ code: "new", fetchedAt: 37 * day });
+    atDay(74);
+    expect(await openPage()).toBe("new");
+    expect(revalidated.getItem(key)).toEqual({ code: "new", fetchedAt: 37 * day });
+});
+
+test("an empty cached bundle is not used while refreshing", async () => {
+    const { window, atDay, openPage, revalidated } = await setup();
+    revalidated.setItem(key, { code: " ", fetchedAt: 0 });
+    atDay(30);
+    const refresh = Promise.withResolvers();
+    window.fetch.mockReturnValueOnce(refresh.promise);
+    const page = openPage();
+    await vi.waitFor(() => expect(window.fetch).toHaveBeenCalledOnce());
+    expect(window.document.scripts).toHaveLength(0);
+    refresh.resolve(ok("new"));
+    expect(await page).toBe("new");
 });
 
 test("legacy Wikiplus records trigger a refresh without extending the old cache on failure", async () => {
