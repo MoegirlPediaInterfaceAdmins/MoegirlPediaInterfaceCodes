@@ -1,0 +1,78 @@
+import { buildGadget } from "#build/rolldown";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = path.resolve(root, "..", "..");
+// 产物写入构建链暂存区 dist/_generated/gadgets（gitignore 覆盖，不进入仓库），
+// 目录层级与 src/ 下一致，由 tsconfig.artifacts.json 编入部署链
+const gadgetDir = path.join(repoRoot, "dist", "_generated", "gadgets", "libIframePlayer");
+
+const ENTRY = "src/index.ts";
+const JS_NAME = "Gadget-libIframePlayer.js";
+const CSS_NAME = "Gadget-libIframePlayer.css";
+
+const assertArtifact = (name, text, isCss) => {
+    if (isCss ? /^\s*@import\b/mu.test(text) : /^\s*(?:import|export)\b/mu.test(text)) {
+        throw new Error(`${name}: 产物中残留未打包的${isCss ? " @import" : " import/export"}语法`);
+    }
+    if (text.startsWith("\uFEFF")) {
+        throw new Error(`${name}: 产物带 BOM`);
+    }
+    if (text.includes("\r")) {
+        throw new Error(`${name}: 产物含 CR (0x0d)`);
+    }
+    if (!text.endsWith("\n")) {
+        throw new Error(`${name}: 产物必须以换行符结尾`);
+    }
+};
+
+// 产物是构建链中间物：严格模式指令由部署链的 tsc（alwaysStrict）在编入 dist/ 时注入，
+// 这里不再自带 banner；CSS 单独输出给 postcss 链。
+const buildOnce = async () => {
+    const { js, css } = await buildGadget(path.join(root, ENTRY), { css: true });
+    assertArtifact(JS_NAME, js, false);
+    assertArtifact(CSS_NAME, css, true);
+    return { js: Buffer.from(js, "utf8"), css: Buffer.from(css, "utf8") };
+};
+
+const write = async () => {
+    const first = await buildOnce();
+    for (const [name, buffer] of [[JS_NAME, first.js], [CSS_NAME, first.css]]) {
+        const file = path.join(gadgetDir, name);
+        await fs.promises.mkdir(path.dirname(file), { recursive: true });
+        await fs.promises.writeFile(file, buffer);
+        console.log(`Built ${path.relative(repoRoot, file)} (${buffer.length} bytes)`);
+    }
+};
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    try {
+        if (process.argv.includes("--check-idempotent")) {
+            const first = await buildOnce();
+            const second = await buildOnce();
+            for (const [name, a, b] of [
+                [JS_NAME, first.js, second.js],
+                [CSS_NAME, first.css, second.css],
+            ]) {
+                if (!a.equals(b)) {
+                    throw new Error(`${name}: 连续两次构建产物不一致`);
+                }
+                // 产物由 npm run build:artifacts 生成到 dist/_generated，缺失（ENOENT）说明
+                // 还没跑过生成，直接让读取失败抛出
+                const artifact = path.join(gadgetDir, name);
+                const onDisk = await fs.promises.readFile(artifact);
+                if (!a.equals(onDisk)) {
+                    throw new Error(`${name}: ${path.relative(repoRoot, artifact)} on disk differs from a fresh build`);
+                }
+            }
+            console.log(`Idempotency check passed (${first.js.length} bytes js, ${first.css.length} bytes css)`);
+        } else {
+            await write();
+        }
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : error);
+        process.exitCode = 1;
+    }
+}

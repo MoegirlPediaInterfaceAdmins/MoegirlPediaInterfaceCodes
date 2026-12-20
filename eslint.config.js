@@ -95,6 +95,8 @@ const packageGlobals = {
     MoeSkinPageTools: false,
     // ext.gadget.libOOUIDialog 提供的站点全局
     oouiDialog: false,
+    // ext.gadget.libIframePlayer 提供的站点全局
+    iframePlayer: false,
     HTMLCollectionOf: false,
     EventListener: false,
     GlobalEventHandlers: false,
@@ -150,6 +152,7 @@ const config = [
                 libRequestAnimationFrame: false,
                 libGetPageNames: false,
                 libPrefixNumber: false,
+                iframePlayer: false,
             },
         },
     },

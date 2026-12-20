@@ -134,6 +134,7 @@
     - libDiscussionUtil
     - libRequestAnimationFrame
     - libStandardMessages
+    - libIframePlayer
     - edit
     - LocalObjectStorage
     - localforage
