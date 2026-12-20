@@ -110,10 +110,17 @@ it("BilibiliUP isolates incomplete entries and uses the collector timestamp", as
 it("Echart keeps timeline and media configuration while using canvas tooltips", async () => {
     const setOption = vi.fn();
     const config = { baseOption: { tooltip: { show: true } }, options: [{ tooltip: [{ trigger: "axis" }] }], media: [{ option: { tooltip: {} } }] };
+    const injectCachedCode = vi.fn().mockResolvedValue(undefined);
     await mount("Echart", `<div class="echart-app"><div class="echart-data">${JSON.stringify(config)}</div><div class="echart-main"></div></div>`, {
         echarts: { init: () => ({ setOption }) },
+        libCachedCode: { injectCachedCode },
     });
-    window.document.querySelector("script").dispatchEvent(new window.Event("load"));
+    expect(injectCachedCode).toHaveBeenCalledWith(
+        "https://npm.elemecdn.com/echarts@5/dist/echarts.min.js",
+        "script",
+        15000,
+        { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 },
+    );
     expect(setOption).toHaveBeenCalledWith({
         baseOption: { tooltip: { show: true, renderMode: "richText" } },
         options: [{ tooltip: [{ trigger: "axis", renderMode: "richText" }] }],
@@ -129,11 +136,18 @@ it("Echart retains ordinary links, nested series and data-view controls with tex
         options: [{ series: [{ data: [{ name: "C", value: 2, link: "file:///manual.pdf" }] }] }],
         media: [{ option: { toolbox: [{ feature: { dataView: { readOnly: true, title: "A & B", lang: ["数值 < 10", "关闭", "刷新"] } } }] } }],
     };
-    await mount("Echart", "<div class='echart-app'><div class='echart-data'></div><div class='echart-main'></div></div>", {
-        echarts: { init: () => ({ setOption }) },
+    const injectCachedCode = vi.fn().mockRejectedValue(new Error("CDN unavailable for fetch"));
+    const loadScript = vi.fn().mockImplementation(() => {
+        window.document.querySelector(".echart-data").textContent = JSON.stringify(config);
+        return Promise.resolve();
     });
-    window.document.querySelector(".echart-data").textContent = JSON.stringify(config);
-    window.document.querySelector("script").dispatchEvent(new window.Event("load"));
+    await mount("Echart", "<div class='echart-app' data-debug='true'><div class='echart-data'></div><div class='echart-main'></div></div>", {
+        echarts: { init: () => ({ setOption }) },
+        libCachedCode: { injectCachedCode, loadScript },
+    });
+    const debugUrl = "https://npm.elemecdn.com/echarts@5/dist/echarts.js";
+    expect(injectCachedCode).toHaveBeenCalledWith(debugUrl, "script", 15000, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
+    expect(loadScript).toHaveBeenCalledExactlyOnceWith(debugUrl);
     expect(setOption).toHaveBeenCalledOnce();
     const actual = setOption.mock.calls[0][0];
     expect(actual.title).toEqual({

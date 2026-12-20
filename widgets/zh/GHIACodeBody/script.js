@@ -8,7 +8,7 @@ window.RLQ.push(["jquery", async () => {
     }
 
     await mw.loader.using("ext.gadget.libCachedCode");
-    await libCachedCode.injectCachedCode("https://npm.elemecdn.com/marked/marked.min.js", "script");
+    await libCachedCode.injectCachedCode("https://npm.elemecdn.com/marked/marked.min.js", "script", undefined, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
 
     const elements = new Set([
         "a",
