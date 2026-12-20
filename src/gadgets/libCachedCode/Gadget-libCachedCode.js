@@ -1,6 +1,10 @@
 "use strict";
 (() => {
-    const localObjectStorage = new LocalObjectStorage("AnnTools-libCachedCode", { expires: [30, "days"] });
+    const namespace = "AnnTools-libCachedCode";
+    const legacyStorage = new LocalObjectStorage(namespace, { expires: [30, "days"] });
+    // 与旧缓存共用物理键，成功下载后直接覆盖；过期的复检记录仍可在 CDN 故障时回退。
+    const cacheStorage = new LocalObjectStorage(namespace);
+    const defaultRevalidateAfterMs = 30 * 24 * 60 * 60 * 1000;
     for (const i of Object.keys(localStorage)) { // 移除旧版本缓存
         if (i.startsWith("AnnTools-libCachedCode")) {
             localStorage.removeItem(i);
@@ -10,8 +14,6 @@
         const blob = new Blob([code], { type: "text/plain" });
         return URL.createObjectURL(blob);
     };
-    // 定期复检的记录过期后仍可在 CDN 故障时回退，不使用存储层的自动过期。
-    const revalidatedStorage = new LocalObjectStorage("AnnTools-libCachedCode-revalidate");
     const pending = new Map();
     const fetchCode = async (url, timeoutMs, revalidate) => {
         // 只取消还未注入的下载，不能对已经插入页面的脚本强行切源。
@@ -30,21 +32,22 @@
     const getCachedCode = (url, timeoutMs = 8000, { revalidateAfterMs } = {}) => {
         // 不读取旧版可能把 HTTP 错误响应写进去的缓存，只迁移 v2。
         const key = `AnnTools-libCachedCode:v2:${url}`;
-        const revalidate = revalidateAfterMs !== undefined;
-        const { code, fetchedAt } = (revalidate ? revalidatedStorage : localObjectStorage).getItem(key) || {};
+        const { code, fetchedAt } = cacheStorage.getItem(key) || {};
+        // 同 URL 已切换到复检策略时，未传选项的调用也不把它改回滑动过期。
+        const ageLimit = revalidateAfterMs ?? (fetchedAt !== undefined ? defaultRevalidateAfterMs : undefined);
+        const revalidate = ageLimit !== undefined;
         const now = Date.now();
         if (typeof code === "string") {
             if (!revalidate) {
-                localObjectStorage.setItem(key, { code });
+                legacyStorage.setItem(key, { code });
                 return Promise.resolve(code);
             }
-            if (Number.isFinite(fetchedAt) && fetchedAt <= now && now - fetchedAt < revalidateAfterMs) {
+            if (Number.isFinite(fetchedAt) && fetchedAt <= now && now - fetchedAt < ageLimit) {
                 return Promise.resolve(code);
             }
         }
-        const pendingKey = revalidate ? `revalidate:${key}` : key;
-        if (pending.has(pendingKey)) {
-            return pending.get(pendingKey);
+        if (pending.has(key)) {
+            return pending.get(key);
         }
         const request = (async () => {
             try {
@@ -53,25 +56,21 @@
                     if (!downloaded.trim()) {
                         throw new Error(`Empty response: ${url}`);
                     }
-                    revalidatedStorage.setItem(key, { code: downloaded, fetchedAt: Date.now() });
+                    cacheStorage.setItem(key, { code: downloaded, fetchedAt: Date.now() });
                 } else {
-                    localObjectStorage.setItem(key, { code: downloaded });
+                    legacyStorage.setItem(key, { code: downloaded });
                 }
                 return downloaded;
             } catch (error) {
-                if (revalidate) {
-                    // 旧格式没有下载时间；仅在刷新失败时使用，不写回或续期。
-                    const fallback = code ?? localObjectStorage.getItem(key)?.code;
-                    if (typeof fallback === "string") {
-                        return fallback;
-                    }
+                if (revalidate && typeof code === "string") {
+                    return code;
                 }
                 throw error;
             } finally {
-                pending.delete(pendingKey);
+                pending.delete(key);
             }
         })();
-        pending.set(pendingKey, request);
+        pending.set(key, request);
         return request;
     };
     const getCachedCodeUrl = async (url, timeoutMs, options) => codeToUrl(await getCachedCode(url, timeoutMs, options));
