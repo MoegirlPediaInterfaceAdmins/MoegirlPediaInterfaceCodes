@@ -523,6 +523,24 @@
     overflow: auto;
 }
 
+/* 迁移期间，旧注解保留自己的深色浮层，不再借用 pageInfo 的样式。 */
+@media screen {
+    html.skin-theme-clientpref-night .annotation-popup .annotation-content,
+    html.dark .annotation-popup .annotation-content {
+        color: white;
+    }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .annotation-popup .annotation-content {
+        color: white;
+    }
+}
+
+html.dark .annotation-popup .oo-ui-popupWidget-popup {
+    background-color: black;
+}
+
 /* 列表的上边距导致[[T:columns-list]]首列少一行 */
 .columns-list > ul:first-child,
 .columns-list > ol:first-child {

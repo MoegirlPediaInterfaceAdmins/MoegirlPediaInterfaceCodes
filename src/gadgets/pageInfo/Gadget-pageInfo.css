@@ -9,6 +9,12 @@
     cursor: default;
 }
 
+.page-info-protection:not(.cdx-button) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
 .page-info-protection:not(.cdx-button),
 .page-info-protection:not(.cdx-button) .page-info-protection-icon {
     height: 18px;
@@ -40,19 +46,37 @@
     justify-content: center;
 }
 
+.page-info-protection-popup {
+    z-index: 1000001;
+    white-space: normal;
+    color: var(--color-base, #000);
+    font-weight: normal;
+}
+
+.page-info-protection-popup .oo-ui-popupWidget-popup {
+    width: fit-content !important;
+}
+
+.page-info-protection-popup .oo-ui-popupWidget-body {
+    width: fit-content;
+    min-width: 5.5em;
+    max-width: 11em !important;
+    overflow: auto;
+}
+
 @media screen {
-    html.skin-theme-clientpref-night .annotation-content,
-    html.dark .annotation-content {
-        color: white;
+    html.skin-theme-clientpref-night .page-info-protection-popup,
+    html.dark .page-info-protection-popup {
+        color: var(--color-base, #fff);
     }
 }
 
 @media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .annotation-content {
-        color: white;
+    html.skin-theme-clientpref-os .page-info-protection-popup {
+        color: var(--color-base, #fff);
     }
 }
 
-html.dark .oo-ui-popupWidget-popup {
-    background-color: black;
+html.dark .page-info-protection-popup .oo-ui-popupWidget-popup {
+    background-color: #000;
 }
