@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["mediawiki.base", "jquery", "ext.gadget.libIframePlayer"], () => {
+(window.RLQ ||= []).push([["mediawiki.base", "jquery", "ext.gadget.libIframePlayer", "ext.gadget.site-lib"], () => {
     try {
         const iframeHrefBase = "https://player.youku.com/embed/";
         const run = () => {

@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["mediawiki.base", "jquery", "ext.gadget.libIframePlayer"], () => {
+(window.RLQ ||= []).push([["mediawiki.base", "jquery", "ext.gadget.libIframePlayer", "ext.gadget.site-lib"], () => {
     try {
         const iframeHrefBase = "https://www.acfun.cn/player/";
         const run = () => {
