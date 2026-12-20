@@ -1,6 +1,6 @@
 "use strict";
 (async () => {
-    await libCachedCode.injectCachedCode("https://npm.elemecdn.com/wikiplus-core@latest", "script");
+    await libCachedCode.injectCachedCode("https://npm.elemecdn.com/wikiplus-core@latest", "script", undefined, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
     const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
     if (mw.config.get("skin") !== "moeskin" || !document.querySelector("#ca-edit")) {
         return;

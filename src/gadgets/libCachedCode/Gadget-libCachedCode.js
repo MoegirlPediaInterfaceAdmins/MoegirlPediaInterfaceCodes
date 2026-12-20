@@ -10,45 +10,71 @@
         const blob = new Blob([code], { type: "text/plain" });
         return URL.createObjectURL(blob);
     };
+    // 定期复检的记录过期后仍可在 CDN 故障时回退，不使用存储层的自动过期。
+    const revalidatedStorage = new LocalObjectStorage("AnnTools-libCachedCode-revalidate");
     const pending = new Map();
-    const fetchCode = async (url, key, timeoutMs) => {
+    const fetchCode = async (url, timeoutMs, revalidate) => {
         // 只取消还未注入的下载，不能对已经插入页面的脚本强行切源。
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), timeoutMs);
         try {
-            const response = await fetch(url, { signal: controller.signal });
+            const response = await fetch(url, { signal: controller.signal, ...revalidate ? { cache: "no-cache" } : {} });
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${url}`);
             }
-            const code = await response.text();
-            localObjectStorage.setItem(key, { code });
-            return code;
+            return await response.text();
         } finally {
             clearTimeout(timeout);
         }
     };
-    const getCachedCode = async (url, timeoutMs = 8000) => {
-        // 读写必须使用同一个键，否则缓存永不命中（此前读 getItem(url)、写 setItem(前缀 + url)，
-        // 键名不一致导致 30 天缓存实际从未生效，每次都重新从 CDN 拉取）
-        // 不读取旧版可能把 HTTP 错误响应写进去的缓存。
+    const getCachedCode = (url, timeoutMs = 8000, { revalidateAfterMs } = {}) => {
+        // 不读取旧版可能把 HTTP 错误响应写进去的缓存，只迁移 v2。
         const key = `AnnTools-libCachedCode:v2:${url}`;
-        const { code } = localObjectStorage.getItem(key) || {};
+        const revalidate = revalidateAfterMs !== undefined;
+        const { code, fetchedAt } = (revalidate ? revalidatedStorage : localObjectStorage).getItem(key) || {};
+        const now = Date.now();
         if (typeof code === "string") {
-            localObjectStorage.setItem(key, { code });
-            return code;
+            if (!revalidate) {
+                localObjectStorage.setItem(key, { code });
+                return Promise.resolve(code);
+            }
+            if (Number.isFinite(fetchedAt) && fetchedAt <= now && now - fetchedAt < revalidateAfterMs) {
+                return Promise.resolve(code);
+            }
         }
-        if (pending.has(key)) {
-            return pending.get(key);
+        const pendingKey = revalidate ? `revalidate:${key}` : key;
+        if (pending.has(pendingKey)) {
+            return pending.get(pendingKey);
         }
-        const request = fetchCode(url, key, timeoutMs);
-        pending.set(key, request);
-        try {
-            return await request;
-        } finally {
-            pending.delete(key);
-        }
+        const request = (async () => {
+            try {
+                const downloaded = await fetchCode(url, timeoutMs, revalidate);
+                if (revalidate) {
+                    if (!downloaded.trim()) {
+                        throw new Error(`Empty response: ${url}`);
+                    }
+                    revalidatedStorage.setItem(key, { code: downloaded, fetchedAt: Date.now() });
+                } else {
+                    localObjectStorage.setItem(key, { code: downloaded });
+                }
+                return downloaded;
+            } catch (error) {
+                if (revalidate) {
+                    // 旧格式没有下载时间；仅在刷新失败时使用，不写回或续期。
+                    const fallback = code ?? localObjectStorage.getItem(key)?.code;
+                    if (typeof fallback === "string") {
+                        return fallback;
+                    }
+                }
+                throw error;
+            } finally {
+                pending.delete(pendingKey);
+            }
+        })();
+        pending.set(pendingKey, request);
+        return request;
     };
-    const getCachedCodeUrl = async (url, timeoutMs) => codeToUrl(await getCachedCode(url, timeoutMs));
+    const getCachedCodeUrl = async (url, timeoutMs, options) => codeToUrl(await getCachedCode(url, timeoutMs, options));
     const loadScript = (url, type = "text/javascript") => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.type = type;
@@ -66,10 +92,10 @@
             .filter((mirror) => mirror !== host)
             .map((mirror) => `https://${mirror}${pathname}${search}${hash}`)];
     };
-    const injectCachedCode = async (url, _type, timeoutMs) => {
+    const injectCachedCode = async (url, _type, timeoutMs, options) => {
         const type = _type.toLowerCase();
         if (["script", "javascript", "js"].includes(type)) {
-            const scriptUrl = await getCachedCodeUrl(url, timeoutMs);
+            const scriptUrl = await getCachedCodeUrl(url, timeoutMs, options);
             try {
                 await loadScript(scriptUrl);
             } finally {
@@ -78,7 +104,7 @@
             return;
         }
         if (["css", "style"].includes(type)) {
-            mw.loader.addStyleTag(await getCachedCode(url, timeoutMs));
+            mw.loader.addStyleTag(await getCachedCode(url, timeoutMs, options));
             return;
         }
     };
