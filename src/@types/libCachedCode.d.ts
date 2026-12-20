@@ -1,6 +1,6 @@
 declare module libCachedCode {
     export interface CacheOptions {
-        /** 以最后一次成功下载为起点，超过此时长即复检；下载失败时回退。 */
+        /** 以最后一次成功下载为起点；到期后 7 天内先用缓存并后台复检，之后先复检、失败时回退。 */
         revalidateAfterMs?: number;
     }
 

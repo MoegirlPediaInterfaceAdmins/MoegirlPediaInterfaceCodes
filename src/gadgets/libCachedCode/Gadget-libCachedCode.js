@@ -5,6 +5,8 @@
     // 与旧缓存共用物理键，成功下载后直接覆盖；过期的复检记录仍可在 CDN 故障时回退。
     const cacheStorage = new LocalObjectStorage(namespace);
     const defaultRevalidateAfterMs = 30 * 24 * 60 * 60 * 1000;
+    const staleGraceMs = 7 * 24 * 60 * 60 * 1000;
+    const staleForPage = new Map();
     for (const i of Object.keys(localStorage)) { // 移除旧版本缓存
         if (i.startsWith("AnnTools-libCachedCode")) {
             localStorage.removeItem(i);
@@ -32,24 +34,27 @@
     const getCachedCode = (url, timeoutMs = 8000, { revalidateAfterMs } = {}) => {
         // 不读取旧版可能把 HTTP 错误响应写进去的缓存，只迁移 v2。
         const key = `AnnTools-libCachedCode:v2:${url}`;
+        if (staleForPage.has(key)) {
+            return Promise.resolve(staleForPage.get(key));
+        }
         const { code, fetchedAt } = cacheStorage.getItem(key) || {};
         // 同 URL 已切换到复检策略时，未传选项的调用也不把它改回滑动过期。
         const ageLimit = revalidateAfterMs ?? (fetchedAt !== undefined ? defaultRevalidateAfterMs : undefined);
         const revalidate = ageLimit !== undefined;
         const now = Date.now();
-        if (typeof code === "string") {
+        const age = Number.isFinite(fetchedAt) && fetchedAt <= now ? now - fetchedAt : Infinity;
+        const hasCode = typeof code === "string";
+        const usableStale = revalidate && hasCode && Boolean(code.trim());
+        if (hasCode) {
             if (!revalidate) {
                 legacyStorage.setItem(key, { code });
                 return Promise.resolve(code);
             }
-            if (Number.isFinite(fetchedAt) && fetchedAt <= now && now - fetchedAt < ageLimit) {
+            if (age < ageLimit) {
                 return Promise.resolve(code);
             }
         }
-        if (pending.has(key)) {
-            return pending.get(key);
-        }
-        const request = (async () => {
+        const request = pending.get(key) ?? (async () => {
             try {
                 const downloaded = await fetchCode(url, timeoutMs, revalidate);
                 if (revalidate) {
@@ -62,7 +67,7 @@
                 }
                 return downloaded;
             } catch (error) {
-                if (revalidate && typeof code === "string") {
+                if (usableStale) {
                     return code;
                 }
                 throw error;
@@ -71,6 +76,11 @@
             }
         })();
         pending.set(key, request);
+        if (usableStale && age < ageLimit + staleGraceMs) {
+            // 本页维持已交付的版本；后台下载只更新缓存，留给下一页使用。
+            staleForPage.set(key, code);
+            return Promise.resolve(code);
+        }
         return request;
     };
     const getCachedCodeUrl = async (url, timeoutMs, options) => codeToUrl(await getCachedCode(url, timeoutMs, options));
