@@ -230,8 +230,10 @@ $(() => {
                     || classList.contains("skin-theme-clientpref-night")
                     || classList.contains("skin-theme-clientpref-os") && darkModeQuery.matches;
             };
-            const getBorderColor = () => getComputedStyle(document.body).getPropertyValue("--moe-background-color-card").trim() || (isDarkMode() ? "#101418" : "#fff");
-            const chart = echarts.init(container, isDarkMode() ? "dark" : "default");
+            const getBorderColor = (dark) => getComputedStyle(document.body).getPropertyValue("--moe-background-color-card").trim() || (dark ? "#101418" : "#fff");
+            let lastDark = isDarkMode();
+            let lastBorderColor = getBorderColor(lastDark);
+            const chart = echarts.init(container, lastDark ? "dark" : "default");
             chart.setOption({
                 backgroundColor: "transparent",
                 tooltip: {
@@ -258,7 +260,7 @@ $(() => {
                         avoidLabelOverlap: false,
                         itemStyle: {
                             borderRadius: 10,
-                            borderColor: getBorderColor(),
+                            borderColor: lastBorderColor,
                             borderWidth: 2,
                         },
                         label: {
@@ -280,10 +282,17 @@ $(() => {
                 ],
             });
             const applyTheme = () => {
-                chart.setTheme(isDarkMode() ? "dark" : "default");
+                const dark = isDarkMode();
+                const borderColor = getBorderColor(dark);
+                if (dark === lastDark && borderColor === lastBorderColor) {
+                    return;
+                }
+                lastDark = dark;
+                lastBorderColor = borderColor;
+                chart.setTheme(dark ? "dark" : "default");
                 chart.setOption({
                     backgroundColor: "transparent",
-                    series: [{ itemStyle: { borderColor: getBorderColor() } }],
+                    series: [{ itemStyle: { borderColor } }],
                 });
             };
             new MutationObserver(applyTheme).observe(document.documentElement, {
