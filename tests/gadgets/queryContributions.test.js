@@ -216,7 +216,7 @@ test("在共享站点中文站按钮走中文站 API", async () => {
                 expect(url).toBe("https://mzh.moegirl.org.cn/api.php");
             }
 
-            get = () => Promise.resolve({ query: { namespaces: {}, userinfo: { rights: [] } } });
+            get = () => Promise.resolve({ query: { userinfo: { rights: [] } } });
 
             post = (params) => Promise.resolve({ query: params.list === "usercontribs" ? { usercontribs: [] } : { pages: [] } });
         },
@@ -298,7 +298,7 @@ test("繁體介面：共享站查詢的載入、權限提示和統計表皆使�
             expect(window.document.querySelector("[role='status']").textContent).toContain("正在查詢共享站");
         },
         foreignApi: class {
-            get = () => Promise.resolve({ query: { namespaces: { 0: { name: "" } }, userinfo: { rights: [] } } });
+            get = () => Promise.resolve({ query: { userinfo: { rights: [] } } });
 
             post = () => {
                 expect(readStatus()).toContain("共享站沒有 apihighlimits 權限，查詢可能較慢。");
