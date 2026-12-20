@@ -70,7 +70,7 @@ if (!alreadyLoaded) {
         };
         mw.hook("moegirl.annotation.beforeMove").add(annotationHandler);
         // MediaWiki 只重放最近一次 hook；补上更早已移入浮层的注解。
-        annotationHandler($(".annotation-popup .annotation-content"));
+        annotationHandler($(".annotation-popup .annotation-content, [data-moe-annotation-popup-content]"));
         mw.hook("ext.echo.overlay.beforeShowingOverlay").add(($overlay: JQuery<Element>): void => {
             dynamicContentHandler($overlay.find(".mw-echo-state"));
         });

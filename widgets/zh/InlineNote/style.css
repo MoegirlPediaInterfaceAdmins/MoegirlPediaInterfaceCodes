@@ -1,0 +1,31 @@
+.moe-inline-note-marker {
+    position: absolute;
+    width: 0;
+    pointer-events: none;
+}
+
+.moe-inline-note-popup {
+    z-index: 1000001;
+    white-space: normal;
+    color: var(--color-base, #000);
+    font-weight: normal;
+}
+
+.moe-inline-note-popup .oo-ui-popupWidget-popup {
+    width: fit-content !important;
+}
+
+.moe-inline-note-popup .oo-ui-popupWidget-body {
+    width: fit-content;
+    min-width: 5.5em;
+    max-width: 11em !important;
+    overflow: auto;
+}
+
+html.dark .moe-inline-note-popup {
+    color: var(--color-base, #fff);
+}
+
+html.dark .moe-inline-note-popup .oo-ui-popupWidget-popup {
+    background-color: var(--background-color-base, #000);
+}

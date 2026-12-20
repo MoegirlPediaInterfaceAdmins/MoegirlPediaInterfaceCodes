@@ -26,6 +26,7 @@ peers:
   - skin-variable-bridge
 
 dependencies:
+  - oojs-ui-core
   - mediawiki.api
   - ext.gadget.site-lib
   - ext.gadget.libStandardMessages

@@ -116,12 +116,14 @@
     }
 
     const { talkPage } = libGetPageNames();
-    const $protectionInfoContainer = $("<a>", {
+    const $protectionInfoContainer = $("<button>", {
+        type: "button",
+        "aria-label": wgULS("页面保护信息", "頁面保護資訊"),
+        "aria-expanded": "false",
         "class": skin === "moeskin"
-            ? "page-info-protection annotation"
-            : "page-info-protection annotation cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet cdx-button--icon-only",
+            ? "page-info-protection"
+            : "page-info-protection cdx-button cdx-button--weight-quiet cdx-button--icon-only",
     });
-    $protectionInfoContainer.appendTo($container);
     $("<span>", {
         "class": skin === "moeskin"
             ? "page-info-protection-icon"
@@ -129,17 +131,84 @@
         "aria-hidden": "true",
     }).appendTo($protectionInfoContainer);
     const $protectionInfoContent = $("<div>", {
-        "class": "annotation-content",
+        "class": "page-info-protection-content",
     });
+    let popup;
+    let hideTimer;
+    const closePopup = () => {
+        clearTimeout(hideTimer);
+        popup?.toggle(false);
+        $protectionInfoContainer.attr("aria-expanded", "false");
+    };
+    const scheduleClose = () => {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+            if (popup && !popup.$element.is(":hover") && !$protectionInfoContainer.is(":hover") && !popup.$element[0].contains(document.activeElement)) {
+                closePopup();
+            }
+        }, 500);
+    };
+    const openPopup = () => {
+        clearTimeout(hideTimer);
+        if (!popup) {
+            // 保留导航弹窗依赖的来源信息，正文实际不必先插入工具栏。
+            const ancestors = [];
+            for (let parent = $protectionInfoContainer[0]; parent; parent = parent.parentElement) {
+                ancestors.push(parent);
+            }
+            $protectionInfoContent.attr("data-moe-annotation-popup-content", "");
+            $protectionInfoContent.data("annotationTooltipOrigin", {
+                ancestors,
+                noPopups: $protectionInfoContainer.closest(".nopopups").length > 0,
+                inToc: $protectionInfoContainer.closest("#toc").length > 0,
+            });
+            mw.hook("moegirl.annotation.beforeMove").fire($protectionInfoContent);
+            popup = new OO.ui.PopupWidget({
+                $content: $protectionInfoContent,
+                $floatableContainer: $protectionInfoContainer,
+                padded: true,
+                autoFlip: false,
+                align: "center",
+            });
+            popup.$element
+                .addClass("page-info-protection-popup")
+                .on("mouseenter focusin", () => clearTimeout(hideTimer))
+                .on("mouseleave focusout", scheduleClose)
+                .on("keydown", (event) => {
+                    if (event.key === "Escape") {
+                        closePopup();
+                        $protectionInfoContainer[0].focus();
+                    }
+                })
+                .appendTo(document.body);
+        }
+        popup.toggle(true);
+        popup.updateDimensions();
+        $protectionInfoContainer.attr("aria-expanded", "true");
+    };
+    $protectionInfoContainer
+        .on("mouseenter", openPopup)
+        .on("mouseleave focusout", scheduleClose)
+        .on("click", openPopup)
+        .on("keydown", (event) => {
+            if (event.key === "Escape") {
+                closePopup();
+            } else if (event.key === "Tab" && !event.shiftKey && popup?.isVisible()) {
+                // 浮层挂在 body，下一个可聚焦的操作链接不在触发按钮的自然 Tab 顺序里。
+                const firstLink = $protectionInfoContent.find("a[href]")[0];
+                if (firstLink) {
+                    event.preventDefault();
+                    firstLink.focus();
+                }
+            }
+        });
     if (hasProtectionRecord) {
         const api = new mw.Api();
         try {
             await api.loadMessagesIfMissing(Array.from(protectLevels));
         } catch (error) {
-            // 容器构建已提前到本分支之前（旧版在消息加载成功后才创建容器），
-            // 失败时须显式移除锁图标，恢复旧版干净降级
+            // 消息加载失败时不显示锁图标。
             console.warn("[Gadget-pageInfo] Failed to load protection level messages", error);
-            $protectionInfoContainer.remove();
             return;
         }
         const intestactionsPromise = api.post({
@@ -154,8 +223,7 @@
         const $editRequestList = appendRestrictionSection($protectionInfoContent, "edit", wgRestrictionEdit);
         const $moveRequestList = appendRestrictionSection($protectionInfoContent, "move", wgRestrictionMove);
         const $createRequestList = appendRestrictionSection($protectionInfoContent, "create", wgRestrictionCreate);
-        $protectionInfoContent.appendTo($protectionInfoContainer);
-        $protectionInfoContainer.trigger("mouseout");
+        $protectionInfoContainer.appendTo($container);
         let actions = {};
         try {
             const pageActions = (/** @type {ApiQueryResponse} */ (await intestactionsPromise))?.query?.pages?.[0]?.actions;
@@ -233,7 +301,6 @@
                 });
             }
         }
-        $protectionInfoContent.appendTo($protectionInfoContainer);
-        $protectionInfoContainer.trigger("mouseout");
+        $protectionInfoContainer.appendTo($container);
     }
 })();

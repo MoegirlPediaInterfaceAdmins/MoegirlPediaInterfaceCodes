@@ -1,0 +1,7 @@
+Purpose:
+为正文中的行内注解打开浮层。站内模板提供正文结构及 TemplateStyles；本 Widget 只负责浮层交互、定位及其样式。
+
+模板在触发元素上使用 <code>moe-inline-note</code>，并将 <code>moe-inline-note-content</code> 设为直接子元素。初始隐藏规则只匹配这个父子组合，不隐藏移到浮层后的内容。迁移期间不要同时输出旧的 <code>annotation</code> 类。
+
+For:
+* [[Template:注解]]

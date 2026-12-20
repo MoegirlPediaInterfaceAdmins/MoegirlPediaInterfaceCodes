@@ -289,19 +289,26 @@ describe("入口的委托范围", () => {
     it("晚载入时恢复多个已移出的注解范围，并在消费后清除原始位置", async () => {
         const first = hostWithLink("First", { classes: "annotation-content", attach: false });
         const blocked = hostWithLink("Blocked", { classes: "annotation-content", attach: false });
+        const inlineNote = hostWithLink("InlineNote", { classes: "moe-inline-note-content", attach: false });
+        const pageInfo = hostWithLink("PageInfo", { classes: "page-info-protection-content", attach: false });
         const last = hostWithLink("Last", { classes: "annotation-content", attach: false });
+        const all = [first, blocked, inlineNote, pageInfo, last];
         const f = await fresh({
-            bodyHtml: '<div id="content"><div class="nopopups"></div></div><div class="annotation-popup"></div>',
+            bodyHtml: '<div id="content"><div class="nopopups"></div></div><div class="annotation-popup"></div><div class="moe-inline-note-popup"></div><div class="page-info-protection-popup"></div>',
             beforeEntry: (mw) => {
-                for (const { container } of [first, blocked, last]) {
-                    $(container === blocked.container ? ".nopopups" : "#content").append(container);
-                    fireAnnotationBeforeMove(mw, container);
-                    $(".annotation-popup").append(container);
+                for (const item of all) {
+                    $(item === blocked ? ".nopopups" : "#content").append(item.container);
+                    const popupClass = item === inlineNote ? "moe-inline-note-popup" : item === pageInfo ? "page-info-protection-popup" : "annotation-popup";
+                    if (popupClass !== "annotation-popup") {
+                        item.container.setAttribute("data-moe-annotation-popup-content", "");
+                    }
+                    fireAnnotationBeforeMove(mw, item.container);
+                    $(`.${popupClass}`).append(item.container);
                 }
             },
         });
         await waitSetup(f);
-        for (const { container, a } of [first, blocked, last]) {
+        for (const { container, a } of all) {
             expect($(container).data("annotationTooltipOrigin")).toBeUndefined();
             hover(a);
             if (container === blocked.container) {
