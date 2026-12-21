@@ -12,7 +12,7 @@ declare module libCachedCode {
 
     /**
      * 在执行前校验 CDN 下载和缓存内容。
-     * 仅用于无 BOM 的 UTF-8 脚本；integrity 为单个固定的 SHA-256 摘要（sha256- 加 Base64）。
+     * 用于 UTF-8 脚本（保留 BOM）；integrity 为单个固定的 SHA-256 摘要（sha256- 加 Base64）。
      * 同一 URL 和摘要的并发调用共享首次下载及其超时、复检选项。
      */
     export function injectVerifiedScript(url: string, integrity: `sha256-${string}`, timeoutMs?: number, options?: CacheOptions): Promise<void>;
