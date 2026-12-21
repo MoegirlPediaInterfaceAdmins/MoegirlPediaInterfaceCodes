@@ -78,7 +78,7 @@ $(() => {
             self.replaceWith(`<span id="rbing"><img src="https://storage.moegirl.org.cn/moegirl/commons/d/d1/Windows_10_loading.gif" style="height: 1em; margin-top: -.25em;">${wgULS("正在回退中", "正在還原")}……</span>`);
             const rbing = $("#rbing");
             $(".mw-rollback-link a").not(rbing).css({
-                color: "#aaa",
+                color: "var(--moe-text-color-disabled, #aaa)",
                 "text-decoration": "none",
             });
             mw.config.set("wgRollbacking", true);
@@ -94,10 +94,10 @@ $(() => {
                         token: url.searchParams.get("token"),
                         format: "json",
                     });
-                    rbing.css("color", "green").html(`成功！${wgULS("将在", "將在")}<span id="rbcount">3</span>秒${wgULS("内刷新", "內重新整理")}`);
+                    rbing.css("color", "var(--moe-color-success, #177860)").html(`成功！${wgULS("将在", "將在")}<span id="rbcount">3</span>秒${wgULS("内刷新", "內重新整理")}`);
                 } catch (e) {
                     const errorText = e instanceof Error ? `${e} ${e.stack.split("\n")[1].trim()}` : $.isPlainObject(e) ? JSON.stringify(e) : typeof e === "string" && Reflect.has(possibleError, e) ? possibleError[e] : `${e}`;
-                    rbing.css("color", "red").html(`${wgULS("错误", "錯誤")}：${errorText}。${wgULS("将在", "將在")}<span id="rbcount">3</span>${wgULS("秒内刷新", "秒內重新整理")}`);
+                    rbing.css("color", "var(--moe-color-danger, #b32424)").html(`${wgULS("错误", "錯誤")}：${errorText}。${wgULS("将在", "將在")}<span id="rbcount">3</span>${wgULS("秒内刷新", "秒內重新整理")}`);
                 } finally {
                     exit();
                 }
