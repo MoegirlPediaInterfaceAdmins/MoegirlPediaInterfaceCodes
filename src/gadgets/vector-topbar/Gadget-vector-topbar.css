@@ -1,4 +1,5 @@
 /* Vector 2022 保留原生菜单的颜色和间距，仅替换积压工作的占位图。图标使用站点 OOUI 静态资源（与 MediaWiki 1.43 风格一致）。 */
-#pt-backlog > a > .mw-ui-icon-vector-gadget-pt-backlog {
+#pt-backlog > a > .mw-ui-icon-vector-gadget-pt-backlog,
+#pt-backlog-sticky-header > a > .mw-ui-icon-vector-gadget-pt-backlog-sticky-header {
     mask-image: url("/resources/lib/ooui/themes/wikimediaui/images/icons/listBullet-ltr.svg");
 }
