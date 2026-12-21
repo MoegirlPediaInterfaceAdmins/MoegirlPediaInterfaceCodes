@@ -1521,7 +1521,6 @@ body:not(.ns--1):not(.ns--2) .mw-collapsible:not(.mw-collapsed) > tbody > tr:fir
     margin: 0;
 } */
 
-
 /* wikitable 的 caption */
 .wikitable.mw-collapsible caption {
     border: 1px solid var(--border-color-subtle, rgb(170 170 170 / 37%));
