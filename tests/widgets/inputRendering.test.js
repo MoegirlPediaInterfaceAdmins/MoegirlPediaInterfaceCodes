@@ -128,7 +128,7 @@ it("Echart keeps timeline and media configuration while using canvas tooltips", 
     });
     expect(injectVerifiedScript).toHaveBeenCalledWith(
         "https://unpkg.byted-static.com/echarts/6.1.0/dist/echarts.min.js",
-        expect.stringMatching(/^sha256-/),
+        "sha256-tmslrrTfhOMxmdwhaUAU0zbSIsvZ3rDlp8FL1qoND9A=",
         15000,
         { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 },
     );
@@ -166,8 +166,8 @@ it("Echart retains ordinary links, nested series and data-view controls with tex
     });
     const options = { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 };
     expect(injectVerifiedScript).toHaveBeenCalledTimes(2);
-    expect(injectVerifiedScript).toHaveBeenNthCalledWith(1, "https://unpkg.byted-static.com/echarts/6.1.0/dist/echarts.js", expect.stringMatching(/^sha256-/), 15000, options);
-    expect(injectVerifiedScript).toHaveBeenNthCalledWith(2, "https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.js", expect.stringMatching(/^sha256-/), 15000, options);
+    expect(injectVerifiedScript).toHaveBeenNthCalledWith(1, "https://unpkg.byted-static.com/echarts/6.1.0/dist/echarts.js", "sha256-yBI02W5GZFKiTk1VCzprJ0BYTAc1cYuaWfdeQ/8u4E0=", 15000, options);
+    expect(injectVerifiedScript).toHaveBeenNthCalledWith(2, "https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.js", "sha256-yBI02W5GZFKiTk1VCzprJ0BYTAc1cYuaWfdeQ/8u4E0=", 15000, options);
     expect(setOption).toHaveBeenCalledOnce();
     const actual = setOption.mock.calls[0][0];
     expect(actual.title).toEqual({

@@ -173,7 +173,7 @@ it("plots the first sample and daily change of each historical collector series"
         ], expect.any(Function));
         expect(injectVerifiedScript).toHaveBeenCalledExactlyOnceWith(
             "https://unpkg.byted-static.com/echarts/6.1.0/dist/echarts.min.js",
-            expect.stringMatching(/^sha256-/),
+            "sha256-tmslrrTfhOMxmdwhaUAU0zbSIsvZ3rDlp8FL1qoND9A=",
             15000,
             { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 },
         );

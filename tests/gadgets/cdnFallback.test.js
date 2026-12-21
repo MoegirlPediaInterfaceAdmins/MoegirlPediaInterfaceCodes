@@ -17,6 +17,7 @@ const setup = async () => {
     window.LocalObjectStorage = class {
         getItem = (key) => storage.get(key);
         setItem = (key, value) => storage.set(key, value);
+        removeItem = (key) => storage.delete(key);
     };
     window.URL.createObjectURL = vi.fn(() => "blob:https://example.test/asset");
     window.URL.revokeObjectURL = vi.fn();
@@ -57,20 +58,27 @@ test("HTTP errors are never cached or dispatched as scripts, and success is cach
     expect(window.URL.revokeObjectURL).toHaveBeenCalledOnce();
 });
 
-test("checks pinned network and cached script bytes before injection", async () => {
+test.each([true, false])("rejects bad script bytes and repairs a bad cache when the primary is reachable (%s)", async (reachable) => {
     const { window, library, storage } = await setup();
     const code = "/* trusted package */";
     const integrity = `sha256-${createHash("sha256").update(code).digest("base64")}`;
-    const urls = ["https://primary.example/package.js", "https://fallback.example/package.js"];
+    const [primary, fallback] = ["https://primary.example/package.js", "https://fallback.example/package.js"];
+    const primaryKey = `AnnTools-libCachedCode:v2:${integrity}:${primary}`;
     const options = { revalidateAfterMs: 60_000 };
-    Object.assign(window, { TextEncoder });
+    Object.assign(window, { Blob, TextEncoder });
     Reflect.defineProperty(window.crypto, "subtle", { value: webcrypto.subtle });
+    const ok = () => ({ ok: true, text: () => Promise.resolve(code) });
     const fetchMock = vi.fn()
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve("/* mismatched response */") })
-        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(code) });
+        .mockResolvedValueOnce(ok());
+    if (reachable) {
+        fetchMock.mockResolvedValueOnce(ok());
+    } else {
+        fetchMock.mockRejectedValueOnce(new Error("offline"));
+    }
     window.fetch = fetchMock;
 
-    const launch = () => library.loadFirst(urls, (url) => library.injectVerifiedScript(url, integrity, 1000, options));
+    const launch = () => library.loadFirst([primary, fallback], (url) => library.injectVerifiedScript(url, integrity, 1000, options));
     const finish = async (loaded) => {
         await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
         window.document.scripts[0].dispatchEvent(new window.Event("load"));
@@ -79,13 +87,15 @@ test("checks pinned network and cached script bytes before injection", async () 
     };
 
     await finish(launch());
-    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.integrity])).toEqual(urls.map((url) => [url, integrity]));
-    expect(window.URL.createObjectURL).toHaveBeenCalledOnce();
-    // 模拟本地存储内容与固定摘要不符；依然只执行通过校验的备用源。
-    storage.set(`AnnTools-libCachedCode:v2:${integrity}:${urls[0]}`, { code: "/* mismatched cache */", fetchedAt: Date.now() });
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.integrity])).toEqual([[primary, integrity], [fallback, integrity]]);
+    expect(storage.has(primaryKey)).toBe(false);
+
+    storage.set(primaryKey, { code: "/* mismatched cache */", fetchedAt: Date.now() });
     await finish(launch());
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(window.URL.createObjectURL).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([primary, fallback, primary]);
+    expect(storage.get(primaryKey)?.code).toBe(reachable ? code : undefined);
+    const contents = await Promise.all(window.URL.createObjectURL.mock.calls.map(([blob]) => blob.text()));
+    expect(contents).toEqual([code, code]);
 });
 
 test("IPE-N uses module script errors for fallback and preserves site defaults", async () => {

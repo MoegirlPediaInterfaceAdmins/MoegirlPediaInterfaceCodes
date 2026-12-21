@@ -31,9 +31,16 @@
             clearTimeout(timeout);
         }
     };
-    const getCachedCode = (url, timeoutMs = 8000, { revalidateAfterMs, integrity } = {}) => {
-        // 不读取旧版可能把 HTTP 错误响应写进去的缓存，只迁移 v2。
-        const key = integrity ? `AnnTools-libCachedCode:v2:${integrity}:${url}` : `AnnTools-libCachedCode:v2:${url}`;
+    // 不读取旧版可能把 HTTP 错误响应写进去的缓存，只迁移 v2。
+    const cacheKey = (url, integrity) => integrity
+        ? `AnnTools-libCachedCode:v2:${integrity}:${url}`
+        : `AnnTools-libCachedCode:v2:${url}`;
+    const matchesIntegrity = async (code, integrity) => {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+        return integrity === `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
+    };
+    const readCachedCode = (url, timeoutMs = 8000, { revalidateAfterMs } = {}, integrity) => {
+        const key = cacheKey(url, integrity);
         if (staleForPage.has(key)) {
             return Promise.resolve(staleForPage.get(key));
         }
@@ -57,6 +64,9 @@
         const request = pending.get(key) ?? (async () => {
             try {
                 const downloaded = await fetchCode(url, timeoutMs, revalidate, integrity);
+                if (integrity && !await matchesIntegrity(downloaded, integrity)) {
+                    throw new Error(`Integrity check failed: ${url}`);
+                }
                 if (revalidate) {
                     if (!downloaded.trim()) {
                         throw new Error(`Empty response: ${url}`);
@@ -83,18 +93,8 @@
         }
         return request;
     };
-    const getCachedCodeUrl = async (url, timeoutMs, options) => {
-        const code = await getCachedCode(url, timeoutMs, options);
-        if (options?.integrity) {
-            // fetch 校验下载；创建 Blob 前也要验证缓存或过期回退返回的内容。
-            const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
-            const integrity = `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
-            if (integrity !== options.integrity) {
-                throw new Error(`Integrity check failed: ${url}`);
-            }
-        }
-        return codeToUrl(code);
-    };
+    const getCachedCode = (url, timeoutMs, options) => readCachedCode(url, timeoutMs, options);
+    const getCachedCodeUrl = async (url, timeoutMs, options) => codeToUrl(await getCachedCode(url, timeoutMs, options));
     const loadScript = (url, type = "text/javascript") => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.type = type;
@@ -112,15 +112,17 @@
             .filter((mirror) => mirror !== host)
             .map((mirror) => `https://${mirror}${pathname}${search}${hash}`)];
     };
+    const injectScriptUrl = async (scriptUrl) => {
+        try {
+            await loadScript(scriptUrl);
+        } finally {
+            URL.revokeObjectURL(scriptUrl);
+        }
+    };
     const injectCachedCode = async (url, _type, timeoutMs, options) => {
         const type = _type.toLowerCase();
         if (["script", "javascript", "js"].includes(type)) {
-            const scriptUrl = await getCachedCodeUrl(url, timeoutMs, options);
-            try {
-                await loadScript(scriptUrl);
-            } finally {
-                URL.revokeObjectURL(scriptUrl);
-            }
+            await injectScriptUrl(await getCachedCodeUrl(url, timeoutMs, options));
             return;
         }
         if (["css", "style"].includes(type)) {
@@ -129,11 +131,26 @@
         }
     };
     // 独立入口避免新微件在旧模块缓存下静默忽略完整性校验。
-    const injectVerifiedScript = (url, integrity, timeoutMs, options) => {
+    const injectVerifiedScript = async (url, integrity, timeoutMs, options) => {
         if (!integrity) {
-            return Promise.reject(new Error("Script integrity is required"));
+            throw new Error("Script integrity is required");
         }
-        return injectCachedCode(url, "script", timeoutMs, { ...options, integrity });
+        let code = await readCachedCode(url, timeoutMs, options, integrity);
+        if (!await matchesIntegrity(code, integrity)) {
+            const key = cacheKey(url, integrity);
+            if (staleForPage.get(key) === code) {
+                staleForPage.delete(key);
+            }
+            // 不删除校验期间在后台成功刷新的内容。
+            if (cacheStorage.getItem(key)?.code === code) {
+                cacheStorage.removeItem(key);
+            }
+            code = await readCachedCode(url, timeoutMs, options, integrity);
+            if (!await matchesIntegrity(code, integrity)) {
+                throw new Error(`Integrity check failed: ${url}`);
+            }
+        }
+        await injectScriptUrl(codeToUrl(code));
     };
     // 只在一次加载明确失败后试下一源，不并行注入同一脚本。
     const loadFirst = async (urls, load = (url) => injectCachedCode(url, "script")) => {
