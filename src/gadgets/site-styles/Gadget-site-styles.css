@@ -1084,6 +1084,18 @@ body.page-Mainpage.rootpage-Mainpage #siteNotice {
     color: #36b;
 }
 
+@media screen {
+    :where(html.dark, html.skin-theme-clientpref-night) .mw-body a.external:visited {
+        color: var(--moe-link-color, var(--theme-link-color, var(--color-progressive, #88a3e8)));
+    }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+    :where(html.skin-theme-clientpref-os) .mw-body a.external:visited {
+        color: var(--moe-link-color, var(--theme-link-color, var(--color-progressive, #88a3e8)));
+    }
+}
+
 /* 斜体字右边距加大看以防止文字挤在一起 */
 #mw-content-text i:not([role="img"]) {
     margin-right: 3px;
