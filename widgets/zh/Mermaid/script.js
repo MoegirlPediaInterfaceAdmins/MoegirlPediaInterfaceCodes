@@ -12,11 +12,12 @@
             const CONTAINER_SELECTOR = "pre.mermaid";
 
             const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-            const getTheme = () => {
+            const isDarkMode = () => {
                 const classes = document.documentElement.classList;
                 return classes.contains("dark") || classes.contains("skin-theme-clientpref-night")
-                    || classes.contains("skin-theme-clientpref-os") && darkQuery.matches ? "dark" : "default";
+                    || classes.contains("skin-theme-clientpref-os") && darkQuery.matches;
             };
+            const getTheme = () => isDarkMode() ? "dark" : "default";
             const diagrams = new WeakMap();
             let theme = getTheme();
             let revision = 0;
