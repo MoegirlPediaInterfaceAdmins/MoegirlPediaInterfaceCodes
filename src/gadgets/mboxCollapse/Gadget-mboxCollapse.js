@@ -73,7 +73,7 @@ const parser = ($out) => {
                 fontSize: "16px",
                 lineHeight: 1,
                 userSelect: "none",
-                color: "var(--moe-text-color, inherit)",
+                color: "inherit",
                 opacity: 0.7,
                 zIndex: 10,
             })
