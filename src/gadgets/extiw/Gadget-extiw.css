@@ -22,3 +22,10 @@ a.extiw:not([href*=".moegirl.org.cn"]):hover .heimu,
 a.extiw:not([href*=".moegirl.org.cn"]):hover:visited .heimu {
     color: var(--extiw-heimu-hover-color, #00D7A8);
 }
+
+/* 使用站内黑幕的显露配色，不覆盖遮挡态。 */
+.heimu.moe-heimu a.extiw:not([href*=".moegirl.org.cn"]),
+a.extiw:not([href*=".moegirl.org.cn"]) .heimu.moe-heimu {
+    --moe-heimu-reveal-link-color: var(--extiw-heimu-hover-color, #00D7A8);
+    --moe-heimu-reveal-visited-link-color: var(--extiw-heimu-hover-color, #00D7A8);
+}
