@@ -17,7 +17,6 @@ window.RLQ.push([["ext.gadget.site-lib", "ext.gadget.skin-variable-bridge", "jqu
 
             $("body").addClass("widgetTalkTocEnable");
             const toclist = ["tocBox", "talkTocBox", "toc"],
-
                 $toc = $("#toc");
 
             /* 预处理 */
