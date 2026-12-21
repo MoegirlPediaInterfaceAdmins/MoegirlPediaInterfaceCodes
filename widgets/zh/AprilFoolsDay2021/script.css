@@ -64,3 +64,27 @@
         max-width: 25em;
         width: 50%;
     }
+
+/* 存档脚本按 HTML 渲染，不能直接展开站内模板。 */
+.aprilfools-2021-spoiler {
+    color: transparent;
+    background-color: #252525;
+    text-shadow: none;
+    transition: color 0.13s linear;
+}
+
+.aprilfools-2021-spoiler:hover,
+.aprilfools-2021-spoiler:active {
+    color: #fff;
+}
+
+html.dark .aprilfools-2021-spoiler,
+html.skin-theme-clientpref-night .aprilfools-2021-spoiler {
+    background-color: #454957;
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .aprilfools-2021-spoiler {
+        background-color: #454957;
+    }
+}
