@@ -566,7 +566,7 @@ html.dark .annotation-popup .oo-ui-popupWidget-popup {
     font-family: inherit;
 }
 
-/* 黑幕模板配合CSS */
+/* 胡话模板配合CSS（暗色背景上 #666 与删除线均对比不足，改用 Codex 语义变量自动适配） */
 s.just-kidding-text {
     color: var(--color-subtle, #666);
     text-decoration-color: var(--color-base, #000);
