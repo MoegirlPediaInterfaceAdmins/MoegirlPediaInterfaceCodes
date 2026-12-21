@@ -7,20 +7,20 @@
 }
 
 :where(html.dark, html.skin-theme-clientpref-night) .textToggleDisplayButtonLabel {
-    --text-toggle-display-background: var(--theme-background-color, var(--background-color-interactive, #27292d));
-    --text-toggle-display-color: var(--theme-text-color, var(--color-base, #eaecf0));
-    --text-toggle-display-border: var(--border-color-base, #72777d);
-    --text-toggle-display-selected-border: var(--theme-link-color, var(--border-color-progressive, #8ab4f8));
-    --text-toggle-display-selected-color: var(--theme-text-color, var(--color-emphasized, #fff));
+    --text-toggle-display-background: var(--moe-background-color-card, #27292d);
+    --text-toggle-display-color: var(--moe-text-color, #eaecf0);
+    --text-toggle-display-border: var(--moe-border-color-interactive, #72777d);
+    --text-toggle-display-selected-border: var(--moe-link-color-accent, #8ab4f8);
+    --text-toggle-display-selected-color: var(--moe-text-color-emphasized, #fff);
 }
 
 @media (prefers-color-scheme: dark) {
     :where(html.skin-theme-clientpref-os) .textToggleDisplayButtonLabel {
-        --text-toggle-display-background: var(--background-color-interactive, #27292d);
-        --text-toggle-display-color: var(--color-base, #eaecf0);
-        --text-toggle-display-border: var(--border-color-base, #72777d);
-        --text-toggle-display-selected-border: var(--border-color-progressive, #8ab4f8);
-        --text-toggle-display-selected-color: var(--color-emphasized, #fff);
+        --text-toggle-display-background: var(--moe-background-color-card, #27292d);
+        --text-toggle-display-color: var(--moe-text-color, #eaecf0);
+        --text-toggle-display-border: var(--moe-border-color-interactive, #72777d);
+        --text-toggle-display-selected-border: var(--moe-link-color-accent, #8ab4f8);
+        --text-toggle-display-selected-color: var(--moe-text-color-emphasized, #fff);
     }
 }
 
