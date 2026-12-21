@@ -25,6 +25,7 @@ rights: []
 peers: []
 
 dependencies:
+  - codex-styles
   - mediawiki.api
   - ext.gadget.libOOUIDialog
   - ext.gadget.libBottomRightCorner
