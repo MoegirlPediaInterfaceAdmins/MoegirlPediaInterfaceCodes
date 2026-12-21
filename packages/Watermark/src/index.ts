@@ -75,7 +75,26 @@ $(() => {
     mix-blend-mode: normal !important;
 }`;
         document.documentElement.append(style);
-        await new Watermark({ ...visibleOptions, content }).create();
+        // Canvas 需要实际色值；皮肤手动选择优先于系统配色。
+        const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+        const root = document.documentElement;
+        const visibleColor = (): string => root.matches("html.dark, html.skin-theme-clientpref-night")
+            || root.matches("html.skin-theme-clientpref-os") && systemDark.matches
+            ? "#ffffff"
+            : "#000000";
+        let fontColor = visibleColor();
+        const visible = new Watermark({ ...visibleOptions, content, fontColor });
+        await visible.create();
+        const refreshVisibleColor = (): void => {
+            const nextColor = visibleColor();
+            if (nextColor !== fontColor) {
+                fontColor = nextColor;
+                void visible.changeOptions({ fontColor }, "append");
+            }
+        };
+        new MutationObserver(refreshVisibleColor).observe(root, { attributes: true, attributeFilter: ["class"] });
+        systemDark.addEventListener("change", refreshVisibleColor);
+        refreshVisibleColor();
         // 库的 validateUnique 拒绝在同一父元素下创建第二个水印实例（可见层已挂在 body 上），
         // 且校验失败时 create() 会静默返回，故本层必须另选挂载点。documentElement 与 body
         // 同被库按全屏 fixed 定位处理（checkParentElementType 的 root 分支），各自实例的
