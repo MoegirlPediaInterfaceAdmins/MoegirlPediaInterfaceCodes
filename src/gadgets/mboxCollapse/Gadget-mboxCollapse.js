@@ -29,8 +29,6 @@ const parser = ($out) => {
         const $firstBold = $text.find("b").first();
         let titleText = $mboxTitle.length ? $mboxTitle.text() : $firstBold.length ? $firstBold.text() : $text.text().split("\n")[0];
         titleText = titleText.replace(/\s+/g, " ").trim();
-        // ── Get border color as fallback for title color ──
-        const borderColor = $box.css("border-left-color") || "";
         // ── Clone icon and shrink ──
         const $smallIcon = $icon.find("img").first().clone()
             .removeAttr("srcset")
@@ -57,7 +55,7 @@ const parser = ($out) => {
                 textOverflow: "ellipsis",
                 fontSize: "90%",
                 fontWeight: "bold",
-                color: $text.css("color") || borderColor || "inherit",
+                color: "inherit",
             }).text(titleText),
         );
         $summary.append($summaryInner);
@@ -75,7 +73,7 @@ const parser = ($out) => {
                 fontSize: "16px",
                 lineHeight: 1,
                 userSelect: "none",
-                color: borderColor || "#555",
+                color: "var(--moe-text-color, inherit)",
                 opacity: 0.7,
                 zIndex: 10,
             })

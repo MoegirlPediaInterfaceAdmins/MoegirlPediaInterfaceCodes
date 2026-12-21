@@ -24,7 +24,8 @@ rights: []
 
 peers: []
 
-dependencies: []
+dependencies:
+  - ext.gadget.skin-variable-bridge
 
 _sites:
   - zh
