@@ -1,6 +1,6 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], () => {
+window.RLQ.push([["ext.gadget.site-lib", "ext.gadget.skin-variable-bridge", "jquery", "ext.gadget.libOOUIDialog"], () => {
     if (!mw.config.get("talkTocLoaded", false)) {
         mw.config.set("talkTocLoaded", true);
         if (!$("#talkTocBox")[0]) {
@@ -17,7 +17,7 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
 
             $("body").addClass("widgetTalkTocEnable");
             const toclist = ["tocBox", "talkTocBox", "toc"],
-                bgcolor = $("body").css("background-color"),
+
                 $toc = $("#toc");
 
             /* 预处理 */
@@ -42,7 +42,7 @@ window.RLQ.push([["ext.gadget.site-lib", "jquery", "ext.gadget.libOOUIDialog"], 
                     head.css({
                         position: "sticky",
                         top: 0,
-                        "background-color": bgcolor,
+                        "background-color": "var(--moe-background-color-card, Canvas)",
                         "z-index": 999999,
                     });
                     container.css("position", "relative");
