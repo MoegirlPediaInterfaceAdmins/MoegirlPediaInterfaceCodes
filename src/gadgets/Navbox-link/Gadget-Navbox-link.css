@@ -1,0 +1,19 @@
+a.navbox-link-highlight {
+    background-color: yellow;
+    color: #202122;
+}
+
+html.dark a.navbox-link-highlight,
+html.skin-theme-clientpref-night a.navbox-link-highlight {
+    background-color: var(--moe-background-color-card, #202122);
+    color: var(--moe-text-color, #eaecf0);
+    outline: 2px solid var(--moe-color-warning, #ffda5c);
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os a.navbox-link-highlight {
+        background-color: var(--moe-background-color-card, #202122);
+        color: var(--moe-text-color, #eaecf0);
+        outline: 2px solid var(--moe-color-warning, #ffda5c);
+    }
+}
