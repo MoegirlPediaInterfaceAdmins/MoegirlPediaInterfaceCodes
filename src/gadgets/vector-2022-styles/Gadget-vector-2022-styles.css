@@ -131,3 +131,9 @@ table:is(.moe-infobox, .infobox, .infobox2, .infoboxSpecial) img,
 html.skin-theme-clientpref-night .oo-ui-processDialog-actions-safe .oo-ui-iconElement-icon {
     filter: invert(1);
 }
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .oo-ui-processDialog-actions-safe .oo-ui-iconElement-icon {
+        filter: invert(1);
+    }
+}
