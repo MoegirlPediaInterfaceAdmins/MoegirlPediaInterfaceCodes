@@ -7,7 +7,7 @@
 }
 
 .batdel-body #batdel-control {
-    border: 1px dashed black;
+    border: 1px dashed var(--moe-border-color-interactive, #72777d);
     padding: 0.5em;
 }
 
@@ -20,9 +20,9 @@
 }
 
 .batdel-error {
-    color: #D32F2F;
+    color: var(--moe-color-danger, #D32F2F);
 }
 
 .batdel-success {
-    color: #388E3C;
+    color: var(--moe-color-success, #177860);
 }
