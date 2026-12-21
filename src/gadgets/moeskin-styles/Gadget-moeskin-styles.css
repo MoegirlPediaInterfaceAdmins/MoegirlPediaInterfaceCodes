@@ -214,14 +214,19 @@ table:is(.moe-infobox, .infobox, .infotemplatebox, .infoboxSpecial) tbody > tr:l
     border-end-end-radius: 0.25rem;
 }
 
-/* TODO: 暗色模式 暂时降低暗度处理 */
 @media screen {
-    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial, #powersearch, #topicpath) {
+    html.dark #powersearch {
+        background-color: var(--moe-background-color-card, var(--theme-card-background-color, #202122));
+        color: var(--moe-text-color, var(--theme-text-color, #eaecf0));
+    }
+
+    /* 默认底色已由 Template:Infobox3/theme.css 接管；旧信息框和路径栏保留压暗处理。 */
+    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial, #topicpath):not(:where(.moe-infobox-theme.moe-infobox-default-surface)) {
         color: #222;
         filter: brightness(0.75);
     }
 
-    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial, #powersearch) a:not(.new) {
+    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial):not(:where(.moe-infobox-theme.moe-infobox-default-surface)) a:not(.new) {
         --color: #155d33;
     }
 
