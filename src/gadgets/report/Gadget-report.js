@@ -460,7 +460,7 @@ $(() => {
     const $extraReportButton = $("<button>", {
         "class": "report-article-button cdx-button cdx-button--action-destructive cdx-button--weight-primary",
         type: "button",
-        style: "border-radius: 100vmax;",
+        style: "border-radius: 100vmax; --background-color-destructive--hover: color-mix(in srgb, var(--background-color-destructive, #d73333) 88%, #000);",
         text: wgULS("违规举报 & 页面反馈", "違規舉報 & 頁面反饋"),
         click: initReport,
     });
