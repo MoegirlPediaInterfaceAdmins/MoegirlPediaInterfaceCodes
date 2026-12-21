@@ -8,7 +8,7 @@
                 const id = dataset.id ?? "";
                 const selfbox = $(ele);
                 if (!/^[a-z\d]+={0,2}$/i.test(id)) {
-                    ele.outerHTML = "<i>id错误</i>";
+                    $(ele).replaceWith($("<i/>").text(wgULS("id错误", "ID 錯誤")));
                     return;
                 }
                 const { title } = dataset;
@@ -26,7 +26,7 @@
                 $("<a/>").attr("rel", "nofollow noreferrer noopener").addClass("external text").attr({
                     href: `https://v.youku.com/v_show/id_${id}.html`,
                     target: "_blank",
-                }).text(title || `Youku 视频：${id}`).prependTo(selfbox.find(".youku-title"));
+                }).text(title || wgULS(`Youku 视频：${id}`, `Youku 影片：${id}`)).prependTo(selfbox.find(".youku-title"));
                 iframePlayer.mount(ele, {
                     mount: selfbox.find(".youku-iframe-container"),
                     src: `${iframeHrefBase}${id}`,

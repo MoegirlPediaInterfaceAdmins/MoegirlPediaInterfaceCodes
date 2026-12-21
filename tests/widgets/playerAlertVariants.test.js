@@ -9,7 +9,7 @@ import { loadIframePlayer } from "./iframePlayerHelper.js";
 let window;
 afterEach(() => window?.close());
 
-const openWidget = async (name, markup, traditional, fail = false) => {
+const openWidget = async (name, markup, traditional, fail = false, setup) => {
     const source = await readFile(new URL(`../../widgets/zh/${name}/script.js`, import.meta.url), "utf8");
     ({ window } = new JSDOM(markup, { runScripts: "outside-only", url: "https://example.org/" }));
     window.$ = jQueryFactory(window);
@@ -18,6 +18,7 @@ const openWidget = async (name, markup, traditional, fail = false) => {
     window.prompt = vi.fn();
     let run;
     window.mw = {
+        config: { get: () => 2 },
         hook: () => ({ add: (listener) => {
             if (fail) {
                 throw new Error("init failed");
@@ -29,11 +30,13 @@ const openWidget = async (name, markup, traditional, fail = false) => {
     if (source.includes("ext.gadget.libIframePlayer")) {
         loadIframePlayer(window);
     }
+    setup?.(window.$);
     window.eval(source);
     const [[dependencies, initialize]] = window.RLQ;
     expect(dependencies).toContain("ext.gadget.site-lib");
-    initialize();
+    await initialize();
     run?.();
+    await new Promise((resolve) => window.$(resolve));
 };
 
 it.each([
@@ -67,4 +70,51 @@ it.each(["AcfunVideo", "YoukuVideo", "Soundcloud"])("translates the %s error pro
         expect.stringContaining("請複製以下內容"),
         expect.stringContaining("init failed"),
     );
+});
+
+it.each([
+    ["AcfunVideo", "acfun-video-container"],
+    ["YoukuVideo", "youku-video-container"],
+])("renders %s's invalid ID in traditional Chinese", async (name, prefix) => {
+    await openWidget(name, `<div class="${prefix}" data-id="bad/id"></div>`, true);
+    expect(window.document.querySelector("i")?.textContent).toBe("ID 錯誤");
+});
+
+it("localizes the Youku default title but preserves an explicit title", async () => {
+    const item = (title = "") => `<div class="youku-video-container" data-id="X1234" data-title="${title}">
+        <span class="youku-title"></span><div class="youku-iframe-container"></div>
+    </div>`;
+    await openWidget("YoukuVideo", item() + item("我填写的原标题"), true);
+    expect([...window.document.querySelectorAll(".youku-title a")].map((element) => element.textContent))
+        .toEqual(["Youku 影片：X1234", "我填写的原标题"]);
+});
+
+it("translates Tencent's missing ID message", async () => {
+    await openWidget("QQVideo", '<div class="qqVideo"></div>', true);
+    expect(window.document.querySelector(".qqVideo.error")?.innerText).toBe("Template:QQVideo: ID 未設定！");
+});
+
+it("translates the Music163 player tooltip", async () => {
+    await openWidget("Music163", '<div class="music163" data-id="123"></div>', true);
+    expect(window.document.querySelector(".music163")?.title).toContain("網易雲音樂");
+});
+
+it.each([false, true])("translates Bilibili metadata status and parameter errors (traditional: %s)", async (traditional) => {
+    let finish;
+    const item = `<div class="bilibili-video-container" data-id="av1" data-page="bad" data-t="12" data-title="原始标题">
+        <span class="bilibili-title"></span><div class="bilibili-iframe-container"></div>
+    </div>`;
+    await openWidget("BilibiliVideo", `${item}<div class="bilibili-video-container" data-id="bad/id"></div>`, traditional, false, ($) => {
+        $.ajax = ({ success }) => {
+            finish = success;
+        };
+    });
+    const link = window.document.querySelector(".bilibili-title a");
+    const start = traditional ? "[影片從0:12開始播放]" : "[视频从0:12开始播放]";
+    expect(link?.textContent).toBe(`原始标题${start}${traditional ? "【影片資訊載入中……】" : "【视频信息加载中……】"}`);
+    expect(window.document.body.textContent).toContain(traditional ? "下方填寫的參數 page 有誤" : "下方填写的参数 page 有误");
+    expect(window.document.body.textContent).toContain(traditional ? "此處填寫的 ID 有誤" : "此处填写的id有误");
+    finish({ code: 0, data: { title: "remote", pages: [{ cid: 1 }] } });
+    await vi.waitFor(() => expect(link?.textContent).toBe(`原始标题 [1/1]${start}`));
+    expect(new URL(link.href).searchParams.get("t")).toBe("12");
 });

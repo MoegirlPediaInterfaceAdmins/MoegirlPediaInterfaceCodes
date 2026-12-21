@@ -14,7 +14,7 @@
                         iframe: "ac",
                     };
                 } else {
-                    ele.outerHTML = "<i>id错误</i>";
+                    $(ele).replaceWith($("<i/>").text(wgULS("id错误", "ID 錯誤")));
                     return;
                 }
                 const id = _id.replace(/^ac/i, "");
