@@ -1,39 +1,7 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog", "ext.gadget.site-lib"], () => {
+window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libIframePlayer", "ext.gadget.libOOUIDialog", "ext.gadget.site-lib"], () => {
     try {
-        const placeholderToggle = (iframe) => {
-            if (iframe.data("displayFlag")) {
-                iframe.data("displayFlag", false);
-                iframe.data("placeholder").fadeOut(370);
-            }
-        };
-        let lazyLoadObserver;
-        if (Reflect.has(window, "IntersectionObserver")
-            && Reflect.has(window, "IntersectionObserverEntry")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "intersectionRatio")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "isIntersecting")) {
-            lazyLoadObserver = new IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        entry.target.src = entry.target.dataset.src;
-                        setTimeout(() => {
-                            placeholderToggle($(entry.target));
-                        }, 13070);
-                        lazyLoadObserver.unobserve(entry.target);
-                    }
-                });
-            });
-        } else {
-            lazyLoadObserver = {
-                observe: (target) => {
-                    target.src = target.dataset.src;
-                    setTimeout(() => {
-                        placeholderToggle($(target));
-                    }, 13070);
-                },
-            };
-        }
         const run = () => {
             $(".appleMusic:not(.exec)").each((_, that) => {
                 const self = $(that);
@@ -47,10 +15,12 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog", "ext.g
                 const isSong = /^\d+$/.test(song);
                 const height = isSong ? 150 : 450;
                 if (!/^[a-z]{2}$/i.test(area)) {
-                    return self.addClass("appleMusic-error").text("Error in widget:AppleMusic: Invalid area.");
+                    self.addClass("appleMusic-error").text("Error in widget:AppleMusic: Invalid area.");
+                    return;
                 }
                 if (!/^\d+$/.test(id)) {
-                    return self.addClass("appleMusic-error").text("Error in widget:AppleMusic: Invalid id.");
+                    self.addClass("appleMusic-error").text("Error in widget:AppleMusic: Invalid id.");
+                    return;
                 }
                 if (!["left", "right"].includes(float)) {
                     float = "none";
@@ -68,21 +38,17 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog", "ext.g
                 const notice = $("<a>").attr("href", "#").addClass("appleMusicCopyrightNotice").text(wgULS("会员提示", "會員提示"));
                 self.empty().attr("title", `${title || that.title || `id ${id}${isSong ? ` song ${song}` : ""}`} - Apple Music`)
                     .append($("<div>").addClass("subinfo").append(link, $("<br>"), "[", notice, "]"));
-                const iframe = $("<iframe/>");
-                iframe.attr({
-                    allow: "encrypted-media; clipboard-write",
-                    "data-src": `https://embed.music.apple.com${path}${isSong ? "&" : "?"}theme=auto`,
-                });
-                iframe.width(width).height(height);
-                const div = $("<div/>").addClass("appleMusic-loading-overlay").width(width).height(height)
-                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
-                iframe.data({
-                    placeholder: div,
-                    displayFlag: true,
-                });
-                self.prepend(iframe);
-                iframe[0].addEventListener("load", () => {
-                    placeholderToggle(iframe);
+                iframePlayer.mount(that, {
+                    src: `https://embed.music.apple.com${path}${isSong ? "&" : "?"}theme=auto`,
+                    width: `${width}px`,
+                    height: `${height}px`,
+                    overlaySize: true,
+                    prepend: true,
+                    iframeClass: "appleMusic-iframe",
+                    overlayClass: "appleMusic-loading-overlay",
+                    iframeAttrs: {
+                        allow: "encrypted-media; clipboard-write",
+                    },
                 });
                 notice.on("click", (event) => {
                     event.preventDefault();
@@ -91,7 +57,6 @@ window.RLQ.push([["mediawiki.base", "jquery", "ext.gadget.libOOUIDialog", "ext.g
                         "Apple Music 限制了未訂閱 Apple Music 的使用者在站外播放音樂。如果您未在 Apple Music 網站登入已訂閱 Apple Music 的帳號，則只能播放隨機 30 秒的片段。<br>此時建議點擊播放器右側的 Apple Music 圖示，前往歌曲頁面欣賞。",
                     ));
                 });
-                lazyLoadObserver.observe(iframe[0]);
             });
         };
         $(run);

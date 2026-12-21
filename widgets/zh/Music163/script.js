@@ -1,40 +1,8 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], () => {
+window.RLQ.push([["ext.gadget.libIframePlayer", "ext.gadget.libOOUIDialog", "ext.gadget.site-lib", "jquery"], () => {
     try {
         const types = ["playlist", "album", "song", "program", "djradio"];
-        const placeholderToggle = (iframe) => {
-            if (iframe.data("displayFlag")) {
-                iframe.data("displayFlag", false);
-                iframe.data("placeholder").fadeOut(370);
-            }
-        };
-        let lazyLoadObserver;
-        if (Reflect.has(window, "IntersectionObserver")
-            && Reflect.has(window, "IntersectionObserverEntry")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "intersectionRatio")
-            && Reflect.has(window.IntersectionObserverEntry.prototype, "isIntersecting")) {
-            lazyLoadObserver = new IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        entry.target.src = entry.target.dataset.src;
-                        setTimeout(() => {
-                            placeholderToggle($(entry.target));
-                        }, 13070);
-                        lazyLoadObserver.unobserve(entry.target);
-                    }
-                });
-            });
-        } else {
-            lazyLoadObserver = {
-                observe: (target) => {
-                    target.src = target.dataset.src;
-                    setTimeout(() => {
-                        placeholderToggle($(target));
-                    }, 13070);
-                },
-            };
-        }
         const run = () => {
             $(".music163:not(.exec)").each((_, that) => {
                 const self = $(that);
@@ -50,7 +18,8 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], 
                     heightType;
                 // 检测ID是否合法（纯数字），不合法则抛出异常。
                 if (!/^\d+$/.test(id)) {
-                    return self.addClass("music163-error").text("Error in widget:Music163: Invalid id.");
+                    self.addClass("music163-error").text("Error in widget:Music163: Invalid id.");
+                    return;
                 }
                 // 检测宽度是否合法（纯数字、260 < width < 510），不合法则使用默认值。
                 if (isNaN(width) || width < 260 || width > 510) {
@@ -94,18 +63,14 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], 
                     self.addClass(`float-${float}`);
                 }
                 self.empty().append(`<${"div"} class="subinfo"><${"a"} rel="nofollow noreferrer noopener" class="external text" href="https://music.163.com/#/${types[+type]}?id=${id}" target="_blank"><${"img"} src="https://s1.music.126.net/music.ico"></${"a"}><${"br"}>[<${"a"} href="javascript:void(0);" class="music163CopyrightNotice">${wgULS("版权提示", "版權提示")}</${"a"}>]</${"div"}>`).attr("title", `${title || that.title || `id ${id}`} - 网易云音乐`);
-                const iframe = $("<iframe/>");
-                iframe.attr("data-src", `//music.163.com/outchain/player?type=${type}&id=${id}&auto=0&height=${heightType}`);
-                iframe.width(width).height(height);
-                const div = $("<div/>").addClass("music163-loading-overlay").width(width).height(height)
-                    .text(wgULS("正在加载中，若长时间空白则说明是网络问题……", "正在載入中，若長時間空白則表示網路有問題……", null, null, "正在載入中，若長時間空白則表示網絡有問題……")).appendTo(self);
-                iframe.data({
-                    placeholder: div,
-                    displayFlag: true,
-                });
-                self.prepend(iframe);
-                iframe[0].addEventListener("load", () => {
-                    placeholderToggle(iframe);
+                iframePlayer.mount(that, {
+                    src: `//music.163.com/outchain/player?type=${type}&id=${id}&auto=0&height=${heightType}`,
+                    width: `${width}px`,
+                    height: `${height}px`,
+                    overlaySize: true,
+                    prepend: true,
+                    iframeClass: "music163-iframe",
+                    overlayClass: "music163-loading-overlay",
                 });
                 self.find(".music163CopyrightNotice").on("click", () => {
                     oouiDialog.alert(wgULS(
@@ -113,7 +78,6 @@ window.RLQ.push([["ext.gadget.libOOUIDialog", "jquery", "ext.gadget.site-lib"], 
                         "網易雲音樂限制了部分版權音樂的站外播放功能，如果您發現播放器無法顯示或播放歌曲，則表示該歌曲被限制站外播放。<br>此時建議點擊播放器右側的網易雲音樂圖示，前往歌曲頁面欣賞。",
                     ));
                 });
-                lazyLoadObserver.observe(iframe[0]);
             });
         };
         $(run);

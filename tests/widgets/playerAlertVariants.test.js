@@ -4,6 +4,8 @@ import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { loadIframePlayer } from "./iframePlayerHelper.js";
+
 let window;
 afterEach(() => window?.close());
 
@@ -23,6 +25,10 @@ const openWidget = async (name, markup, traditional, fail = false) => {
             run = listener;
         } }),
     };
+    // 已迁移到公共库的微件在回调里直接使用全局的 iframePlayer，需要先加载公共库。
+    if (source.includes("ext.gadget.libIframePlayer")) {
+        loadIframePlayer(window);
+    }
     window.eval(source);
     const [[dependencies, initialize]] = window.RLQ;
     expect(dependencies).toContain("ext.gadget.site-lib");
