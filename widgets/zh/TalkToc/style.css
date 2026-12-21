@@ -42,12 +42,12 @@
 
 .widgetTalkTocEnable div#toc.toc .toggleButton::before {
     content: "[";
-    color: black;
+    color: var(--moe-text-color, CanvasText);
 }
 
 .widgetTalkTocEnable div#toc.toc .toggleButton::after {
     content: "]";
-    color: black;
+    color: var(--moe-text-color, CanvasText);
 }
 
 .widgetTalkTocEnable #toc .toggleButton:first-child {
@@ -97,7 +97,7 @@
 
 .widgetTalkTocEnable #talkTocBox td {
     text-align: center;
-    border: 1px solid #a7d7f9;
+    border: 1px solid var(--moe-border-color, #a7d7f9);
     width: 25%;
     padding: 0 1em;
 }
@@ -147,7 +147,7 @@
 
 #right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice a,
 #right-navigation.no-need-to-edit-whole-page ul>li#ca-no-need-to-edit-whole-page-notice a:visited {
-    color: #222;
+    color: var(--moe-text-color, CanvasText);
     text-decoration: none;
 }
 
