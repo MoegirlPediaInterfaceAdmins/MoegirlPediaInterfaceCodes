@@ -6,17 +6,35 @@
     user-select: none;
 }
 
+:where(html.dark, html.skin-theme-clientpref-night) .textToggleDisplayButtonLabel {
+    --text-toggle-display-background: var(--theme-background-color, var(--background-color-interactive, #27292d));
+    --text-toggle-display-color: var(--theme-text-color, var(--color-base, #eaecf0));
+    --text-toggle-display-border: var(--border-color-base, #72777d);
+    --text-toggle-display-selected-border: var(--theme-link-color, var(--border-color-progressive, #8ab4f8));
+    --text-toggle-display-selected-color: var(--theme-text-color, var(--color-emphasized, #fff));
+}
+
+@media (prefers-color-scheme: dark) {
+    :where(html.skin-theme-clientpref-os) .textToggleDisplayButtonLabel {
+        --text-toggle-display-background: var(--background-color-interactive, #27292d);
+        --text-toggle-display-color: var(--color-base, #eaecf0);
+        --text-toggle-display-border: var(--border-color-base, #72777d);
+        --text-toggle-display-selected-border: var(--border-color-progressive, #8ab4f8);
+        --text-toggle-display-selected-color: var(--color-emphasized, #fff);
+    }
+}
+
 .textToggleDisplayButtonLabel {
-    border: 1px solid rgb(0 0 0 / 30%);
+    border: 1px solid var(--text-toggle-display-border, rgb(0 0 0 / 30%));
     border-left-width: 4px;
     border-radius: 2px;
     flex: 1 0 auto;
     margin: 4px;
     padding: 0 8px;
     box-shadow: 1px 1px 2px black;
-    color: rgb(0 0 0 / 70%);
+    color: var(--text-toggle-display-color, rgb(0 0 0 / 70%));
     transition: .13s ease-in-out all;
-    background-color: white;
+    background-color: var(--text-toggle-display-background, white);
 }
 
 .textToggleDisplayButtonLabel.cancelButton {
@@ -24,8 +42,8 @@
 }
 
 .textToggleDisplayButtonLabel.on {
-    border-color: rgb(0 0 0 / 100%);
-    color: rgb(0 0 0 / 100%);
+    border-color: var(--text-toggle-display-selected-border, rgb(0 0 0 / 100%));
+    color: var(--text-toggle-display-selected-color, rgb(0 0 0 / 100%));
 }
 
 .textToggleDisplay.hidden,
