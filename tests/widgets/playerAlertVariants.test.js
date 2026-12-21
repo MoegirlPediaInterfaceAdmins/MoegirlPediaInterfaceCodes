@@ -41,7 +41,7 @@ const openWidget = async (name, markup, traditional, fail = false, setup) => {
 
 it.each([
     ["AppleMusic", "appleMusic", "123", "著作权提示", "著作權提示", "随机30秒", "隨機 30 秒"],
-    ["Music163", "music163", "123", "著作权提示", "著作權提示", "网易云音乐", "網易雲音樂"],
+    ["Music163", "music163", "123", "著作权提示", "著作權提示", "部分歌曲受著作权限制", "部分歌曲受著作權限制"],
     ["Spotify", "spotify", "spotify:track:4uLU6hMCjMI75M1A2tKUQC", "著作权提示", "著作權提示", "非会员", "非會員"],
 ])("opens the %s notice in the selected variant", async (name, prefix, id, hansLabel, hantLabel, hansMessage, hantMessage) => {
     for (const traditional of [false, true]) {
