@@ -13,7 +13,7 @@ body.page-Mainpage.rootpage-Mainpage:not(.is-sysop) #p-cactions {
 
 .need-comma a::after {
     content:"、";
-    color:#222;
+    color: var(--moe-text-color, var(--theme-text-color, var(--color-base, #222)));
 }
 
 .skin-vector #home-legacy-view img {
