@@ -18,6 +18,25 @@
     display: block;
 }
 
+.iframe-player-audio {
+    box-sizing: border-box;
+}
+
+.iframe-player-audio > .iframe-player-stage {
+    /* 优先给提示留出同排空间，过窄时再让提示整体换行；宽屏不超过原播放器宽度。 */
+    flex: 1 1 min(100%, var(--iframe-player-audio-width), 28rem);
+    min-width: 0;
+    max-width: min(100%, var(--iframe-player-audio-width));
+}
+
+.iframe-player-audio > .subinfo {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: .25em;
+    white-space: nowrap;
+}
+
 .iframe-player-loading {
     position: absolute;
     inset: 0;

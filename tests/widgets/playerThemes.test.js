@@ -250,3 +250,52 @@ it("retains Vimeo's fallback dimensions when metadata is unavailable or invalid"
         expect(iframe.src).toContain("transparent=0");
     }
 });
+
+it.each([
+    ["AppleMusic", "appleMusic", 'data-id="123" data-song="456"', "appleMusicCopyrightNotice", "music.apple.com", "660px"],
+    ["Music163", "music163", 'data-id="123" data-align="center"', "music163CopyrightNotice", "music.163.com", "310px"],
+    ["Spotify", "spotify", 'data-id="spotify:track:4uLU6hMCjMI75M1A2tKUQC"', "spotifyCopyrightNotice", "open.spotify.com", "250px"],
+])("groups the %s provider link and translated copyright notice separately from the player stage", async (name, prefix, data, noticeClass, host, width) => {
+    for (const [label, dialogText, selectVariant] of [
+        ["著作权提示", "点击", (hans) => hans],
+        ["著作權提示", "點擊", (_hans, hant) => hant],
+    ]) {
+        const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "", selectVariant);
+        const root = document.querySelector(`.${prefix}`);
+        const stage = root.querySelector(":scope > .iframe-player-stage");
+        const caption = root.querySelector(":scope > .subinfo");
+        expect(root.classList.contains("iframe-player-audio")).toBe(true);
+        expect(root.style.getPropertyValue("--iframe-player-audio-width")).toBe(width);
+        expect(stage.querySelector("iframe").style.width).toBe(width);
+        expect(stage.querySelector(".iframe-player-loading").style.width).toBe(width);
+        expect(caption.querySelector("br")).toBeNull();
+        expect(caption.querySelector(":scope > a > img")).not.toBeNull();
+        const link = caption.querySelector(":scope > a");
+        expect(new URL(link.href).host).toBe(host);
+        const notice = caption.querySelector(`span > .${noticeClass}`);
+        expect(notice.textContent).toBe(label);
+        expect(notice.parentElement.textContent).toBe(`[${label}]`);
+        window.oouiDialog = { alert: vi.fn() };
+        notice.click();
+        expect(window.oouiDialog.alert).toHaveBeenCalledOnce();
+        expect(window.oouiDialog.alert.mock.calls[0][0]).toContain(dialogText);
+        expect(window.oouiDialog.alert.mock.calls[0][0]).not.toMatch(/播放器右[侧側]/);
+        window.close();
+    }
+});
+
+it("logs a Bandcamp initialization failure without opening a native alert when OOUI is unavailable", async () => {
+    ({ window } = new JSDOM("", { runScripts: "outside-only" }));
+    const error = new Error("Widget initialization failed");
+    window.$ = vi.fn(() => {
+        throw error;
+    });
+    window.alert = vi.fn();
+    const log = vi.spyOn(window.console, "error").mockImplementation(() => {});
+    window.eval(await readWidget("Bandcamp", "script.js"));
+    const [[dependencies, initialize]] = window.RLQ;
+    expect(dependencies).toContain("ext.gadget.libOOUIDialog");
+    initialize();
+    expect(log).toHaveBeenCalledExactlyOnceWith("Bandcamp widget error:", error);
+    expect(window.alert).not.toHaveBeenCalled();
+});

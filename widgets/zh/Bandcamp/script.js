@@ -271,7 +271,6 @@
             });
         } else {
             console.error("Bandcamp widget error:", e);
-            alert(wgULS("Bandcamp 模板执行出错，请查看控制台详情。", "Bandcamp 模板執行出錯，請查看主控台的詳細資訊。"));
         }
     }
 }]);
