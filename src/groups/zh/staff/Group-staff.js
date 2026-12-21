@@ -18,9 +18,9 @@ $(() => {
 <div
   id="staff-warning"
   class="infoBox"
-  style="border-left: 10px solid #c00; width: 100%; margin-bottom: 1rem"
+  style="border-left: 10px solid var(--moe-border-color-error, var(--border-color-error, #c00)); width: 100%; margin-bottom: 1rem"
 >
-  <div class="infoBoxContent" style="background: #fff2de; color: #f00">
+  <div class="infoBoxContent" style="background: var(--moe-background-color-error-subtle, var(--background-color-error-subtle, #fff2de)); color: var(--moe-text-color-emphasized, var(--color-emphasized, #202122))">
     <div class="infoBoxIcon" style="font-size: 40px">⚠️</div>
     <div class="infoBoxText">
       <div style="display: flex; align-items: center">
