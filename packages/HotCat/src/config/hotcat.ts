@@ -113,7 +113,7 @@ const HC: HotCat = {
     capitalizePageNames: null,
     upload_disabled: false,
     blacklist: /(?:不可|已)索引页面|(?:调用重复模板参数|有(?:过多高开销解析器函数调用|忽略显示标题|模板循环|脚本错误|投票|参考文献错误)|含有(?:略过模板参数|受损文件链接)|展开模板后长度超过上限|扩展深度超出限制|使用无效自封闭HTML标签|受到保护无法编辑|即将删除)的页面|有错误的Scribunto模块|隐藏分类|页面的节点数超出限制|需要帮助/i,
-    bg_changed: "#FCA",
+    bg_changed: "var(--hotcat-changed-background, #fca)",
     no_autocommit: true,
     del_needs_diff: true,
     suggest_delay: 100,
