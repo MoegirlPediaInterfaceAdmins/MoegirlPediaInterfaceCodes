@@ -54,10 +54,7 @@ it("keeps the Bilibili part title as text after the line break", async () => {
         config: { get: () => 2 },
         hook: () => ({ add: (run) => run() }),
     }, (jquery) => {
-        jquery.ajax = ({ success, complete }) => {
-            success({ code: 0, data: { title: "Title", pages: [{ cid: 1, part: "A &amp; B" }] } });
-            complete();
-        };
+        jquery.ajax = () => Promise.resolve({ code: 0, data: { title: "Title", pages: [{ cid: 1, part: "A &amp; B" }] } });
     });
     expect($(".bilibili-title a br")).toHaveLength(1);
     expect($(".bilibili-title a").text()).toBe("Title [1/1]（1、A &amp; B）");

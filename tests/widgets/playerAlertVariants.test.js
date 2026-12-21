@@ -105,9 +105,9 @@ it.each([false, true])("translates Bilibili metadata status and parameter errors
         <span class="bilibili-title"></span><div class="bilibili-iframe-container"></div>
     </div>`;
     await openWidget("BilibiliVideo", `${item}<div class="bilibili-video-container" data-id="bad/id"></div>`, traditional, false, ($) => {
-        $.ajax = ({ success }) => {
-            finish = success;
-        };
+        const request = $.Deferred();
+        $.ajax = () => request.promise();
+        finish = request.resolve;
     });
     const link = window.document.querySelector(".bilibili-title a");
     const start = traditional ? "[影片從0:12開始播放]" : "[视频从0:12开始播放]";
