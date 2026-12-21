@@ -3,12 +3,12 @@
     await $.ready;
     const localObjectStorage = new LocalObjectStorage("usergroup", { expires: [30, "minutes"] });
     // 以下为需要获取的用户组的列表，按从前往后顺序排序
-    // 每个数组第二个元素为颜色，可用关键字、rgba等，参见 [[MediaWiki:Gadget-usergroup.js/color]]
+    // 第二个元素为默认颜色，可用关键字、rgba等；第三个元素（可选）为深色模式颜色。
     const groups = [
         ["staff", "#198754"],
-        ["bureaucrat", "#6610f2"],
-        ["checkuser", "#673ab7"],
-        ["suppress", "#9c27b0"],
+        ["bureaucrat", "#6610f2", "#b99aff"],
+        ["checkuser", "#673ab7", "#a99bfa"],
+        ["suppress", "#9c27b0", "#e0a0ee"],
         ["sysop", "#ec407a"],
         ["interface-admin", "#f55b42"],
         ["patroller", "#f77f38"],
@@ -366,8 +366,13 @@
         $(window).on("load", guardedHook);
     }
     const style = ["sup[class^=markrights-]+sup[class^=markrights-] { margin-left: 2px; }"];
-    for (const [group, color] of groups) {
-        style.push(`.markrights-${group} { color: ${color}; }`);
+    for (const [group, color, darkColor] of groups) {
+        const selector = `.markrights-${group}`;
+        style.push(`${selector} { color: ${color}; }`);
+        if (darkColor) {
+            style.push(`:where(html.dark, html.skin-theme-clientpref-night) ${selector} { color: ${darkColor}; }`);
+            style.push(`@media (prefers-color-scheme: dark) { :where(html.skin-theme-clientpref-os) ${selector} { color: ${darkColor}; } }`);
+        }
     }
     for (const [group, str] of Object.entries(groupStr)) {
         style.push(`html .markrights-${group}::after { content: "${str}"; }`);
