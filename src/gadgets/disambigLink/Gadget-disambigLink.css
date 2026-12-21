@@ -1,15 +1,21 @@
 a.mw-disambig,
-body.heimu_toggle_on .heimu a.mw-disambig,
-body.heimu_toggle_on a.mw-disambig .heimu,
 .heimu:hover a.mw-disambig,
 a.mw-disambig:hover .heimu {
     color: #EF8850;
 }
 
+body.heimu_toggle_on .heimu a.mw-disambig,
+body.heimu_toggle_on a.mw-disambig .heimu {
+    color: #EF8850 !important;
+}
+
 a.mw-disambig:visited,
-body.heimu_toggle_on .heimu a.mw-disambig:visited,
-body.heimu_toggle_on a.mw-disambig:visited .heimu,
 .heimu:hover a.mw-disambig:visited,
 a.mw-disambig:visited:hover .heimu {
     color: #D27138;
+}
+
+body.heimu_toggle_on .heimu a.mw-disambig:visited,
+body.heimu_toggle_on a.mw-disambig:visited .heimu {
+    color: #D27138 !important;
 }
