@@ -6,6 +6,7 @@
     --qqv-link: var(--moe-link-color, var(--theme-link-color, var(--color-progressive, #36c)));
     --qqv-danger: var(--moe-color-danger, var(--color-destructive, #b32424));
     --qqv-success: var(--moe-color-success, var(--color-success, #177860));
+
     color: var(--qqv-text);
     margin: .75em 0 1em; border-left: 4px solid var(--qqv-accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--qqv-accent) 8%, transparent); line-height: 1.6;
 }
