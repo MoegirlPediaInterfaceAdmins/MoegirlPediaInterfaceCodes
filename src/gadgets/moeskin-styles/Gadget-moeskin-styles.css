@@ -83,81 +83,6 @@ aside#moe-global-siderail #moe-custom-sidenav-block h2 {
     }
 }
 
-/* 优化[[T:Navbox]]在窄屏设备的体验 */
-@media (width <=768px) {
-    html > body.skin-moeskin .navbox {
-        border: 1px solid #aaa;
-        clear: both;
-        padding: 1px;
-        text-align: center;
-        width: 100%;
-        background: #fdfdfd;
-    }
-
-    html > body.skin-moeskin .navbox-subgroup {
-        background: var(--navbox-background, #fdfdfd);
-    }
-
-    html > body.skin-moeskin .navbox-group {
-        white-space: nowrap;
-    }
-
-    html > body.skin-moeskin .navbox table {
-        width: 100% !important;
-        margin: 0 !important;
-    }
-
-    html > body.skin-moeskin .navbox-subgroup .navbox-group,
-    html > body.skin-moeskin .navbox-abovebelow {
-        background: #e6f6e6;
-    }
-
-    html > body.skin-moeskin .navbox .TabLabel {
-        text-align: left;
-    }
-
-    html > body.skin-moeskin .navbox-group,
-    html > body.skin-moeskin .navbox-list,
-    html > body.skin-moeskin .navbox-title {
-        display: block;
-        width: 100% !important;
-        box-sizing: border-box;
-    }
-
-    html > body.skin-moeskin .navbox-group + * {
-        border-left: 0 !important;
-        border-top: 2px solid #fdfdfd;
-    }
-
-    html > body.skin-moeskin .navbox-group + .navbox-list > .navbox-subgroup {
-        border-left: 0.75em solid transparent;
-    }
-
-    /* 以下深色规则覆盖上方仍使用固定浅色值的声明，避免窄屏下导航框和分隔线变亮。
-       色值须与 site-styles 中 .navbox 系列的深色配色保持一致。 */
-    html.dark > body.skin-moeskin .navbox {
-        border-color: #54595d;
-        background: #202122;
-    }
-
-    html.dark > body.skin-moeskin .navbox .navbox-subgroup .navbox-group {
-        background: #27452b;
-    }
-
-    html.dark > body.skin-moeskin .navbox .navbox-abovebelow {
-        background: #2d5332;
-    }
-
-    /* 上一条会覆盖到嵌套子表的 abovebelow，把它拉平成顶层色，故再补一层。 */
-    html.dark > body.skin-moeskin .navbox .navbox-subgroup .navbox-abovebelow {
-        background: #27452b;
-    }
-
-    html.dark > body.skin-moeskin .navbox .navbox-group + * {
-        border-top-color: #202122;
-    }
-}
-
 :is(.image-box, .image-clip, .fit-image) img.lazyload[data-lazy-state="pending"] {
     height: 100vh !important;
     width: 100vw !important;
@@ -289,27 +214,6 @@ table:is(.moe-infobox, .infobox, .infotemplatebox, .infoboxSpecial) tbody > tr:l
     border-end-end-radius: 0.25rem;
 }
 
-/* 大家族圆角 */
-table.navbox {
-    border-radius: 0.5rem;
-    overflow: hidden;
-    box-shadow: 0 0 0 1px #aaa;
-}
-
-/* box-shadow 不随上面的 border-color 变化，深色下要单独覆盖，否则导航框仍留一圈亮灰外轮廓。 */
-html.dark table.navbox {
-    box-shadow: 0 0 0 1px #54595d;
-}
-
-table.navbox > tbody > tr > td > table {
-    border-radius: 0.375rem;
-    overflow: hidden;
-}
-
-.skin-moeskin table.navbox + table.navbox {
-    margin-top: 0.5rem;
-}
-
 /* TODO: 暗色模式 暂时降低暗度处理 */
 @media screen {
     html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial, #powersearch, #topicpath) {
@@ -325,9 +229,7 @@ table.navbox > tbody > tr > td > table {
         color: var(--theme-text-color);
     }
 
-    /* 大家族模板不再走「压暗」方案：site-styles 已为 .navbox 系列提供成体系的深色配色，
-       这里的 color 会把文字压成深色（与深底冲突）、filter 又会把配色整体压暗 25%，
-       两者都会让 site-styles 的配色失效，故整条规则移除。 */
+    /* 大家族模板由 Template:Navbox/styles.css 单独适配，不使用整体压暗。 */
 
     html.dark .mw-datatable,
     html.dark .mw-json,

@@ -1227,104 +1227,6 @@ pre {
     overflow-wrap: break-word;
 }
 
-/* 页面底部导航框（2011年8月16日引自中文维基）(所谓大家族模板) */
-table.navbox {
-    border: 1px solid var(--navbox-border-color, #aaa);
-    clear: both;
-    margin: auto;
-    padding: 1px;
-    text-align: center;
-    width: 100%;
-}
-
-table.navbox + table.navbox {
-    margin-top: -1px;
-}
-
-.navbox-title,
-.navbox-abovebelow,
-table.navbox th {
-    padding-left: 1em;
-    padding-right: 1em;
-    text-align: center;
-}
-
-.navbox-group {
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.navbox,
-.navbox-subgroup {
-    background: none repeat scroll 0 0 var(--navbox-background, var(--theme-card-background-color, var(--background-color-base, #fdfdfd)));
-}
-
-.navbox-list {
-    border-color: #fdfdfd;
-}
-
-.navbox-title,
-table.navbox th {
-    background: none repeat scroll 0 0 var(--navbox-heading-background, #a5e4a5);
-}
-
-.navbox .navbox-abovebelow,
-.navbox .navbox-group,
-.navbox-subgroup .navbox-title {
-    background: none repeat scroll 0 0 var(--navbox-group-background, #c0ecc0);
-}
-
-.navbox-subgroup .navbox-group,
-.navbox-subgroup .navbox-abovebelow {
-    background: none repeat scroll 0 0 var(--navbox-subgroup-background, #e6f6e6);
-}
-
-.navbox-even {
-    background: none repeat scroll 0 0 var(--navbox-even-background, #f5fcf5);
-}
-
-.navbox-odd {
-    background: none repeat scroll 0 0 var(--navbox-odd-background, #fdfdfd);
-}
-
-/* 大家族模板 暗色模式。浅色版的绿饱和度约 50%、色相 120（#a5e4a5 / #c0ecc0 / #e6f6e6）。
-   等比压暗在暗色下照样刺眼，但把饱和度压到 20% 以下、色相又漂向 90 附近（偏黄）就会显脏、
-   像褪色，所以统一色相 128 去掉黄味、饱和度保留 24~32%，层级只靠明度拉开。 */
-@media screen {
-    :is(html.dark, html.skin-theme-clientpref-night) .navbox {
-        --navbox-border-color: #54595d;
-        --navbox-background: #202122;
-        --navbox-heading-background: #326239;
-        --navbox-group-background: #2d5332;
-        --navbox-subgroup-background: #27452b;
-        --navbox-even-background: #213624;
-        --navbox-odd-background: #202122;
-    }
-
-    /* Template:Navbox 给列表格硬写了 border-left:2px solid #fdfdfd。该边框本意是与浅色底
-       融为一体，深色下却会变成成排的亮白分隔线，且内联样式压过一切普通规则，只能用
-       !important 压回深底色。列表格其余三边没有边框样式，故只处理左边。 */
-    :is(html.dark, html.skin-theme-clientpref-night) .navbox .navbox-list {
-        border-left-color: var(--navbox-background) !important;
-    }
-}
-
-@media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .navbox {
-        --navbox-border-color: #54595d;
-        --navbox-background: #202122;
-        --navbox-heading-background: #326239;
-        --navbox-group-background: #2d5332;
-        --navbox-subgroup-background: #27452b;
-        --navbox-even-background: #213624;
-        --navbox-odd-background: #202122;
-    }
-
-    html.skin-theme-clientpref-os .navbox .navbox-list {
-        border-left-color: var(--navbox-background) !important;
-    }
-}
-
 /* 表格宽度 */
 .wikitable {
     max-width: 100%;
@@ -1617,34 +1519,6 @@ body:not(.ns--1):not(.ns--2) .mw-collapsible:not(.mw-collapsed) > tbody > tr:fir
     top: .15em;
     float: none;
     margin: 0;
-} */
-
-/* 大家族模板下折叠表格的定位处理
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child {
-    position: relative;
-    padding-right: 0;
-    padding-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible .mw-collapsible-toggle {
-    margin-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child > [style*="float:left"] {
-    position: absolute;
-    left: 1em;
-    top: 0;
-    float: none;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child > .mw-collapsible-toggle {
-    position: absolute;
-    right: 1em;
-    top: 0;
-    float: none;
-    margin-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible:not(.mw-collapsed) > tbody > tr:first-child > th:last-child > .mw-collapsible-toggle:last-child {
-    position: static;
-    float: right;
-    margin-right: -3.5em;
 } */
 
 /* wikitable 的 caption */
