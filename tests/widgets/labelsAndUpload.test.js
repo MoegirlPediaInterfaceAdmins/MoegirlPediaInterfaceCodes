@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
+
+import { loadIframePlayer } from "./iframePlayerHelper.js";
 
 let window;
 afterEach(() => window?.close());
@@ -11,9 +14,13 @@ const mount = async (path, html, mw, setup) => {
     const $ = jQueryFactory(window);
     Object.assign(window, { $, mw, wgULS: (value) => value });
     setup?.($);
+    if (path === "zh/BilibiliVideo") {
+        loadIframePlayer(window);
+    }
     window.eval(await readFile(new URL(`../../widgets/${path}/script.js`, import.meta.url), "utf8"));
     const [entry] = window.RLQ;
     await (Array.isArray(entry) ? entry[1] : entry)();
+    await setImmediate();
     return $;
 };
 
