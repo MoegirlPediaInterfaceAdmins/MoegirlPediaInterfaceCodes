@@ -94,10 +94,6 @@ aside#moe-global-siderail #moe-custom-sidenav-block h2 {
         background: #fdfdfd;
     }
 
-    html > body.skin-moeskin .navbox-subgroup {
-        background: var(--navbox-background, #fdfdfd);
-    }
-
     html > body.skin-moeskin .navbox-group {
         white-space: nowrap;
     }
@@ -134,7 +130,7 @@ aside#moe-global-siderail #moe-custom-sidenav-block h2 {
     }
 
     /* 以下深色规则覆盖上方仍使用固定浅色值的声明，避免窄屏下导航框和分隔线变亮。
-       色值须与 site-styles 中 .navbox 系列的深色配色保持一致。 */
+       色值须与 Template:Navbox/styles.css 的深色配色保持一致。 */
     html.dark > body.skin-moeskin .navbox {
         border-color: #54595d;
         background: #202122;
@@ -325,9 +321,7 @@ table.navbox > tbody > tr > td > table {
         color: var(--theme-text-color);
     }
 
-    /* 大家族模板不再走「压暗」方案：site-styles 已为 .navbox 系列提供成体系的深色配色，
-       这里的 color 会把文字压成深色（与深底冲突）、filter 又会把配色整体压暗 25%，
-       两者都会让 site-styles 的配色失效，故整条规则移除。 */
+    /* 大家族模板由 Template:Navbox/styles.css 单独适配，不使用整体压暗。 */
 
     html.dark .mw-datatable,
     html.dark .mw-json,
