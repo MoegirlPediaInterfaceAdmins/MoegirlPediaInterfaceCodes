@@ -23,7 +23,8 @@ package: false
 
 rights: []
 
-peers: []
+peers:
+  - skin-variable-bridge
 
 dependencies: []
 
