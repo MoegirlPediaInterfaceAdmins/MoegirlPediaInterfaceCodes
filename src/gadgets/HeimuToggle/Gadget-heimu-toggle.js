@@ -1,5 +1,5 @@
 "use strict";
-$(() => {
+const initHeimuToggle = () => {
     if (!$(".heimu, .colormu")[0] || $("#heimu_toggle")[0]) {
         return;
     }
@@ -31,4 +31,7 @@ $(() => {
     if (+mw.user.options.get("gadget-HeimuToggleDefaultOn", 0) === 1) {
         btn.trigger("click");
     }
-});
+};
+$(initHeimuToggle);
+// 存档 Widget 可能在页面就绪后才插入黑幕。
+mw.hook("moegirl.heimu.content").add(initHeimuToggle);

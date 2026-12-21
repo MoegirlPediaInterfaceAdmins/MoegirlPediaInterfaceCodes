@@ -65,8 +65,8 @@
         width: 50%;
     }
 
-/* 存档脚本按 HTML 渲染，不能直接展开站内模板。 */
-.aprilfools-2021-spoiler {
+/* 存档自行提供遮挡样式；半隐开启时交由 HeimuToggle 的 .heimu 规则处理。 */
+body:not(.heimu_toggle_on) .aprilfools-2021-spoiler {
     --aprilfools-spoiler-bg: #252525;
 
     color: var(--aprilfools-spoiler-bg);
@@ -75,18 +75,18 @@
     transition: color 0.13s linear;
 }
 
-.aprilfools-2021-spoiler:hover,
-.aprilfools-2021-spoiler:active {
+body:not(.heimu_toggle_on) .aprilfools-2021-spoiler:hover,
+body:not(.heimu_toggle_on) .aprilfools-2021-spoiler:active {
     color: #fff;
 }
 
-html.dark .aprilfools-2021-spoiler,
-html.skin-theme-clientpref-night .aprilfools-2021-spoiler {
+html.dark body:not(.heimu_toggle_on) .aprilfools-2021-spoiler,
+html.skin-theme-clientpref-night body:not(.heimu_toggle_on) .aprilfools-2021-spoiler {
     --aprilfools-spoiler-bg: #454957;
 }
 
 @media (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .aprilfools-2021-spoiler {
+    html.skin-theme-clientpref-os body:not(.heimu_toggle_on) .aprilfools-2021-spoiler {
         --aprilfools-spoiler-bg: #454957;
     }
 }
