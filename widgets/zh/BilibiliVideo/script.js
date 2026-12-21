@@ -208,26 +208,17 @@
 
                     player.preload.add(async () => {
                         try {
-                            const result = await new Promise((resolve) => {
-                                const jqXHR = $.ajax({
+                            let result;
+                            try {
+                                result = await $.ajax({
                                     url: `https://api.bilibili.com/x/web-interface/view?${prefix.iframe}=${id}&jsonp=jsonp`,
                                     type: "GET",
                                     dataType: "jsonp",
                                     timeout: 10000,
-                                    success: (data) => resolve(data),
-                                    error: () => resolve(null),
                                 });
-                                // 兼容只返回 Promise 而不调用回调函数的测试环境。
-                                if (jqXHR && typeof jqXHR.then === "function") {
-                                    (async () => {
-                                        try {
-                                            resolve(await jqXHR);
-                                        } catch {
-                                            resolve(null);
-                                        }
-                                    })();
-                                }
-                            });
+                            } catch {
+                                result = null;
+                            }
                             if (!result || typeof result !== "object") {
                                 titleText.text((title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + startTimeText);
                                 player.src = getIframeHref(prefix, id, page, tIsInvalid ? undefined : t);
