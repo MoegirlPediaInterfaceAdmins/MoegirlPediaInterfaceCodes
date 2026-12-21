@@ -70,7 +70,7 @@ window.RLQ.push([["ext.gadget.libIframePlayer", "ext.gadget.libOOUIDialog", "ext
                 const notice = $("<a>").attr("href", "#").addClass("music163CopyrightNotice").text(wgULS("著作权提示", "著作權提示"));
                 self.empty().addClass("iframe-player-audio").css("--iframe-player-audio-width", `${width}px`)
                     .append($("<div>").addClass("subinfo").append(link, $("<span>").append("[", notice, "]")))
-                    .attr("title", `${title || that.title || `id ${id}`} - 网易云音乐`);
+                    .attr("title", `${title || that.title || `id ${id}`} - ${wgULS("网易云音乐", "網易雲音樂")}`);
                 iframePlayer.mount(that, {
                     src: `//music.163.com/outchain/player?type=${type}&id=${id}&auto=0&height=${heightType}`,
                     width: `${width}px`,

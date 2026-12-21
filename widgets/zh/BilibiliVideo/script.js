@@ -8,9 +8,18 @@
     ],
     async () => {
         const errMsg = {
-            id: '此处填写的id有误，请参考<a href="/Template:BilibiliVideo#firstHeading" target="_blank">模板文档</a>修正……',
-            error: "执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：$$$",
-            attr: '下方填写的参数 $$$ 有误，请参考<a href="/Template:BilibiliVideo#firstHeading" target="_blank">模板文档</a>修正……',
+            id: wgULS(
+                '此处填写的id有误，请参考<a href="/Template:BilibiliVideo#firstHeading" target="_blank">模板文档</a>修正……',
+                '此處填寫的 ID 有誤，請參考<a href="/Template:BilibiliVideo#firstHeading" target="_blank">模板文件</a>修正……',
+            ),
+            error: wgULS(
+                "执行出现问题，请复制以下内容并在提问求助区处粘贴寻求帮助：$$$",
+                "執行出現問題，請複製以下內容並貼到提問求助區：$$$",
+            ),
+            attr: wgULS(
+                '下方填写的参数 $$$ 有误，请参考<a href="/Template:BilibiliVideo#firstHeading" target="_blank">模板文档</a>修正……',
+                '下方填寫的參數 $$$ 有誤，請參考<a href="/Template:BilibiliVideo#firstHeading" target="_blank">模板文件</a>修正……',
+            ),
         };
         await $.ready;
         const ifNamespaceAllow = [0, 4, 10, 12].includes(mw.config.get("wgNamespaceNumber"));
@@ -170,7 +179,9 @@
                         injectErrMsgBefore(selfbox, "attr", "t");
                     }
                     const time = secondsParser(t);
-                    titleText.text(`${(title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + (tIsInvalid ? "" : `[视频从${time}开始播放]`)}【视频信息加载中……】`);
+                    const startTimeText = tIsInvalid ? "" : wgULS(`[视频从${time}开始播放]`, `[影片從${time}開始播放]`);
+                    const loadingInfoText = wgULS("【视频信息加载中……】", "【影片資訊載入中……】");
+                    titleText.text(`${(title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + startTimeText}${loadingInfoText}`);
 
                     const player = iframePlayer.mount(ele, {
                         mount: iframeContainer,
@@ -218,13 +229,13 @@
                                 }
                             });
                             if (!result || typeof result !== "object") {
-                                titleText.text((title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + (tIsInvalid ? "" : `[视频从${time}开始播放]`));
+                                titleText.text((title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + startTimeText);
                                 player.src = getIframeHref(prefix, id, page, tIsInvalid ? undefined : t);
                                 return;
                             }
                             const { code, message, data } = result;
                             if (code !== 0) {
-                                titleText.text((title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + (tIsInvalid ? "" : `[视频从${time}开始播放]`));
+                                titleText.text((title || prefix.href + id) + ([0, 1].includes(page) ? "" : ` (P${page})`) + startTimeText);
                                 player.src = getIframeHref(prefix, id, page, tIsInvalid ? undefined : t);
                                 console.info("Widget:BilibiliVideo", `${prefix.href}${id}`, code, message);
                                 const errorType = getErrorType(code);
@@ -252,12 +263,12 @@
                             if (list[index] !== undefined && list[index].cid !== undefined) {
                                 player.src = getIframeHref(prefix, id, _page, tIsInvalid ? undefined : t, list[index].cid);
                                 titleText.attr("href", href.replace(new RegExp(`\\?p=${page}`, "g"), `?p=${_page}`));
-                                titleText.text(`${name} [${_page}/${list.length}]${tIsInvalid ? "" : `[视频从${time}开始播放]`}`);
+                                titleText.text(`${name} [${_page}/${list.length}]${startTimeText}`);
                                 if (subtitle) {
                                     titleText.append(document.createElement("br"), document.createTextNode(`（${_page}、${list[index].part}）`));
                                 }
                             } else {
-                                titleText.text(name + (tIsInvalid ? "" : `[视频从${time}开始播放]`));
+                                titleText.text(name + startTimeText);
                                 player.src = getIframeHref(prefix, id, _page, tIsInvalid ? undefined : t);
                             }
                         } finally {
