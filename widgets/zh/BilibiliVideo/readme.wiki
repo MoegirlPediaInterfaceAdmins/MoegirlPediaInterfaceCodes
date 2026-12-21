@@ -3,5 +3,3 @@ Purpose:
 
 For:
 * [[Template:BilibiliVideo]]
-
-{{BilibiliVideo/doc/copyright}}
