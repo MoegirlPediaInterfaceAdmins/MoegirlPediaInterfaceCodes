@@ -216,8 +216,8 @@ table:is(.moe-infobox, .infobox, .infotemplatebox, .infoboxSpecial) tbody > tr:l
 
 @media screen {
     html.dark #powersearch {
-        background-color: var(--moe-background-color-card);
-        color: var(--moe-text-color);
+        background-color: var(--moe-background-color-card, var(--theme-card-background-color, #202122));
+        color: var(--moe-text-color, var(--theme-text-color, #eaecf0));
     }
 
     /* 默认底色已由 Template:Infobox3/theme.css 接管；旧信息框和路径栏保留压暗处理。 */
