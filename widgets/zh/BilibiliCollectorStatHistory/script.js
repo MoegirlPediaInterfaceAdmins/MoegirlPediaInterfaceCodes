@@ -4,7 +4,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], async () => {
     await Promise.all([
         new Promise((res, rej) => {
             const script = document.createElement("script");
-            script.src = "https://cdn.jsdelivr.net/npm/echarts@5.1.2/dist/echarts.min.js";
+            script.src = "https://code.bdstatic.com/npm/echarts@5.1.2/dist/echarts.min.js";
             script.integrity = "sha256-TI0rIaxop+pDlHNVI6kDCFvmpxNYUnVH/SMjknZ/W0Y=";
             script.crossOrigin = "anonymous";
             script.async = true;

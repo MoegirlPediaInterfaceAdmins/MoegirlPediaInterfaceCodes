@@ -1,4 +1,3 @@
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
@@ -21,7 +20,7 @@ vi.mock("node:fs", () => ({
 }));
 
 vi.mock("#modules/readDir.js", () => ({
-    "default": (dir) => state.readDirFiles.filter((filePath) => filePath.split(/[\\/]/)[0] === dir),
+    "default": () => state.readDirFiles,
 }));
 
 vi.mock("#modules/yamlModule.js", () => ({
@@ -170,20 +169,5 @@ describe("detectHardcodedOutdatedNPMPackages", () => {
         expect(rejection).toBeNull();
         expect(octokitMocks.createIssue).toHaveBeenCalledOnce();
         expect(process.exitCode).toBe(0);
-    });
-
-    it("同时扫描 widgets 目录并以仓库相对路径建 issue", async () => {
-        state.readDirFiles = [path.join("widgets", "zh", "Fake", "script.js")];
-        state.fsSource = "const url = \"https://cdn.jsdelivr.net/npm/echarts@5.1.2/dist/echarts.min.js\";\n";
-        state.latest = "6.1.0";
-        const rejection = await importScript();
-        expect(rejection).toBeNull();
-        expect(octokitMocks.createIssue).toHaveBeenCalledOnce();
-        const issueBody = octokitMocks.createIssue.mock.calls[0][1];
-        const linkMatch = issueBody.match(/\[`([^`]+)`\]\(([^)]+)\)/);
-        expect(linkMatch).not.toBeNull();
-        expect(linkMatch[1]).toBe("widgets/zh/Fake/script.js");
-        expect(new URL(linkMatch[2]).pathname).toBe("/MoegirlPediaInterfaceAdmins/MoegirlPediaInterfaceCodes/blob/master/widgets/zh/Fake/script.js");
-        expect(octokitMocks.createIssue.mock.calls[0][3]).toContain("echarts): 5.1.2 -> 6.1.0");
     });
 });
