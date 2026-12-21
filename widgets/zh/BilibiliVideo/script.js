@@ -208,7 +208,13 @@
                                 });
                                 // 兼容只返回 Promise 而不调用回调函数的测试环境。
                                 if (jqXHR && typeof jqXHR.then === "function") {
-                                    jqXHR.then((data) => resolve(data)).catch(() => resolve(null));
+                                    (async () => {
+                                        try {
+                                            resolve(await jqXHR);
+                                        } catch {
+                                            resolve(null);
+                                        }
+                                    })();
                                 }
                             });
                             if (!result || typeof result !== "object") {
