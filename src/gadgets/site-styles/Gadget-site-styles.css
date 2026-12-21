@@ -1521,33 +1521,6 @@ body:not(.ns--1):not(.ns--2) .mw-collapsible:not(.mw-collapsed) > tbody > tr:fir
     margin: 0;
 } */
 
-/* 大家族模板下折叠表格的定位处理
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child {
-    position: relative;
-    padding-right: 0;
-    padding-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible .mw-collapsible-toggle {
-    margin-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child > [style*="float:left"] {
-    position: absolute;
-    left: 1em;
-    top: 0;
-    float: none;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child > .mw-collapsible-toggle {
-    position: absolute;
-    right: 1em;
-    top: 0;
-    float: none;
-    margin-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible:not(.mw-collapsed) > tbody > tr:first-child > th:last-child > .mw-collapsible-toggle:last-child {
-    position: static;
-    float: right;
-    margin-right: -3.5em;
-} */
 
 /* wikitable 的 caption */
 .wikitable.mw-collapsible caption {
