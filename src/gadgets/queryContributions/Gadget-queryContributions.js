@@ -219,8 +219,19 @@ $(() => {
                 console.error("[QueryContributions] 加载 ECharts 失败", error);
                 return;
             }
-            const chart = echarts.init(container);
+            const darkModeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+            const isDarkMode = () => {
+                const { classList } = document.documentElement;
+                return classList.contains("dark")
+                    || classList.contains("skin-theme-clientpref-night")
+                    || classList.contains("skin-theme-clientpref-os") && darkModeQuery.matches;
+            };
+            const getBorderColor = (dark) => getComputedStyle(document.body).getPropertyValue("--moe-background-color-card").trim() || (dark ? "#101418" : "#fff");
+            let lastDark = isDarkMode();
+            let lastBorderColor = getBorderColor(lastDark);
+            const chart = echarts.init(container, lastDark ? "dark" : "default");
             chart.setOption({
+                backgroundColor: "transparent",
                 tooltip: {
                     trigger: "item",
                     formatter: "{c} ({d}%)",
@@ -245,7 +256,7 @@ $(() => {
                         avoidLabelOverlap: false,
                         itemStyle: {
                             borderRadius: 10,
-                            borderColor: "#fff",
+                            borderColor: lastBorderColor,
                             borderWidth: 2,
                         },
                         label: {
@@ -266,6 +277,25 @@ $(() => {
                     },
                 ],
             });
+            const applyTheme = () => {
+                const dark = isDarkMode();
+                const borderColor = getBorderColor(dark);
+                if (dark === lastDark && borderColor === lastBorderColor) {
+                    return;
+                }
+                lastDark = dark;
+                lastBorderColor = borderColor;
+                chart.setTheme(dark ? "dark" : "default");
+                chart.setOption({
+                    backgroundColor: "transparent",
+                    series: [{ itemStyle: { borderColor } }],
+                });
+            };
+            new MutationObserver(applyTheme).observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ["class"],
+            });
+            darkModeQuery.addEventListener("change", applyTheme);
             $(window).on("resize", () => chart.trigger("resize"));
         });
     };
