@@ -8,22 +8,23 @@
 body.heimu_toggle_on .heimu,
 body.heimu_toggle_on .heimu rt {
     color: var(--moe-text-color-subtle, var(--color-subtle, #54595d));
-    background-color: var(--moe-background-color-interactive-subtle, var(--background-color-interactive-subtle, #eaecf0));
+    background-color: rgb(127 127 127 / 20%);
+    background-color: color-mix(in srgb, var(--moe-text-color, var(--color-base, #202122)) 13%, transparent);
 }
 
-body.heimu_toggle_on .heimu:hover,
-body.heimu_toggle_on .heimu:active {
+body.heimu_toggle_on .heimu:is(:hover, :active, :focus-within),
+body.heimu_toggle_on .heimu:is(:hover, :active, :focus-within) rt {
     color: var(--moe-text-color, var(--color-base, #202122));
 }
 
-/* 半隐模式使用皮肤链接色，不能被信息栏等容器重新着色。 */
-body.heimu_toggle_on .heimu a,
-body.heimu_toggle_on a .heimu {
+/* 普通链接用皮肤配色；消歧义与跨站外链的高亮由各自小工具处理。 */
+body.heimu_toggle_on .heimu a:where(:not(.mw-disambig, .extiw:not([href*=".moegirl.org.cn"]))),
+body.heimu_toggle_on a:where(:not(.mw-disambig, .extiw:not([href*=".moegirl.org.cn"]))) .heimu {
     color: var(--moe-link-color, var(--color-progressive, #36c)) !important;
 }
 
-body.heimu_toggle_on .heimu a:visited,
-body.heimu_toggle_on a:visited .heimu {
+body.heimu_toggle_on .heimu a:where(:not(.mw-disambig, .extiw:not([href*=".moegirl.org.cn"]))):visited,
+body.heimu_toggle_on a:where(:not(.mw-disambig, .extiw:not([href*=".moegirl.org.cn"]))):visited .heimu {
     color: var(--moe-link-color--visited, var(--color-visited, #6a60b0)) !important;
 }
 
