@@ -24,21 +24,18 @@ $(() => {
     const readSite = async (site, loading) => {
         const local = site === localSite;
         const api = local ? localApi : new mw.ForeignApi(endpoints[site], options);
-        let namespaces = Object.fromEntries(Object.entries(libLocalizedNamespaces).map(([id, name]) => [id, { name }]));
         let rights;
         if (local) {
             rights = await mw.user.getRights();
         } else {
-            // 跨站时用目标站的权限和命名空间显示名称。
-            const { query: { namespaces: remoteNamespaces, userinfo } } = await api.get({
+            // 两站命名空间一一对应，跨站只需获取目标站权限，显示名称统一沿用 libStandardMessages。
+            const { query: { userinfo } } = await api.get({
                 action: "query",
-                meta: "siteinfo|userinfo",
-                siprop: "namespaces",
+                meta: "userinfo",
                 uiprop: "rights",
                 assertuser: wgUserName,
                 formatversion: 2,
             });
-            namespaces = remoteNamespaces;
             rights = userinfo.rights;
         }
         const isPatrolViewable = rights.includes("patrol") || rights.includes("patrolmarks");
@@ -64,7 +61,7 @@ $(() => {
                 loading.append("…");
             }
         } while (continuation);
-        return { site, namespaces, api, isPatrolViewable, list };
+        return { site, api, isPatrolViewable, list };
     };
 
     const query = async (mode) => {
@@ -85,19 +82,18 @@ $(() => {
         const data = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
         const isPatrolViewable = data.every((site) => site.isPatrolViewable);
         const nslist = new Map();
-        const readNamespace = (namespaces, id) => {
-            const namespace = namespaces[id];
+        const readNamespace = (id) => {
             if (!nslist.has(id)) {
-                const name = id === 0 ? mw.msg("blanknamespace") : upperFirstCase(namespace?.name || String(id));
+                const name = id === 0 ? mw.msg("blanknamespace") : upperFirstCase(libLocalizedNamespaces[id] || String(id));
                 nslist.set(id, { id, name, count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() });
             }
             return nslist.get(id);
         };
         const globalInfo = { count: 0, patrolled: 0, autopatrolled: 0, "new": 0, distinct: new Set() };
-        for (const { site, namespaces, list } of data) {
+        for (const { site, list } of data) {
             globalInfo.count += list.length;
             for (const item of list) {
-                const stats = readNamespace(namespaces, item.ns);
+                const stats = readNamespace(item.ns);
                 stats.count++;
                 for (const flag of ["patrolled", "autopatrolled", "new"]) {
                     if (Reflect.has(item, flag)) {
@@ -139,11 +135,11 @@ $(() => {
                     // 中文站单查保留原来的 GitHub 统计；合并时单列，不计入两站的站内编辑。
                     if (!merged) {
                         if (interfaceCounts?.all) {
-                            readNamespace(chinese.namespaces, 8).count += interfaceCounts.all;
+                            readNamespace(8).count += interfaceCounts.all;
                         }
-                        const widgetNamespace = localSite === "zh" ? mw.config.get("wgNamespaceIds")?.widget : Number(Object.keys(chinese.namespaces).find((id) => chinese.namespaces[id].canonical?.toLowerCase() === "widget"));
+                        const widgetNamespace = mw.config.get("wgNamespaceIds")?.widget;
                         if (Number.isInteger(widgetNamespace) && widgetCounts?.all) {
-                            readNamespace(chinese.namespaces, widgetNamespace).count += widgetCounts.all;
+                            readNamespace(widgetNamespace).count += widgetCounts.all;
                         }
                     }
                     githubEdits = {
