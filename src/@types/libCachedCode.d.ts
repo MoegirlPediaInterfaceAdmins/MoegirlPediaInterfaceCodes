@@ -10,6 +10,9 @@ declare module libCachedCode {
 
     export function injectCachedCode(url: string, _type: string, timeoutMs?: number, options?: CacheOptions): Promise<void>;
 
+    /** 在执行前校验 CDN 下载和缓存内容。 */
+    export function injectVerifiedScript(url: string, integrity: `sha256-${string}`, timeoutMs?: number, options?: CacheOptions): Promise<void>;
+
     export function batchInjectCachedCode(urls: string[], type: string): Promise<void[]>;
 
     export function jsDelivrURLs(primary: string): string[];

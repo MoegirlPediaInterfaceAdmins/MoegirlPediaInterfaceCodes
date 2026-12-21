@@ -60,7 +60,7 @@ window.RLQ.push([["jquery", "ext.gadget.libCachedCode"], async () => {
             if (!$.isPlainObject(dataView)) {
                 continue;
             }
-            // ECharts 5 inserts these labels into its data-view panel as HTML.
+            // ECharts inserts these labels into its data-view panel as HTML.
             if (Object.hasOwn(dataView, "title")) {
                 dataView.title = escapeChartLabel(dataView.title);
             }
@@ -76,22 +76,22 @@ window.RLQ.push([["jquery", "ext.gadget.libCachedCode"], async () => {
     if (!app[0]) {
         return;
     }
-    const scripts = {
-        debug: "https://npm.elemecdn.com/echarts@5/dist/echarts.js",
-        min: "https://npm.elemecdn.com/echarts@5/dist/echarts.min.js",
-    };
     const needDebug = $('.echart-app[data-debug="true"]').length > 0;
-    const url = scripts[needDebug ? "debug" : "min"];
+    const file = needDebug ? "echarts.js" : "echarts.min.js";
+    const sources = [
+        `https://unpkg.byted-static.com/echarts/6.1.0/dist/${file}`,
+        `https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/${file}`,
+    ];
+    const integrity = needDebug
+        ? "sha256-yBI02W5GZFKiTk1VCzprJ0BYTAc1cYuaWfdeQ/8u4E0="
+        : "sha256-tmslrrTfhOMxmdwhaUAU0zbSIsvZ3rDlp8FL1qoND9A=";
     try {
-        await libCachedCode.injectCachedCode(url, "script", 15000, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
-    } catch {
-        // 缓存下载失败仍可用原有的 CDN 脚本加载方式（例如 CDN 未提供 CORS）。
-        try {
-            await libCachedCode.loadScript(url);
-        } catch (error) {
-            console.error("[Widget-Echart] Failed to load ECharts", error);
-            return;
-        }
+        await libCachedCode.loadFirst(sources, (url) => libCachedCode.injectVerifiedScript(url, integrity, 15000, {
+            revalidateAfterMs: 30 * 24 * 60 * 60 * 1000,
+        }));
+    } catch (error) {
+        console.error("[Widget-Echart] Failed to load ECharts", error);
+        return;
     }
     app.each((_, ele) => {
         const self = $(ele);

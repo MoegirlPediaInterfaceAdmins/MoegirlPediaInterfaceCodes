@@ -1,3 +1,4 @@
+import { createHash, webcrypto } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
@@ -54,6 +55,37 @@ test("HTTP errors are never cached or dispatched as scripts, and success is cach
     expect(await library.getCachedCode(urls[1])).toBe("/* library */");
     expect(request).toHaveBeenCalledTimes(2);
     expect(window.URL.revokeObjectURL).toHaveBeenCalledOnce();
+});
+
+test("checks pinned network and cached script bytes before injection", async () => {
+    const { window, library, storage } = await setup();
+    const code = "/* trusted package */";
+    const integrity = `sha256-${createHash("sha256").update(code).digest("base64")}`;
+    const urls = ["https://primary.example/package.js", "https://fallback.example/package.js"];
+    const options = { revalidateAfterMs: 60_000 };
+    Object.assign(window, { TextEncoder });
+    Reflect.defineProperty(window.crypto, "subtle", { value: webcrypto.subtle });
+    const fetchMock = vi.fn()
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve("/* mismatched response */") })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(code) });
+    window.fetch = fetchMock;
+
+    const launch = () => library.loadFirst(urls, (url) => library.injectVerifiedScript(url, integrity, 1000, options));
+    const finish = async (loaded) => {
+        await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
+        window.document.scripts[0].dispatchEvent(new window.Event("load"));
+        window.document.scripts[0].remove();
+        await loaded;
+    };
+
+    await finish(launch());
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.integrity])).toEqual(urls.map((url) => [url, integrity]));
+    expect(window.URL.createObjectURL).toHaveBeenCalledOnce();
+    // 模拟本地存储内容与固定摘要不符；依然只执行通过校验的备用源。
+    storage.set(`AnnTools-libCachedCode:v2:${integrity}:${urls[0]}`, { code: "/* mismatched cache */", fetchedAt: Date.now() });
+    await finish(launch());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(window.URL.createObjectURL).toHaveBeenCalledTimes(2);
 });
 
 test("IPE-N uses module script errors for fallback and preserves site defaults", async () => {

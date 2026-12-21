@@ -17,12 +17,12 @@
         return URL.createObjectURL(blob);
     };
     const pending = new Map();
-    const fetchCode = async (url, timeoutMs, revalidate) => {
+    const fetchCode = async (url, timeoutMs, revalidate, integrity) => {
         // 只取消还未注入的下载，不能对已经插入页面的脚本强行切源。
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), timeoutMs);
         try {
-            const response = await fetch(url, { signal: controller.signal, ...revalidate ? { cache: "no-cache" } : {} });
+            const response = await fetch(url, { signal: controller.signal, ...revalidate ? { cache: "no-cache" } : {}, ...integrity ? { integrity } : {} });
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${url}`);
             }
@@ -31,9 +31,9 @@
             clearTimeout(timeout);
         }
     };
-    const getCachedCode = (url, timeoutMs = 8000, { revalidateAfterMs } = {}) => {
+    const getCachedCode = (url, timeoutMs = 8000, { revalidateAfterMs, integrity } = {}) => {
         // 不读取旧版可能把 HTTP 错误响应写进去的缓存，只迁移 v2。
-        const key = `AnnTools-libCachedCode:v2:${url}`;
+        const key = integrity ? `AnnTools-libCachedCode:v2:${integrity}:${url}` : `AnnTools-libCachedCode:v2:${url}`;
         if (staleForPage.has(key)) {
             return Promise.resolve(staleForPage.get(key));
         }
@@ -56,7 +56,7 @@
         }
         const request = pending.get(key) ?? (async () => {
             try {
-                const downloaded = await fetchCode(url, timeoutMs, revalidate);
+                const downloaded = await fetchCode(url, timeoutMs, revalidate, integrity);
                 if (revalidate) {
                     if (!downloaded.trim()) {
                         throw new Error(`Empty response: ${url}`);
@@ -83,7 +83,18 @@
         }
         return request;
     };
-    const getCachedCodeUrl = async (url, timeoutMs, options) => codeToUrl(await getCachedCode(url, timeoutMs, options));
+    const getCachedCodeUrl = async (url, timeoutMs, options) => {
+        const code = await getCachedCode(url, timeoutMs, options);
+        if (options?.integrity) {
+            // fetch 校验下载；创建 Blob 前也要验证缓存或过期回退返回的内容。
+            const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+            const integrity = `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
+            if (integrity !== options.integrity) {
+                throw new Error(`Integrity check failed: ${url}`);
+            }
+        }
+        return codeToUrl(code);
+    };
     const loadScript = (url, type = "text/javascript") => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.type = type;
@@ -117,6 +128,13 @@
             return;
         }
     };
+    // 独立入口避免新微件在旧模块缓存下静默忽略完整性校验。
+    const injectVerifiedScript = (url, integrity, timeoutMs, options) => {
+        if (!integrity) {
+            return Promise.reject(new Error("Script integrity is required"));
+        }
+        return injectCachedCode(url, "script", timeoutMs, { ...options, integrity });
+    };
     // 只在一次加载明确失败后试下一源，不并行注入同一脚本。
     const loadFirst = async (urls, load = (url) => injectCachedCode(url, "script")) => {
         let lastError;
@@ -134,6 +152,7 @@
         getCachedCode,
         getCachedCodeUrl,
         injectCachedCode,
+        injectVerifiedScript,
         batchInjectCachedCode,
         jsDelivrURLs,
         loadFirst,

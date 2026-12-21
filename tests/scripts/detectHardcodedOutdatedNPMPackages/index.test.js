@@ -1,3 +1,4 @@
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
@@ -20,7 +21,7 @@ vi.mock("node:fs", () => ({
 }));
 
 vi.mock("#modules/readDir.js", () => ({
-    "default": () => state.readDirFiles,
+    "default": (dir) => state.readDirFiles.filter((filePath) => filePath.split(/[/\\]/)[0] === dir),
 }));
 
 vi.mock("#modules/yamlModule.js", () => ({
@@ -169,5 +170,18 @@ describe("detectHardcodedOutdatedNPMPackages", () => {
         expect(rejection).toBeNull();
         expect(octokitMocks.createIssue).toHaveBeenCalledOnce();
         expect(process.exitCode).toBe(0);
+    });
+
+    it("scans widgets and reports their exact repository-relative links", async () => {
+        state.readDirFiles = [path.join("widgets", "zh", "Fake", "script.js")];
+        state.fsSource = 'const url = "https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js";';
+        state.latest = "6.2.0";
+        expect(await importScript()).toBeNull();
+        expect(octokitMocks.createIssue).toHaveBeenCalledOnce();
+        const [, body, , changes] = octokitMocks.createIssue.mock.calls[0];
+        const label = "widgets/zh/Fake/script.js";
+        const target = `https://github.com/MoegirlPediaInterfaceAdmins/MoegirlPediaInterfaceCodes/blob/master/${label}`;
+        expect(body).toBe(`The harcoded-outdated NPM packages are found in [\`${label}\`](${target}).`);
+        expect(changes).toContain("echarts): 6.1.0 -> 6.2.0");
     });
 });
