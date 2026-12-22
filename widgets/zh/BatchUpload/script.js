@@ -1506,7 +1506,7 @@
                         const uploadError = (errCode, errObj) => {
                             const code = errObj?.error?.code || errCode?.code || errCode;
                             const message = this.formatUploadError(errCode, errObj);
-                            if (!["ratelimited", "ratelimit"].includes(code) && errObj?.xhr?.status !== 429) {
+                            if (!message.includes("ratelimited") && !String(code).includes("ratelimited")) {
                                 return message;
                             }
                             const retryAfter = errObj?.xhr?.getResponseHeader?.("Retry-After");

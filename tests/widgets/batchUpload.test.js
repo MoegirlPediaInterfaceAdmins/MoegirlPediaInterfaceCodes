@@ -82,9 +82,10 @@ it("retries local uploads on explicit rate limits with exponential delays", asyn
     expect(upload.mock.calls[2]).toEqual(upload.mock.calls[0]);
 });
 
-it("honors HTTP 429 Retry-After, and staggers uploads sharing the cooldown", async () => {
+it("recognizes ratelimited within an error message, honors Retry-After and staggers uploads sharing the cooldown", async () => {
     const { app, postWithToken, reject, payload } = await loadWidget();
     postWithToken.mockImplementationOnce(() => reject("http", {
+        error: { code: "uploadfailed", info: "Upload rejected: ratelimited" },
         xhr: { status: 429, getResponseHeader: () => "30" },
     }));
     const first = app.uploadSingleToCommons(payload("https://example.com/a.png"));
@@ -112,12 +113,19 @@ it("retries the same filekey when confirming an upload warning", async () => {
     expect(postWithToken.mock.calls[1][1]).toMatchObject({ filekey: "stash", ignorewarnings: 1 });
 });
 
-it.each(["permissiondenied", "http", "badtoken"])("does not retry non-rate-limit failure %s", async (code) => {
+it.each(["permissiondenied", "http", "badtoken", "ratelimit"])("does not retry non-rate-limit failure %s", async (code) => {
     const { app, upload, reject, payload } = await loadWidget();
     upload.mockImplementationOnce(() => reject(code));
     await expect(app.uploadSingleToCommons(payload())).rejects.toBe(code);
     expect(upload).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+});
+
+it("does not retry a bare HTTP 429 without ratelimited in the error", async () => {
+    const { app, upload, reject, payload } = await loadWidget();
+    upload.mockImplementationOnce(() => reject("http", { xhr: { status: 429, statusText: "Too Many Requests" } }));
+    await expect(app.uploadSingleToCommons(payload())).rejects.toBe("[HTTP 429] Too Many Requests");
+    expect(upload).toHaveBeenCalledOnce();
 });
 
 it("reports failure after five retries if the limit persists", async () => {
