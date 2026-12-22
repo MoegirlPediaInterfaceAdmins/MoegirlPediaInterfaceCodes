@@ -541,6 +541,79 @@ html.dark .annotation-popup .oo-ui-popupWidget-popup {
     background-color: black;
 }
 
+/*
+ * T200704（https://phabricator.wikimedia.org/T200704）：旧解析器中首次
+ * TemplateStyles 若在站内链接的显示文字中，样式内容可能仅剩 UNIQ 占位符，
+ * 后续引用又被去重。《黑眼》中已发生整页黑幕失去遮挡的问题。
+ * 仅兜底黑幕模板生成的标记，不恢复手写 .heimu；正常 TemplateStyles 优先，
+ * 半隐时仍由 HeimuToggle 接管。上游修复且站内不再出现此问题后移除。
+ */
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu:is(.moe-heimu, .moe-heimu-fake) {
+    --moe-heimu-fallback-background: #252525;
+
+    background-color: var(--moe-heimu-fallback-background);
+}
+
+:where(html.dark, html.skin-theme-clientpref-night) :where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu:is(.moe-heimu, .moe-heimu-fake) {
+    --moe-heimu-fallback-background: #454957;
+}
+
+@media (prefers-color-scheme: dark) {
+    :where(html.skin-theme-clientpref-os) :where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu:is(.moe-heimu, .moe-heimu-fake) {
+        --moe-heimu-fallback-background: #454957;
+    }
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu rt {
+    background-color: var(--moe-heimu-fallback-background);
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu :is(a, rt) {
+    color: transparent !important;
+    text-shadow: none;
+    transition: color 0.13s linear;
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu-fake {
+    color: transparent;
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu:is(:hover, :active),
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu:is(:hover, :active) rt {
+    color: #fff !important;
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu:is(:hover, :active) a,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu a:focus,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) a:is(:hover, :active, :focus) .heimu.moe-heimu {
+    color: var(--moe-heimu-reveal-link-color, #add8e6) !important;
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu:is(:hover, :active) a:visited,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu a:visited:focus,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) a:visited:is(:hover, :active, :focus) .heimu.moe-heimu {
+    color: var(--moe-heimu-reveal-visited-link-color, #c5cae9) !important;
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu:is(:hover, :active) a.extiw:visited,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu a.extiw:visited:focus,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) a.extiw:visited:is(:hover, :active, :focus) .heimu.moe-heimu {
+    color: var(--moe-heimu-reveal-visited-link-color, #d1c4e9) !important;
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu:is(:hover, :active) a.new,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu a.new:focus,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) a.new:is(:hover, :active, :focus) .heimu.moe-heimu {
+    color: #fcc !important;
+}
+
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu:is(:hover, :active) a.new:visited,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) .heimu.moe-heimu a.new:visited:focus,
+:where(body:not(.heimu_toggle_on) .mw-parser-output) a.new:visited:is(:hover, :active, :focus) .heimu.moe-heimu {
+    color: #ef9a9a !important;
+}
+
 /* 列表的上边距导致[[T:columns-list]]首列少一行 */
 .columns-list > ul:first-child,
 .columns-list > ol:first-child {
