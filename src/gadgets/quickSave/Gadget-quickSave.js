@@ -1,19 +1,57 @@
 "use strict";
-$(() => {
-    const wgUserGroups = mw.config.get("wgUserGroups"),
-        wgArticleId = mw.config.get("wgArticleId"),
+$(async () => {
+    const wgArticleId = mw.config.get("wgArticleId"),
         wgRevisionId = mw.config.get("wgRevisionId"),
         wgPageName = mw.config.get("wgPageName"),
         wgUserName = mw.config.get("wgUserName");
-    if (!/^萌娘百科_talk:讨论版\/[^存]+$/.test(wgPageName)) {
+    const api = new mw.Api();
+    let rule;
+    try {
+        const { query: { pages: [page] } } = await api.post({
+            action: "query",
+            assertuser: wgUserName,
+            formatversion: 2,
+            titles: "MediaWiki:Gadget-quickSave.json",
+            prop: "revisions",
+            rvprop: "content",
+            rvslots: "main",
+        });
+        const { rules } = JSON.parse(page.revisions[0].slots.main.content);
+        // 规则按顺序匹配；特殊页面应置于通配规则之前。
+        rule = rules.find(({ titlePattern }) => typeof titlePattern === "string" && titlePattern && new RegExp(titlePattern).test(wgPageName.replace(/ /g, "_")));
+    } catch (error) {
+        console.error("[QuickSave] Failed to load archive rules:", error);
         return;
     }
-    if (!wgUserGroups.includes("sysop") && !wgUserGroups.includes("patroller")) {
+    if (!rule) {
+        return;
+    }
+    if (!["current", "title"].includes(rule.dateSource)
+        || !["month", "year"].includes(rule.archivePeriod)
+        || !["append", "chronological"].includes(rule.insertion)
+        || !["saved", "remove"].includes(rule.sourceAction)
+        || rule.insertion === "chronological" && rule.dateSource !== "title") {
+        console.error("[QuickSave] Invalid archive rule:", rule);
         return;
     }
     const $body = $("body");
     $("#mw-notification-area").appendTo($body);
-    const api = new mw.Api();
+
+    // 日期取自原始标题末尾，而不是发布时间、签名日期或最后留言时间。
+    const dateFromTitle = (title) => {
+        const match = title.trim().match(/[(（](\d{4})\.(\d{2})\.(\d{2})[)）]$/);
+        if (!match) {
+            return null;
+        }
+        const [, year, month, day] = match.map(Number);
+        const date = new Date(year, month - 1, day);
+        return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+    };
+    const headingPattern = /^==(?!=)(.+?)==[ \t]*(?:\r?\n|$)/;
+    const insertBefore = (before, content, after = "") => {
+        const separator = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+        return before + separator + content.trim() + (after ? `\n\n${after}` : "\n");
+    };
     const retryableRejections = new Set(["editconflict", "ratelimited", "readonly"]);
     const definiteRejections = new Set([
         ...retryableRejections,
@@ -136,9 +174,8 @@ $(() => {
 
         static bolbLabel = (text) => $("<span>").addClass("AnnTools_bolb").text(text);
 
-        template = "Template:讨论版页顶/档案馆";
-        date = new Date();
-        savePageTitle = `${wgPageName}/存档/${this.date.getFullYear()}年${this.date.getMonth() < 9 ? `0${this.date.getMonth() + 1}` : this.date.getMonth() + 1}月`;
+        template = rule.archiveHeaderTemplate;
+        savePageTitle = "";
 
         panelLayout = new OO.ui.PanelLayout({
             scrollable: false,
@@ -247,12 +284,17 @@ $(() => {
                 prop: "wikitext",
                 section,
             })).parse.wikitext["*"];
-            let sectionTitleRaw = sectionContent.match(/==(.*)==/);
-            if (sectionTitleRaw && sectionTitleRaw[1]) {
-                sectionTitleRaw = sectionTitleRaw[1];
-            } else {
-                sectionTitleRaw = this.sectionTitle;
+            const heading = sectionContent.match(headingPattern);
+            if (!heading) {
+                throw new OO.ui.Error(wgULS("无法读取原始段落标题。", "無法讀取原始段落標題。"), { recoverable: false });
             }
+            const sectionTitleRaw = heading[1];
+            const archiveDate = rule.dateSource === "title" ? dateFromTitle(sectionTitleRaw) : new Date();
+            if (!archiveDate) {
+                throw new OO.ui.Error(wgULS("段落标题缺少有效的日期后缀（YYYY.MM.DD）。", "段落標題缺少有效的日期後綴（YYYY.MM.DD）。"), { recoverable: false });
+            }
+            const period = rule.archivePeriod === "month" ? `${archiveDate.getFullYear()}年${String(archiveDate.getMonth() + 1).padStart(2, "0")}月` : `${archiveDate.getFullYear()}年`;
+            this.savePageTitle = `${wgPageName}/存档/${period}`;
             await this.checkSourceRevision(revid);
             this.progress.nextStep();
             this.progress.log(wgULS("正在存档该段落内容……", "正在存檔該段落內容……"));
@@ -262,6 +304,13 @@ $(() => {
             if (pending) {
                 throw new OO.ui.Error(wgULS("请先人工核对原页和存档，已阻止重复追加：", "請先人工核對原頁和存檔，已阻止重複追加：") + pending, { recoverable: false });
             }
+            const archiveEdit = rule.insertion === "chronological"
+                ? await this.prepareChronologicalArchive(sectionContent, archiveDate)
+                : { text: sectionContent.slice(heading[0].length).trim(), section: "new", sectiontitle: sectionTitleRaw };
+            if (rule.insertion === "chronological") {
+                // 获取存档版本及索引需要额外请求，写入前再次确认原页。
+                await this.checkSourceRevision(revid);
+            }
             sessionStorage.setItem(key, this.savePageTitle);
             try {
                 await this.edit({
@@ -269,10 +318,8 @@ $(() => {
                     assertuser: wgUserName,
                     format: "json",
                     title: this.savePageTitle,
-                    text: sectionContent.replace(`==${sectionTitleRaw}==`, "").trim(),
-                    section: "new",
+                    ...archiveEdit,
                     tags: "快速存档讨论串|Automation tool",
-                    sectiontitle: sectionTitleRaw,
                     summary: `快速存档讨论串：/* ${this.sectionTitle} */`,
                 });
             } catch (error) {
@@ -292,12 +339,80 @@ $(() => {
             }
             this.progress.nextStep();
             try {
-                await this.ensureArchiveHeader();
+                if (this.template) {
+                    await this.ensureArchiveHeader();
+                } else {
+                    this.progress.finish();
+                }
                 sessionStorage.removeItem(key);
             } catch (error) {
                 console.error("[QuickSave] Archive header check failed:", error);
                 throw new OO.ui.Error(wgULS("存档与原页均已更新，请人工检查档案馆模板：", "存檔與原頁均已更新，請人工檢查檔案館模板：") + this.savePageTitle, { recoverable: false });
             }
+        }
+        async prepareChronologicalArchive(sectionContent, archiveDate) {
+            const { query: { pages: [page] } } = await api.post({
+                action: "query",
+                assertuser: wgUserName,
+                formatversion: 2,
+                titles: this.savePageTitle,
+                prop: "revisions",
+                rvprop: "ids|content",
+                rvslots: "main",
+            });
+            if (page.missing) {
+                return {
+                    text: insertBefore(rule.newArchiveHeader || "", sectionContent),
+                    createonly: true,
+                };
+            }
+            const revision = page.revisions?.[0];
+            const text = revision?.slots?.main?.content;
+            if (!Number.isSafeInteger(revision?.revid) || typeof text !== "string") {
+                throw new Error(wgULS("无法读取存档页面。", "無法讀取存檔頁面。"));
+            }
+            // 让 MediaWiki 决定真正的二级章节边界；不误认 nowiki、注释、下级标题。
+            const { parse: { sections, revid } } = await api.post({
+                action: "parse",
+                assertuser: wgUserName,
+                format: "json",
+                oldid: revision.revid,
+                prop: "sections|revid",
+            });
+            if (revid !== revision.revid) {
+                throw new Error(wgULS("存档版本不匹配，请重试。", "存檔版本不符，請重試。"));
+            }
+            const bytes = new TextEncoder().encode(text);
+            const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+            let insertionOffset = bytes.length,
+                lastDate = -Infinity,
+                lastOffset = -1;
+            for (const { level, byteoffset, fromtitle } of sections) {
+                if (+level !== 2) {
+                    continue;
+                }
+                if (!Number.isSafeInteger(byteoffset) || byteoffset <= lastOffset || byteoffset >= bytes.length
+                    || fromtitle?.replace(/ /g, "_") !== this.savePageTitle.replace(/ /g, "_")) {
+                    throw new Error(wgULS("无法定位存档中的段落。", "無法定位存檔中的段落。"));
+                }
+                const title = decoder.decode(bytes.subarray(byteoffset)).match(headingPattern)?.[1];
+                const date = title && dateFromTitle(title);
+                if (!date || date.getFullYear() !== archiveDate.getFullYear() || date.getTime() < lastDate) {
+                    throw new Error(wgULS("存档日期不规范或未按顺序排列，请先人工核对。", "存檔日期不規範或未按順序排列，請先人工核對。"));
+                }
+                if (insertionOffset === bytes.length && date > archiveDate) {
+                    insertionOffset = byteoffset;
+                }
+                lastDate = date.getTime();
+                lastOffset = byteoffset;
+            }
+            const before = decoder.decode(bytes.subarray(0, insertionOffset));
+            const after = decoder.decode(bytes.subarray(insertionOffset));
+            return {
+                text: insertBefore(before, sectionContent, after),
+                baserevid: revision.revid,
+                nocreate: true,
+            };
         }
         edit = async (params) => {
             const { edit } = await api.postWithToken("csrf", params);
@@ -320,7 +435,7 @@ $(() => {
         async updateSource({ section, revid, sectionTitleRaw }) {
             await this.checkSourceRevision(revid);
             let text = "";
-            if (wgArticleId === 543140) { // 群组信息
+            if (rule.sourceAction === "remove") {
                 this.progress.log(wgULS("无需添加已存档标记，正在清空段落……", "無需添加已存檔標記，正在清空段落……"));
             } else {
                 this.progress.log(wgULS("正在标记该段落为已存档……", "正在標記該段落為已存檔……"));

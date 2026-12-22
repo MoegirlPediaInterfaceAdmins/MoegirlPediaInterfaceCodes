@@ -1,0 +1,28 @@
+{
+    "rules": [
+        {
+            "titlePattern": "^萌娘百科_talk:讨论版/群组信息$",
+            "dateSource": "current",
+            "archivePeriod": "month",
+            "insertion": "append",
+            "archiveHeaderTemplate": "Template:讨论版页顶/档案馆",
+            "sourceAction": "remove"
+        },
+        {
+            "titlePattern": "^萌娘百科_talk:讨论版/[^存]+$",
+            "dateSource": "current",
+            "archivePeriod": "month",
+            "insertion": "append",
+            "archiveHeaderTemplate": "Template:讨论版页顶/档案馆",
+            "sourceAction": "saved"
+        },
+        {
+            "titlePattern": "^萌娘百科:管理员通告版$",
+            "dateSource": "title",
+            "archivePeriod": "year",
+            "insertion": "chronological",
+            "newArchiveHeader": "__NEWSECTIONLINK__",
+            "sourceAction": "remove"
+        }
+    ]
+}

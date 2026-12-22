@@ -12,7 +12,9 @@ actions: []
 
 categories: []
 
-namespaces: []
+namespaces:
+  - 4
+  - 5
 
 contentModels: []
 
@@ -22,7 +24,7 @@ package: false
 
 rights:
   - edit
-  - patrol
+  - editprotected
 
 peers: []
 
@@ -40,3 +42,4 @@ _section: maintenance
 _files:
   - Gadget-quickSave.css
   - Gadget-quickSave.js
+  - Gadget-quickSave.json
