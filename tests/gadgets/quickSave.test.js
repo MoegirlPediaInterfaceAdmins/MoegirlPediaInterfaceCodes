@@ -11,6 +11,7 @@ const annualContent = "__NEWSECTIONLINK__\n== 甲(2026.03.25) ==\n甲的内容\n
 const archiveSections = (text) => [...text.matchAll(/^== (.+) ==$/gm)].map((match, index) => ({
     level: "2",
     index: String(index + 1),
+    line: match[1].replace(/\[\[([^\]]+)\]\]/g, "$1"),
     byteoffset: new TextEncoder().encode(text.slice(0, match.index)).length,
     fromtitle: annualArchive,
 }));
@@ -32,6 +33,7 @@ const load = async ({
     archiveText = annualContent,
     archiveMissing = false,
     sectionsOverride,
+    archiveSectionWikitext,
     configuration = rules,
     configurationText,
     configError,
@@ -40,7 +42,7 @@ const load = async ({
     currentWindow = window;
     const $ = jQueryFactory(window);
     const config = { wgUserName: "Test", wgArticleId: page, wgPageName: pageName, wgRevisionId: viewedRevision, wgCurRevisionId: currentRevision };
-    const post = vi.fn(({ prop, oldid }) => {
+    const post = vi.fn(({ prop, oldid, section }) => {
         switch (prop) {
             case "revisions":
                 if (archiveMissing) {
@@ -53,6 +55,10 @@ const load = async ({
                 }
                 return { parse: { revid, sections: [{ anchor: "Topic", index: "2" }] } };
             case "wikitext":
+                if (oldid === 100) {
+                    const heading = [...archiveText.matchAll(/^== (.+) ==$/gm)][+section - 1];
+                    return { parse: { wikitext: { "*": archiveSectionWikitext ?? heading[0] } } };
+                }
                 return { parse: { wikitext: { "*": sectionContent } } };
             case "info":
                 return { query: { pages: { [page]: { lastrevid: typeof latest === "function" ? latest() : latest } } } };
@@ -200,7 +206,7 @@ test.each([
         : `${annualContent}\n\n${sectionContent}\n`;
     expect(edit.mock.calls[0][1].text).toBe(expected);
 });
-test("uses MediaWiki section offsets instead of parsing apparent headings in nowiki or nested headings", async () => {
+test("reads the actual next section rather than rendered titles or headings inside nowiki", async () => {
     const archiveText = "__NEWSECTIONLINK__\n== 甲(2026.03.25) ==\n<nowiki>\n== 假标题 ==\n</nowiki>\n=== 子标题 ===\n子内容\n\n== [[User:测试]](2026.04.02) ==\n原文";
     const sectionContent = "== 新(2026.03.26) ==\n正文";
     const sectionsOverride = archiveSections(archiveText).filter((_, index) => index !== 1);
@@ -208,12 +214,45 @@ test("uses MediaWiki section offsets instead of parsing apparent headings in now
     await submit();
     expect(edit.mock.calls[0][1].text).toBe(archiveText.replace("== [[User:测试]]", `${sectionContent}\n\n== [[User:测试]]`));
 });
-test("does not write if the archive index contains an invalid offset", async () => {
+test("does not write if an archive heading is not addressable by section number", async () => {
     const { submit, edit } = await load({
         pageName: board,
         sectionContent: "== 新(2026.03.26) ==\n正文",
         sectionsOverride: [{ level: "2", byteoffset: 1, fromtitle: annualArchive }],
     });
+    await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("无法定位"), recoverable: false });
+    expect(edit).not.toHaveBeenCalled();
+});
+test.each(["UTF-8", "UTF-16", "code points"])("inserts into a Chinese archive independently of %s offsets", async (unit) => {
+    const archiveText = annualContent.replace("甲的内容", "中文正文🌙");
+    const sectionsOverride = archiveSections(archiveText).map((section) => {
+        const prefix = archiveText.slice(0, archiveText.indexOf(`== ${section.line} ==`));
+        const byteoffset = { "UTF-8": section.byteoffset, "UTF-16": prefix.length, "code points": [...prefix].length }[unit];
+        return { ...section, byteoffset };
+    });
+    const sectionContent = "== 新的通告(2026.03.25) ==\n正文";
+    const { submit, edit } = await load({ pageName: board, sectionContent, archiveText, sectionsOverride });
+    await submit();
+    expect(edit.mock.calls[0][1].text).toBe(archiveText.replace("== 丙", `${sectionContent}\n\n== 丙`));
+});
+test("appends the November notice without reading any old archive section content", async () => {
+    const sectionContent = "== 【失效】关于启用新版上传界面的通告(2026.11.12) ==\n正文";
+    const { submit, post, edit } = await load({ pageName: board, sectionContent });
+    await submit();
+    expect(edit.mock.calls[0][1].text).toBe(`${annualContent}\n\n${sectionContent}\n`);
+    expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ oldid: 100, prop: "wikitext" }));
+});
+test.each([
+    { archiveSectionWikitext: "== 找不到(2026.04.02) ==" },
+    { archiveSectionWikitext: "== 甲(2026.03.25) ==" },
+    { archiveText: `${annualContent}\n<nowiki>\n== 丙(2026.04.02) ==\n</nowiki>`, sectionsOverride: archiveSections(annualContent) },
+])("refuses to guess a missing, mismatched or ambiguous insertion point", async (options) => {
+    const { submit, edit } = await load({ pageName: board, sectionContent: "== 新(2026.03.26) ==\n正文", ...options });
+    await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("无法唯一定位"), recoverable: false });
+    expect(edit).not.toHaveBeenCalled();
+});
+test.each(["无日期", "错误日期(2026.02.29)", "错误年份(2025.03.25)"])("rejects an invalid existing archive date: %s", async (heading) => {
+    const { submit, edit } = await load({ pageName: board, sectionContent: "== 新(2026.11.12) ==\n正文", archiveText: `== ${heading} ==\n正文` });
     await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("存档日期不规范"), recoverable: false });
     expect(edit).not.toHaveBeenCalled();
 });
@@ -247,8 +286,9 @@ test.each(["无日期", "错误日期(2026.02.29)", "错误日期(2026.13.02)"])
 });
 test("refuses an archive whose existing headings are not chronological", async () => {
     const archiveText = "== 晚(2026.04.02) ==\n晚\n== 早(2026.03.25) ==\n早";
-    const { submit, edit } = await load({ pageName: board, sectionContent: "== 新(2026.03.26) ==\n正文", archiveText });
+    const { submit, edit, dialog } = await load({ pageName: board, sectionContent: "== 新(2026.03.26) ==\n正文", archiveText });
     await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("未按顺序排列"), recoverable: false });
+    expect(dialog.progress.$progressLogList.find(".AnnTools_log_status").last().text()).toBe("失败");
     expect(edit).not.toHaveBeenCalled();
 });
 test("preserves the source when the guarded sorted insertion conflicts", async () => {
