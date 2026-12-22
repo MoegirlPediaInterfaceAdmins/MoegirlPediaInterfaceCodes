@@ -262,10 +262,10 @@ $(async () => {
                         setTimeout(() => location.reload(), 730);
                     } catch (e) {
                         console.error("[QuickSave] Error:", e);
+                        this.progress.error(wgULS("操作未完成。", "操作未完成。"));
                         if (e instanceof OO.ui.Error) {
                             throw e;
                         }
-                        this.progress.error(wgULS("操作未完成。", "操作未完成。"));
                         throw new OO.ui.Error(String(e));
                     }
                 })()).promise(), this);
@@ -382,34 +382,51 @@ $(async () => {
             if (revid !== revision.revid) {
                 throw new OO.ui.Error(wgULS("存档版本不匹配，请重试。", "存檔版本不符，請重試。"));
             }
-            const bytes = new TextEncoder().encode(text);
-            const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-            let insertionOffset = bytes.length,
+            let nextSection,
                 lastDate = -Infinity,
-                lastOffset = -1;
-            for (const { level, byteoffset, fromtitle } of sections) {
+                lastIndex = 0;
+            for (const { level, index, line, fromtitle } of sections) {
                 if (+level !== 2) {
                     continue;
                 }
-                if (!Number.isSafeInteger(byteoffset) || byteoffset <= lastOffset || byteoffset >= bytes.length
+                if (!/^[1-9]\d*$/.test(index) || +index <= lastIndex
                     || fromtitle?.replace(/ /g, "_") !== this.savePageTitle.replace(/ /g, "_")) {
                     throw new OO.ui.Error(wgULS("无法定位存档中的段落。", "無法定位存檔中的段落。"), { recoverable: false });
                 }
-                const title = decoder.decode(bytes.subarray(byteoffset)).match(headingPattern)?.[1];
-                const date = title && dateFromTitle(title);
+                const date = dateFromTitle(line);
                 if (!date || date.getFullYear() !== archiveDate.getFullYear() || date.getTime() < lastDate) {
                     throw new OO.ui.Error(wgULS("存档日期不规范或未按顺序排列，请先人工核对。", "存檔日期不規範或未按順序排列，請先人工核對。"), { recoverable: false });
                 }
-                if (insertionOffset === bytes.length && date > archiveDate) {
-                    insertionOffset = byteoffset;
+                if (!nextSection && date > archiveDate) {
+                    nextSection = { index, date };
                 }
                 lastDate = date.getTime();
-                lastOffset = byteoffset;
+                lastIndex = +index;
             }
-            const before = decoder.decode(bytes.subarray(0, insertionOffset));
-            const after = decoder.decode(bytes.subarray(insertionOffset));
+            let insertionOffset = text.length;
+            if (nextSection) {
+                // 取同一版本的原始标题行，不用渲染后的标题或依赖 byteoffset 的计数单位。
+                const { parse } = await api.post({
+                    action: "parse",
+                    assertuser: wgUserName,
+                    format: "json",
+                    oldid: revid,
+                    section: nextSection.index,
+                    prop: "wikitext",
+                });
+                const raw = parse.wikitext["*"];
+                const heading = raw.match(headingPattern);
+                const line = raw.split("\n", 1)[0];
+                const needle = `\n${line}\n`;
+                const archive = `\n${text}\n`;
+                insertionOffset = archive.indexOf(needle);
+                if (!heading || dateFromTitle(heading[1])?.getTime() !== nextSection.date.getTime()
+                    || insertionOffset < 0 || insertionOffset !== archive.lastIndexOf(needle)) {
+                    throw new OO.ui.Error(wgULS("无法唯一定位存档中的目标段落，请先人工核对。", "無法唯一定位存檔中的目標段落，請先人工核對。"), { recoverable: false });
+                }
+            }
             return {
-                text: insertBefore(before, sectionContent, after),
+                text: insertBefore(text.slice(0, insertionOffset), sectionContent, text.slice(insertionOffset)),
                 baserevid: revision.revid,
                 nocreate: true,
             };
