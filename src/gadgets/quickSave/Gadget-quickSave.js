@@ -15,7 +15,7 @@ $(async () => {
             ctype: "application/json",
         });
         const { rules } = JSON.parse(await libCachedCode.getCachedCode(new URL(url, location.origin).href, undefined, {
-            revalidateAfterMs: 60 * 60 * 1000,
+            revalidateAfterMs: 30 * 24 * 60 * 60 * 1000,
         }));
         // 规则按顺序匹配；特殊页面应置于通配规则之前。
         rule = rules.find(({ titlePattern }) => typeof titlePattern === "string" && titlePattern && new RegExp(titlePattern).test(wgPageName.replace(/ /g, "_")));

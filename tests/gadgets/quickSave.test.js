@@ -133,7 +133,7 @@ test.each([
     expect(post).not.toHaveBeenCalled();
     expect(edit).not.toHaveBeenCalled();
 });
-test("loads the on-wiki config with libCachedCode and one-hour revalidation", async () => {
+test("loads the on-wiki config with libCachedCode and 30-day revalidation", async () => {
     const { dialog, post, getCachedCode } = await load({ configuration: { _addText: "GHIA metadata", ...rules } });
     expect(dialog).toBeDefined();
     expect(getCachedCode).toHaveBeenCalledTimes(1);
@@ -142,7 +142,7 @@ test("loads the on-wiki config with libCachedCode and one-hour revalidation", as
     expect(new URL(url).searchParams.get("action")).toBe("raw");
     expect(new URL(url).searchParams.get("ctype")).toBe("application/json");
     expect(timeout).toBeUndefined();
-    expect(options).toEqual({ revalidateAfterMs: 3600000 });
+    expect(options).toEqual({ revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
     expect(post).not.toHaveBeenCalled();
 });
 test.each([
