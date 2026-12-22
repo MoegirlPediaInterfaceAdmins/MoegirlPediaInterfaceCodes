@@ -98,7 +98,6 @@
     - autoconfirmedUserPing
     - widgetPreload
     - wikiBlame
-    - quickSave
     - ContentAboveBelowImage
     - SendWelcomeMessage
 
@@ -117,6 +116,7 @@
     - abusefilter33test
     - flagEditWar
     - flagBlocked
+    - quickSave
 
 - name: system
   gadgets:

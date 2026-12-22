@@ -7,16 +7,13 @@ $(async () => {
     const api = new mw.Api();
     let rule;
     try {
-        const { query: { pages: [page] } } = await api.post({
-            action: "query",
-            assertuser: wgUserName,
-            formatversion: 2,
-            titles: "MediaWiki:Gadget-quickSave.json",
-            prop: "revisions",
-            rvprop: "content",
-            rvslots: "main",
+        const url = mw.util.getUrl("MediaWiki:Gadget-quickSave.json", {
+            action: "raw",
+            ctype: "application/json",
         });
-        const { rules } = JSON.parse(page.revisions[0].slots.main.content);
+        const { rules } = JSON.parse(await libCachedCode.getCachedCode(new URL(url, location.origin).href, undefined, {
+            revalidateAfterMs: 60 * 60 * 1000,
+        }));
         // 规则按顺序匹配；特殊页面应置于通配规则之前。
         rule = rules.find(({ titlePattern }) => typeof titlePattern === "string" && titlePattern && new RegExp(titlePattern).test(wgPageName.replace(/ /g, "_")));
     } catch (error) {
@@ -337,9 +334,9 @@ $(async () => {
                 console.error("[QuickSave] Source edit failed:", error);
                 throw new OO.ui.Error(wgULS("存档已写入，原页更新失败或未确认，请人工核对，勿重复存档：", "存檔已寫入，原頁更新失敗或未確認，請人工核對，勿重複存檔：") + this.savePageTitle, { recoverable: false });
             }
-            this.progress.nextStep();
             try {
                 if (this.template) {
+                    this.progress.nextStep();
                     await this.ensureArchiveHeader();
                 } else {
                     this.progress.finish();
@@ -369,7 +366,7 @@ $(async () => {
             const revision = page.revisions?.[0];
             const text = revision?.slots?.main?.content;
             if (!Number.isSafeInteger(revision?.revid) || typeof text !== "string") {
-                throw new Error(wgULS("无法读取存档页面。", "無法讀取存檔頁面。"));
+                throw new OO.ui.Error(wgULS("无法读取存档页面。", "無法讀取存檔頁面。"), { recoverable: false });
             }
             // 让 MediaWiki 决定真正的二级章节边界；不误认 nowiki、注释、下级标题。
             const { parse: { sections, revid } } = await api.post({
@@ -380,7 +377,7 @@ $(async () => {
                 prop: "sections|revid",
             });
             if (revid !== revision.revid) {
-                throw new Error(wgULS("存档版本不匹配，请重试。", "存檔版本不符，請重試。"));
+                throw new OO.ui.Error(wgULS("存档版本不匹配，请重试。", "存檔版本不符，請重試。"));
             }
             const bytes = new TextEncoder().encode(text);
             const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -393,12 +390,12 @@ $(async () => {
                 }
                 if (!Number.isSafeInteger(byteoffset) || byteoffset <= lastOffset || byteoffset >= bytes.length
                     || fromtitle?.replace(/ /g, "_") !== this.savePageTitle.replace(/ /g, "_")) {
-                    throw new Error(wgULS("无法定位存档中的段落。", "無法定位存檔中的段落。"));
+                    throw new OO.ui.Error(wgULS("无法定位存档中的段落。", "無法定位存檔中的段落。"), { recoverable: false });
                 }
                 const title = decoder.decode(bytes.subarray(byteoffset)).match(headingPattern)?.[1];
                 const date = title && dateFromTitle(title);
                 if (!date || date.getFullYear() !== archiveDate.getFullYear() || date.getTime() < lastDate) {
-                    throw new Error(wgULS("存档日期不规范或未按顺序排列，请先人工核对。", "存檔日期不規範或未按順序排列，請先人工核對。"));
+                    throw new OO.ui.Error(wgULS("存档日期不规范或未按顺序排列，请先人工核对。", "存檔日期不規範或未按順序排列，請先人工核對。"), { recoverable: false });
                 }
                 if (insertionOffset === bytes.length && date > archiveDate) {
                     insertionOffset = byteoffset;

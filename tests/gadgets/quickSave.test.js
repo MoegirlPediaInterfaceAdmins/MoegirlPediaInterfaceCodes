@@ -31,17 +31,16 @@ const load = async ({
     archiveMissing = false,
     sectionsOverride,
     configuration = rules,
+    configurationText,
+    configError,
 } = {}) => {
     const { window } = new JSDOM("", { url: "https://example.org/", runScripts: "outside-only" });
     currentWindow = window;
     const $ = jQueryFactory(window);
     const config = { wgUserName: "Test", wgArticleId: page, wgPageName: pageName, wgRevisionId: 42 };
-    const post = vi.fn(({ prop, titles, oldid }) => {
+    const post = vi.fn(({ prop, oldid }) => {
         switch (prop) {
             case "revisions":
-                if (titles === "MediaWiki:Gadget-quickSave.json") {
-                    return { query: { pages: [{ revisions: [{ slots: { main: { content: JSON.stringify(configuration) } } }] }] } };
-                }
                 if (archiveMissing) {
                     return { query: { pages: [{ missing: true }] } };
                 }
@@ -65,6 +64,7 @@ const load = async ({
         }
     });
     const edit = vi.fn().mockResolvedValue({ edit: { result: "Success" } });
+    const getCachedCode = vi.fn(() => configError ? Promise.reject(configError) : Promise.resolve(configurationText ?? JSON.stringify(configuration)));
     class Widget {
         $element = $("<div>");
         setProgress = vi.fn();
@@ -76,9 +76,11 @@ const load = async ({
         TextEncoder,
         TextDecoder,
         wgULS: (zh) => zh,
+        libCachedCode: { getCachedCode },
         libDiscussionUtil: { getDiscussionHeader: () => [], onContentChange: vi.fn() },
         mw: {
             config: { get: (key) => config[key] },
+            util: { getUrl: (title, params) => `/index.php?title=${title}&${new URLSearchParams(params)}` },
             Api: class {
                 post = post;
                 postWithToken = edit;
@@ -115,9 +117,29 @@ const load = async ({
     window.console.error = vi.fn();
     window.eval(source);
     await new Promise((resolve) => $(resolve));
-    return { submit: () => dialog.getActionProcess("submit").result, dialog, post, edit };
+    return { submit: () => dialog.getActionProcess("submit").result, dialog, post, edit, getCachedCode };
 };
 
+test("loads the on-wiki config with libCachedCode and one-hour revalidation", async () => {
+    const { dialog, post, getCachedCode } = await load({ configuration: { _addText: "GHIA metadata", ...rules } });
+    expect(dialog).toBeDefined();
+    expect(getCachedCode).toHaveBeenCalledTimes(1);
+    const [url, timeout, options] = getCachedCode.mock.calls[0];
+    expect(new URL(url).searchParams.get("title")).toBe("MediaWiki:Gadget-quickSave.json");
+    expect(new URL(url).searchParams.get("action")).toBe("raw");
+    expect(new URL(url).searchParams.get("ctype")).toBe("application/json");
+    expect(timeout).toBeUndefined();
+    expect(options).toEqual({ revalidateAfterMs: 3600000 });
+    expect(post).not.toHaveBeenCalled();
+});
+test.each([
+    { configurationText: "<html>error</html>" },
+    { configError: new Error("network unavailable") },
+])("does not enable quickSave when cached config cannot be read or parsed", async (options) => {
+    const { dialog, edit } = await load(options);
+    expect(dialog).toBeUndefined();
+    expect(edit).not.toHaveBeenCalled();
+});
 test.each([
     ["萌娘百科_talk:讨论版/测试", expect.stringContaining("{{Saved|")],
     ["萌娘百科_talk:讨论版/群组信息", ""],
@@ -140,8 +162,9 @@ test.each(["萌娘百科_talk:讨论版/测试/存档/2026年12月", "萌娘百�
 });
 test("inserts after equal dates, before a later date, retaining all old content and nested headings", async () => {
     const sectionContent = "== 新的通告(2026.03.25) ==\n正文\n=== 子标题 ===\n说明";
-    const { submit, edit } = await load({ pageName: board, sectionContent });
+    const { submit, edit, dialog } = await load({ pageName: board, sectionContent });
     await submit();
+    expect(dialog.progress.$progressLogList.find(".AnnTools_log_message").last().text()).toContain("正在清空段落");
     expect(edit.mock.calls[0][1]).toMatchObject({
         title: annualArchive,
         text: annualContent.replace("== 丙", `${sectionContent}\n\n== 丙`),
@@ -178,7 +201,7 @@ test("does not write if the archive index contains an invalid offset", async () 
         sectionContent: "== 新(2026.03.26) ==\n正文",
         sectionsOverride: [{ level: "2", byteoffset: 1, fromtitle: annualArchive }],
     });
-    await expect(submit()).rejects.toThrow("存档日期不规范");
+    await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("存档日期不规范"), recoverable: false });
     expect(edit).not.toHaveBeenCalled();
 });
 test("retains ambiguous annual archive writes in the existing pending lock", async () => {
@@ -212,7 +235,7 @@ test.each(["无日期", "错误日期(2026.02.29)", "错误日期(2026.13.02)"])
 test("refuses an archive whose existing headings are not chronological", async () => {
     const archiveText = "== 晚(2026.04.02) ==\n晚\n== 早(2026.03.25) ==\n早";
     const { submit, edit } = await load({ pageName: board, sectionContent: "== 新(2026.03.26) ==\n正文", archiveText });
-    await expect(submit()).rejects.toThrow("未按顺序排列");
+    await expect(submit()).rejects.toMatchObject({ message: expect.stringContaining("未按顺序排列"), recoverable: false });
     expect(edit).not.toHaveBeenCalled();
 });
 test("preserves the source when the guarded sorted insertion conflicts", async () => {
