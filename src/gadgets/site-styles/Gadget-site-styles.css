@@ -1607,6 +1607,17 @@ body.mw-special-Log .mw-htmlform-flatlist > .oo-ui-fieldLayout:nth-child(4) {
     display: revert !important;
 }
 
+/*
+ * 本站 OOUI 0.51.2 将错误遮罩写死为 90% 不透明的白色。回移 0.52.0 的修复：
+ * 叠加两层主题遮罩色，在深浅主题下都保留接近原来的遮盖效果（两层 65% 约为 88%）。
+ * https://github.com/wikimedia/oojs-ui/blob/v0.52.0/src/themes/wikimediaui/windows.less#L275-L282
+ * 站点升级至包含此修复的 OOUI 后即可移除。
+ */
+.oo-ui-processDialog .oo-ui-processDialog-errors {
+    background-color: var(--background-color-backdrop-light, rgb(255 255 255 / 65%));
+    background-image: linear-gradient(to bottom, var(--background-color-backdrop-light, rgb(255 255 255 / 65%)), var(--background-color-backdrop-light, rgb(255 255 255 / 65%)));
+}
+
 /* 隐藏可视化编辑器一级标题 */
 .oo-ui-toolbar-popups .oo-ui-tool-name-heading1 {
     display: none;
