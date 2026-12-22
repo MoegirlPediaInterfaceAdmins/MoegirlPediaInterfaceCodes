@@ -16,8 +16,12 @@ body.skin-moeskin {
     font-family: sans-serif, NospzGothicMoe, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
 }
 
-html :is(i, em, [style*="italic" i]) [lang]:lang(ja),
-html [lang]:lang(ja):is(i, em, [style*="italic" i]),
-html [lang]:lang(ja) :is(i, em, [style*="italic" i]) {
+/* 标签分支保留旧 PostCSS 产物的特异性；:nth-child(n) 不缩小匹配范围。 */
+html :is(i, em):nth-child(n) [lang]:lang(ja),
+html [lang]:lang(ja):is(i, em):nth-child(n),
+html [lang]:lang(ja) :is(i, em):nth-child(n),
+html [style*="italic" i] [lang]:lang(ja),
+html [lang]:lang(ja)[style*="italic" i],
+html [lang]:lang(ja) [style*="italic" i] {
     font-family: JapaneseItalic, sans-serif, NospzGothicMoe, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
 }
