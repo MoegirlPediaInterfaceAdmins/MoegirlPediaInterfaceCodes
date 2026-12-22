@@ -110,10 +110,7 @@
                     setTimeout(resolve, delay);
                 });
             }
-            if (nextUploadAt !== 0) {
-                // 恢复上传时错开并发请求，避免冷却结束后再次集中触发限流。
-                nextUploadAt = Date.now() + 1000;
-            }
+            nextUploadAt = 0;
         };
 
         // 2. 覆盖权限判定

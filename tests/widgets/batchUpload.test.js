@@ -82,7 +82,7 @@ it("retries local uploads on explicit rate limits with exponential delays", asyn
     expect(upload.mock.calls[2]).toEqual(upload.mock.calls[0]);
 });
 
-it("recognizes ratelimited within an error message, honors Retry-After and staggers uploads sharing the cooldown", async () => {
+it("recognizes ratelimited within an error message and honors a shared Retry-After without throttling later uploads", async () => {
     const { app, postWithToken, reject, payload } = await loadWidget();
     postWithToken.mockImplementationOnce(() => reject("http", {
         error: { code: "uploadfailed", info: "Upload rejected: ratelimited" },
@@ -94,10 +94,11 @@ it("recognizes ratelimited within an error message, honors Retry-After and stagg
     await vi.advanceTimersByTimeAsync(29999);
     expect(postWithToken).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
-    expect(postWithToken).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(1000);
     await expect(Promise.all([first, second])).resolves.toEqual([success, success]);
     expect(postWithToken).toHaveBeenCalledTimes(3);
+    await expect(app.uploadSingleToCommons(payload("https://example.com/c.png", "After.png"))).resolves.toEqual(success);
+    expect(postWithToken).toHaveBeenCalledTimes(4);
+    expect(vi.getTimerCount()).toBe(0);
 });
 
 it("retries the same filekey when confirming an upload warning", async () => {
