@@ -12,7 +12,9 @@ actions: []
 
 categories: []
 
-namespaces: []
+namespaces:
+  - 4
+  - 5
 
 contentModels: []
 
@@ -22,12 +24,14 @@ package: false
 
 rights:
   - edit
-  - patrol
+  - editprotected
 
 peers: []
 
 dependencies:
   - mediawiki.api
+  - mediawiki.util
+  - ext.gadget.libCachedCode
   - ext.gadget.libOOUIDialog
   - ext.gadget.site-lib
   - ext.gadget.libDiscussionUtil
@@ -35,8 +39,9 @@ dependencies:
 _sites:
   - zh
 
-_section: maintenance
+_section: administration
 
 _files:
   - Gadget-quickSave.css
   - Gadget-quickSave.js
+  - Gadget-quickSave.json
