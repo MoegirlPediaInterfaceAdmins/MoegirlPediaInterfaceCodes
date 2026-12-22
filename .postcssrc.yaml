@@ -3,8 +3,6 @@ map: false
 plugins:
   autoprefixer: {}
   postcss-selector-not: {}
-  "@csstools/postcss-is-pseudo-class":
-    specificityMatchingName: GaiBuHuiZhenYouRenYongZheGeClassBa
   postcss-font-variant: {}
   postcss-discard-comments: {}
   postcss-logical: {}
