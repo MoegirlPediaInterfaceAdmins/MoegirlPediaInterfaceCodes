@@ -3,7 +3,6 @@ console.info("Initialization done.");
 import readDir from "#modules/readDir.js";
 import yamlModule from "#modules/yamlModule.js";
 import fs from "node:fs";
-import path from "node:path";
 import fetchNPMPackageInfo from "#modules/fetchNPMPackageInfo.js";
 import semver from "semver";
 import { createIssue, octokitBaseOptions } from "#modules/octokit.js";
@@ -14,7 +13,10 @@ const labels = ["ci:detectHardcodedOutdatedNPMPackages"];
 
 const { whitelist } = await yamlModule.readFile("scripts/detectHardcodedOutdatedNPMPackages/whitelist.yaml");
 console.info("whitelist:", whitelist);
-const scripts = (await readDir("src")).filter((n) => n.endsWith(".js"));
+const scripts = [
+    ...await readDir("src"),
+    ...await readDir("widgets"),
+].filter((n) => n.endsWith(".js"));
 dump("scripts:", JSON.stringify(scripts, null, 4));
 const failedPackages = [];
 for (const src of scripts) {
@@ -26,7 +28,7 @@ for (const src of scripts) {
     if (packages === null) {
         continue;
     }
-    console.info("Found", packages.length, "package(s) in", path.relative("src", src), ":", packages);
+    console.info("Found", packages.length, "package(s) in", srcPath, ":", packages);
     const outdatedPackages = [];
     for (const match of packages) {
         console.info("Analysing the package", match, "...");

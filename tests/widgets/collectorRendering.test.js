@@ -163,9 +163,20 @@ it("plots the first sample and daily change of each historical collector series"
             };
         });
         $.getJSON = vi.fn().mockResolvedValueOnce({ query: { statsHistory } }).mockResolvedValueOnce({ query: { users: { mid: { 17: {} } } } });
-        const pending = run();
-        window.document.querySelector("script").dispatchEvent(new window.Event("load"));
-        await pending;
+        const injectVerifiedScript = vi.fn().mockResolvedValue(undefined);
+        const loadFirst = vi.fn((urls, load) => load(urls[0]));
+        window.libCachedCode = { injectVerifiedScript, loadFirst };
+        await run();
+        expect(loadFirst).toHaveBeenCalledWith([
+            "https://unpkg.byted-static.com/echarts/6.1.0/dist/echarts.min.js",
+            "https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js",
+        ], expect.any(Function));
+        expect(injectVerifiedScript).toHaveBeenCalledExactlyOnceWith(
+            "https://unpkg.byted-static.com/echarts/6.1.0/dist/echarts.min.js",
+            "sha256-tmslrrTfhOMxmdwhaUAU0zbSIsvZ3rDlp8FL1qoND9A=",
+            15000,
+            { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 },
+        );
         expect(options).toHaveLength(12);
         expect(options[2].series[0].name).toBe("B站UP - 17");
         for (let i = 2; i < options.length; i += 2) {

@@ -1,17 +1,15 @@
 "use strict";
 window.RLQ ||= [];
-window.RLQ.push([["jquery", "mediawiki.base"], async () => {
+window.RLQ.push([["jquery", "mediawiki.base", "ext.gadget.libCachedCode"], async () => {
+    const sources = [
+        "https://unpkg.byted-static.com/echarts/6.1.0/dist/echarts.min.js",
+        "https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js",
+    ];
+    const integrity = "sha256-tmslrrTfhOMxmdwhaUAU0zbSIsvZ3rDlp8FL1qoND9A=";
     await Promise.all([
-        new Promise((res, rej) => {
-            const script = document.createElement("script");
-            script.src = "https://code.bdstatic.com/npm/echarts@5.1.2/dist/echarts.min.js";
-            script.integrity = "sha256-TI0rIaxop+pDlHNVI6kDCFvmpxNYUnVH/SMjknZ/W0Y=";
-            script.crossOrigin = "anonymous";
-            script.async = true;
-            script.addEventListener("load", () => res());
-            script.addEventListener("error", (ev) => rej(ev));
-            document.head.appendChild(script);
-        }),
+        libCachedCode.loadFirst(sources, (url) => libCachedCode.injectVerifiedScript(url, integrity, 15000, {
+            revalidateAfterMs: 30 * 24 * 60 * 60 * 1000,
+        })),
         $.ready,
     ]);
     const container = $("#wgBilibiliCountStatHistoryCollector").empty();
