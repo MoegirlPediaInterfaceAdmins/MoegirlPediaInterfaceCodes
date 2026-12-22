@@ -226,7 +226,7 @@ table:is(.moe-infobox, .infobox, .infotemplatebox, .infoboxSpecial) tbody > tr:l
         filter: brightness(0.75);
     }
 
-    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial):not(:where(.moe-infobox-theme.moe-infobox-default-surface, .ibsp-bg-f9, .moe-infobox-dark-ready)) a:not(.new, :where(.moe-infobox-theme.moe-infobox-default-surface *, .ibsp-bg-f9 *, .moe-infobox-dark-ready *)) {
+    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial):not(:where(.moe-infobox-theme.moe-infobox-default-surface, .ibsp-bg-f9, .moe-infobox-dark-ready)) a:not(.new, .mw-redirect, :where(.moe-infobox-theme.moe-infobox-default-surface *, .ibsp-bg-f9 *, .moe-infobox-dark-ready *)) {
         --color: #155d33;
     }
 
