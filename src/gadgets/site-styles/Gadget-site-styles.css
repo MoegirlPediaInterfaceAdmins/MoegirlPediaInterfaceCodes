@@ -547,22 +547,29 @@ html.dark .annotation-popup .oo-ui-popupWidget-popup {
     margin-top: 0;
 }
 
-/* 日语斜体 */
+/* 日语斜体：标签分支沿用旧 PostCSS 产物特异性，重复 [lang] 不改变匹配范围。 */
 @font-face {
     font-family: JapaneseItalic;
     src: local(meiryo);
 }
 
-:is(i, em, [style*="italic" i]) [lang]:lang(ja),
-[lang]:lang(ja):is(i, em, [style*="italic" i]),
-[lang]:lang(ja) :is(i, em, [style*="italic" i]) {
+:is(i, em) [lang][lang]:lang(ja),
+[lang][lang]:lang(ja):is(i, em),
+[lang][lang]:lang(ja) :is(i, em),
+[style*="italic" i] [lang]:lang(ja),
+[lang]:lang(ja)[style*="italic" i],
+[lang]:lang(ja) [style*="italic" i] {
     font-family: JapaneseItalic, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
 }
 
-:is(i, em, [style*="italic" i]):is([style*="font:" i], [style*="font-family:" i]) [lang]:lang(ja),
-:is([style*="font:" i], [style*="font-family:" i]) :is(i, em, [style*="italic" i]) [lang]:lang(ja),
-:is([style*="font:" i], [style*="font-family:" i]) [lang]:lang(ja):is(i, em, [style*="italic" i]),
-:is([style*="font:" i], [style*="font-family:" i]) [lang]:lang(ja) :is(i, em, [style*="italic" i]) {
+:is(i, em):is([style*="font:" i], [style*="font-family:" i]) [lang][lang]:lang(ja),
+:is([style*="font:" i], [style*="font-family:" i]) :is(i, em) [lang][lang]:lang(ja),
+:is([style*="font:" i], [style*="font-family:" i]) [lang][lang]:lang(ja):is(i, em),
+:is([style*="font:" i], [style*="font-family:" i]) [lang][lang]:lang(ja) :is(i, em),
+[style*="italic" i]:is([style*="font:" i], [style*="font-family:" i]) [lang]:lang(ja),
+:is([style*="font:" i], [style*="font-family:" i]) [style*="italic" i] [lang]:lang(ja),
+:is([style*="font:" i], [style*="font-family:" i]) [lang]:lang(ja)[style*="italic" i],
+:is([style*="font:" i], [style*="font-family:" i]) [lang]:lang(ja) [style*="italic" i] {
     font-family: inherit;
 }
 
