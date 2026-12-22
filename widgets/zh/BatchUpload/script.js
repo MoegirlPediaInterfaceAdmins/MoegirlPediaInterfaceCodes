@@ -101,6 +101,21 @@
             ? new mw.Api({ ajax: { timeout: 60000 } })
             : new mw.ForeignApi(commonsApiUrl, { ajax: { timeout: 60000 } });
 
+        // 共享站的上传限流对整个批次生效，而非只影响当前文件。
+        let nextUploadAt = 0;
+        const waitForUploadSlot = async () => {
+            while (nextUploadAt > Date.now()) {
+                const delay = nextUploadAt - Date.now();
+                await new Promise((resolve) => {
+                    setTimeout(resolve, delay);
+                });
+            }
+            if (nextUploadAt !== 0) {
+                // 恢复上传时错开并发请求，避免冷却结束后再次集中触发限流。
+                nextUploadAt = Date.now() + 1000;
+            }
+        };
+
         // 2. 覆盖权限判定
         const reuploadGroups = [
             "techeditor",
@@ -1488,7 +1503,21 @@
                             effectiveBody = await this.fetchExternalUrlAsFile(body, fileName);
                         }
 
-                        const doRawUpload = (uploadBody, useIgnoreWarnings, useFilekey) => {
+                        const uploadError = (errCode, errObj) => {
+                            const code = errObj?.error?.code || errCode?.code || errCode;
+                            const message = this.formatUploadError(errCode, errObj);
+                            if (!["ratelimited", "ratelimit"].includes(code) && errObj?.xhr?.status !== 429) {
+                                return message;
+                            }
+                            const retryAfter = errObj?.xhr?.getResponseHeader?.("Retry-After");
+                            let retryAfterMs = 0;
+                            if (retryAfter) {
+                                retryAfterMs = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+                            }
+                            return { type: "ratelimited", message, retryAfterMs };
+                        };
+
+                        const attemptRawUpload = (uploadBody, useIgnoreWarnings, useFilekey) => {
                             if (!useFilekey && typeof uploadBody !== "string" && typeof commonsApi.upload === "function") {
                                 return new Promise((resolve, reject) => {
                                     const opts = {
@@ -1509,7 +1538,7 @@
                                             resolve({ queued: true });
                                             return;
                                         }
-                                        reject(this.formatUploadError(errCode, errObj));
+                                        reject(uploadError(errCode, errObj));
                                     }).done(
                                         (res) => {
                                             if (res?.error) {
@@ -1517,7 +1546,7 @@
                                                     resolve({ queued: true, ...res });
                                                     return;
                                                 }
-                                                reject(this.formatUploadError(res.error, res));
+                                                reject(uploadError(res.error, res));
                                             } else {
                                                 resolve(res);
                                             }
@@ -1553,7 +1582,7 @@
                                         resolve({ queued: true });
                                         return;
                                     }
-                                    reject(this.formatUploadError(errCode, errObj));
+                                    reject(uploadError(errCode, errObj));
                                 }).done(
                                     (res) => {
                                         if (res?.error) {
@@ -1561,13 +1590,43 @@
                                                 resolve({ queued: true, ...res });
                                                 return;
                                             }
-                                            reject(this.formatUploadError(res.error, res));
+                                            reject(uploadError(res.error, res));
                                         } else {
                                             resolve(res);
                                         }
                                     },
                                 );
                             });
+                        };
+
+                        const doRawUpload = async (...args) => {
+                            const maxRetries = 5;
+                            for (let attempt = 0; ; attempt++) {
+                                await waitForUploadSlot();
+                                try {
+                                    return await attemptRawUpload(...args);
+                                } catch (error) {
+                                    if (error?.type !== "ratelimited") {
+                                        throw error;
+                                    }
+                                    // 只重试服务端明确拒绝的限流请求；不自动重传结果不明的网络失败。
+                                    const serverDelay = Number.isFinite(error.retryAfterMs) ? error.retryAfterMs : 0;
+                                    const delay = Math.max(5000 * 2 ** Math.min(attempt, maxRetries - 1), serverDelay);
+                                    nextUploadAt = Math.max(nextUploadAt, Date.now() + delay);
+                                    if (attempt === maxRetries) {
+                                        throw this.uls(
+                                            `上传限流，已达自动重试上限：${error.message}`,
+                                            `上傳頻率受限，已達自動重試上限：${error.message}`,
+                                        );
+                                    }
+                                    if (item) {
+                                        item.message = this.uls(
+                                            `上传限流，等待后自动重试（${attempt + 1}/${maxRetries}）…`,
+                                            `上傳頻率受限，等待後自動重試（${attempt + 1}/${maxRetries}）…`,
+                                        );
+                                    }
+                                }
+                            }
                         };
 
                         let res;
