@@ -27,6 +27,7 @@ rights:
 peers: []
 
 dependencies:
+  - ext.gadget.skin-variable-bridge
   - ext.gadget.site-lib
   - ext.gadget.libOOUIDialog
   - mediawiki.util

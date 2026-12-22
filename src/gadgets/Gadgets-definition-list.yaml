@@ -98,7 +98,6 @@
     - autoconfirmedUserPing
     - widgetPreload
     - wikiBlame
-    - quickSave
     - ContentAboveBelowImage
     - SendWelcomeMessage
 
@@ -115,6 +114,7 @@
     - blockEnhance
     - backlog
     - abusefilter33test
+    - quickSave
     - flagEditWar
     - flagBlocked
 

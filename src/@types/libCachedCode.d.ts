@@ -10,7 +10,11 @@ declare module libCachedCode {
 
     export function injectCachedCode(url: string, _type: string, timeoutMs?: number, options?: CacheOptions): Promise<void>;
 
-    /** 在执行前校验 CDN 下载和缓存内容。 */
+    /**
+     * 在执行前校验 CDN 下载和缓存内容。
+     * 用于 UTF-8 脚本（保留 BOM）；integrity 为单个固定的 SHA-256 摘要（sha256- 加 Base64）。
+     * 同一 URL 和摘要的并发调用共享首次下载及其超时、复检选项。
+     */
     export function injectVerifiedScript(url: string, integrity: `sha256-${string}`, timeoutMs?: number, options?: CacheOptions): Promise<void>;
 
     export function batchInjectCachedCode(urls: string[], type: string): Promise<void[]>;

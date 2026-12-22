@@ -49,7 +49,7 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **不过度防御**
 
-* **CSS / SCSS**：不要手写浏览器厂商前缀（PostCSS 按 `.browserslistrc` 自动处理）；默认情况下，样式需同时兼容 **MoeSkin** 与 **Vector-2022**，同时兼容**浅色 / 深色模式**。
+* **CSS / SCSS**：不要手写浏览器厂商前缀（PostCSS 按 `.browserslistrc` 自动处理）；默认情况下，样式需同时兼容 **MoeSkin** 与 **Vector-2022**，同时兼容**浅色 / 深色模式**。新增或修改模板、Widget 或小工具样式时，须核对 Vector 2022 和 MoeSkin 的浅色、深色及「跟随系统」模式；配色优先复用 `skin-variable-bridge` 的 `--moe-*` 语义变量，已有合适的 Codex UI 组件时优先使用，避免写死颜色或重复实现控件。
 
 * **面向用户的界面文案与简繁适配**：各简繁变体文案完全一致时，界面文案可以直接写，不强制使用 `wgULS()`；字形或地区用语不同时使用 `wgULS()`（切勿直接读取 `mw.config.get("wgUserLanguage")` 做简繁判断——运维已将其归一化为 `"zh"`，目前 `wgULS()` 已临时指向 `wgUVS()` 按 `wgUserVariant` 生效）。
 

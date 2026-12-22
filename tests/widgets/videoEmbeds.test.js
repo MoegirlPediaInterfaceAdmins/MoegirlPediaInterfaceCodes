@@ -116,7 +116,7 @@ it.each([
     `, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
     const $ = window.$ = jQueryFactory(window);
     $.fx.off = true;
-    $.ajax = ({ success }) => success({
+    $.ajax = () => Promise.resolve({
         code: 0,
         data: {
             title: "示例视频",
@@ -155,6 +155,39 @@ it.each([
     expect(params.get("t")).toBe(t === "30" ? "30" : null);
 });
 
+it("keeps the direct Bilibili player URL when the metadata jqXHR rejects", async () => {
+    ({ window } = new JSDOM(`
+        <div class="bilibili-video-container" data-id="av1" data-page="2" data-title="示例" data-auto-expand="true">
+            <div class="bilibili-title"></div>
+            <div class="bilibili-iframe-container"></div>
+        </div>
+    `, { runScripts: "outside-only", url: "https://zh.moegirl.org.cn/" }));
+    const $ = window.$ = jQueryFactory(window);
+    const request = $.Deferred();
+    $.ajax = vi.fn(() => request.promise());
+    window.wgULS = (hans) => hans;
+    window.mw = {
+        config: { get: (key) => key === "wgCategories" ? [] : 0 },
+        hook: () => ({ add: (run) => run() }),
+    };
+    loadIframePlayer(window, { withIntersectionObserver: false });
+    window.eval(bilibiliSource);
+    await window.RLQ[0][1]();
+
+    const root = window.document.querySelector(".bilibili-video-container");
+    expect(root.querySelector(".bilibili-title a").textContent).toContain("视频信息加载中");
+    request.reject(null, "timeout");
+    await vi.waitFor(() => expect(root.querySelector(".bilibili-title a").textContent).toBe("示例 (P2)"));
+
+    const iframe = root.querySelector("iframe");
+    await vi.waitFor(() => expect(iframe.getAttribute("src")).toBeTruthy());
+    const url = new URL(iframe.src);
+    expect(url.hostname).toBe("player.bilibili.com");
+    expect(url.searchParams.get("aid")).toBe("1");
+    expect(url.searchParams.get("p")).toBe("2");
+    expect(url.searchParams.has("cid")).toBe(false);
+});
+
 it.each([
     {
         name: "BilibiliVideo",
@@ -166,7 +199,7 @@ it.each([
             </div>
         `,
         setupAjax: ($) => {
-            $.ajax = ({ success }) => success({ code: 0, data: { title: "示例", pages: [{ cid: 999, page: 1, part: "P1" }] } });
+            $.ajax = () => Promise.resolve({ code: 0, data: { title: "示例", pages: [{ cid: 999, page: 1, part: "P1" }] } });
         },
         expectedHost: "player.bilibili.com",
         expectedParam: ["cid", "999"],

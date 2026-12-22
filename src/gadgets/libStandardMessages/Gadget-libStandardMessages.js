@@ -16,6 +16,18 @@
         return result;
     };
 
+    const localSite = ["zh.moegirl.org.cn", "mzh.moegirl.org.cn"].includes(location.hostname) ? "zh" : "commons";
+    const projectNamespaceNames = {
+        zh: {
+            project: "萌娘百科",
+            projectTalk: wgULS("萌娘百科讨论", "萌娘百科討論"),
+        },
+        commons: {
+            project: "萌娘共享",
+            projectTalk: wgULS("萌娘共享讨论", "萌娘共享討論"),
+        },
+    };
+
     /* eslint-disable camelcase */
     mw.messages.set({
         media: wgULS("媒体", "媒體"),
@@ -24,8 +36,8 @@
         talk: wgULS("讨论", "討論"),
         user: wgULS("用户", "使用者", null, null, "用戶"),
         user_talk: wgULS("用户讨论", "使用者討論", null, null, "用戶討論"),
-        project: "萌娘百科",
-        project_talk: wgULS("萌娘百科讨论", "萌娘百科討論"),
+        project: projectNamespaceNames[localSite].project,
+        project_talk: projectNamespaceNames[localSite].projectTalk,
         file: wgULS("文件", "檔案"),
         file_talk: wgULS("文件讨论", "檔案討論"),
         mediawiki: wgULS("界面消息", "介面訊息"),
@@ -50,38 +62,44 @@
         module_talk: wgULS("模块讨论", "模組討論"),
     });
     /* eslint-enable camelcase */
+    const getLocalizedNamespaces = (site) => ({
+        "-2": mw.msg("media"),
+        "-1": mw.msg("special"),
+        0: "",
+        1: mw.msg("talk"),
+        2: mw.msg("user"),
+        3: mw.msg("user_talk"),
+        4: projectNamespaceNames[site].project,
+        5: projectNamespaceNames[site].projectTalk,
+        6: mw.msg("file"),
+        7: mw.msg("file_talk"),
+        8: mw.msg("mediawiki"),
+        9: mw.msg("mediawiki_talk"),
+        10: mw.msg("template"),
+        11: mw.msg("template_talk"),
+        12: mw.msg("help"),
+        13: mw.msg("help_talk"),
+        14: mw.msg("category"),
+        15: mw.msg("category_talk"),
+        114: mw.msg("creation"),
+        115: mw.msg("creation_talk"),
+        116: mw.msg("document"),
+        117: mw.msg("document_talk"),
+        118: mw.msg("draft"),
+        119: mw.msg("draft_talk"),
+        274: mw.msg("widget"),
+        275: mw.msg("widget_talk"),
+        710: mw.msg("timedtext"),
+        711: mw.msg("timedtext_talk"),
+        828: mw.msg("module"),
+        829: mw.msg("module_talk"),
+    });
+    const localizedNamespacesBySite = {
+        zh: getLocalizedNamespaces("zh"),
+        commons: getLocalizedNamespaces("commons"),
+    };
     mw.config.set({
-        libLocalizedNamespaces: {
-            "-2": mw.msg("media"),
-            "-1": mw.msg("special"),
-            0: "",
-            1: mw.msg("talk"),
-            2: mw.msg("user"),
-            3: mw.msg("user_talk"),
-            4: mw.msg("project"),
-            5: mw.msg("project_talk"),
-            6: mw.msg("file"),
-            7: mw.msg("file_talk"),
-            8: mw.msg("mediawiki"),
-            9: mw.msg("mediawiki_talk"),
-            10: mw.msg("template"),
-            11: mw.msg("template_talk"),
-            12: mw.msg("help"),
-            13: mw.msg("help_talk"),
-            14: mw.msg("category"),
-            15: mw.msg("category_talk"),
-            114: mw.msg("creation"),
-            115: mw.msg("creation_talk"),
-            116: mw.msg("document"),
-            117: mw.msg("document_talk"),
-            118: mw.msg("draft"),
-            119: mw.msg("draft_talk"),
-            274: mw.msg("widget"),
-            275: mw.msg("widget_talk"),
-            710: mw.msg("timedtext"),
-            711: mw.msg("timedtext_talk"),
-            828: mw.msg("module"),
-            829: mw.msg("module_talk"),
-        },
+        libLocalizedNamespaces: localizedNamespacesBySite[localSite],
+        libLocalizedNamespacesBySite: localizedNamespacesBySite,
     });
 })();

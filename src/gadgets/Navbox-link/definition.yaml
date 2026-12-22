@@ -26,6 +26,7 @@ rights: []
 peers: []
 
 dependencies:
+  - ext.gadget.skin-variable-bridge
   - mediawiki.api
   - ext.gadget.site-lib
 
@@ -36,3 +37,4 @@ _section: browsing
 
 _files:
   - Gadget-Navbox-link.js
+  - Gadget-Navbox-link.css

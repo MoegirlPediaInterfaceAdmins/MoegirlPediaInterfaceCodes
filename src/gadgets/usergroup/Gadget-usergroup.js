@@ -3,25 +3,25 @@
     await $.ready;
     const localObjectStorage = new LocalObjectStorage("usergroup", { expires: [30, "minutes"] });
     // 以下为需要获取的用户组的列表，按从前往后顺序排序
-    // 每个数组第二个元素为颜色，可用关键字、rgba等，参见 [[MediaWiki:Gadget-usergroup.js/color]]
+    // 第二个元素为默认颜色，可用关键字、rgba等；第三个元素（可选）为深色模式颜色。
     const groups = [
-        ["staff", "#198754"],
-        ["bureaucrat", "#6610f2"],
-        ["checkuser", "#673ab7"],
-        ["suppress", "#9c27b0"],
-        ["sysop", "#ec407a"],
+        ["staff", "#198754", "#2da16d"],
+        ["bureaucrat", "#6610f2", "#b99aff"],
+        ["checkuser", "#673ab7", "#a99bfa"],
+        ["suppress", "#9c27b0", "#e0a0ee"],
+        ["sysop", "#ec407a", "#ed5182"],
         ["interface-admin", "#f55b42"],
         ["patroller", "#f77f38"],
         ["honoredmaintainer", "#febd45"],
-        ["techeditor", "#3f51b5"],
+        ["techeditor", "#3f51b5", "#7486df"],
         ["file-maintainer", "#039be5"],
-        ["bot", "#1e88e5"],
-        ["flood", "#1e88e5"],
+        ["bot", "#1e88e5", "#3394e9"],
+        ["flood", "#1e88e5", "#3394e9"],
         ["ipblock-exempt", "#29b6f6"],
         ["extendedconfirmed", "#57c2c3"],
-        ["manually-confirmed", "#009688"],
+        ["manually-confirmed", "#009688", "#18a798"],
         ["goodeditor", "#1aa179"],
-        ["special-contributor", "#595c5f"],
+        ["special-contributor", "#595c5f", "#8b9096"],
     ].reverse();
     // 仅初始化默认标识；保留 .markrights-用户组::after，供个人 CSS 覆盖。
     const groupStr = {
@@ -366,8 +366,13 @@
         $(window).on("load", guardedHook);
     }
     const style = ["sup[class^=markrights-]+sup[class^=markrights-] { margin-left: 2px; }"];
-    for (const [group, color] of groups) {
-        style.push(`.markrights-${group} { color: ${color}; }`);
+    for (const [group, color, darkColor] of groups) {
+        const selector = `.markrights-${group}`;
+        style.push(`${selector} { color: ${color}; }`);
+        if (darkColor) {
+            style.push(`:where(html.dark, html.skin-theme-clientpref-night) ${selector} { color: ${darkColor}; }`);
+            style.push(`@media (prefers-color-scheme: dark) { :where(html.skin-theme-clientpref-os) ${selector} { color: ${darkColor}; } }`);
+        }
     }
     for (const [group, str] of Object.entries(groupStr)) {
         style.push(`html .markrights-${group}::after { content: "${str}"; }`);

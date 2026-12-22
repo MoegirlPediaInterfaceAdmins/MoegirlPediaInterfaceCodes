@@ -7,61 +7,33 @@
 
 body.heimu_toggle_on .heimu,
 body.heimu_toggle_on .heimu rt {
-    --heimu-toggle-text-color--rgb: 44 62 80;
-
-    color: rgb(var(--heimu-toggle-text-color--rgb) / 80%);
-    background-color: rgb(var(--heimu-color--rgb) / 13%);
+    color: var(--moe-text-color-subtle, var(--color-subtle, #54595d));
+    background-color: rgb(127 127 127 / 20%);
+    background-color: color-mix(in srgb, var(--moe-text-color, var(--color-base, #202122)) 13%, transparent);
 }
 
-@media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os body.heimu_toggle_on .heimu,
-    html.skin-theme-clientpref-os body.heimu_toggle_on .heimu rt {
-        --heimu-toggle-text-color--rgb: 196 199 201;
-    }
+body.heimu_toggle_on .heimu:is(:hover, :active, :focus-within),
+body.heimu_toggle_on .heimu:is(:hover, :active, :focus-within) rt {
+    color: var(--moe-text-color, var(--color-base, #202122));
 }
 
-@media screen {
-    html.skin-theme-clientpref-night body.heimu_toggle_on .heimu,
-    html.skin-theme-clientpref-night body.heimu_toggle_on .heimu rt,
-    html.dark body.heimu_toggle_on .heimu,
-    html.dark body.heimu_toggle_on .heimu rt {
-        --heimu-toggle-text-color--rgb: 196 199 201;
-    }
+/* 半隐默认用皮肤链接色；可选高亮小工具仅在半隐模式覆盖自己的链接。 */
+body.heimu_toggle_on .heimu a,
+body.heimu_toggle_on a .heimu {
+    color: var(--moe-link-color, var(--color-progressive, #36c)) !important;
 }
 
-body.heimu_toggle_on .heimu:hover,
-body.heimu_toggle_on .heimu:active {
-    color: revert;
+body.heimu_toggle_on .heimu a:visited,
+body.heimu_toggle_on a:visited .heimu {
+    color: var(--moe-link-color--visited, var(--color-visited, #6a60b0)) !important;
 }
 
-body.heimu_toggle_on span.heimu a,
-body.heimu_toggle_on a span.heimu,
-body.heimu_toggle_on span.heimu a.mw-disambig,
-body.heimu_toggle_on span.heimu a.mw-redirect {
-    color: var(--theme-link-color, var(--color-progressive, #36C));
+body.heimu_toggle_on .heimu a.new,
+body.heimu_toggle_on a.new .heimu {
+    color: var(--moe-color-danger, var(--color-destructive, #d73333)) !important;
 }
 
-body.heimu_toggle_on span.heimu a:visited,
-body.heimu_toggle_on a:visited span.heimu {
-    color: var(--theme-link-color--visited, var(--color-visited, #6A60B0));
-}
-
-body.heimu_toggle_on span.heimu a.new,
-body.heimu_toggle_on a.new span.heimu {
-    color: var(--theme-danger-color, var(--color-destructive, #D73333));
-}
-
-body.heimu_toggle_on span.heimu a.new:visited,
-body.heimu_toggle_on a.new:visited span.heimu {
-    color: var(--color-destructive--visited, #A55858);
-}
-
-body.heimu_toggle_on span.heimu a.extiw,
-body.heimu_toggle_on a.extiw span.heimu {
-    color: #36B;
-}
-
-body.heimu_toggle_on span.heimu a.extiw:visited,
-body.heimu_toggle_on a.extiw:visited span.heimu {
-    color: #636;
+body.heimu_toggle_on .heimu a.new:visited,
+body.heimu_toggle_on a.new:visited .heimu {
+    color: var(--moe-color-danger--visited, var(--color-destructive--visited, #a55858)) !important;
 }

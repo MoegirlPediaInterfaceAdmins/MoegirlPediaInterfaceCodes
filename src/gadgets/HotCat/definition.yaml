@@ -36,4 +36,5 @@ _sites:
 _section: editing
 
 _files:
+  - Gadget-HotCat.css
   - Gadget-HotCat.js

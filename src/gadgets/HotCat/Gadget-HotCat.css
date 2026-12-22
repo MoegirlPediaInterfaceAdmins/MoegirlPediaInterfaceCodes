@@ -1,0 +1,10 @@
+html.dark .skin-moeskin,
+html.skin-theme-clientpref-night .skin-vector-2022 {
+    --hotcat-changed-background: var(--background-color-warning-subtle, #403219);
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .skin-vector-2022 {
+        --hotcat-changed-background: var(--background-color-warning-subtle, #403219);
+    }
+}

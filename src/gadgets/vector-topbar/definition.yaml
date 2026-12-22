@@ -29,6 +29,7 @@ peers: []
 dependencies:
   - mediawiki.util
   - ext.gadget.site-lib
+  - skins.vector.js
 
 _sites:
   - zh

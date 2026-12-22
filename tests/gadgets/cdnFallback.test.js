@@ -65,11 +65,11 @@ test.each([true, false])("rejects bad script bytes and repairs a bad cache when 
     const [primary, fallback] = ["https://primary.example/package.js", "https://fallback.example/package.js"];
     const primaryKey = `AnnTools-libCachedCode:v2:${integrity}:${primary}`;
     const options = { revalidateAfterMs: 60_000 };
-    Object.assign(window, { Blob, TextEncoder });
+    Object.assign(window, { Blob, TextDecoder, TextEncoder });
     Reflect.defineProperty(window.crypto, "subtle", { value: webcrypto.subtle });
-    const ok = () => ({ ok: true, text: () => Promise.resolve(code) });
+    const ok = () => new Response(code);
     const fetchMock = vi.fn()
-        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve("/* mismatched response */") })
+        .mockResolvedValueOnce(new Response("/* mismatched response */"))
         .mockResolvedValueOnce(ok());
     if (reachable) {
         fetchMock.mockResolvedValueOnce(ok());
@@ -96,6 +96,31 @@ test.each([true, false])("rejects bad script bytes and repairs a bad cache when 
     expect(storage.get(primaryKey)?.code).toBe(reachable ? code : undefined);
     const contents = await Promise.all(window.URL.createObjectURL.mock.calls.map(([blob]) => blob.text()));
     expect(contents).toEqual([code, code]);
+});
+
+test("preserves a UTF-8 BOM through verification, caching and injection", async () => {
+    const { window, library, storage } = await setup();
+    const bytes = Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from("/* 字节 */", "utf8")]);
+    const integrity = `sha256-${createHash("sha256").update(bytes).digest("base64")}`;
+    const primary = "https://primary.example/package.js";
+    const fallback = "https://fallback.example/package.js";
+    Object.assign(window, { Blob, TextDecoder, TextEncoder });
+    Reflect.defineProperty(window.crypto, "subtle", { value: webcrypto.subtle });
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(bytes));
+    window.fetch = fetchMock;
+
+    for (let i = 0; i < 2; i++) {
+        const loaded = library.loadFirst([primary, fallback], (url) => library.injectVerifiedScript(url, integrity));
+        await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
+        window.document.scripts[0].dispatchEvent(new window.Event("load"));
+        window.document.scripts[0].remove();
+        await loaded;
+    }
+
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(primary, { integrity, signal: expect.any(window.AbortSignal) });
+    expect(storage.get(`AnnTools-libCachedCode:v2:${integrity}:${primary}`)?.code).toBe(bytes.toString("utf8"));
+    const injections = await Promise.all(window.URL.createObjectURL.mock.calls.map(async ([blob]) => Buffer.from(await blob.arrayBuffer())));
+    expect(injections).toEqual([bytes, bytes]);
 });
 
 test("IPE-N uses module script errors for fallback and preserves site defaults", async () => {

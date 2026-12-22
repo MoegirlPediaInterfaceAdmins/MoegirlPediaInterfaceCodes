@@ -11,26 +11,22 @@
             const MERMAID_LIB_URL = "https://testingcf.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js";
             const CONTAINER_SELECTOR = "pre.mermaid";
 
+            const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
             const isDarkMode = () => {
-                const htmlClass = document.documentElement.classList;
-                if (htmlClass.contains("skin-theme-clientpref-night")) {
-                    return true;
-                }
-                if (htmlClass.contains("skin-theme-clientpref-os")) {
-                    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-                }
-                return false;
+                const classes = document.documentElement.classList;
+                return classes.contains("dark") || classes.contains("skin-theme-clientpref-night")
+                    || classes.contains("skin-theme-clientpref-os") && darkQuery.matches;
             };
+            const getTheme = () => isDarkMode() ? "dark" : "default";
+            const diagrams = new WeakMap();
+            let theme = getTheme();
+            let revision = 0;
+            let initializedTheme;
 
             let pendingRequest;
             const requestMermaid = async () => {
                 await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script", undefined, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
 
-                window.mermaid.initialize({
-                    startOnLoad: false,
-                    theme: isDarkMode() ? "dark" : "default",
-                    securityLevel: "strict",
-                });
                 return window.mermaid;
             };
 
@@ -46,21 +42,32 @@
                 }
             };
 
-            const render = async ($content) => {
-                const containers = $content.find(CONTAINER_SELECTOR).toArray()
-                    .filter((ele) => !ele.dataset.mermaidStatus);
-                if (containers.length === 0) {
+            const render = async (containers) => {
+                if (!containers.length) {
                     return;
                 }
-
+                const generation = revision;
                 for (const ele of containers) {
+                    if (!diagrams.has(ele)) {
+                        diagrams.set(ele, ele.textContent ?? "");
+                    }
                     ele.setAttribute("data-mermaid-status", "pending");
                 }
 
                 let mermaid;
                 try {
                     mermaid = await loadMermaid();
+                    if (generation !== revision) {
+                        return;
+                    }
+                    if (initializedTheme !== theme) {
+                        mermaid.initialize({ startOnLoad: false, theme, securityLevel: "strict" });
+                        initializedTheme = theme;
+                    }
                 } catch (e) {
+                    if (generation !== revision) {
+                        return;
+                    }
                     console.error("[Widget-Mermaid] Failed to load mermaid library", e);
                     for (const ele of containers) {
                         ele.setAttribute("data-mermaid-status", "error");
@@ -72,8 +79,11 @@
                     try {
                         const { svg } = await mermaid.render(
                             `mermaid-widget-${Math.random().toString(36).slice(2)}`,
-                            ele.textContent ?? "",
+                            diagrams.get(ele),
                         );
+                        if (generation !== revision) {
+                            return;
+                        }
                         const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
                         const root = doc.documentElement;
                         if (root.localName !== "svg" || root.namespaceURI !== "http://www.w3.org/2000/svg") {
@@ -82,6 +92,9 @@
                         ele.replaceChildren(document.importNode(root, true));
                         ele.setAttribute("data-mermaid-status", "done");
                     } catch (e) {
+                        if (generation !== revision) {
+                            return;
+                        }
                         console.error("[Widget-Mermaid] Failed to render diagram", e);
                         ele.setAttribute("data-mermaid-status", "error");
                         const errorTip = document.createElement("div");
@@ -96,7 +109,21 @@
                 }));
             };
 
-            mw.hook("wikipage.content").add(render);
+            mw.hook("wikipage.content").add(($content) => render($content.find(CONTAINER_SELECTOR).toArray()
+                .filter((ele) => !ele.dataset.mermaidStatus)));
+
+            const updateTheme = () => {
+                const next = getTheme();
+                if (next === theme) {
+                    return;
+                }
+                theme = next;
+                revision++;
+                void render([...document.querySelectorAll(CONTAINER_SELECTOR)]
+                    .filter((ele) => diagrams.has(ele) && ele.dataset.mermaidStatus !== "error"));
+            };
+            new MutationObserver(updateTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+            darkQuery.addEventListener("change", updateTheme);
         },
     ]);
 })();

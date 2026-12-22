@@ -26,7 +26,10 @@
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${url}`);
             }
-            return await response.text();
+            // 保留 UTF-8 BOM，保证缓存字符串重新编码后与校验过的响应字节一致。
+            return integrity
+                ? new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(await response.arrayBuffer())
+                : await response.text();
         } finally {
             clearTimeout(timeout);
         }

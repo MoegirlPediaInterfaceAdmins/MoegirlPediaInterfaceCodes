@@ -1,5 +1,5 @@
 "use strict";
-(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.libIframePlayer"], () => {
+(window.RLQ ||= []).push([["jquery", "mediawiki.base", "ext.gadget.libIframePlayer", "ext.gadget.site-lib"], () => {
     // 迁移前模板给出的合法 CSS 值（如 calc(100% - 20px)）会原样交给浏览器，这里保持该行为；其余交给公共库补 px 或回退。
     const cssDimension = (property, raw, fallback) => {
         const value = raw?.trim() ?? "";
@@ -11,7 +11,7 @@
         $(".qqVideo:not(.exec)").addClass("exec").each((_, ele) => {
             if (!ele.dataset.id) {
                 ele.classList.add("error");
-                ele.innerText = "Template:QQVideo: id 未设置！";
+                ele.innerText = wgULS("Template:QQVideo: id 未设置！", "Template:QQVideo: ID 未設定！");
                 return;
             }
             const width = cssDimension("width", ele.dataset.width, "480px");

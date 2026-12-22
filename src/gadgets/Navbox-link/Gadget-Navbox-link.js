@@ -66,10 +66,10 @@ $(() => {
                         }
                     });
                     link.on("mouseenter", () => {
-                        $(generateSelector(title, redirects)).css("background-color", "yellow");
+                        $(generateSelector(title, redirects)).addClass("navbox-link-highlight");
                     });
                     link.on("mouseleave", () => {
-                        $(generateSelector(title, redirects)).css("background-color", "");
+                        $(generateSelector(title, redirects)).removeClass("navbox-link-highlight");
                     });
                 }
             }

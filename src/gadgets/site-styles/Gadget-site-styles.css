@@ -566,92 +566,6 @@ html.dark .annotation-popup .oo-ui-popupWidget-popup {
     font-family: inherit;
 }
 
-/* 黑幕模板配合CSS */
-.heimu,
-.heimu rt {
-    --heimu-color--rgb: 37 37 37;
-    --heimu-color: rgb(var(--heimu-color--rgb));
-    --heimu-text-color: #fff;
-    --heimu-link-color: #add8e6;
-    --heimu-visited-link-color: #c5cae9;
-    --heimu-new-link-color: #fcc;
-    --heimu-new-visited-link-color: #ef9a9a;
-    --heimu-extiw-visited-link-color: #d1c4e9;
-
-    background-color: var(--heimu-color);
-}
-
-.heimu,
-.heimu a,
-a .heimu,
-a.new .heimu,
-span.heimu a:visited,
-span.heimu a.new,
-span.heimu a.external,
-span.heimu a.external:visited,
-span.heimu a.extiw,
-span.heimu a.extiw:visited,
-span.heimu a.mw-disambig,
-span.heimu a.mw-redirect {
-    transition: color 0.13s linear;
-    color: var(--heimu-color);
-    /* NO TRANSPARENT!!! */
-    text-shadow: none;
-}
-
-span.heimu:hover,
-span.heimu:active {
-    color: var(--heimu-text-color);
-}
-
-span.heimu:hover a,
-a:hover span.heimu {
-    color: var(--heimu-link-color);
-}
-
-span.heimu:hover a:visited,
-a:visited:hover span.heimu {
-    color: var(--heimu-visited-link-color);
-}
-
-span.heimu:hover a.new,
-a.new:hover span.heimu {
-    color: var(--heimu-new-link-color);
-}
-
-span.heimu a.new:hover:visited,
-a.new:hover:visited span.heimu {
-    color: var(--heimu-new-visited-link-color);
-}
-
-span.heimu:hover a.extiw:visited,
-a.extiw:visited:hover span.heimu {
-    color: var(--heimu-extiw-visited-link-color);
-}
-
-/* 黑幕 暗色模式 */
-@media screen {
-    html.skin-theme-clientpref-night .heimu,
-    html.skin-theme-clientpref-night .heimu rt,
-    html.dark .heimu,
-    html.dark .heimu rt {
-        --heimu-color: #5e6272;
-    }
-}
-
-@media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .heimu,
-    html.skin-theme-clientpref-os .heimu rt {
-        --heimu-color: #5e6272;
-    }
-}
-
-/* 胡话模板配合CSS（暗色背景上 #666 与删除线均对比不足，改用 Codex 语义变量自动适配） */
-s.just-kidding-text {
-    color: var(--color-subtle, #666);
-    text-decoration-color: var(--color-base, #000);
-}
-
 /* info类模板 */
 .infoBox {
     margin: 0 auto;
@@ -1084,6 +998,18 @@ body.page-Mainpage.rootpage-Mainpage #siteNotice {
     color: #36b;
 }
 
+@media screen {
+    :where(html.dark, html.skin-theme-clientpref-night) .mw-body a.external:visited {
+        color: var(--moe-link-color, var(--theme-link-color, var(--color-progressive, #88a3e8)));
+    }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+    :where(html.skin-theme-clientpref-os) .mw-body a.external:visited {
+        color: var(--moe-link-color, var(--theme-link-color, var(--color-progressive, #88a3e8)));
+    }
+}
+
 /* 斜体字右边距加大看以防止文字挤在一起 */
 #mw-content-text i:not([role="img"]) {
     margin-right: 3px;
@@ -1225,104 +1151,6 @@ div.metadata-panel-is-closed .mw-mmv-image-links li.mw-mmv-license-li {
 pre {
     white-space: pre-wrap;
     overflow-wrap: break-word;
-}
-
-/* 页面底部导航框（2011年8月16日引自中文维基）(所谓大家族模板) */
-table.navbox {
-    border: 1px solid var(--navbox-border-color, #aaa);
-    clear: both;
-    margin: auto;
-    padding: 1px;
-    text-align: center;
-    width: 100%;
-}
-
-table.navbox + table.navbox {
-    margin-top: -1px;
-}
-
-.navbox-title,
-.navbox-abovebelow,
-table.navbox th {
-    padding-left: 1em;
-    padding-right: 1em;
-    text-align: center;
-}
-
-.navbox-group {
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.navbox,
-.navbox-subgroup {
-    background: none repeat scroll 0 0 var(--navbox-background, var(--theme-card-background-color, var(--background-color-base, #fdfdfd)));
-}
-
-.navbox-list {
-    border-color: #fdfdfd;
-}
-
-.navbox-title,
-table.navbox th {
-    background: none repeat scroll 0 0 var(--navbox-heading-background, #a5e4a5);
-}
-
-.navbox .navbox-abovebelow,
-.navbox .navbox-group,
-.navbox-subgroup .navbox-title {
-    background: none repeat scroll 0 0 var(--navbox-group-background, #c0ecc0);
-}
-
-.navbox-subgroup .navbox-group,
-.navbox-subgroup .navbox-abovebelow {
-    background: none repeat scroll 0 0 var(--navbox-subgroup-background, #e6f6e6);
-}
-
-.navbox-even {
-    background: none repeat scroll 0 0 var(--navbox-even-background, #f5fcf5);
-}
-
-.navbox-odd {
-    background: none repeat scroll 0 0 var(--navbox-odd-background, #fdfdfd);
-}
-
-/* 大家族模板 暗色模式。浅色版的绿饱和度约 50%、色相 120（#a5e4a5 / #c0ecc0 / #e6f6e6）。
-   等比压暗在暗色下照样刺眼，但把饱和度压到 20% 以下、色相又漂向 90 附近（偏黄）就会显脏、
-   像褪色，所以统一色相 128 去掉黄味、饱和度保留 24~32%，层级只靠明度拉开。 */
-@media screen {
-    :is(html.dark, html.skin-theme-clientpref-night) .navbox {
-        --navbox-border-color: #54595d;
-        --navbox-background: #202122;
-        --navbox-heading-background: #326239;
-        --navbox-group-background: #2d5332;
-        --navbox-subgroup-background: #27452b;
-        --navbox-even-background: #213624;
-        --navbox-odd-background: #202122;
-    }
-
-    /* Template:Navbox 给列表格硬写了 border-left:2px solid #fdfdfd。该边框本意是与浅色底
-       融为一体，深色下却会变成成排的亮白分隔线，且内联样式压过一切普通规则，只能用
-       !important 压回深底色。列表格其余三边没有边框样式，故只处理左边。 */
-    :is(html.dark, html.skin-theme-clientpref-night) .navbox .navbox-list {
-        border-left-color: var(--navbox-background) !important;
-    }
-}
-
-@media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .navbox {
-        --navbox-border-color: #54595d;
-        --navbox-background: #202122;
-        --navbox-heading-background: #326239;
-        --navbox-group-background: #2d5332;
-        --navbox-subgroup-background: #27452b;
-        --navbox-even-background: #213624;
-        --navbox-odd-background: #202122;
-    }
-
-    html.skin-theme-clientpref-os .navbox .navbox-list {
-        border-left-color: var(--navbox-background) !important;
-    }
 }
 
 /* 表格宽度 */
@@ -1617,34 +1445,6 @@ body:not(.ns--1):not(.ns--2) .mw-collapsible:not(.mw-collapsed) > tbody > tr:fir
     top: .15em;
     float: none;
     margin: 0;
-} */
-
-/* 大家族模板下折叠表格的定位处理
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child {
-    position: relative;
-    padding-right: 0;
-    padding-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible .mw-collapsible-toggle {
-    margin-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child > [style*="float:left"] {
-    position: absolute;
-    left: 1em;
-    top: 0;
-    float: none;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible > tbody > tr:first-child > th:last-child > .mw-collapsible-toggle {
-    position: absolute;
-    right: 1em;
-    top: 0;
-    float: none;
-    margin-left: 0;
-}
-body:not(.ns--1):not(.ns--2) .navbox .mw-collapsible:not(.mw-collapsed) > tbody > tr:first-child > th:last-child > .mw-collapsible-toggle:last-child {
-    position: static;
-    float: right;
-    margin-right: -3.5em;
 } */
 
 /* wikitable 的 caption */
