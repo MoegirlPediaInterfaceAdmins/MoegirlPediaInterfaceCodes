@@ -220,13 +220,13 @@ table:is(.moe-infobox, .infobox, .infotemplatebox, .infoboxSpecial) tbody > tr:l
         color: var(--moe-text-color, var(--theme-text-color, #eaecf0));
     }
 
-    /* 已适配的默认信息框和 InfoboxAuxStyles 信息框由站内样式接管；其余旧信息框保留压暗处理。 */
-    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial):not(:where(.moe-infobox-theme.moe-infobox-default-surface, .ibsp-bg-f9)) {
+    /* 已适配的信息框（含模板显式标记者）由站内样式接管；其余旧信息框保留压暗处理。 */
+    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial):not(:where(.moe-infobox-theme.moe-infobox-default-surface, .ibsp-bg-f9, .moe-infobox-dark-ready)) {
         color: #222;
         filter: brightness(0.75);
     }
 
-    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial):not(:where(.moe-infobox-theme.moe-infobox-default-surface, .ibsp-bg-f9)) a:not(.new, :where(.moe-infobox-theme.moe-infobox-default-surface *, .ibsp-bg-f9 *)) {
+    html.dark :is(.infobox, .infobox2, .moe-infobox, .infotemplatebox, .infoboxSpecial):not(:where(.moe-infobox-theme.moe-infobox-default-surface, .ibsp-bg-f9, .moe-infobox-dark-ready)) a:not(.new, :where(.moe-infobox-theme.moe-infobox-default-surface *, .ibsp-bg-f9 *, .moe-infobox-dark-ready *)) {
         --color: #155d33;
     }
 
