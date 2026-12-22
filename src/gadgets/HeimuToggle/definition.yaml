@@ -28,6 +28,7 @@ dependencies:
   - user.options
   - ext.gadget.libBottomRightCorner
   - ext.gadget.site-lib
+  - ext.gadget.skin-variable-bridge
 
 _sites:
   - zh
