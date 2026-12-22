@@ -16,7 +16,7 @@
     position: fixed;
     padding: 5vh 5vw;
     inset: 0;
-    background-color: #fff;
+    background-color: var(--moe-background-color, var(--theme-background-color, var(--background-color-base, #fff)));
     width: unset;
     height: unset;
     z-index: 99999;

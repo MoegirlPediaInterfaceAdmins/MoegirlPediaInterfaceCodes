@@ -93,6 +93,10 @@ window.RLQ.push([["jquery", "ext.gadget.libCachedCode"], async () => {
         console.error("[Widget-Echart] Failed to load ECharts", error);
         return;
     }
+    const themeClasses = document.documentElement.classList;
+    const prefersDark = themeClasses.contains("dark")
+        || themeClasses.contains("skin-theme-clientpref-night")
+        || themeClasses.contains("skin-theme-clientpref-os") && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     app.each((_, ele) => {
         const self = $(ele);
         try {
@@ -107,7 +111,8 @@ window.RLQ.push([["jquery", "ext.gadget.libCachedCode"], async () => {
             // 时间轴和响应式图表也可以在分段配置中定义这些选项。
             const options = Array.isArray(data.options) ? data.options : [];
             const media = Array.isArray(data.media) ? data.media.map((item) => item?.option) : [];
-            for (const config of [data, data.baseOption, ...options, ...media]) {
+            const configurations = [data, data.baseOption, ...options, ...media];
+            for (const config of configurations) {
                 sanitizeChartOption(config);
             }
             const chartNode = self.find(".echart-main");
@@ -116,7 +121,12 @@ window.RLQ.push([["jquery", "ext.gadget.libCachedCode"], async () => {
             const width = requestedWidth > 160 ? Math.min(requestedWidth, 4096) : 1200;
             const height = requestedHeight > 90 ? Math.min(requestedHeight, 4096) : 675;
             chartNode.width(width).height(height);
-            echarts.init(chartNode[0]).setOption(data);
+            // A fixed background or explicit darkMode belongs to the template author.
+            const darkMode = data.baseOption?.darkMode ?? data.darkMode;
+            const hasFixedBackground = configurations.some((config) => ![null, undefined, "transparent"].includes(config?.backgroundColor));
+            const useDarkTheme = darkMode === true || darkMode !== false && prefersDark && !hasFixedBackground;
+            // ECharts recreates its option model on setTheme, resetting interactive state.
+            echarts.init(chartNode[0], useDarkTheme ? "dark" : undefined).setOption(data);
         } catch (e) {
             self.text(`${e}\n${e.stack.split("\n").slice(1).join("\n")}`);
         }
