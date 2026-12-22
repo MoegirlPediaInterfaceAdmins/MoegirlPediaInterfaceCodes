@@ -4,6 +4,9 @@ $(async () => {
         wgRevisionId = mw.config.get("wgRevisionId"),
         wgPageName = mw.config.get("wgPageName"),
         wgUserName = mw.config.get("wgUserName");
+    if (!Number.isSafeInteger(wgRevisionId) || wgRevisionId <= 0 || wgRevisionId !== mw.config.get("wgCurRevisionId")) {
+        return;
+    }
     const api = new mw.Api();
     let rule;
     try {

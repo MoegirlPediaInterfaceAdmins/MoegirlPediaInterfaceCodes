@@ -24,6 +24,8 @@ const load = async ({
     page = 1,
     pageName = "萌娘百科_talk:讨论版/测试",
     revid = 42,
+    viewedRevision = 42,
+    currentRevision = 42,
     latest = 42,
     header = true,
     sectionContent = "==Topic==\nBody",
@@ -37,7 +39,7 @@ const load = async ({
     const { window } = new JSDOM("", { url: "https://example.org/", runScripts: "outside-only" });
     currentWindow = window;
     const $ = jQueryFactory(window);
-    const config = { wgUserName: "Test", wgArticleId: page, wgPageName: pageName, wgRevisionId: 42 };
+    const config = { wgUserName: "Test", wgArticleId: page, wgPageName: pageName, wgRevisionId: viewedRevision, wgCurRevisionId: currentRevision };
     const post = vi.fn(({ prop, oldid }) => {
         switch (prop) {
             case "revisions":
@@ -120,6 +122,17 @@ const load = async ({
     return { submit: () => dialog.getActionProcess("submit").result, dialog, post, edit, getCachedCode };
 };
 
+test.each([
+    { viewedRevision: 41 },
+    { viewedRevision: 0, currentRevision: 0 },
+    { currentRevision: 43 },
+])("does not load config or enable the gadget for historical or missing revisions", async (options) => {
+    const { dialog, getCachedCode, post, edit } = await load(options);
+    expect(dialog).toBeUndefined();
+    expect(getCachedCode).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(edit).not.toHaveBeenCalled();
+});
 test("loads the on-wiki config with libCachedCode and one-hour revalidation", async () => {
     const { dialog, post, getCachedCode } = await load({ configuration: { _addText: "GHIA metadata", ...rules } });
     expect(dialog).toBeDefined();

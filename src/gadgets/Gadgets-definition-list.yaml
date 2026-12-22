@@ -114,9 +114,9 @@
     - blockEnhance
     - backlog
     - abusefilter33test
+    - quickSave
     - flagEditWar
     - flagBlocked
-    - quickSave
 
 - name: system
   gadgets:
