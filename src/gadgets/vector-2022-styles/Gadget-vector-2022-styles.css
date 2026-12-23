@@ -137,3 +137,22 @@ html.skin-theme-clientpref-night .oo-ui-processDialog-actions-safe .oo-ui-iconEl
         filter: invert(1);
     }
 }
+
+/*
+ * Moderation 的送审记录仍仅使用 MoeSkin 专属变量，导致 Vector-2022 夜间卡片回退为白色。
+ * 仅在送审记录卡片的 Vector-2022 深色模式中桥接旧变量，以免改变浅色外观或污染其他组件；
+ * 待扩展改用跨皮肤语义变量后移除。
+ */
+html.skin-theme-clientpref-night body.skin-vector-2022.mw-special-MyModerationRequests .mymodreq-item {
+    --theme-card-background-color: var(--background-color-base);
+    --theme-card-border-color: var(--border-color-subtle);
+    --theme-text-label-color: var(--color-subtle);
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os body.skin-vector-2022.mw-special-MyModerationRequests .mymodreq-item {
+        --theme-card-background-color: var(--background-color-base);
+        --theme-card-border-color: var(--border-color-subtle);
+        --theme-text-label-color: var(--color-subtle);
+    }
+}
