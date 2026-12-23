@@ -1017,6 +1017,35 @@ body.page-Mainpage.rootpage-Mainpage #siteNotice {
     }
 }
 
+/*
+ * Navbox 独立夜间标题文字色：TemplateStyles 会过滤 CSS 自定义属性声明，
+ * 因此在全站样式中仅调整标题及 Navbar 的皮肤链接变量，而不覆盖链接的 color。
+ * 即使启用跨站、消歧义、重定向链接标记，也仍由其自身规则决定颜色。
+ */
+@media screen {
+    :is(html.dark, html.skin-theme-clientpref-night) .moe-navbox-theme .navbox-title.moe-navbox-dark-fg > span:not(.mw-collapsible-toggle) a:not(.new),
+    :is(html.dark, html.skin-theme-clientpref-night) .moe-navbox-theme .navbox-title.moe-navbox-dark-fg > div > .navbar a:not(.new) {
+        --color-progressive: var(--moe-navbox-dark-fg);
+        --color-visited: var(--moe-navbox-dark-fg);
+        --theme-link-color: var(--moe-navbox-dark-fg);
+        --theme-link-color--visited: var(--moe-navbox-dark-fg);
+        --moe-link-color: var(--moe-navbox-dark-fg);
+        --moe-link-color--visited: var(--moe-navbox-dark-fg);
+    }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .moe-navbox-theme .navbox-title.moe-navbox-dark-fg > span:not(.mw-collapsible-toggle) a:not(.new),
+    html.skin-theme-clientpref-os .moe-navbox-theme .navbox-title.moe-navbox-dark-fg > div > .navbar a:not(.new) {
+        --color-progressive: var(--moe-navbox-dark-fg);
+        --color-visited: var(--moe-navbox-dark-fg);
+        --theme-link-color: var(--moe-navbox-dark-fg);
+        --theme-link-color--visited: var(--moe-navbox-dark-fg);
+        --moe-link-color: var(--moe-navbox-dark-fg);
+        --moe-link-color--visited: var(--moe-navbox-dark-fg);
+    }
+}
+
 /* 斜体字右边距加大看以防止文字挤在一起 */
 #mw-content-text i:not([role="img"]) {
     margin-right: 3px;
