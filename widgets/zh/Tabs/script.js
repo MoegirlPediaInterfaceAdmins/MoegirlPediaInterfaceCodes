@@ -3,27 +3,6 @@ window.RLQ ||= [];
 window.RLQ.push([["jquery", "mediawiki.base"], () => {
     const TAB_INDEX_ATTR = "data-tabs-index";
     const TAB_INIT_ATTR = "data-tabs-initialized";
-    const TAB_STYLE_MAP = {
-        labelPadding: ["--tab-label-padding"],
-        labelBorderColor: [
-            "--tab-label-border-color",
-            "--tab-label-border-top-color",
-            "--tab-label-border-right-color",
-            "--tab-label-border-bottom-color",
-            "--tab-label-border-left-color",
-        ],
-        labelColor: ["--tab-label-color"],
-        labelBackgroundColor: ["--tab-label-background-color"],
-        textPadding: ["--tab-text-padding"],
-        textBorderColor: [
-            "--tab-text-border-color",
-            "--tab-text-border-top-color",
-            "--tab-text-border-right-color",
-            "--tab-text-border-bottom-color",
-            "--tab-text-border-left-color",
-        ],
-        textBackgroundColor: ["--tab-text-background-color"],
-    };
 
     const getDirectChildByClass = (parent, className) => {
         for (const child of parent.children) {
@@ -45,7 +24,6 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
     };
 
     const getTabIndex = (ele) => ele.getAttribute(TAB_INDEX_ATTR);
-    const getDefaultTabIndex = (defaultTab, labelCount) => Number.isNaN(defaultTab) || defaultTab <= 0 || defaultTab > labelCount ? 0 : defaultTab - 1;
 
     let scrollScheduled = false;
     const notifyTabScroll = () => {
@@ -59,32 +37,10 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         });
     };
 
-    const applyTabCustomStyles = (tabsEl) => {
-        const { dataset, style } = tabsEl;
-        for (const [name, variables] of Object.entries(TAB_STYLE_MAP)) {
-            const value = dataset[name];
-            if (value && (name !== "labelColor" || value.trim())) {
-                for (const variable of variables) {
-                    style.setProperty(variable, value);
-                }
-            }
-        }
-    };
-
     let tabGroupUid = 0;
-    const ensureTabAccessibility = (tabsEl, tabLabel, labels, contents) => {
-        if (!tabLabel.hasAttribute("role")) {
-            tabLabel.setAttribute("role", "tablist");
-        }
-        const isVertical = tabsEl.classList.contains("moe-tabs--left") || tabsEl.classList.contains("moe-tabs--right");
-        if (isVertical && !tabLabel.hasAttribute("aria-orientation")) {
-            tabLabel.setAttribute("aria-orientation", "vertical");
-        }
+    const wireTabAccessibility = (labels, contents) => {
         const contentByIndex = new Map();
         for (const content of contents) {
-            if (!content.hasAttribute("role")) {
-                content.setAttribute("role", "tabpanel");
-            }
             const idx = getTabIndex(content);
             if (idx !== null) {
                 contentByIndex.set(idx, content);
@@ -92,12 +48,6 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         }
         const groupId = ++tabGroupUid;
         for (const label of labels) {
-            const isSelected = label.classList.contains("is-selected");
-            if (!label.hasAttribute("role")) {
-                label.setAttribute("role", "tab");
-            }
-            label.setAttribute("tabindex", isSelected ? "0" : "-1");
-            label.setAttribute("aria-selected", isSelected ? "true" : "false");
             const idx = getTabIndex(label);
             const content = idx !== null ? contentByIndex.get(idx) : null;
             if (content) {
@@ -163,7 +113,6 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         if (tabsEl.hasAttribute(TAB_INIT_ATTR)) {
             return;
         }
-        applyTabCustomStyles(tabsEl);
         const tabLabel = getDirectChildByClass(tabsEl, "moe-tabs-labels");
         const tabContent = getDirectChildByClass(tabsEl, "moe-tabs-contents");
         if (!tabLabel || !tabContent) {
@@ -171,14 +120,7 @@ window.RLQ.push([["jquery", "mediawiki.base"], () => {
         }
         const labels = getDirectChildrenByClass(tabLabel, "moe-tabs-label");
         const contents = getDirectChildrenByClass(tabContent, "moe-tabs-content");
-        ensureTabAccessibility(tabsEl, tabLabel, labels, contents);
-        if (labels.length > 0 && !labels.some((ele) => ele.classList.contains("is-selected"))) {
-            const defaultTab = Number.parseInt(tabsEl.dataset.defaultTab, 10);
-            const defaultLabel = labels[getDefaultTabIndex(defaultTab, labels.length)];
-            if (defaultLabel) {
-                activateTab(tabsEl, getTabIndex(defaultLabel), { notifyScroll: false, keepHashScroll: true });
-            }
-        }
+        wireTabAccessibility(labels, contents);
         tabsEl.setAttribute(TAB_INIT_ATTR, "1");
     };
 

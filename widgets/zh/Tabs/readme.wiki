@@ -1,5 +1,5 @@
 Purpose:
-为页面提供标签页（Tabs）切换交互与主题样式支持。标签页的静态布局由站内模块加载的 TemplateStyles 提供。由模板调用的[[Module:Tabs]]实际嵌入本 Widget。
+为页面提供标签页（Tabs）切换交互、键盘导航、锚点展开及唯一 ID/ARIA 关联支持。静态布局与预设主题由站内模块加载的模板样式提供，自定义样式变量由[[Module:Tabs]]直接通过内联样式输出。
 
 For:
 * [[Template:Tabs]]
