@@ -11,6 +11,13 @@
     margin: 0;
 }
 
+/* 网易云外链播放器目前仅使用浅色文档；iframe 与内部文档的 color-scheme 不一致时，
+ * 浏览器会用不透明的浅色画布替换原本透明的背景，形成白框。
+ * 提高特异性以覆盖 libIframePlayer 的深色规则，不改动网易云自身的白色卡片；待上游支持深色后移除。 */
+.music163 .iframe-player-iframe.music163-iframe {
+    color-scheme: light;
+}
+
 body .music163 .subinfo img {
     height: 1rem !important;
     margin-left: .25rem;

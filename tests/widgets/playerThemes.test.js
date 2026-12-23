@@ -92,12 +92,12 @@ it.each([
 });
 
 it.each([
-    ["AppleMusic", "appleMusic", 'data-id="123"'],
-    ["Bandcamp", "bandcamp", 'data-id="123" data-layout="Slim"'],
-    ["Music163", "music163", 'data-id="123"'],
-    ["Soundcloud", "soundcloud", 'data-id="123" data-layout="classic"'],
-    ["Spotify", "spotify", 'data-id="spotify:track:4uLU6hMCjMI75M1A2tKUQC"'],
-])("the local %s overlay is themed and the iframe receives the current scheme", async (name, prefix, data) => {
+    ["AppleMusic", "appleMusic", 'data-id="123"', "dark"],
+    ["Bandcamp", "bandcamp", 'data-id="123" data-layout="Slim"', "dark"],
+    ["Music163", "music163", 'data-id="123"', "light"],
+    ["Soundcloud", "soundcloud", 'data-id="123" data-layout="classic"', "dark"],
+    ["Spotify", "spotify", 'data-id="spotify:track:4uLU6hMCjMI75M1A2tKUQC"', "dark"],
+])("the local %s overlay is themed and the iframe uses the appropriate provider scheme", async (name, prefix, data, darkScheme) => {
     const document = await openWidget(name, `<div class="${prefix}" ${data}></div>`, "dark", (_hans, hant) => hant);
     document.documentElement.style.setProperty("--theme-background-color", "#262626");
     document.documentElement.style.setProperty("--theme-text-color", "#e4e4e4");
@@ -105,7 +105,9 @@ it.each([
     const iframe = document.querySelector("iframe");
     expect(overlay.textContent).toBe("正在載入中，若長時間空白則表示網路有問題……");
     expect(window.getComputedStyle(overlay).backgroundColor).toBe("rgb(38, 38, 38)");
-    expect(window.getComputedStyle(iframe).colorScheme).toBe("dark");
+    expect(window.getComputedStyle(iframe).colorScheme).toBe(darkScheme);
+    document.documentElement.className = "skin-theme-clientpref-night";
+    expect(window.getComputedStyle(iframe).colorScheme).toBe(darkScheme);
     const invalidId = document.createElement("div");
     invalidId.className = `${prefix}-error`;
     document.body.append(invalidId);
