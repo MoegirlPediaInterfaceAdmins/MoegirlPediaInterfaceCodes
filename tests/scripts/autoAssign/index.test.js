@@ -63,12 +63,22 @@ describe("reviewer scoring", () => {
         expect(api.paginate).not.toHaveBeenCalled();
         expect(api.requestReviewers).not.toHaveBeenCalled();
     });
-    it("权限查询失败时不将维护者误判为外部贡献者", async () => {
-        const api = mockApi();
+    it.each([403, 404, 500])("权限查询失败（%s）时按无 write 权限处理", async (status) => {
+        const api = mockApi({ histories: [historyCommit("a", "bob")] });
+        api.getCollaboratorPermissionLevel.mockRejectedValue(Object.assign(new Error(String(status)), { status }));
+        await run(api);
+        expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
+    });
+    it("未知权限也继续评分", async () => {
+        const api = mockApi({ permission: "unknown", histories: [historyCommit("a", "bob")] });
+        await run(api);
+        expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
+    });
+    it("权限查询失败且文件全部已认领时仍仅走原生分配", async () => {
+        const api = mockApi({ files: [{ filename: "widgets/example/body.wiki", changes: 4 }] });
         api.getCollaboratorPermissionLevel.mockRejectedValue(new Error("403"));
         await run(api);
         expect(api.requestReviewers).not.toHaveBeenCalled();
-        expect(api.paginate).not.toHaveBeenCalled();
     });
     it("仅已认领文件由 GitHub 原生分配", async () => {
         const api = mockApi({ files: [{ filename: "widgets/example/body.wiki", changes: 4 }] });

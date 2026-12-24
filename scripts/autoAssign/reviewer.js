@@ -69,19 +69,17 @@ export const assignReviewers = async (octokit, repo, config, number) => {
         return;
     }
     // 不使用 author_association（MEMBER 可能只有 read/triage）。
-    // 权限查询失败不能擅自将维护者当成外部贡献者。
+    // 权限查询失败或无法识别权限时，按无 write 权限处理，继续补派流程。
     try {
         const { data } = await octokit.rest.repos.getCollaboratorPermissionLevel({ ...repo, username: author });
         if (privilegedPermissions.has(data.permission) || privilegedPermissions.has(data.role_name)) {
             return;
         }
         if (!["none", "read", "triage"].includes(data.permission)) {
-            console.warn("[autoAssign]", "Unknown author permission, skip:", data.permission);
-            return;
+            console.warn("[autoAssign]", "Unknown author permission, continue:", data.permission);
         }
     } catch (error) {
-        console.warn("[autoAssign]", "Cannot determine author permission, skip:", error.message);
-        return;
+        console.warn("[autoAssign]", "Cannot determine author permission, continue:", error.message);
     }
 
     const rules = await readCodeOwners(octokit, repo, pr.base.sha);
