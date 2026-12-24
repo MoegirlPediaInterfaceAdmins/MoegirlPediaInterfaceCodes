@@ -60,7 +60,7 @@ describe("reviewer scoring", () => {
         const api = mockApi({ permission });
         await run(api);
         expect(api.getCollaboratorPermissionLevel).toHaveBeenCalledWith({ ...repo, username: "external" });
-        expect(api.paginate).not.toHaveBeenCalled();
+        expect(api.listCommits).not.toHaveBeenCalled();
         expect(api.requestReviewers).not.toHaveBeenCalled();
     });
     it.each([403, 404, 500])("权限查询失败（%s）时按无 write 权限处理", async (status) => {
@@ -74,10 +74,11 @@ describe("reviewer scoring", () => {
         await run(api);
         expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
     });
-    it("权限查询失败且文件全部已认领时仍仅走原生分配", async () => {
+    it("存在 CODEOWNERS 时不查询作者权限", async () => {
         const api = mockApi({ files: [{ filename: "widgets/example/body.wiki", changes: 4 }] });
         api.getCollaboratorPermissionLevel.mockRejectedValue(new Error("403"));
         await run(api);
+        expect(api.getCollaboratorPermissionLevel).not.toHaveBeenCalled();
         expect(api.requestReviewers).not.toHaveBeenCalled();
     });
     it("仅已认领文件由 GitHub 原生分配", async () => {
@@ -87,16 +88,33 @@ describe("reviewer scoring", () => {
         expect(api.requestReviewers).not.toHaveBeenCalled();
         expect(api.listCommits).not.toHaveBeenCalled();
     });
-    it("mixed PR 只为未认领模块补派，目录合并并支持新增文件", async () => {
+    it.each(["none", "read", "write"])("mixed PR 任一文件已认领则不查询历史（作者权限 %s）", async (permission) => {
         const api = mockApi({
-            files: [{ filename: "scripts/build.js", changes: 150 }, { filename: "src/gadgets/example/one.js", changes: 1 }, { filename: "src/gadgets/example/two.js", changes: 4, status: "added" }, { filename: "lock.json", changes: 500 }],
+            permission,
+            files: [{ filename: "scripts/build.js", changes: 150 }, { filename: "src/gadgets/example/one.js", changes: 1 }, { filename: "src/gadgets/example/two.js", changes: 4, status: "added" }],
             histories: [historyCommit("x", "bob")],
-            pr: { requested_reviewers: [{ login: "alice" }] },
+        });
+        await run(api);
+        expect(api.paginate).toHaveBeenCalledWith(api.listFiles, { ...request, per_page: 100 });
+        expect(api.getCollaboratorPermissionLevel).not.toHaveBeenCalled();
+        expect(api.listCommits).not.toHaveBeenCalled();
+        expect(api.requestReviewers).not.toHaveBeenCalled();
+    });
+    it("全部未认领时目录合并并支持新增文件、忽略噪音", async () => {
+        const api = mockApi({
+            files: [{ filename: "src/gadgets/example/one.js", changes: 1 }, { filename: "src/gadgets/example/two.js", changes: 4, status: "added" }, { filename: "lock.json", changes: 500 }],
+            histories: [historyCommit("x", "bob")],
         });
         await run(api);
         expect(api.paginate).toHaveBeenCalledWith(api.listFiles, { ...request, per_page: 100 });
         expect(api.listCommits).toHaveBeenCalledExactlyOnceWith({ ...repo, path: "src/gadgets/example", sha: "base", per_page: 15 });
         expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
+    });
+    it("即使已认领文件位于忽略清单也仍然交给 CODEOWNERS", async () => {
+        const api = mockApi({ source: "/lock.json @alice", files: [{ filename: "a.js", changes: 4 }, { filename: "lock.json", changes: 99 }] });
+        await run(api);
+        expect(api.listCommits).not.toHaveBeenCalled();
+        expect(api.requestReviewers).not.toHaveBeenCalled();
     });
     it("无匹配历史时由 Team 兜底", async () => {
         const api = mockApi({ histories: [] });

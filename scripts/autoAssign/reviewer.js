@@ -68,6 +68,21 @@ export const assignReviewers = async (octokit, repo, config, number) => {
     if (pr.draft || pr.state !== "open" || !author) {
         return;
     }
+    const rules = await readCodeOwners(octokit, repo, pr.base.sha);
+    const files = await octokit.paginate(octokit.rest.pulls.listFiles, { ...request, per_page: 100 });
+    // 对移动的文件，新旧路径分别匹配。任一文件已有 owner 即将整个 PR 交给 GitHub，
+    // 即使同一 PR 另有未认领或忽略文件，也不补派，不依赖原生 reviewer 是否已显示。
+    const changed = files.flatMap(({ filename, previous_filename: previous, changes }) =>
+        [...new Set([filename, previous].filter(Boolean))].map((path) => ({ path, changes })));
+    if (changed.some(({ path }) => ownersForPath(rules, path).length > 0)) {
+        return;
+    }
+    const ignored = new Set(config.ignoreFiles ?? []);
+    const uncovered = changed.filter(({ path }) => !ignored.has(path));
+    if (uncovered.length === 0) {
+        return;
+    }
+
     // 不使用 author_association（MEMBER 可能只有 read/triage）。
     // 权限查询失败或无法识别权限时，按无 write 权限处理，继续补派流程。
     try {
@@ -82,23 +97,10 @@ export const assignReviewers = async (octokit, repo, config, number) => {
         console.warn("[autoAssign]", "Cannot determine author permission, continue:", error.message);
     }
 
-    const rules = await readCodeOwners(octokit, repo, pr.base.sha);
-    const files = await octokit.paginate(octokit.rest.pulls.listFiles, { ...request, per_page: 100 });
-    const ignored = new Set(config.ignoreFiles ?? []);
-    // 对移动的文件，新旧路径分别匹配；只对未认领路径评分。
-    const changed = files.flatMap(({ filename, previous_filename: previous, changes }) =>
-        [...new Set([filename, previous].filter(Boolean))].map((path) => ({ path, changes })));
-    const allOwners = new Set(changed.flatMap(({ path }) => ownersForPath(rules, path)).map((owner) => owner.toLowerCase()));
-    const uncovered = changed.filter(({ path }) => !ignored.has(path) && ownersForPath(rules, path).length === 0);
-    if (uncovered.length === 0) {
-        return;
-    }
-
-    // 已有非 CODEOWNERS 的 reviewer 时保留人工选择或前一次补派结果。
-    const hasExtraReviewer = ({ requested_reviewers: reviewers = [], requested_teams: teams = [] }) =>
-        reviewers.some(({ login }) => !login.endsWith("[bot]") && !allOwners.has(`@${login.toLowerCase()}`))
-        || teams.some(({ slug }) => !allOwners.has(`@${repo.owner.toLowerCase()}/${slug.toLowerCase()}`));
-    if (hasExtraReviewer(pr)) {
+    // 已有 reviewer 时保留人工选择或前一次分派结果。
+    const hasReviewer = ({ requested_reviewers: reviewers = [], requested_teams: teams = [] }) =>
+        reviewers.some(({ login }) => !login.endsWith("[bot]")) || teams.length > 0;
+    if (hasReviewer(pr)) {
         return;
     }
 
@@ -122,14 +124,10 @@ export const assignReviewers = async (octokit, repo, config, number) => {
 
     // 历史查询后再读取 PR 状态。CODEOWNERS 是否覆盖路径不依赖这次读取的时序。
     const { data: latest } = await octokit.rest.pulls.get(request);
-    if (latest.state !== "open" || latest.draft || latest.head.sha !== pr.head.sha || latest.base.sha !== pr.base.sha || hasExtraReviewer(latest)) {
+    if (latest.state !== "open" || latest.draft || latest.head.sha !== pr.head.sha || latest.base.sha !== pr.base.sha || hasReviewer(latest)) {
         return;
     }
-    const pending = new Set((latest.requested_reviewers ?? []).map(({ login }) => login.toLowerCase()));
     for (const login of ranked) {
-        if (pending.has(login.toLowerCase())) {
-            return; // 评分最高者已经由 CODEOWNERS 或其他途径请求。
-        }
         try {
             await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
             console.info("[autoAssign]", "Selected reviewer by history:", login);

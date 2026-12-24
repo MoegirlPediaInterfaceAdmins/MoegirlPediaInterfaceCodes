@@ -32,6 +32,6 @@ jobs:
           cache: npm
       - name: Installing the dependencies
         uses: AnnAngela/cached_node-modules@v7.0.0
-      - name: request reviewer for unowned changes
+      - name: request reviewer for unowned pull requests
         run: |
           node scripts/autoAssign/index.js
