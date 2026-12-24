@@ -25,12 +25,9 @@ rights: []
 peers: []
 
 dependencies:
-  - moment
   - mediawiki.api
-  - mediawiki.user
   - ext.gadget.LocalObjectStorage
   - ext.gadget.site-lib
-  - ext.gadget.libStandardMessages
 
 _sites:
   - zh

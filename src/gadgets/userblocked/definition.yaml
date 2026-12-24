@@ -1,0 +1,42 @@
+ResourceLoader: true
+
+hidden: false
+
+default: false
+
+supportsUrlLoad: false
+
+skins: []
+
+actions: []
+
+categories: []
+
+namespaces: []
+
+contentModels: []
+
+type: general
+
+package: false
+
+rights: []
+
+peers: []
+
+dependencies:
+  - moment
+  - mediawiki.api
+  - mediawiki.user
+  - ext.gadget.LocalObjectStorage
+  - ext.gadget.site-lib
+  - ext.gadget.libStandardMessages
+
+_sites:
+  - zh
+  - commons
+
+_section: user
+
+_files:
+  - Gadget-userblocked.js
