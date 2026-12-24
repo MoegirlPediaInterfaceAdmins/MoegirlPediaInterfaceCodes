@@ -199,14 +199,14 @@
 
     // externalLinkConfirm 与 setupHeimuClickListener 共享的状态：
     // 记录上一次（touch/pen）点击所在的黑幕元素，用于实现“首次点击揭示黑幕内容，再次点击才触发”。
-    // HeimuToggle 小工具在半隐开关切换时会 fire "heimu_toggle" hook，本文件据此清空共享状态，
+    // HeimuToggle 小工具在半隐开关切换时会 fire "moegirl.heimu.toggle" hook，本文件据此清空共享状态，
     // 避免开关期间冻结的旧状态把切换后的首次点击误判为二次点击（#1029 评审意见，与 HeimuToggle 协同）。
     // 注意二者都监听 #mw-content-text 的 click，同一事件里先注册的先执行——
     // 因此 externalLinkConfirm 必须先于 setupHeimuClickListener 注册/调用（见文件底部 main 部分），
     // 这样外链确认读到的是上一次点击留下的状态，而本次点击的状态由黑幕监听随后写入。
     /** @type {HTMLElement|null} */
     let lastClickedHeimu = null;
-    mw.hook("heimu_toggle").add(() => {
+    mw.hook("moegirl.heimu.toggle").add(() => {
         lastClickedHeimu = null;
     });
 

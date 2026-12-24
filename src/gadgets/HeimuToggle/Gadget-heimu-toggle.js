@@ -16,7 +16,7 @@ const initHeimuToggle = () => {
         $body.toggleClass("heimu_toggle_on");
         // 通知其他小工具（如全站 JS 的外链确认与黑幕点击联动）半隐状态已切换，
         // 参数为切换后的状态；mw.hook 会对晚注册的监听重放，与加载顺序无关
-        mw.hook("heimu_toggle").fire($body.hasClass("heimu_toggle_on"));
+        mw.hook("moegirl.heimu.toggle").fire($body.hasClass("heimu_toggle_on"));
         $(".colormu").each((_, ele) => {
             const $thisColormu = $(ele);
             if ($thisColormu.hasClass("colormu_toggle_on")) {
