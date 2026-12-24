@@ -41,10 +41,11 @@ const assignReviewers = async () => {
         console.warn("[autoAssign]", "Cannot query GitHub reviewers:", error.message);
     }
 
+    const author = event.pull_request.user.login;
     const reviewers = (pr?.suggestedReviewers ?? [])
         .map((item) => item?.reviewer?.login)
-        .filter((login) => config.admins.includes(login) || config.writers.includes(login));
-    await octokit.rest.pulls.requestReviewers({ ...request, reviewers: reviewers.length ? reviewers : config.admins });
+        .filter((login) => login !== author && (config.admins.includes(login) || config.writers.includes(login)));
+    await octokit.rest.pulls.requestReviewers({ ...request, reviewers: reviewers.length ? reviewers : config.admins.filter((login) => login !== author) });
 };
 
 await assignReviewers();

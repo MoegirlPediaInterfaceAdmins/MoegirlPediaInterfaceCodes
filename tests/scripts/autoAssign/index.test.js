@@ -11,7 +11,7 @@ vi.mock("#modules/octokit.js", () => ({
     octokitBaseOptions: { owner: "Example", repo: "wiki" },
     octokit: { graphql, rest: { pulls: { requestReviewers } } },
 }));
-vi.mock("#modules/workflowEvent.js", () => ({ "default": () => ({ action: "opened", number: 42, pull_request: { draft: false } }) }));
+vi.mock("#modules/workflowEvent.js", () => ({ "default": () => ({ action: "opened", number: 42, pull_request: { draft: false, user: { login: "lovelyCARDINAL" } } }) }));
 vi.mock("#modules/yamlModule.js", () => ({ "default": { readFile: () => config } }));
 
 const request = { owner: "Example", repo: "wiki", pull_number: 42 };
@@ -42,21 +42,21 @@ describe("autoAssign", () => {
         expect(requestReviewers).not.toHaveBeenCalled();
     });
     it("没有 CODEOWNERS 时请求全部符合名单的用户", async () => {
-        const data = response(["external", "bob", "AnnAngela", "alice", "carol"]);
+        const data = response(["external", "bob", "AnnAngela", "alice", "carol", "lovelyCARDINAL"]);
         data.repository.pullRequest.reviewRequests.nodes.unshift(null);
         data.repository.pullRequest.suggestedReviewers.unshift(null, { reviewer: null });
         graphql.mockResolvedValue(data);
         await run();
         expect(requestReviewers.mock.calls.flatMap(([options]) => options.reviewers).sort()).toEqual(["AnnAngela", "alice", "bob", "carol"]);
     });
-    it("无有效推荐时请求兜底 reviewer", async () => {
-        graphql.mockResolvedValue(response(["external"]));
+    it("无有效推荐时请求兜底 reviewer，排除 PR 作者", async () => {
+        graphql.mockResolvedValue(response(["external", "lovelyCARDINAL"]));
         await run();
-        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.admins });
+        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: ["AnnAngela"] });
     });
     it("查询失败时同样兜底", async () => {
         graphql.mockRejectedValue(new Error("GraphQL unavailable"));
         await run();
-        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.admins });
+        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: ["AnnAngela"] });
     });
 });
