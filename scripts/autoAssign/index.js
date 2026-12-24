@@ -35,7 +35,7 @@ const assignReviewers = async () => {
         `, { ...octokitBaseOptions, number });
         pr = repository?.pullRequest;
         // 原生 CODEOWNERS 已请求评审则不补派，不解析文件或自行判断归属。
-        if (!pr || pr.isDraft || pr.state !== "OPEN" || pr.reviewRequests?.nodes?.some(({ asCodeOwner }) => asCodeOwner)) {
+        if (!pr || pr.isDraft || pr.state !== "OPEN" || pr.reviewRequests?.nodes?.some((request) => request?.asCodeOwner)) {
             return;
         }
     } catch (error) {
@@ -43,7 +43,11 @@ const assignReviewers = async () => {
     }
 
     let assigned = 0;
-    for (const { reviewer: { login } } of pr?.suggestedReviewers ?? []) {
+    for (const item of pr?.suggestedReviewers ?? []) {
+        const login = item?.reviewer?.login;
+        if (!login) {
+            continue;
+        }
         try {
             await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
             if (++assigned === 2) {

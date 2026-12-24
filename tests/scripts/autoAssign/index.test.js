@@ -45,7 +45,10 @@ describe("autoAssign", () => {
         expect(requestReviewers).not.toHaveBeenCalled();
     });
     it("没有 CODEOWNERS 时最多请求两位推荐人", async () => {
-        graphql.mockResolvedValue(response(["alice", "bob", "carol"]));
+        const data = response(["alice", "bob", "carol"]);
+        data.repository.pullRequest.reviewRequests.nodes.unshift(null);
+        data.repository.pullRequest.suggestedReviewers.unshift(null, { reviewer: null });
+        graphql.mockResolvedValue(data);
         await run();
         expect(requestReviewers).toHaveBeenCalledTimes(2);
         expect(requestReviewers).toHaveBeenNthCalledWith(1, { ...request, reviewers: ["alice"] });
