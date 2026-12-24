@@ -18,5 +18,6 @@
 /.v8rrc.yaml @AnnAngela
 
 # 主动认领
+/scripts/buildWidgets/ @lovelyCARDINAL
 /widgets/*/Batch*/ @lovelyCARDINAL
 /src/gadgets/DisamAssist/ @Mustafabot
