@@ -96,7 +96,6 @@
     - patrolCount
     - UserMessages
     - autoconfirmedUserPing
-    - widgetPreload
     - wikiBlame
     - ContentAboveBelowImage
     - SendWelcomeMessage
