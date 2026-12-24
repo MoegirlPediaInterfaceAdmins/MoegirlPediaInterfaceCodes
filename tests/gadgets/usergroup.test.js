@@ -38,7 +38,7 @@ test.each([
                 user: { getRights: () => Promise.resolve([]) },
                 Api: class {
                     post = (params) => {
-                        requests.push([...params.bkusers]);
+                        requests.push(params);
                         return Promise.resolve({ query: { blocks: [] } });
                     };
 
@@ -69,11 +69,11 @@ test.each([
         main.insertAdjacentHTML("beforeend", link("new", "/User:Bob"));
         for (let i = 0; i < 10; i++) {
             hooks.get("wikipage.content").fire($(main));
-            hooks.get("anntools.usergroup").fire();
+            hooks.get("moegirl.usergroup").fire();
         }
         resume();
 
-        await vi.waitFor(() => expect(window.document.querySelector("#new").classList.contains("markBlockInfo")).toBe(true));
+        await vi.waitFor(() => expect(window.document.querySelector("#new").classList.contains("markrights")).toBe(true));
         const badgeClasses = (id) => [...window.document.querySelector(`#${id}`).parentElement.querySelectorAll("sup")].map((badge) => badge.className);
         expect(badgeClasses("alice-0")).toEqual(["markrights-staff", "markrights-sysop"]);
         expect(badgeClasses("new")).toEqual(["markrights-staff", "markrights-sysop"]);
@@ -81,147 +81,10 @@ test.each([
         expect(badgeClasses("bad-encoding")).toEqual([]);
         expect(removed.classList.contains("markrights")).toBe(false);
         expect(removed.nextElementSibling).toBeNull();
-        expect(requests).toEqual([["Alice"], ["Bob"]]);
+        expect(requests).toEqual([]);
+        expect(window.document.querySelector(".markBlockInfo, .unknownBlockInfo, .detailedBlockInfo")).toBeNull();
         expect(scan.mock.calls.filter(([selector]) => selector.includes("a.mw-userlink"))).toHaveLength(2);
         expect(warn).not.toHaveBeenCalled();
-    } finally {
-        window.close();
-    }
-});
-
-test("封禁查询失败后保留待查项，后续渲染可重试且不重复插入徽标", async () => {
-    const { window } = new JSDOM("<main></main>", { url: "https://example.org/", runScripts: "outside-only" });
-    try {
-        const $ = jQueryFactory(window);
-        const hooks = new Map();
-        const cache = { groups: Object.fromEntries("staff bureaucrat checkuser suppress sysop interface-admin patroller honoredmaintainer techeditor file-maintainer bot flood ipblock-exempt extendedconfirmed manually-confirmed goodeditor special-contributor".split(" ").map((group) => [group, group === "sysop" || group === "staff" ? ["Alice"] : []])) };
-        const stored = new Map([["cache", cache]]);
-        const requests = [];
-        const warn = vi.fn();
-        let failNextBlocks = true;
-        Object.assign(window, {
-            $,
-            scheduler: { yield: () => Promise.resolve() },
-            LocalObjectStorage: class {
-                getItem = (key, fallback) => stored.get(key) ?? fallback;
-
-                setItem = (key, value) => {
-                    stored.set(key, value);
-                };
-            },
-            wgULS: (zh) => zh,
-            mw: {
-                config: { get: () => ({ wgUserName: "Test" }) },
-                log: { warn },
-                loader: { addStyleTag: vi.fn() },
-                user: { getRights: () => Promise.resolve([]) },
-                Api: class {
-                    post = (params) => {
-                        requests.push([...params.bkusers]);
-                        if (failNextBlocks) {
-                            failNextBlocks = false;
-                            return Promise.reject(new Error("temporary failure"));
-                        }
-                        return Promise.resolve({ query: { blocks: [] } });
-                    };
-
-                    loadMessagesIfMissing = () => Promise.resolve();
-                },
-                hook: (name) => {
-                    if (!hooks.has(name)) {
-                        hooks.set(name, $.Callbacks("memory"));
-                    }
-                    return hooks.get(name);
-                },
-            },
-        });
-        const main = window.document.querySelector("main");
-        main.innerHTML = '<p><a id="alice" class="mw-userlink" href="/User:Alice">Alice</a></p>';
-        window.eval(await readFile(new URL("../../src/gadgets/usergroup/Gadget-usergroup.js", import.meta.url), "utf8"));
-        const alice = window.document.querySelector("#alice");
-        const badgeClasses = () => [...alice.parentElement.querySelectorAll("sup")].map((badge) => badge.className);
-        await vi.waitFor(() => expect(alice.classList.contains("unknownBlockInfo")).toBe(true));
-        expect(badgeClasses()).toEqual(["markrights-staff", "markrights-sysop"]);
-        expect(warn).toHaveBeenCalled();
-
-        hooks.get("wikipage.content").fire($(main));
-        await vi.waitFor(() => expect(alice.classList.contains("markBlockInfo")).toBe(true));
-        expect(requests).toEqual([["Alice"], ["Alice"]]);
-        expect(alice.classList.contains("unknownBlockInfo")).toBe(false);
-        expect(badgeClasses()).toEqual(["markrights-staff", "markrights-sysop"]);
-    } finally {
-        window.close();
-    }
-});
-
-test("封禁查询后续分页失败时不写入未封禁结论，后续渲染可重试", async () => {
-    const { window } = new JSDOM("<main></main>", { url: "https://example.org/", runScripts: "outside-only" });
-    try {
-        const $ = jQueryFactory(window);
-        const hooks = new Map();
-        const cache = { groups: Object.fromEntries("staff bureaucrat checkuser suppress sysop interface-admin patroller honoredmaintainer techeditor file-maintainer bot flood ipblock-exempt extendedconfirmed manually-confirmed goodeditor special-contributor".split(" ").map((group) => [group, group === "sysop" || group === "staff" ? ["Alice"] : []])) };
-        const stored = new Map([["cache", cache]]);
-        const requests = [];
-        const warn = vi.fn();
-        let blockCalls = 0;
-        Object.assign(window, {
-            $,
-            scheduler: { yield: () => Promise.resolve() },
-            LocalObjectStorage: class {
-                getItem = (key, fallback) => stored.get(key) ?? fallback;
-
-                setItem = (key, value) => {
-                    stored.set(key, value);
-                };
-            },
-            wgULS: (zh) => zh,
-            mw: {
-                config: { get: () => ({ wgUserName: "Test" }) },
-                log: { warn },
-                loader: { addStyleTag: vi.fn() },
-                user: { getRights: () => Promise.resolve([]) },
-                Api: class {
-                    post = (params) => {
-                        requests.push([...params.bkusers]);
-                        blockCalls += 1;
-                        if (blockCalls === 1) {
-                            return Promise.resolve({ "continue": { bkcontinue: "next" }, query: { blocks: [] } });
-                        }
-                        if (blockCalls === 2) {
-                            return Promise.reject(new Error("later page failed"));
-                        }
-                        return Promise.resolve({ query: { blocks: [] } });
-                    };
-
-                    loadMessagesIfMissing = () => Promise.resolve();
-                },
-                hook: (name) => {
-                    if (!hooks.has(name)) {
-                        hooks.set(name, $.Callbacks("memory"));
-                    }
-                    return hooks.get(name);
-                },
-            },
-        });
-        const main = window.document.querySelector("main");
-        main.innerHTML = '<p><a id="alice" class="mw-userlink" href="/User:Alice">Alice</a></p>';
-        window.eval(await readFile(new URL("../../src/gadgets/usergroup/Gadget-usergroup.js", import.meta.url), "utf8"));
-        const alice = window.document.querySelector("#alice");
-        const badgeClasses = () => [...alice.parentElement.querySelectorAll("sup")].map((badge) => badge.className);
-        await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-        await new Promise((resolve) => setImmediate(resolve));
-        expect(requests).toEqual([["Alice"], ["Alice"]]);
-        expect(alice.classList.contains("unknownBlockInfo")).toBe(true);
-        expect(alice.classList.contains("markBlockInfo")).toBe(false);
-        expect(stored.get("blockCache") ?? {}).not.toHaveProperty("Alice");
-        expect(badgeClasses()).toEqual(["markrights-staff", "markrights-sysop"]);
-
-        hooks.get("wikipage.content").fire($(main));
-        await vi.waitFor(() => expect(alice.classList.contains("markBlockInfo")).toBe(true));
-        expect(requests).toEqual([["Alice"], ["Alice"], ["Alice"]]);
-        expect(alice.classList.contains("unknownBlockInfo")).toBe(false);
-        expect(stored.get("blockCache").Alice).toMatchObject({ isBlocked: false });
-        expect(badgeClasses()).toEqual(["markrights-staff", "markrights-sysop"]);
     } finally {
         window.close();
     }
