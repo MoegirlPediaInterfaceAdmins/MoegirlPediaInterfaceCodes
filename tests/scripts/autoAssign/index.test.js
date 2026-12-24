@@ -1,16 +1,17 @@
 /* eslint-disable camelcase -- GitHub API 字段使用 snake_case */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { graphql, requestReviewers, event, config } = vi.hoisted(() => ({
+const { graphql, requestReviewers, getCollaboratorPermissionLevel, event, config } = vi.hoisted(() => ({
     graphql: vi.fn(),
     requestReviewers: vi.fn(),
+    getCollaboratorPermissionLevel: vi.fn(),
     event: {},
     config: {},
 }));
 vi.mock("#modules/octokit.js", () => ({
     isInGithubActions: true,
     octokitBaseOptions: { owner: "Example", repo: "wiki" },
-    octokit: { graphql, rest: { pulls: { requestReviewers } } },
+    octokit: { graphql, rest: { pulls: { requestReviewers }, repos: { getCollaboratorPermissionLevel } } },
 }));
 vi.mock("#modules/workflowEvent.js", () => ({ "default": () => event }));
 vi.mock("#modules/yamlModule.js", () => ({ "default": { readFile: () => config } }));
@@ -32,6 +33,7 @@ beforeEach(() => {
     Object.assign(event, { action: "opened", number: 42, pull_request: { draft: false } });
     Object.assign(config, { addReviewers: true, fallbackReviewers: ["AnnAngela", "lovelyCARDINAL"] });
     graphql.mockResolvedValue(response());
+    getCollaboratorPermissionLevel.mockResolvedValue({ data: { permission: "write" } });
     vi.spyOn(process, "exit").mockImplementation((code) => {
         throw new Error(`exit ${code}`);
     });
@@ -45,22 +47,25 @@ describe("autoAssign", () => {
         expect(requestReviewers).not.toHaveBeenCalled();
     });
     it("没有 CODEOWNERS 时最多请求两位推荐人", async () => {
-        const data = response(["alice", "bob", "carol"]);
+        const data = response(["external", "bob", "alice", "carol"]);
         data.repository.pullRequest.reviewRequests.nodes.unshift(null);
         data.repository.pullRequest.suggestedReviewers.unshift(null, { reviewer: null });
         graphql.mockResolvedValue(data);
+        getCollaboratorPermissionLevel.mockResolvedValueOnce({ data: { permission: "read" } })
+            .mockResolvedValueOnce({ data: { permission: "admin" } });
         await run();
         expect(requestReviewers).toHaveBeenCalledTimes(2);
-        expect(requestReviewers).toHaveBeenNthCalledWith(1, { ...request, reviewers: ["alice"] });
-        expect(requestReviewers).toHaveBeenNthCalledWith(2, { ...request, reviewers: ["bob"] });
+        expect(requestReviewers).toHaveBeenNthCalledWith(1, { ...request, reviewers: ["bob"] });
+        expect(requestReviewers).toHaveBeenNthCalledWith(2, { ...request, reviewers: ["alice"] });
     });
     it("推荐被拒绝时尝试下一位", async () => {
         requestReviewers.mockRejectedValueOnce(Object.assign(new Error("422"), { status: 422 }));
         await run();
         expect(requestReviewers).toHaveBeenNthCalledWith(2, { ...request, reviewers: ["bob"] });
     });
-    it("无推荐时请求两名兜底 reviewer", async () => {
-        graphql.mockResolvedValue(response([]));
+    it.each([{ suggestions: [] }, { suggestions: ["external"] }])("无有效推荐 %j 时请求两名兜底 reviewer", async ({ suggestions }) => {
+        graphql.mockResolvedValue(response(suggestions));
+        getCollaboratorPermissionLevel.mockResolvedValue({ data: { permission: "read" } });
         await run();
         expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: config.fallbackReviewers });
     });
