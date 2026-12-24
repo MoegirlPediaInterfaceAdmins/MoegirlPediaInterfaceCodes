@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { graphql, requestReviewers, config } = vi.hoisted(() => ({
     graphql: vi.fn(),
     requestReviewers: vi.fn(),
-    config: { addReviewers: true, writers: ["alice", "bob", "carol"], admins: ["AnnAngela", "lovelyCARDINAL"] },
+    config: { writers: ["alice", "bob", "carol"], admins: ["AnnAngela", "lovelyCARDINAL"] },
 }));
 vi.mock("#modules/octokit.js", () => ({
     isInGithubActions: true,

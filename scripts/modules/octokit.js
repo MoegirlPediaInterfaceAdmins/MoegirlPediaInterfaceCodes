@@ -7,7 +7,7 @@ import { Octokit } from "@octokit/rest";
 import console from "#modules/console.js";
 import { debugConsole, debugLoggingEnabled } from "#modules/debugLog.js";
 import yamlModule from "#modules/yamlModule.js";
-const { admins } = await yamlModule.readFile(".github/auto_assign.yaml");
+const { admins } = await yamlModule.readFile(".github/maintainers.yaml");
 const isInGithubActions = process.env.GITHUB_ACTIONS === "true";
 const isInMasterBranch = process.env.GITHUB_REF === "refs/heads/master";
 const isPush = ["push"].includes(process.env.GITHUB_EVENT_NAME);

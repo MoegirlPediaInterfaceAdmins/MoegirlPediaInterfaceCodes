@@ -13,9 +13,8 @@ exitIf(draft === true, "The pull request is a draft, exit.");
 exitIf(action !== "opened" && action !== "ready_for_review", "The pull request action is not `opened` or `ready_for_review`, exit.");
 exitIf(typeof number !== "number", "The number of the pull request is not `number`, exit.");
 
-const config = await yamlModule.readFile(".github/auto_assign.yaml");
+const config = await yamlModule.readFile(".github/maintainers.yaml");
 dump("config:", config);
-exitIf(!config.addReviewers, "config.addReviewers is false, exit.");
 
 const assignReviewers = async () => {
     const request = { ...octokitBaseOptions, pull_number: number };

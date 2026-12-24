@@ -1,5 +1,3 @@
-addReviewers: true
-
 # 仓库管理员，亦用于评审兜底和 CI 告警通知。
 admins:
   - AnnAngela
