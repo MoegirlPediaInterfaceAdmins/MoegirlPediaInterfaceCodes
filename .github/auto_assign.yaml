@@ -1,7 +1,7 @@
 addReviewers: true
 
-# 仅供 scripts/modules/octokit.js 的 CI 告警 Issue 使用，不为 PR 添加负责人。
-assignees:
+# CI 告警 Issue 的 @ 通知名单。
+issueMentions:
   - AnnAngela
   - lovelyCARDINAL
 

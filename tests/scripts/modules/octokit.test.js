@@ -61,8 +61,10 @@ describe("octokit/createIssue", () => {
             body: "Some body",
             labels: ["ci:some-label"],
         }));
+        expect(octokitMocks.instance.rest.issues.create.mock.calls[0][0]).not.toHaveProperty("assignees");
         expect(octokitMocks.instance.rest.issues.createComment).toHaveBeenCalledWith(expect.objectContaining({
             issue_number: 42,
+            body: expect.stringContaining("@AnnAngela @lovelyCARDINAL"),
         }));
         expect(issueNumber).toBe(42);
     });
