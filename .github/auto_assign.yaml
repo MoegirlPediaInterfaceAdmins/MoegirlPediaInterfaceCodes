@@ -6,13 +6,3 @@ assignees:
   - lovelyCARDINAL
 
 fallbackTeam: interface-admin
-
-# 无法读取 Team 时使用静态候选过滤 GitHub 推荐；个人评审请求失败时尝试 Team。
-fallbackCandidates:
-  - AnnAngela
-  - lovelyCARDINAL
-  - Saoutax
-  - Mustafabot
-  - BearBin1215
-  - dragon-fish
-  - fallenice2022
