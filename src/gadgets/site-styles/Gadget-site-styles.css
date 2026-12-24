@@ -494,53 +494,6 @@
     }
 }
 
-/* 注解 */
-.annotation > span {
-    cursor: pointer;
-}
-
-.annotation-marker {
-    position: absolute;
-    width: 0;
-    pointer-events: none;
-}
-
-.annotation-popup {
-    z-index: 1000001;
-    white-space: normal;
-    color: #000;
-    font-weight: normal;
-}
-
-.annotation-popup .oo-ui-popupWidget-popup {
-    width: fit-content !important;
-}
-
-.annotation-popup .oo-ui-popupWidget-body {
-    width: fit-content;
-    min-width: 5.5em;
-    max-width: 11em !important;
-    overflow: auto;
-}
-
-/* 迁移期间，旧注解保留自己的深色浮层，不再借用 pageInfo 的样式。 */
-@media screen {
-    html.skin-theme-clientpref-night .annotation-popup .annotation-content,
-    html.dark .annotation-popup .annotation-content {
-        color: white;
-    }
-}
-
-@media screen and (prefers-color-scheme: dark) {
-    html.skin-theme-clientpref-os .annotation-popup .annotation-content {
-        color: white;
-    }
-}
-
-html.dark .annotation-popup .oo-ui-popupWidget-popup {
-    background-color: black;
-}
-
 /* 列表的上边距导致[[T:columns-list]]首列少一行 */
 .columns-list > ul:first-child,
 .columns-list > ol:first-child {
@@ -1559,11 +1512,6 @@ body.mw-special-Log .mw-htmlform-flatlist > .oo-ui-fieldLayout:nth-child(4) {
 
 .mw-body-content .mw-editsection .mw-editsection-divider {
     display: revert;
-}
-
-/* T:注解 */
-.annotation > .annotation-content {
-    display: none;
 }
 
 /* 临时：参数设置、贡献页面内容、changelist前缀和摘要等不显示徽章 */
