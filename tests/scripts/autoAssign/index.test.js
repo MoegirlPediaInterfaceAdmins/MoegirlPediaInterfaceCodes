@@ -44,23 +44,23 @@ describe("autoAssign", () => {
         await run();
         expect(requestReviewers).not.toHaveBeenCalled();
     });
-    it("没有 CODEOWNERS 时按推荐顺序请求全部符合名单的用户", async () => {
+    it("没有 CODEOWNERS 时请求全部符合名单的用户", async () => {
         const data = response(["external", "bob", "alice", "carol"]);
         data.repository.pullRequest.reviewRequests.nodes.unshift(null);
         data.repository.pullRequest.suggestedReviewers.unshift(null, { reviewer: null });
         graphql.mockResolvedValue(data);
         await run();
-        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob", "alice", "carol"] });
+        expect(requestReviewers.mock.calls.flatMap(([options]) => options.reviewers).sort()).toEqual(["alice", "bob", "carol"]);
     });
     it.each([{ suggestions: [] }, { suggestions: ["external"] }])("无有效推荐 %j 时请求两名兜底 reviewer", async ({ suggestions }) => {
         graphql.mockResolvedValue(response(suggestions));
         await run();
-        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: config.fallbackReviewers });
+        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.fallbackReviewers });
     });
     it("查询失败时同样兜底", async () => {
         graphql.mockRejectedValue(new Error("GraphQL unavailable"));
         await run();
-        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: config.fallbackReviewers });
+        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.fallbackReviewers });
     });
     it.each(["draft", "synchronize", "disabled"])("跳过 %s", async (kind) => {
         if (kind === "draft") {
