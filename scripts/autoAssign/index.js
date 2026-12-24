@@ -7,7 +7,7 @@ import readWorkflowEvent from "#modules/workflowEvent.js";
 
 exitIf(!isInGithubActions, "Not in github actions, exit.");
 const event = await readWorkflowEvent();
-const { action, number, pull_request: { draft } = {} } = event;
+const { action, number, pull_request: { draft, user } = {} } = event;
 // draft PR 创建时即以 opened 触发，但 GitHub 拒绝对 draft PR 请求评审（422），
 // 必须等 ready_for_review 再指派。
 exitIf(draft === true, "The pull request is a draft, exit.");
@@ -55,7 +55,15 @@ const assignReviewers = async () => {
         }
     }
     if (config.fallbackTeam) {
-        await octokit.rest.pulls.requestReviewers({ ...request, team_reviewers: [config.fallbackTeam] });
+        const members = (await octokit.paginate(octokit.rest.teams.listMembersInOrg, {
+            org: octokitBaseOptions.owner,
+            team_slug: config.fallbackTeam,
+            per_page: 100,
+        })).filter(({ login }) => login !== user?.login);
+        if (members.length) {
+            const { login } = members[Math.floor(Math.random() * members.length)];
+            await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
+        }
     }
 };
 
