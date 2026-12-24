@@ -101,6 +101,26 @@ it("有 vitest.config.ts 时照常执行包内测试", async () => {
     expect(args.at(-1)).toBe(packageDir);
 });
 
+it("声明了产物的包缺少脚本目录时仍报错", async () => {
+    state.dirs = { packages: [dir("Foo")] };
+    state.existing = new Set([path.join("packages", "Foo", "artifacts.yaml")]);
+    const error = await import("#scripts/buildPackages/index.js").catch((reason) => reason);
+    expect(error.errors[0].code).toBe("ENOENT");
+    expect(state.spawnCalls).toEqual([]);
+});
+
+it("shared 无构建脚本时仍执行单元测试", async () => {
+    const packageDir = path.join("packages", "shared");
+    state.dirs = {
+        packages: [dir("shared")],
+        [path.join(packageDir, "tests")]: [file("errors.test.ts")],
+    };
+    state.existing = new Set([path.join(packageDir, "vitest.config.ts")]);
+    await import("#scripts/buildPackages/index.js");
+    expect(state.spawnCalls).toHaveLength(1);
+    expect(state.spawnCalls[0][1].at(-1)).toBe(packageDir);
+});
+
 it("没有测试文件且没有配置的包不受影响", async () => {
     state.dirs = {
         packages: [dir("Bar")],

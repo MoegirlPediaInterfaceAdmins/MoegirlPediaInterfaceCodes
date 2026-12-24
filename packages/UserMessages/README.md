@@ -98,6 +98,8 @@ scripts/build.js       # Rolldown 打包 + 完整性自检 + 幂等检查
 vitest.config.ts       # vitest 配置（node 环境，覆盖率只统计 wikitext.ts）
 ```
 
+窗口管理、消息对话框和 API 错误解析复用 [shared](../shared/README.md)。本包保留日志前缀、错误码差异、重试提示及业务确认流程。
+
 ## 构建与门禁
 
 依赖统一由仓库根目录管理，本包不设独立 package.json：
