@@ -5,4 +5,6 @@ assignees:
   - AnnAngela
   - lovelyCARDINAL
 
-fallbackTeam: interface-admin
+fallbackReviewers:
+  - AnnAngela
+  - lovelyCARDINAL

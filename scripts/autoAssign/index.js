@@ -1,4 +1,3 @@
-/* eslint-disable camelcase -- GitHub REST API 参数使用 snake_case */
 import console, { dump } from "#modules/console.js";
 import exitIf from "#modules/exitIf.js";
 import yamlModule from "#modules/yamlModule.js";
@@ -54,16 +53,9 @@ const assignReviewers = async () => {
             console.warn("[autoAssign]", `Cannot request ${login}:`, error.message);
         }
     }
-    if (config.fallbackTeam) {
-        const members = (await octokit.paginate(octokit.rest.teams.listMembersInOrg, {
-            org: octokitBaseOptions.owner,
-            team_slug: config.fallbackTeam,
-            per_page: 100,
-        })).filter(({ login }) => login !== user?.login);
-        if (members.length) {
-            const { login } = members[Math.floor(Math.random() * members.length)];
-            await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
-        }
+    const reviewers = config.fallbackReviewers.filter((login) => login !== user?.login);
+    if (reviewers.length) {
+        await octokit.rest.pulls.requestReviewers({ ...request, reviewers });
     }
 };
 

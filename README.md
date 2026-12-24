@@ -18,7 +18,7 @@
 
 - [`.github`](.github) 文件夹用以保存 GitHub Dependabot 和 GitHub Actions 所需配置文件，其中：
   - [`.github/workflows/postCommit.yaml`](.github/workflows/postCommit.yaml) 用以保存自动化流程，包含自动配置 Conventional Commits（约定式提交）所需 scope（作用域）信息、自动导入来自 npm 和指定页面的代码、自动补全小工具列表；
-  - [`.github/workflows/auto_assign.yaml`](.github/workflows/auto_assign.yaml) 仅当 PR 尚无 GitHub 原生 CODEOWNERS 评审请求时，从 GitHub 原生 suggestedReviewers 中补派一名 reviewer，无有效推荐则从界面管理员 Team 中随机请求一名 reviewer；CI 告警 Issue 的 assignees 仍由配置独立提供。
+  - [`.github/workflows/auto_assign.yaml`](.github/workflows/auto_assign.yaml) 仅当 PR 尚无 GitHub 原生 CODEOWNERS 评审请求时，从 GitHub 原生 suggestedReviewers 中补派一名 reviewer，无有效推荐则请求预设的两名 reviewer；CI 告警 Issue 的 assignees 仍由配置独立提供。
 - [`.vscode/settings.json`](.vscode/settings.json) 用来保存 Conventional Commits（约定式提交）所需 scope（作用域）信息；
 - [`scripts`](scripts) 文件夹用以保存流程所需代码，其中：
   - [`scripts/postCommit/prepareGit.js`](scripts/postCommit/prepareGit.js) 用来准备 Github Actions 上的 git 环境，自动生成 author 和 committer 的相关信息；
