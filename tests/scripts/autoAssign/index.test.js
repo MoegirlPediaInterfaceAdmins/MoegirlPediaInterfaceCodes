@@ -44,20 +44,13 @@ describe("autoAssign", () => {
         await run();
         expect(requestReviewers).not.toHaveBeenCalled();
     });
-    it("没有 CODEOWNERS 时最多请求两位推荐人", async () => {
+    it("没有 CODEOWNERS 时按推荐顺序请求全部符合名单的用户", async () => {
         const data = response(["external", "bob", "alice", "carol"]);
         data.repository.pullRequest.reviewRequests.nodes.unshift(null);
         data.repository.pullRequest.suggestedReviewers.unshift(null, { reviewer: null });
         graphql.mockResolvedValue(data);
         await run();
-        expect(requestReviewers).toHaveBeenCalledTimes(2);
-        expect(requestReviewers).toHaveBeenNthCalledWith(1, { ...request, reviewers: ["bob"] });
-        expect(requestReviewers).toHaveBeenNthCalledWith(2, { ...request, reviewers: ["alice"] });
-    });
-    it("推荐被拒绝时尝试下一位", async () => {
-        requestReviewers.mockRejectedValueOnce(Object.assign(new Error("422"), { status: 422 }));
-        await run();
-        expect(requestReviewers).toHaveBeenNthCalledWith(2, { ...request, reviewers: ["bob"] });
+        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob", "alice", "carol"] });
     });
     it.each([{ suggestions: [] }, { suggestions: ["external"] }])("无有效推荐 %j 时请求两名兜底 reviewer", async ({ suggestions }) => {
         graphql.mockResolvedValue(response(suggestions));

@@ -42,27 +42,10 @@ const assignReviewers = async () => {
         console.warn("[autoAssign]", "Cannot query GitHub reviewers:", error.message);
     }
 
-    let assigned = 0;
-    for (const item of pr?.suggestedReviewers ?? []) {
-        const login = item?.reviewer?.login;
-        if (!config.eligibleReviewers.includes(login)) {
-            continue;
-        }
-        try {
-            await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
-            if (++assigned === 2) {
-                return;
-            }
-        } catch (error) {
-            if (![403, 404, 422].includes(error.status)) {
-                throw error;
-            }
-            console.warn("[autoAssign]", `Cannot request ${login}:`, error.message);
-        }
-    }
-    if (!assigned) {
-        await octokit.rest.pulls.requestReviewers({ ...request, reviewers: config.fallbackReviewers });
-    }
+    const reviewers = (pr?.suggestedReviewers ?? [])
+        .map((item) => item?.reviewer?.login)
+        .filter((login) => config.eligibleReviewers.includes(login));
+    await octokit.rest.pulls.requestReviewers({ ...request, reviewers: reviewers.length ? reviewers : config.fallbackReviewers });
 };
 
 await assignReviewers();
