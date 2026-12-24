@@ -8,7 +8,7 @@
     (window.RLQ ||= []).push([
         ["jquery", "mediawiki.base", "ext.gadget.libCachedCode", "ext.gadget.site-lib"],
         () => {
-            const MERMAID_LIB_URL = "https://testingcf.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js";
+            const MERMAID_LIB_URL = "https://testingcf.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js";
             const CONTAINER_SELECTOR = "pre.mermaid";
 
             const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
