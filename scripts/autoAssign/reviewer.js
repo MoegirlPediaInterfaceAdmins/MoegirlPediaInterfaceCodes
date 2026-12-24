@@ -7,7 +7,7 @@ const autoCommit = /^(?:auto|chore\(release\))(?:\([^)]*\))?:/i;
 const dayMs = 86400000;
 
 // 一个 Gadget/Package/Widget 按一个模块查询，其他路径按文件查询，新增文件也有模块历史。
-export const modulePath = (filename) => /^(src\/gadgets\/[^/]+|packages\/[^/]+|widgets\/[^/]+)\//.exec(filename)?.[1] ?? filename;
+export const modulePath = (filename) => /^(src\/gadgets\/[^/]+|packages\/[^/]+|widgets\/[^/]+\/[^/]+)\//.exec(filename)?.[1] ?? filename;
 
 export const rankReviewers = (histories, candidates, now = Date.now()) => {
     const scores = new Map();

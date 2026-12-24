@@ -46,7 +46,8 @@ describe("CODEOWNERS", () => {
         expect(ownersForPath(rules, "src/tsconfig.json")).toEqual([]);
         expect(modulePath("src/gadgets/foo/a.js")).toBe("src/gadgets/foo");
         expect(modulePath("packages/foo/src/index.ts")).toBe("packages/foo");
-        expect(modulePath("widgets/foo/body.wiki")).toBe("widgets/foo");
+        expect(modulePath("widgets/zh/Music163/style.css")).toBe("widgets/zh/Music163");
+        expect(modulePath("widgets/commons/Upload/body.wiki")).toBe("widgets/commons/Upload");
     });
 });
 
@@ -75,14 +76,14 @@ describe("reviewer scoring", () => {
         expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
     });
     it("存在 CODEOWNERS 时不查询作者权限", async () => {
-        const api = mockApi({ files: [{ filename: "widgets/example/body.wiki", changes: 4 }] });
+        const api = mockApi({ files: [{ filename: "widgets/zh/example/body.wiki", changes: 4 }] });
         api.getCollaboratorPermissionLevel.mockRejectedValue(new Error("403"));
         await run(api);
         expect(api.getCollaboratorPermissionLevel).not.toHaveBeenCalled();
         expect(api.requestReviewers).not.toHaveBeenCalled();
     });
     it("仅已认领文件由 GitHub 原生分配", async () => {
-        const api = mockApi({ files: [{ filename: "widgets/example/body.wiki", changes: 4 }] });
+        const api = mockApi({ files: [{ filename: "widgets/zh/example/body.wiki", changes: 4 }] });
         await run(api);
         expect(api.getContent).toHaveBeenCalledWith({ ...repo, ref: "base", path: ".github/CODEOWNERS" });
         expect(api.requestReviewers).not.toHaveBeenCalled();
@@ -109,6 +110,22 @@ describe("reviewer scoring", () => {
         expect(api.paginate).toHaveBeenCalledWith(api.listFiles, { ...request, per_page: 100 });
         expect(api.listCommits).toHaveBeenCalledExactlyOnceWith({ ...repo, path: "src/gadgets/example", sha: "base", per_page: 15 });
         expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
+    });
+    it("未认领 Widget 按站点与名称分别聚合历史", async () => {
+        const api = mockApi({
+            source: "",
+            files: [
+                { filename: "widgets/zh/Music163/style.css", changes: 3 },
+                { filename: "widgets/zh/Music163/body.wiki", changes: 2 },
+                { filename: "widgets/zh/AppleMusic/style.css", changes: 4 },
+                { filename: "widgets/commons/Upload/body.wiki", changes: 1 },
+            ],
+        });
+        await run(api);
+        expect(api.listCommits).toHaveBeenCalledTimes(3);
+        for (const path of ["widgets/zh/Music163", "widgets/zh/AppleMusic", "widgets/commons/Upload"]) {
+            expect(api.listCommits).toHaveBeenCalledWith({ ...repo, path, sha: "base", per_page: 15 });
+        }
     });
     it("即使已认领文件位于忽略清单也仍然交给 CODEOWNERS", async () => {
         const api = mockApi({ source: "/lock.json @alice", files: [{ filename: "a.js", changes: 4 }, { filename: "lock.json", changes: 99 }] });
