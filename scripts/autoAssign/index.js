@@ -1,9 +1,9 @@
+/* eslint-disable camelcase -- GitHub REST API 参数使用 snake_case */
 import console, { dump } from "#modules/console.js";
 import exitIf from "#modules/exitIf.js";
 import yamlModule from "#modules/yamlModule.js";
 import { isInGithubActions, octokit, octokitBaseOptions } from "#modules/octokit.js";
 import readWorkflowEvent from "#modules/workflowEvent.js";
-import { assignReviewers } from "./reviewer.js";
 
 exitIf(!isInGithubActions, "Not in github actions, exit.");
 const event = await readWorkflowEvent();
@@ -17,6 +17,48 @@ exitIf(typeof number !== "number", "The number of the pull request is not `numbe
 const config = await yamlModule.readFile(".github/auto_assign.yaml");
 dump("config:", config);
 exitIf(!config.addReviewers, "config.addReviewers is false, exit.");
-await assignReviewers(octokit, octokitBaseOptions, config, number);
+
+const assignReviewers = async () => {
+    const request = { ...octokitBaseOptions, pull_number: number };
+    let pr;
+    try {
+        const { repository } = await octokit.graphql(`
+            query Reviewers($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                    pullRequest(number: $number) {
+                        isDraft
+                        state
+                        reviewRequests(first: 100) { nodes { asCodeOwner } }
+                        suggestedReviewers { reviewer { login } }
+                    }
+                }
+            }
+        `, { ...octokitBaseOptions, number });
+        pr = repository?.pullRequest;
+        // 原生 CODEOWNERS 已请求评审则不补派，不解析文件或自行判断归属。
+        if (!pr || pr.isDraft || pr.state !== "OPEN" || pr.reviewRequests?.nodes?.some(({ asCodeOwner }) => asCodeOwner)) {
+            return;
+        }
+    } catch (error) {
+        console.warn("[autoAssign]", "Cannot query GitHub reviewers:", error.message);
+    }
+
+    for (const { reviewer: { login } } of pr?.suggestedReviewers ?? []) {
+        try {
+            await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
+            return;
+        } catch (error) {
+            if (![403, 404, 422].includes(error.status)) {
+                throw error;
+            }
+            console.warn("[autoAssign]", `Cannot request ${login}:`, error.message);
+        }
+    }
+    if (config.fallbackTeam) {
+        await octokit.rest.pulls.requestReviewers({ ...request, team_reviewers: [config.fallbackTeam] });
+    }
+};
+
+await assignReviewers();
 console.info("Done.");
 process.exit(0);
