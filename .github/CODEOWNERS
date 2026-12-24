@@ -1,0 +1,121 @@
+# 全局兜底
+* @AnnAngela @lovelyCARDINAL
+
+# CI、构建链与工程配置
+/.github/ @AnnAngela
+/.husky/ @AnnAngela
+/.vscode/ @AnnAngela @lovelyCARDINAL
+/scripts/ @AnnAngela
+/scripts/buildPackages/ @AnnAngela @Saoutax
+/scripts/buildWidgets/ @lovelyCARDINAL @Saoutax
+/package.json @AnnAngela
+/package-lock.json @AnnAngela
+/src/package.json @AnnAngela
+/eslint.config.js @AnnAngela
+/vitest.config.js @AnnAngela
+/commitlint.config.mjs @AnnAngela
+/tsconfig*.json @AnnAngela
+/.browserslistrc @AnnAngela
+/.editorconfig @AnnAngela
+/.gitattributes @AnnAngela
+/.gitignore @AnnAngela
+/.markdownlint.yaml @AnnAngela
+/.npmrc @AnnAngela
+/.postcssrc.yaml @AnnAngela
+/.prettierrc.yaml @AnnAngela
+/.stylelintrc.yaml @AnnAngela
+/.v8rrc.yaml @AnnAngela
+
+# 测试与类型声明
+/tests/ @lovelyCARDINAL @Saoutax
+/src/@types/ @AnnAngela @Saoutax
+
+# Widgets、全站与用户组脚本
+/widgets/ @lovelyCARDINAL @Saoutax
+/src/global/ @AnnAngela @lovelyCARDINAL
+/src/global/*/Moeskin.js @fallenice2022 @AnnAngela
+/src/global/zh/Vector-2022.js @Saoutax
+/src/groups/ @lovelyCARDINAL @AnnAngela
+
+# 皮肤、全站样式与核心脚本
+/src/gadgets/site-js/ @AnnAngela @lovelyCARDINAL
+/src/gadgets/site-lib/ @AnnAngela
+/src/gadgets/site-styles/ @lovelyCARDINAL @Saoutax @dragon-fish
+/src/gadgets/skin-variable-bridge/ @Saoutax @lovelyCARDINAL
+/src/gadgets/moeskin-classic/ @dragon-fish @lovelyCARDINAL
+/src/gadgets/moeskin-styles/ @dragon-fish @lovelyCARDINAL
+/src/gadgets/moeskin-topbar/ @lovelyCARDINAL
+/src/gadgets/vector-2022-styles/ @Saoutax @lovelyCARDINAL
+/src/gadgets/vector-topbar/ @Saoutax @lovelyCARDINAL
+
+# 基础库与第三方集成
+/src/gadgets/lib*/ @AnnAngela
+/src/gadgets/libStandardMessages/ @Mustafabot @lovelyCARDINAL
+/src/gadgets/LocalObjectStorage/ @AnnAngela @Mustafabot
+/src/gadgets/localforage/ @AnnAngela
+/src/gadgets/prism/ @AnnAngela
+/src/gadgets/prism-*/ @AnnAngela
+/src/gadgets/InPageEdit-v2/ @dragon-fish @Saoutax
+/src/gadgets/inpageedit-next/ @Saoutax @dragon-fish
+/src/gadgets/Wikiplus/ @AnnAngela
+/src/gadgets/wikiplus-highlight/ @AnnAngela
+
+# Monorepo 源码包及对应小工具配置
+/packages/ @Saoutax @AnnAngela
+/packages/Cat-a-lot/ @Saoutax @lovelyCARDINAL
+/src/gadgets/Cat-a-lot/ @Saoutax @lovelyCARDINAL
+/packages/HotCat/ @Saoutax @AnnAngela
+/src/gadgets/HotCat/ @Saoutax @AnnAngela
+/packages/JSONViewer/ @BearBin1215 @AnnAngela
+/src/gadgets/JSONViewer/ @BearBin1215 @AnnAngela
+/packages/Navigation_popups/ @Saoutax @AnnAngela
+/src/gadgets/Navigation_popups/ @Saoutax @AnnAngela
+/packages/QuickRequest/ @Saoutax
+/src/gadgets/QuickRequest/ @Saoutax
+/packages/UserMessages/ @Saoutax @AnnAngela
+/src/gadgets/UserMessages/ @Saoutax @AnnAngela
+/packages/Watermark/ @AnnAngela @Saoutax
+/src/gadgets/Watermark/ @AnnAngela @Saoutax
+/packages/libIframePlayer/ @AnnAngela @lovelyCARDINAL
+/src/gadgets/libIframePlayer/ @AnnAngela @lovelyCARDINAL
+
+# 其余有明确主维护者的小工具（未列出者走全局兜底）
+/src/gadgets/ModerationStatus/ @BearBin1215
+/src/gadgets/SectionPermanentLink/ @BearBin1215 @lovelyCARDINAL
+/src/gadgets/patrolPlus/ @BearBin1215 @AnnAngela
+/src/gadgets/editTopSection/ @BearBin1215 @lovelyCARDINAL
+/src/gadgets/queryContributions/ @AnnAngela @BearBin1215
+/src/gadgets/AiAssisted/ @Saoutax
+/src/gadgets/BatchToolkit/ @Saoutax
+/src/gadgets/DisamAssist/ @Saoutax @Mustafabot
+/src/gadgets/draftInfo/ @Saoutax
+/src/gadgets/editCount/ @Saoutax
+/src/gadgets/patrolCount/ @Saoutax
+/src/gadgets/wikidiff2/ @Saoutax
+/src/gadgets/legacyMainpage/ @Saoutax @lovelyCARDINAL
+/src/gadgets/modIconPrep/ @Saoutax @lovelyCARDINAL
+/src/gadgets/moveToUserSubpage/ @Saoutax @lovelyCARDINAL
+/src/gadgets/queryWhatlinkshere/ @Saoutax @lovelyCARDINAL
+/src/gadgets/CleanDeleteReasons/ @lovelyCARDINAL @Saoutax
+/src/gadgets/displayname-*/ @lovelyCARDINAL @Saoutax
+/src/gadgets/edit/ @lovelyCARDINAL @fallenice2022
+/src/gadgets/Force_preview/ @lovelyCARDINAL @Saoutax
+/src/gadgets/interfaceVariantConverter/ @lovelyCARDINAL @Saoutax
+/src/gadgets/Purgecache/ @lovelyCARDINAL @dragon-fish @BearBin1215
+/src/gadgets/quickMoveThread/ @lovelyCARDINAL @Saoutax
+/src/gadgets/quickSave/ @lovelyCARDINAL @AnnAngela @Saoutax
+/src/gadgets/rollback-summary/ @lovelyCARDINAL @Saoutax
+/src/gadgets/ShowAvatar/ @lovelyCARDINAL
+/src/gadgets/UserLinkAvatar/ @lovelyCARDINAL @Saoutax
+/src/gadgets/userpageDelete/ @lovelyCARDINAL
+/src/gadgets/wikiBlame/ @lovelyCARDINAL @Saoutax
+/src/gadgets/backlog/ @lovelyCARDINAL @AnnAngela @Saoutax
+/src/gadgets/noteTA/ @fallenice2022 @Saoutax
+/src/gadgets/april-fool-2025/ @dragon-fish
+/src/gadgets/HeimuToggle/ @dragon-fish @AnnAngela @lovelyCARDINAL
+/src/gadgets/mboxCollapse/ @dragon-fish
+/src/gadgets/report/ @dragon-fish @lovelyCARDINAL
+/src/gadgets/deletion/ @AnnAngela
+/src/gadgets/MarkAsResolved*/ @AnnAngela @lovelyCARDINAL @Saoutax
+/src/gadgets/pageInfo/ @AnnAngela @Saoutax
+/src/gadgets/usergroup/ @AnnAngela @lovelyCARDINAL @Saoutax
