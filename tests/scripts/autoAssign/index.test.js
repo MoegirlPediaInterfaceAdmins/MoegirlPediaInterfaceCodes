@@ -29,7 +29,7 @@ const run = () => expect(import("#scripts/autoAssign/index.js")).rejects.toThrow
 beforeEach(() => {
     vi.resetModules();
     vi.resetAllMocks();
-    Object.assign(event, { action: "opened", number: 42, pull_request: { draft: false, user: { login: "author" } } });
+    Object.assign(event, { action: "opened", number: 42, pull_request: { draft: false } });
     Object.assign(config, { addReviewers: true, fallbackReviewers: ["AnnAngela", "lovelyCARDINAL"] });
     graphql.mockResolvedValue(response());
     vi.spyOn(process, "exit").mockImplementation((code) => {
@@ -60,12 +60,6 @@ describe("autoAssign", () => {
         graphql.mockResolvedValue(response([]));
         await run();
         expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: config.fallbackReviewers });
-    });
-    it("兜底时不请求作者本人", async () => {
-        graphql.mockResolvedValue(response([]));
-        event.pull_request.user.login = "AnnAngela";
-        await run();
-        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["lovelyCARDINAL"] });
     });
     it("查询失败时同样兜底", async () => {
         graphql.mockRejectedValue(new Error("GraphQL unavailable"));

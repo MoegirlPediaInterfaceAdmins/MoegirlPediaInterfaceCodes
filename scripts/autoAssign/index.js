@@ -6,7 +6,7 @@ import readWorkflowEvent from "#modules/workflowEvent.js";
 
 exitIf(!isInGithubActions, "Not in github actions, exit.");
 const event = await readWorkflowEvent();
-const { action, number, pull_request: { draft, user } = {} } = event;
+const { action, number, pull_request: { draft } = {} } = event;
 // draft PR 创建时即以 opened 触发，但 GitHub 拒绝对 draft PR 请求评审（422），
 // 必须等 ready_for_review 再指派。
 exitIf(draft === true, "The pull request is a draft, exit.");
@@ -56,12 +56,8 @@ const assignReviewers = async () => {
             console.warn("[autoAssign]", `Cannot request ${login}:`, error.message);
         }
     }
-    if (assigned) {
-        return;
-    }
-    const reviewers = config.fallbackReviewers.filter((login) => login !== user?.login);
-    if (reviewers.length) {
-        await octokit.rest.pulls.requestReviewers({ ...request, reviewers });
+    if (!assigned) {
+        await octokit.rest.pulls.requestReviewers({ ...request, reviewers: config.fallbackReviewers });
     }
 };
 
