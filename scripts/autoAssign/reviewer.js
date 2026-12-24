@@ -79,17 +79,12 @@ export const assignReviewers = async (octokit, repo, config, number) => {
     const rules = await readCodeOwners(octokit, repo, pr.base.sha);
     const files = await octokit.paginate(octokit.rest.pulls.listFiles, { ...request, per_page: 100 });
     // 对移动的文件，新旧路径分别匹配。任一文件已有 owner 即将整个 PR 交给 GitHub，
-    // 即使同一 PR 另有未认领或忽略文件，也不补派，不依赖原生 reviewer 是否已显示。
+    // 即使同一 PR 另有未认领文件，也不补派，不依赖原生 reviewer 是否已显示。
     const changed = files.flatMap(({ filename, previous_filename: previous }) =>
         [...new Set([filename, previous].filter(Boolean))]);
     if (changed.some((path) => ownersForPath(rules, path).length > 0)) {
         return;
     }
-    const ignored = new Set(config.ignoreFiles ?? []);
-    if (!changed.some((path) => !ignored.has(path))) {
-        return;
-    }
-
     // 已有 reviewer 时保留人工选择或前一次分派结果。
     const hasReviewer = ({ requested_reviewers: reviewers = [], requested_teams: teams = [] }) =>
         reviewers.some(({ login }) => !login.endsWith("[bot]")) || teams.length > 0;

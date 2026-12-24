@@ -5,7 +5,7 @@ import { ownersForPath, parseCodeOwners } from "#scripts/autoAssign/codeOwners.j
 import { assignReviewers } from "#scripts/autoAssign/reviewer.js";
 
 const repo = { owner: "Example", repo: "wiki" };
-const config = { addReviewers: true, fallbackTeam: "interface-admin", fallbackCandidates: ["alice", "bob"], ignoreFiles: ["lock.json"] };
+const config = { addReviewers: true, fallbackTeam: "interface-admin", fallbackCandidates: ["alice", "bob"] };
 const codeOwners = "/scripts/ @alice\n/widgets/ @bob\n/src/gadgets/DisamAssist/ @carol\n";
 
 const mockApi = ({ files = [{ filename: "src/gadgets/example/one.js", changes: 1 }], source = codeOwners, suggestions = ["alice", "bob"], pr = {}, members = ["alice", "bob", "carol"] } = {}) => {
@@ -93,11 +93,11 @@ describe("GitHub suggested reviewers", () => {
         expect(api.graphql).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("suggestedReviewers"), { ...repo, number: 42 });
         expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
     });
-    it("只改未认领忽略文件不补派", async () => {
-        const api = mockApi({ source: "", files: [{ filename: "lock.json", changes: 500 }] });
+    it("只改未认领 lockfile 仍走 GitHub 推荐", async () => {
+        const api = mockApi({ source: "", files: [{ filename: "package-lock.json", changes: 500 }], suggestions: ["bob"] });
         await run(api);
-        expect(api.graphql).not.toHaveBeenCalled();
-        expect(api.requestReviewers).not.toHaveBeenCalled();
+        expect(api.graphql).toHaveBeenCalledOnce();
+        expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
     });
     it("重命名的原路径存在 owner 时不补派", async () => {
         const api = mockApi({ files: [{ filename: "new.js", previous_filename: "scripts/old.js", changes: 1 }] });
@@ -105,7 +105,7 @@ describe("GitHub suggested reviewers", () => {
         expect(api.graphql).not.toHaveBeenCalled();
         expect(api.requestReviewers).not.toHaveBeenCalled();
     });
-    it("即使已认领文件位于忽略清单也仍然交给 CODEOWNERS", async () => {
+    it("已认领 lockfile 仍交给 CODEOWNERS", async () => {
         const api = mockApi({ source: "/lock.json @alice", files: [{ filename: "a.js", changes: 4 }, { filename: "lock.json", changes: 99 }] });
         await run(api);
         expect(api.graphql).not.toHaveBeenCalled();
