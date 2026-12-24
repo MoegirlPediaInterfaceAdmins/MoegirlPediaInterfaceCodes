@@ -178,6 +178,7 @@
         "Gadget/UserLinkAvatar",
         "Gadget/userLinkAvatarMagnifier",
         "Gadget/UserMessages",
+        "Gadget/userblocked",
         "Gadget/usergroup",
         "Gadget/userpageCat",
         "Gadget/userpageDelete",
