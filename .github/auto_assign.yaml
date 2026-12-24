@@ -7,7 +7,7 @@ assignees:
 
 fallbackTeam: interface-admin
 
-# 无法读取 Team 时保留历史评分能力；个人评审请求失败时尝试 Team。
+# 无法读取 Team 时使用静态候选过滤 GitHub 推荐；个人评审请求失败时尝试 Team。
 fallbackCandidates:
   - AnnAngela
   - lovelyCARDINAL
@@ -17,7 +17,7 @@ fallbackCandidates:
   - dragon-fish
   - fallenice2022
 
-# 汇总与自动生成文件不代表模块归属。
+# 仅包含汇总与自动生成文件的未认领 PR 不补派。
 ignoreFiles:
   - package-lock.json
   - src/gadgets/Gadgets-definition-list.yaml

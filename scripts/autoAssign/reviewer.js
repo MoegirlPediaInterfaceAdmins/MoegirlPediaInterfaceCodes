@@ -2,31 +2,6 @@
 import console from "#modules/console.js";
 import { ownersForPath, parseCodeOwners } from "./codeOwners.js";
 
-const privilegedPermissions = new Set(["admin", "maintain", "write", "push"]);
-const autoCommit = /^(?:auto|chore\(release\))(?:\([^)]*\))?:/i;
-const dayMs = 86400000;
-
-// 一个 Gadget/Package/Widget 按一个模块查询，其他路径按文件查询，新增文件也有模块历史。
-export const modulePath = (filename) => /^(src\/gadgets\/[^/]+|packages\/[^/]+|widgets\/[^/]+\/[^/]+)\//.exec(filename)?.[1] ?? filename;
-
-export const rankReviewers = (histories, candidates, now = Date.now()) => {
-    const scores = new Map();
-    const seen = new Set();
-    for (const commits of histories) {
-        for (const { sha, author, commit } of commits) {
-            const login = author?.login;
-            if (!sha || seen.has(sha) || !candidates.has(login) || login.endsWith("[bot]") || autoCommit.test(commit?.message ?? "")) {
-                continue;
-            }
-            seen.add(sha);
-            const time = Date.parse(commit?.author?.date ?? "");
-            const age = Number.isFinite(time) ? Math.max(0, (now - time) / dayMs) : 365;
-            scores.set(login, (scores.get(login) ?? 0) + 1 / (1 + age / 90));
-        }
-    }
-    return [...scores].sort(([a, scoreA], [b, scoreB]) => scoreB - scoreA || a.localeCompare(b)).map(([login]) => login);
-};
-
 const readCodeOwners = async (octokit, repo, sha) => {
     for (const path of [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"]) {
         try {
@@ -61,6 +36,39 @@ const eligibleCandidates = async (octokit, repo, config, author) => {
     return new Set(logins.filter((login) => login && login.toLowerCase() !== author.toLowerCase() && !login.endsWith("[bot]")));
 };
 
+// GitHub 根据提交历史和过往评审提供推荐。保持原生列表顺序，只保留界管候选，
+// 且对大小写不敏感并去重；不自行定义历史评分算法。
+const suggestedReviewers = async (octokit, repo, number, candidates) => {
+    if (candidates.size === 0) {
+        return [];
+    }
+    try {
+        const { repository } = await octokit.graphql(`
+            query SuggestedReviewers($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                    pullRequest(number: $number) {
+                        suggestedReviewers {
+                            reviewer { login }
+                        }
+                    }
+                }
+            }
+        `, { ...repo, number });
+        const eligible = new Set([...candidates].map((login) => login.toLowerCase()));
+        const result = [];
+        for (const { reviewer } of repository?.pullRequest?.suggestedReviewers ?? []) {
+            const login = reviewer?.login;
+            if (login && eligible.delete(login.toLowerCase())) {
+                result.push(login);
+            }
+        }
+        return result;
+    } catch (error) {
+        console.warn("[autoAssign]", "Cannot fetch suggested reviewers:", error.message);
+        return [];
+    }
+};
+
 export const assignReviewers = async (octokit, repo, config, number) => {
     const request = { ...repo, pull_number: number };
     const { data: pr } = await octokit.rest.pulls.get(request);
@@ -72,29 +80,14 @@ export const assignReviewers = async (octokit, repo, config, number) => {
     const files = await octokit.paginate(octokit.rest.pulls.listFiles, { ...request, per_page: 100 });
     // 对移动的文件，新旧路径分别匹配。任一文件已有 owner 即将整个 PR 交给 GitHub，
     // 即使同一 PR 另有未认领或忽略文件，也不补派，不依赖原生 reviewer 是否已显示。
-    const changed = files.flatMap(({ filename, previous_filename: previous, changes }) =>
-        [...new Set([filename, previous].filter(Boolean))].map((path) => ({ path, changes })));
-    if (changed.some(({ path }) => ownersForPath(rules, path).length > 0)) {
+    const changed = files.flatMap(({ filename, previous_filename: previous }) =>
+        [...new Set([filename, previous].filter(Boolean))]);
+    if (changed.some((path) => ownersForPath(rules, path).length > 0)) {
         return;
     }
     const ignored = new Set(config.ignoreFiles ?? []);
-    const uncovered = changed.filter(({ path }) => !ignored.has(path));
-    if (uncovered.length === 0) {
+    if (!changed.some((path) => !ignored.has(path))) {
         return;
-    }
-
-    // 不使用 author_association（MEMBER 可能只有 read/triage）。
-    // 权限查询失败或无法识别权限时，按无 write 权限处理，继续补派流程。
-    try {
-        const { data } = await octokit.rest.repos.getCollaboratorPermissionLevel({ ...repo, username: author });
-        if (privilegedPermissions.has(data.permission) || privilegedPermissions.has(data.role_name)) {
-            return;
-        }
-        if (!["none", "read", "triage"].includes(data.permission)) {
-            console.warn("[autoAssign]", "Unknown author permission, continue:", data.permission);
-        }
-    } catch (error) {
-        console.warn("[autoAssign]", "Cannot determine author permission, continue:", error.message);
     }
 
     // 已有 reviewer 时保留人工选择或前一次分派结果。
@@ -105,32 +98,17 @@ export const assignReviewers = async (octokit, repo, config, number) => {
     }
 
     const candidates = await eligibleCandidates(octokit, repo, config, author);
-    const modules = new Map();
-    for (const { path, changes } of uncovered) {
-        const module = modulePath(path);
-        modules.set(module, (modules.get(module) ?? 0) + changes);
-    }
-    const targets = candidates.size === 0 ? [] : [...modules].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
-    const histories = await Promise.all(targets.map(async ([path]) => {
-        try {
-            const { data } = await octokit.rest.repos.listCommits({ ...repo, path, sha: pr.base.sha, per_page: 15 });
-            return data;
-        } catch (error) {
-            console.warn("[autoAssign]", `Cannot inspect ${path}:`, error.message);
-            return [];
-        }
-    }));
-    const ranked = rankReviewers(histories, candidates);
+    const recommended = await suggestedReviewers(octokit, repo, number, candidates);
 
-    // 历史查询后再读取 PR 状态。CODEOWNERS 是否覆盖路径不依赖这次读取的时序。
+    // 查询推荐后再读取 PR 状态。CODEOWNERS 是否覆盖路径不依赖这次读取的时序。
     const { data: latest } = await octokit.rest.pulls.get(request);
     if (latest.state !== "open" || latest.draft || latest.head.sha !== pr.head.sha || latest.base.sha !== pr.base.sha || hasReviewer(latest)) {
         return;
     }
-    for (const login of ranked) {
+    for (const login of recommended) {
         try {
             await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
-            console.info("[autoAssign]", "Selected reviewer by history:", login);
+            console.info("[autoAssign]", "Selected suggested reviewer:", login);
             return;
         } catch (error) {
             if (![403, 404, 422].includes(error.status)) {
