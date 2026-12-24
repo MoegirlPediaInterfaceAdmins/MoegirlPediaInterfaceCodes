@@ -68,8 +68,8 @@
     try {
         await mw.loader.using("ext.gadget.libCachedCode");
         await libCachedCode.loadFirst([
-            "https://registry.npmmirror.com/diff/9.0.0/files/dist/diff.min.js",
-            ...libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/diff@9.0.0/dist/diff.min.js"),
+            "https://registry.npmmirror.com/diff/10.0.1/files/dist/diff.min.js",
+            ...libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/diff@10.0.1/dist/diff.min.js"),
         ], (url) => mw.loader.getScript(url));
         applyDiff(window.Diff);
         console.log("wikidiff2 loaded.");
