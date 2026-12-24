@@ -111,7 +111,7 @@
      * 此前依赖 `ext.gadget.libPolyfill` 的 scheduler 条目兜底，而该机制已整体移除，
      * 故此处自带 MessageChannel 兜底；原生实现存在时仍优先使用，以保留任务优先级语义。
      * 注意：本函数若抛错会让调用方的 `guardedHook` 永久卡在 pending 状态，
-     * 后续所有 `wikipage.content` / `anntools.usergroup` 钩子都会被静默丢弃。
+     * 后续所有 `wikipage.content` / `moegirl.usergroup` 钩子都会被静默丢弃。
      */
     const yieldToMainThread = Reflect.has(globalThis, "scheduler") && Reflect.has(globalThis.scheduler, "yield")
         ? () => globalThis.scheduler.yield()
@@ -191,7 +191,7 @@
     };
     guardedHook();
     mw.hook("wikipage.content").add(guardedHook);
-    mw.hook("anntools.usergroup").add(guardedHook);
+    mw.hook("moegirl.usergroup").add(guardedHook);
     if (document.readyState !== "complete") {
         $(window).on("load", guardedHook);
     }

@@ -225,8 +225,12 @@ test.each([
         expect(requests[0].bkusers).toEqual(["Alice", "Bob", "Charlie"]);
         const main = window.document.querySelector("main");
         main.insertAdjacentHTML("beforeend", '<p><a id="new-alice" class="mw-userlink" href="/User:Alice">Alice</a></p>');
-        hooks.get("anntools.userblocked").fire();
-        hooks.get("anntools.usergroup").fire();
+        if (order.includes("usergroup")) {
+            hooks.get("moegirl.usergroup").fire();
+            await vi.waitFor(() => expect(window.document.querySelector("#new-alice").classList.contains("markrights")).toBe(true));
+            expect(window.document.querySelector("#new-alice").classList.contains("markBlockInfo")).toBe(false);
+        }
+        hooks.get("moegirl.userblocked").fire();
         await vi.waitFor(() => expect(window.document.querySelector("#new-alice").nextElementSibling.textContent).toBe("[封+]"));
         expect(requests).toHaveLength(1);
         expect(window.document.querySelectorAll("#new-alice ~ .detailedBlockInfo")).toHaveLength(1);

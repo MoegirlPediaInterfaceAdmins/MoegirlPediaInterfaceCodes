@@ -69,7 +69,7 @@ test.each([
         main.insertAdjacentHTML("beforeend", link("new", "/User:Bob"));
         for (let i = 0; i < 10; i++) {
             hooks.get("wikipage.content").fire($(main));
-            hooks.get("anntools.usergroup").fire();
+            hooks.get("moegirl.usergroup").fire();
         }
         resume();
 
