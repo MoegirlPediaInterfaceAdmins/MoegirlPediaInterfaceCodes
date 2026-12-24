@@ -18,9 +18,6 @@ updates:
       gha:
         patterns:
           - "*"
-    reviewers:
-      - AnnAngela
-      - lovelyCARDINAL
   - package-ecosystem: npm # See documentation for possible values
     directory: / # Location of package manifests
     schedule:
@@ -37,6 +34,3 @@ updates:
         update-types:
           - minor
           - patch
-    reviewers:
-      - AnnAngela
-      - lovelyCARDINAL

@@ -1,11 +1,25 @@
 addReviewers: true
 
-addAssignees: true
-
-reviewers:
-  - AnnAngela
-  - lovelyCARDINAL
-
+# 仅供 scripts/modules/octokit.js 的 CI 告警 Issue 使用，不为 PR 添加负责人。
 assignees:
   - AnnAngela
   - lovelyCARDINAL
+
+fallbackTeam: interface-admin
+
+# 无法读取 Team 时保留历史评分能力；个人评审请求失败时尝试 Team。
+fallbackCandidates:
+  - AnnAngela
+  - lovelyCARDINAL
+  - Saoutax
+  - Mustafabot
+  - BearBin1215
+  - dragon-fish
+  - fallenice2022
+
+# 汇总与自动生成文件不代表模块归属。
+ignoreFiles:
+  - package-lock.json
+  - src/gadgets/Gadgets-definition-list.yaml
+  - src/global/zh/GHIAHistory.json
+  - .github/workflows/actions.lock

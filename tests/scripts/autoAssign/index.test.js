@@ -1,101 +1,139 @@
-/* eslint-disable camelcase -- GitHub 事件 payload 的字段是 snake_case（pull_request 等） */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+/* eslint-disable camelcase -- GitHub 事件与 REST payload 的字段是 snake_case */
+import { describe, expect, it, vi } from "vitest";
+import { ownersForPath, parseCodeOwners } from "#scripts/autoAssign/codeOwners.js";
+import { assignReviewers, modulePath, rankReviewers } from "#scripts/autoAssign/reviewer.js";
 
-// 被测对象是入口脚本（import 即执行全部流程），mock 掉全部 I/O 依赖后按用例
-// vi.resetModules() + 重新动态 import 来驱动；雷模块的处理惯例见 createCommit.test.js。
-// octokit.js / workflowEvent.js 均 import 即 I/O，必须整体替换
-const octokitMocks = vi.hoisted(() => ({}));
-vi.mock("#modules/octokit.js", () => {
-    octokitMocks.requestReviewers = vi.fn(() => ({ data: {} }));
-    octokitMocks.addAssignees = vi.fn(() => ({ data: {} }));
-    return {
-        isInGithubActions: true,
-        octokit: {
-            rest: {
-                pulls: { requestReviewers: octokitMocks.requestReviewers },
-                issues: { addAssignees: octokitMocks.addAssignees },
-            },
-        },
-    };
+const repo = { owner: "Example", repo: "wiki" };
+const config = { addReviewers: true, fallbackTeam: "interface-admin", fallbackCandidates: ["alice", "bob"], ignoreFiles: ["lock.json"] };
+const codeOwners = "/scripts/ @alice\n/widgets/ @bob\n/src/gadgets/DisamAssist/ @carol\n";
+
+const historyCommit = (sha, login, message = "fix: change", date = "2026-12-24T00:00:00Z") => ({
+    sha,
+    author: { login },
+    commit: { author: { date }, message },
 });
-
-const eventState = vi.hoisted(() => ({ event: {} }));
-vi.mock("#modules/workflowEvent.js", () => ({
-    "default": () => eventState.event,
-    readWorkflowEvent: () => eventState.event,
-}));
-
-const configState = vi.hoisted(() => ({
-    config: { addReviewers: true, reviewers: ["alice", "bob"], addAssignees: true, assignees: ["carol"] },
-}));
-// readFile 每次返回深拷贝：脚本会 splice 移除作者本人，不能让用例间的共享配置被改写
-vi.mock("#modules/yamlModule.js", () => ({
-    "default": { readFile: () => structuredClone(configState.config) },
-}));
-
-// 用抛哨兵异常代替真实退出，使动态 import 以该异常 reject，退出码可从异常上断言
-class ExitSentinel extends Error {
-    constructor(code) {
-        super(`process.exit(${code})`);
-        this.exitCode = code;
-    }
-}
-
-let exitSpy;
-
-beforeEach(() => {
-    vi.resetModules();
-    exitSpy = vi.spyOn(process, "exit").mockImplementation((code) => {
-        throw new ExitSentinel(code);
-    });
-});
-
-afterEach(() => {
-    exitSpy.mockRestore();
-});
-
-const importScript = async () => {
-    try {
-        await import("#scripts/autoAssign/index.js");
-        return null;
-    } catch (error) {
-        return error;
-    }
+const mockApi = ({ permission = "read", files = [{ filename: "src/gadgets/example/one.js", changes: 1 }], source = codeOwners, histories = [historyCommit("a", "alice"), historyCommit("b", "bob")], pr = {}, members = ["alice", "bob", "carol"] } = {}) => {
+    const live = { state: "open", draft: false, user: { login: "external" }, head: { sha: "head" }, base: { sha: "base" }, ...pr };
+    const get = vi.fn(() => ({ data: live }));
+    const getCollaboratorPermissionLevel = vi.fn(() => ({ data: { permission } }));
+    const getContent = vi.fn(() => ({ data: { type: "file", encoding: "base64", content: Buffer.from(source).toString("base64") } }));
+    const listCommits = vi.fn(() => ({ data: histories }));
+    const listFiles = vi.fn();
+    const listMembersInOrg = vi.fn();
+    const requestReviewers = vi.fn(() => ({ data: {} }));
+    const paginate = vi.fn((method) => method === listFiles ? files : members.map((login) => ({ login })));
+    const octokit = { paginate, rest: { pulls: { get, listFiles, requestReviewers }, repos: { getContent, getCollaboratorPermissionLevel, listCommits }, teams: { listMembersInOrg } } };
+    return { octokit, get, getCollaboratorPermissionLevel, getContent, listCommits, listFiles, requestReviewers, listMembersInOrg, paginate };
 };
+const run = (api) => assignReviewers(api.octokit, repo, config, 42);
+const request = { ...repo, pull_number: 42 };
 
-describe("autoAssign", () => {
-    it("ready_for_review 触发时为 PR 指派评审与负责人", async () => {
-        eventState.event = { action: "ready_for_review", number: 5, pull_request: { draft: false, user: { login: "dave" } } };
-        const rejection = await importScript();
-        expect(rejection).toBeInstanceOf(ExitSentinel);
-        expect(rejection.exitCode).toBe(0);
-        expect(octokitMocks.requestReviewers).toHaveBeenCalledWith({ pull_number: 5, reviewers: ["alice", "bob"] });
-        expect(octokitMocks.addAssignees).toHaveBeenCalledWith({ issue_number: 5, assignees: ["carol"] });
+describe("CODEOWNERS", () => {
+    it("遵循最后匹配、大小写、递归目录与 docs/* 单层规则", () => {
+        const rules = parseCodeOwners("* @default\n/docs/ @docs\ndocs/* @direct @second # comment\n/docs/private\n**/logs @logs\n*.go docs@example.com\n/Case/ @case\n");
+        expect(ownersForPath(rules, "docs/getting-started.md")).toEqual(["@direct", "@second"]);
+        expect(ownersForPath(rules, "docs/build-app/troubleshooting.md")).toEqual(["@docs"]);
+        expect(ownersForPath(rules, "docs/private/x.md")).toEqual([]);
+        expect(ownersForPath(rules, "a/b/logs/file")).toEqual(["@logs"]);
+        expect(ownersForPath(rules, "a/x.go")).toEqual(["docs@example.com"]);
+        expect(ownersForPath(rules, "case/x")).toEqual(["@default"]);
+        expect(ownersForPath(rules, "Case/x")).toEqual(["@case"]);
     });
-
-    it("draft PR 以 opened 触发时跳过，不发起任何指派请求", async () => {
-        eventState.event = { action: "opened", number: 5, pull_request: { draft: true, user: { login: "dave" } } };
-        const rejection = await importScript();
-        expect(rejection).toBeInstanceOf(ExitSentinel);
-        expect(rejection.exitCode).toBe(0);
-        expect(octokitMocks.requestReviewers).not.toHaveBeenCalled();
-        expect(octokitMocks.addAssignees).not.toHaveBeenCalled();
+    it("支持实际拟定的工程基建规则及跨模块目录", () => {
+        const rules = parseCodeOwners("/tsconfig*.json @alice\n/src/gadgets/lib*/ @bob\n");
+        expect(ownersForPath(rules, "tsconfig.production.json")).toEqual(["@alice"]);
+        expect(ownersForPath(rules, "src/gadgets/libStandardMessages/a.js")).toEqual(["@bob"]);
+        expect(ownersForPath(rules, "src/tsconfig.json")).toEqual([]);
+        expect(modulePath("src/gadgets/foo/a.js")).toBe("src/gadgets/foo");
+        expect(modulePath("packages/foo/src/index.ts")).toBe("packages/foo");
+        expect(modulePath("widgets/foo/body.wiki")).toBe("widgets/foo");
     });
+});
 
-    it("opened 非 draft 照常指派，评审列表会移除作者本人", async () => {
-        eventState.event = { action: "opened", number: 7, pull_request: { draft: false, user: { login: "alice" } } };
-        const rejection = await importScript();
-        expect(rejection).toBeInstanceOf(ExitSentinel);
-        expect(rejection.exitCode).toBe(0);
-        expect(octokitMocks.requestReviewers).toHaveBeenCalledWith({ pull_number: 7, reviewers: ["bob"] });
+describe("reviewer scoring", () => {
+    it("同一提交去重，排除自动生成与 PR 作者，近期贡献优先", () => {
+        const a = historyCommit("1", "alice", "fix: old", "2025-01-01");
+        const b = historyCommit("2", "bob");
+        expect(rankReviewers([[a, b, historyCommit("3", "alice", "auto: generated"), historyCommit("4", "external")], [a, a]], new Set(["alice", "bob"]), Date.parse("2026-12-24"))).toEqual(["bob", "alice"]);
     });
-
-    it("其他 action 直接跳过，不发起任何指派请求", async () => {
-        eventState.event = { action: "synchronize", number: 9, pull_request: { draft: false, user: { login: "dave" } } };
-        const rejection = await importScript();
-        expect(rejection).toBeInstanceOf(ExitSentinel);
-        expect(rejection.exitCode).toBe(0);
-        expect(octokitMocks.requestReviewers).not.toHaveBeenCalled();
-        expect(octokitMocks.addAssignees).not.toHaveBeenCalled();
+    it.each(["admin", "maintain", "write"])("拥有 %s 权限则只依赖原生 CODEOWNERS", async (permission) => {
+        const api = mockApi({ permission });
+        await run(api);
+        expect(api.getCollaboratorPermissionLevel).toHaveBeenCalledWith({ ...repo, username: "external" });
+        expect(api.paginate).not.toHaveBeenCalled();
+        expect(api.requestReviewers).not.toHaveBeenCalled();
+    });
+    it("权限查询失败时不将维护者误判为外部贡献者", async () => {
+        const api = mockApi();
+        api.getCollaboratorPermissionLevel.mockRejectedValue(new Error("403"));
+        await run(api);
+        expect(api.requestReviewers).not.toHaveBeenCalled();
+        expect(api.paginate).not.toHaveBeenCalled();
+    });
+    it("仅已认领文件由 GitHub 原生分配", async () => {
+        const api = mockApi({ files: [{ filename: "widgets/example/body.wiki", changes: 4 }] });
+        await run(api);
+        expect(api.getContent).toHaveBeenCalledWith({ ...repo, ref: "base", path: ".github/CODEOWNERS" });
+        expect(api.requestReviewers).not.toHaveBeenCalled();
+        expect(api.listCommits).not.toHaveBeenCalled();
+    });
+    it("mixed PR 只为未认领模块补派，目录合并并支持新增文件", async () => {
+        const api = mockApi({
+            files: [{ filename: "scripts/build.js", changes: 150 }, { filename: "src/gadgets/example/one.js", changes: 1 }, { filename: "src/gadgets/example/two.js", changes: 4, status: "added" }, { filename: "lock.json", changes: 500 }],
+            histories: [historyCommit("x", "bob")],
+            pr: { requested_reviewers: [{ login: "alice" }] },
+        });
+        await run(api);
+        expect(api.paginate).toHaveBeenCalledWith(api.listFiles, { ...request, per_page: 100 });
+        expect(api.listCommits).toHaveBeenCalledExactlyOnceWith({ ...repo, path: "src/gadgets/example", sha: "base", per_page: 15 });
+        expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
+    });
+    it("无匹配历史时由 Team 兜底", async () => {
+        const api = mockApi({ histories: [] });
+        await run(api);
+        expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, team_reviewers: ["interface-admin"] });
+    });
+    it("没有仓库权限的外部贡献者也走评分", async () => {
+        const api = mockApi({ permission: "none", histories: [historyCommit("a", "bob")] });
+        await run(api);
+        expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
+    });
+    it("不存在 .github/CODEOWNERS 时按 GitHub 顺序读取根目录", async () => {
+        const api = mockApi({ files: [{ filename: "a.js", changes: 1 }] });
+        api.getContent.mockRejectedValueOnce(Object.assign(new Error("404"), { status: 404 }))
+            .mockResolvedValueOnce({ data: { type: "file", encoding: "base64", content: Buffer.from("*.js @bob").toString("base64") } });
+        await run(api);
+        expect(api.getContent).toHaveBeenNthCalledWith(2, { ...repo, ref: "base", path: "CODEOWNERS" });
+        expect(api.requestReviewers).not.toHaveBeenCalled();
+    });
+    it("兜底 Team 权限不足时记录告警，不向无关人员派单", async () => {
+        const api = mockApi({ histories: [] });
+        api.requestReviewers.mockRejectedValueOnce(Object.assign(new Error("403"), { status: 403 }));
+        await expect(run(api)).resolves.toBeUndefined();
+        expect(api.requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, team_reviewers: ["interface-admin"] });
+    });
+    it("已有额外人工 reviewer 不重复分配", async () => {
+        const api = mockApi({ pr: { requested_reviewers: [{ login: "bob" }] } });
+        await run(api);
+        expect(api.requestReviewers).not.toHaveBeenCalled();
+        expect(api.listCommits).not.toHaveBeenCalled();
+    });
+    it("Team 读取失败使用静态候选，请求个人失败尝试下一位", async () => {
+        const api = mockApi();
+        api.paginate.mockImplementation((method) => {
+            if (method === api.listMembersInOrg) {
+                throw new Error("403");
+            }
+            return [{ filename: "a.js", changes: 1 }];
+        });
+        api.requestReviewers.mockRejectedValueOnce(Object.assign(new Error("422"), { status: 422 }));
+        await run(api);
+        expect(api.requestReviewers).toHaveBeenNthCalledWith(1, { ...request, reviewers: ["alice"] });
+        expect(api.requestReviewers).toHaveBeenNthCalledWith(2, { ...request, reviewers: ["bob"] });
+    });
+    it("对 CODEOWNERS 所有者的请求已存在时不再补派", async () => {
+        const api = mockApi({ files: [{ filename: "scripts/build.js", changes: 4 }, { filename: "a.js", changes: 1 }], histories: [historyCommit("a", "alice")], pr: { requested_reviewers: [{ login: "alice" }] } });
+        await run(api);
+        expect(api.requestReviewers).not.toHaveBeenCalled();
     });
 });
