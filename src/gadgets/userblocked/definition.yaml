@@ -28,6 +28,7 @@ dependencies:
   - moment
   - mediawiki.api
   - mediawiki.user
+  - mediawiki.util
   - ext.gadget.LocalObjectStorage
   - ext.gadget.site-lib
   - ext.gadget.libStandardMessages
