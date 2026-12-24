@@ -3,7 +3,7 @@
 /.husky/ @AnnAngela
 /.vscode/ @AnnAngela
 /scripts/ @AnnAngela
-/src/eslint.config.js @AnnAngela
+/eslint.config.js @AnnAngela
 /vitest.config.js @AnnAngela
 /commitlint.config.mjs @AnnAngela
 /tsconfig*.json @AnnAngela
