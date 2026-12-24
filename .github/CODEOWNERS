@@ -3,10 +3,7 @@
 /.husky/ @AnnAngela
 /.vscode/ @AnnAngela
 /scripts/ @AnnAngela
-/package.json @AnnAngela
-/package-lock.json @AnnAngela
-/src/package.json @AnnAngela
-/eslint.config.js @AnnAngela
+/src/eslint.config.js @AnnAngela
 /vitest.config.js @AnnAngela
 /commitlint.config.mjs @AnnAngela
 /tsconfig*.json @AnnAngela
@@ -14,9 +11,7 @@
 /.editorconfig @AnnAngela
 /.gitattributes @AnnAngela
 /.gitignore @AnnAngela
-/.mailmap @AnnAngela
 /.markdownlint.yaml @AnnAngela
-/.npmrc @AnnAngela
 /.postcssrc.yaml @AnnAngela
 /.prettierrc.yaml @AnnAngela
 /.stylelintrc.yaml @AnnAngela

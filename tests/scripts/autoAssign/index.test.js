@@ -1,4 +1,5 @@
 /* eslint-disable camelcase -- GitHub 事件与 REST payload 的字段是 snake_case */
+import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { ownersForPath, parseCodeOwners } from "#scripts/autoAssign/codeOwners.js";
 import { assignReviewers, modulePath, rankReviewers } from "#scripts/autoAssign/reviewer.js";
@@ -38,6 +39,14 @@ describe("CODEOWNERS", () => {
         expect(ownersForPath(rules, "a/x.go")).toEqual(["docs@example.com"]);
         expect(ownersForPath(rules, "case/x")).toEqual(["@default"]);
         expect(ownersForPath(rules, "Case/x")).toEqual(["@case"]);
+    });
+    it("依赖清单与贡献者信息未固定认领", async () => {
+        const rules = parseCodeOwners(await readFile(new URL("../../../.github/CODEOWNERS", import.meta.url), "utf8"));
+        for (const path of ["package.json", "package-lock.json", "src/package.json", ".npmrc", ".mailmap"]) {
+            expect(ownersForPath(rules, path)).toEqual([]);
+        }
+        expect(ownersForPath(rules, "scripts/autoAssign/reviewer.js")).toEqual(["@AnnAngela"]);
+        expect(ownersForPath(rules, "widgets/zh/Music163/style.css")).toEqual(["@lovelyCARDINAL"]);
     });
     it("支持实际拟定的工程基建规则及跨模块目录", () => {
         const rules = parseCodeOwners("/tsconfig*.json @alice\n/src/gadgets/lib*/ @bob\n");
