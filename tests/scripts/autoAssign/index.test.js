@@ -44,9 +44,12 @@ describe("autoAssign", () => {
         await run();
         expect(requestReviewers).not.toHaveBeenCalled();
     });
-    it("没有 CODEOWNERS 时请求首位推荐人", async () => {
+    it("没有 CODEOWNERS 时最多请求两位推荐人", async () => {
+        graphql.mockResolvedValue(response(["alice", "bob", "carol"]));
         await run();
-        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["alice"] });
+        expect(requestReviewers).toHaveBeenCalledTimes(2);
+        expect(requestReviewers).toHaveBeenNthCalledWith(1, { ...request, reviewers: ["alice"] });
+        expect(requestReviewers).toHaveBeenNthCalledWith(2, { ...request, reviewers: ["bob"] });
     });
     it("推荐被拒绝时尝试下一位", async () => {
         requestReviewers.mockRejectedValueOnce(Object.assign(new Error("422"), { status: 422 }));
