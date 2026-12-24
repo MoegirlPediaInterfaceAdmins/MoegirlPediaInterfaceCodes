@@ -40,7 +40,7 @@ test.each([true, false])("黑幕切换重置 MoeSkin 的触屏点击状态（小
         }
         const clickHeimu = () => {
             const event = new window.MouseEvent("click", { bubbles: true, cancelable: true });
-            Object.defineProperty(event, "pointerType", { value: "touch" });
+            Reflect.defineProperty(event, "pointerType", { value: "touch" });
             window.document.querySelector("#hidden-text").dispatchEvent(event);
             return event.defaultPrevented;
         };
