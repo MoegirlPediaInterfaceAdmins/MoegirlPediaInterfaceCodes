@@ -44,8 +44,8 @@ const assignReviewers = async () => {
 
     const reviewers = (pr?.suggestedReviewers ?? [])
         .map((item) => item?.reviewer?.login)
-        .filter((login) => config.eligibleReviewers.includes(login));
-    await octokit.rest.pulls.requestReviewers({ ...request, reviewers: reviewers.length ? reviewers : config.fallbackReviewers });
+        .filter((login) => config.admins.includes(login) || config.writers.includes(login));
+    await octokit.rest.pulls.requestReviewers({ ...request, reviewers: reviewers.length ? reviewers : config.admins });
 };
 
 await assignReviewers();

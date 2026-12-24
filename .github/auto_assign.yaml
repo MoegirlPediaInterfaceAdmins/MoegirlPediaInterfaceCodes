@@ -1,20 +1,14 @@
 addReviewers: true
 
-# CI 告警 Issue 的 @ 通知名单。
-issueMentions:
+# 仓库管理员，亦用于评审兜底和 CI 告警通知。
+admins:
   - AnnAngela
   - lovelyCARDINAL
 
-# 有仓库写权限的候选名单，权限变更时同步更新。
-eligibleReviewers:
-  - AnnAngela
-  - lovelyCARDINAL
+# 其他拥有 write 权限的用户。
+writers:
   - Saoutax
   - Mustafabot
   - BearBin1215
   - dragon-fish
   - fallenice2022
-
-fallbackReviewers:
-  - AnnAngela
-  - lovelyCARDINAL

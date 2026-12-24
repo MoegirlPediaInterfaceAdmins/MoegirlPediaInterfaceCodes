@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { graphql, requestReviewers, config } = vi.hoisted(() => ({
     graphql: vi.fn(),
     requestReviewers: vi.fn(),
-    config: { addReviewers: true, eligibleReviewers: ["alice", "bob", "carol"], fallbackReviewers: ["AnnAngela", "lovelyCARDINAL"] },
+    config: { addReviewers: true, writers: ["alice", "bob", "carol"], admins: ["AnnAngela", "lovelyCARDINAL"] },
 }));
 vi.mock("#modules/octokit.js", () => ({
     isInGithubActions: true,
@@ -42,21 +42,21 @@ describe("autoAssign", () => {
         expect(requestReviewers).not.toHaveBeenCalled();
     });
     it("没有 CODEOWNERS 时请求全部符合名单的用户", async () => {
-        const data = response(["external", "bob", "alice", "carol"]);
+        const data = response(["external", "bob", "AnnAngela", "alice", "carol"]);
         data.repository.pullRequest.reviewRequests.nodes.unshift(null);
         data.repository.pullRequest.suggestedReviewers.unshift(null, { reviewer: null });
         graphql.mockResolvedValue(data);
         await run();
-        expect(requestReviewers.mock.calls.flatMap(([options]) => options.reviewers).sort()).toEqual(["alice", "bob", "carol"]);
+        expect(requestReviewers.mock.calls.flatMap(([options]) => options.reviewers).sort()).toEqual(["AnnAngela", "alice", "bob", "carol"]);
     });
     it("无有效推荐时请求兜底 reviewer", async () => {
         graphql.mockResolvedValue(response(["external"]));
         await run();
-        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.fallbackReviewers });
+        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.admins });
     });
     it("查询失败时同样兜底", async () => {
         graphql.mockRejectedValue(new Error("GraphQL unavailable"));
         await run();
-        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.fallbackReviewers });
+        expect(requestReviewers).toHaveBeenCalledWith({ ...request, reviewers: config.admins });
     });
 });
