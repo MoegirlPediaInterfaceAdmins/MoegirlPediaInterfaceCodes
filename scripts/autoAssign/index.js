@@ -45,14 +45,10 @@ const assignReviewers = async () => {
     let assigned = 0;
     for (const item of pr?.suggestedReviewers ?? []) {
         const login = item?.reviewer?.login;
-        if (!login) {
+        if (!config.eligibleReviewers.includes(login)) {
             continue;
         }
         try {
-            const { data: { permission } } = await octokit.rest.repos.getCollaboratorPermissionLevel({ ...octokitBaseOptions, username: login });
-            if (!["write", "admin"].includes(permission)) {
-                continue;
-            }
             await octokit.rest.pulls.requestReviewers({ ...request, reviewers: [login] });
             if (++assigned === 2) {
                 return;

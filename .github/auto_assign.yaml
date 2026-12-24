@@ -5,6 +5,16 @@ assignees:
   - AnnAngela
   - lovelyCARDINAL
 
+# 有仓库写权限的候选名单，权限变更时同步更新。
+eligibleReviewers:
+  - AnnAngela
+  - lovelyCARDINAL
+  - Saoutax
+  - Mustafabot
+  - BearBin1215
+  - dragon-fish
+  - fallenice2022
+
 fallbackReviewers:
   - AnnAngela
   - lovelyCARDINAL
