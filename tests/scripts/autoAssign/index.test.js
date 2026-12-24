@@ -1,9 +1,10 @@
 /* eslint-disable camelcase -- GitHub API 字段使用 snake_case */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { graphql, requestReviewers, config } = vi.hoisted(() => ({
+const { graphql, requestReviewers, workflowEvent, config } = vi.hoisted(() => ({
     graphql: vi.fn(),
     requestReviewers: vi.fn(),
+    workflowEvent: vi.fn(),
     config: { writers: ["alice", "bob", "carol"], admins: ["AnnAngela", "lovelyCARDINAL"] },
 }));
 vi.mock("#modules/octokit.js", () => ({
@@ -11,7 +12,7 @@ vi.mock("#modules/octokit.js", () => ({
     octokitBaseOptions: { owner: "Example", repo: "wiki" },
     octokit: { graphql, rest: { pulls: { requestReviewers } } },
 }));
-vi.mock("#modules/workflowEvent.js", () => ({ "default": () => ({ action: "opened", number: 42, pull_request: { draft: false, user: { login: "lovelyCARDINAL" } } }) }));
+vi.mock("#modules/workflowEvent.js", () => ({ "default": workflowEvent }));
 vi.mock("#modules/yamlModule.js", () => ({ "default": { readFile: () => config } }));
 
 const request = { owner: "Example", repo: "wiki", pull_number: 42 };
@@ -28,6 +29,7 @@ const run = () => expect(import("#scripts/autoAssign/index.js")).rejects.toThrow
 beforeEach(() => {
     vi.resetModules();
     vi.resetAllMocks();
+    workflowEvent.mockReturnValue({ action: "opened", number: 42, pull_request: { draft: false, user: { login: "lovelyCARDINAL" } } });
     graphql.mockResolvedValue(response());
     vi.spyOn(process, "exit").mockImplementation((code) => {
         throw new Error(`exit ${code}`);
@@ -36,6 +38,12 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("autoAssign", () => {
+    it.each([["opened", true], ["synchronize", false]])("跳过非评审事件（%s，draft=%s）", async (action, draft) => {
+        workflowEvent.mockReturnValue({ action, number: 42, pull_request: { draft } });
+        await run();
+        expect(graphql).not.toHaveBeenCalled();
+        expect(requestReviewers).not.toHaveBeenCalled();
+    });
     it("CODEOWNERS 已请求评审时不补派", async () => {
         graphql.mockResolvedValue(response(["alice"], true));
         await run();
