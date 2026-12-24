@@ -284,7 +284,7 @@ test.each([
             libPrefixNumber: (value, length = 2) => String(value).padStart(length, "0"),
             moment: (value) => ({ isValid: () => value !== "infinity" }),
             mw: {
-                config: { get: () => ({ wgUserName: "Test", libLocalizedNamespaces: {}, wgNamespaceIds: { user: 2, user_talk: 3, special: -1, 用户讨论: 3 }, wgArticlePath: "/$1", wgScript: "/index.php" }) },
+                config: { get: () => ({ wgUserName: "Test", libLocalizedNamespaces: {}, wgNamespaceIds: Object.fromEntries([["user", 2], ["user_talk", 3], ["special", -1], ["用户讨论", 3]]), wgArticlePath: "/$1", wgScript: "/index.php" }) },
                 util: { isIPv6Address: () => false },
                 log: { warn },
                 loader: { addStyleTag: styles },
