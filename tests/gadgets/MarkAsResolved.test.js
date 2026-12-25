@@ -1,6 +1,7 @@
-import { bundleEntry } from "#scripts/buildJs/entries.js";
+import path from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
+import { bundleEntry } from "#scripts/buildJs/entries.js";
 
 class DialogError extends Error {
     constructor(message, { recoverable = true } = {}) {
@@ -48,7 +49,16 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     };
     $.when = (promise) => ({ promise: () => promise });
     class Widget {
-        constructor(options) { this.options = options; }
+        constructor(options) {
+            this.options = options;
+            this.data = options?.data;
+            this.value = options?.value ?? "";
+        }
+        getLabel() { return this.options.label; }
+        getValue() { return this.value; }
+        setValue(value) { this.value = value; }
+        selectItemByData(data) { this.selected = this.options.items.find((item) => item.getData() === data); }
+        findSelectedItem() { return this.selected; }
         setData(value) { this.data = value; }
         getData() { return this.data; }
         $element = { text: noop };
@@ -61,7 +71,7 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     }
 
     if (!bundles.has(name)) {
-        bundles.set(name, await bundleEntry(`src/gadgets/${name}/Gadget-${name}.js`));
+        bundles.set(name, await bundleEntry(path.join("src", "gadgets", name, `Gadget-${name}.js`)));
     }
     runInNewContext(bundles.get(name), {
         $,
@@ -98,13 +108,7 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     if (!dialog) {
         return {};
     }
-    Object.defineProperties(dialog, {
-        status: { value: "r" },
-        statusLabel: { value: "Resolved" },
-        precomment: { value: "" },
-        archiveOffset: { value: 3 },
-        comment: { value: "" },
-    });
+    dialog.statusRadioSelect.selectItemByData("r");
     clickButton();
     return {
         dialog,
@@ -131,6 +135,19 @@ describe.each([
         expect(dialog.constructor.archiveOffsetsFromStatus).toEqual(restricted ? { r: 3, p: 3, w: 3, n: 10 } : { r: 3, p: 3, a: 3, s: 10, w: 3, d: 3, n: 10, c: 10 });
         expect(dialog.archiveOffsetNumberInput.options).toMatchObject({ min: 1, max: restricted ? 10 : 30 });
         expect(await loadDialog(name, restricted ? "patroller" : "goodeditor")).toEqual({});
+    });
+
+    it("submits the selected status, archive interval and both comments", async () => {
+        const { dialog, submit, postWithToken } = await loadDialog(name, group);
+        dialog.statusRadioSelect.selectItemByData("p");
+        dialog.archiveOffsetNumberInput.setValue("7");
+        dialog.precommentMultilineTextInput.setValue("补充");
+        dialog.commentTextInput.setValue("答复");
+        await submit();
+        expect(postWithToken).toHaveBeenCalledExactlyOnceWith("csrf", expect.objectContaining({
+            summary: "标记讨论串「/* Target */」状态为【问题已答复】",
+            text: `${source}\n:补充——~~~~\n\n{{MarkAsResolved|time={{subst:#timel:Ymd}}|status=p|archive-offset=7|comment=答复|sign=~~~~}}`,
+        }));
     });
 
     it("reads and edits the selected section at the same base revision", async () => {

@@ -16,6 +16,6 @@
 import { initMarkAsResolved } from "#shared/MarkAsResolved/index.js";
 ```
 
-构建器识别 `src/` 中的静态导入，将每个入口打包为独立脚本。ResourceLoader 的 `require()` 仍在站内执行。无需登记打包清单，调用方仍须声明运行时依赖。
+构建器沿 `src/` 中的静态导入和再导出查找共享模块，将每个入口打包为独立脚本。ResourceLoader 的 `require()` 仍在站内执行。无需登记打包清单，调用方仍须声明运行时依赖。
 
 共享测试位于 [tests/shared](../tests/shared/)，运行 `npm run test:unit` 可执行测试，使用 `npm run test:unit -- tests/shared --coverage --coverage.provider=istanbul --coverage.include="shared/**/*.{js,ts}" --coverage.reportsDirectory=.cache/coverage/shared` 查看共享模块覆盖率。两个入口的行为测试见 [MarkAsResolved.test.js](../tests/gadgets/MarkAsResolved.test.js)。

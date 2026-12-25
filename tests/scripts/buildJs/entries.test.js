@@ -30,3 +30,23 @@ it("将共享模块打包为独立脚本并保留运行时 require", async () =>
         await rm(dir, { recursive: true });
     }
 });
+
+it("沿本地导入和再导出查找共享模块并处理循环引用", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "build-js-"));
+    const input = path.join(dir, "entry.js");
+    const helper = path.join(dir, "helper.js");
+    try {
+        await writeFile(input, 'import { open } from "./helper.js"; use(open);');
+        await writeFile(helper, 'import "./entry.js"; export const open = 1;');
+        expect(importsShared(input)).toBe(false);
+        await writeFile(helper, 'export { createOpenWindow as open } from "#shared/ooui/openWindow.ts";');
+        expect(importsShared(helper)).toBe(true);
+        expect(importsShared(input)).toBe(true);
+        const use = vi.fn();
+        runInNewContext(await bundleEntry(input), { use });
+        expect(use).toHaveBeenCalledWith(expect.any(Function));
+        runInNewContext(await bundleEntry(helper));
+    } finally {
+        await rm(dir, { recursive: true });
+    }
+});
