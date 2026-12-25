@@ -33,8 +33,10 @@ const assignReviewers = async () => {
             }
         `, { ...octokitBaseOptions, number });
         pr = repository?.pullRequest;
+        dump("GitHub reviewer data:", JSON.stringify(pr, null, 2));
         // 原生 CODEOWNERS 已请求评审则不补派，不解析文件或自行判断归属。
         if (!pr || pr.isDraft || pr.state !== "OPEN" || pr.reviewRequests?.nodes?.some((request) => request?.asCodeOwner)) {
+            console.info("[autoAssign]", "Skipping reviewer assignment.");
             return;
         }
     } catch (error) {
@@ -45,7 +47,9 @@ const assignReviewers = async () => {
     const reviewers = (pr?.suggestedReviewers ?? [])
         .map((item) => item?.reviewer?.login)
         .filter((login) => login !== author && (config.admins.includes(login) || config.writers.includes(login)));
-    await octokit.rest.pulls.requestReviewers({ ...request, reviewers: reviewers.length ? reviewers : config.admins.filter((login) => login !== author) });
+    const selected = reviewers.length ? reviewers : config.admins.filter((login) => login !== author);
+    console.info("[autoAssign]", reviewers.length ? "Requesting suggested reviewers:" : "Requesting fallback reviewers:", selected);
+    await octokit.rest.pulls.requestReviewers({ ...request, reviewers: selected });
 };
 
 await assignReviewers();
