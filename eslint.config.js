@@ -1,3 +1,4 @@
+import { importsShared } from "./scripts/buildJs/entries.js";
 import { configs } from "@annangela/eslint-config";
 import typescriptParser from "@typescript-eslint/parser";
 import vuePlugin from "eslint-plugin-vue";
@@ -31,6 +32,7 @@ const fileSpec = {
     browser: {
         files: [
             "src/**/*",
+            "shared/**/*.js",
             "widgets/**/*",
         ],
         ignores: [
@@ -52,6 +54,8 @@ const fileSpec = {
  * 规则与各包迁入前独立仓库时期的配置一致，见 packages 下各包的 README）。
  */
 const packageFiles = [
+    "shared/**/*.{ts,tsx}",
+    "tests/shared/**/*.ts",
     "packages/*/src/**/*.{ts,tsx}",
     "packages/*/tests/**/*.{ts,tsx}",
 ];
@@ -157,6 +161,10 @@ const config = [
         },
     },
     {
+        files: ["shared/**/*.js", ["src/**/*.js", (file) => importsShared(file)]],
+        languageOptions: { sourceType: "module" },
+    },
+    {
         // packages/ 源码：strict-type-checked + stylistic-type-checked 严集
         ...configs.typescript,
         files: [
@@ -209,7 +217,7 @@ const config = [
         // packages/UserMessages 与 jQuery Promise / OOUI 打交道的固有写法：整包统一关闭。
         files: [
             "packages/UserMessages/src/**/*.ts",
-            "packages/shared/src/ooui/openWindow.ts",
+            "shared/ooui/openWindow.ts",
         ],
         rules: {
             // postWithToken 以 (code, result) 多参 reject，await 只能拿到第一个参数

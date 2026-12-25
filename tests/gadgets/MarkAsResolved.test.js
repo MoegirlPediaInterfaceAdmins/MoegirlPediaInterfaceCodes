@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { bundleEntry } from "#scripts/buildJs/entries.js";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ const noop = () => {};
 const source = "== Target ==\nOriginal discussion.\n";
 const stale = "页面已更新，请刷新后重新选择讨论串。";
 
+const bundles = new Map();
 const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource = source } = {}) => {
     let dialog;
     let contentChange;
@@ -47,6 +48,7 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     };
     $.when = (promise) => ({ promise: () => promise });
     class Widget {
+        constructor(options) { this.options = options; }
         setData(value) { this.data = value; }
         getData() { return this.data; }
         $element = { text: noop };
@@ -58,7 +60,10 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
         openWindow = noop;
     }
 
-    runInNewContext(await readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8"), {
+    if (!bundles.has(name)) {
+        bundles.set(name, await bundleEntry(`src/gadgets/${name}/Gadget-${name}.js`));
+    }
+    runInNewContext(bundles.get(name), {
         $,
         OO: {
             ui: {
@@ -90,6 +95,9 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
         console: { error: vi.fn() },
         setTimeout: vi.fn(),
     });
+    if (!dialog) {
+        return {};
+    }
     Object.defineProperties(dialog, {
         status: { value: "r" },
         statusLabel: { value: "Resolved" },
@@ -99,6 +107,7 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     });
     clickButton();
     return {
+        dialog,
         submit: () => dialog.getActionProcess("submit").result,
         updateContent: (revision) => {
             serverRevision = config.wgRevisionId = config.wgCurRevisionId = revision;
@@ -115,6 +124,15 @@ describe.each([
     ["MarkAsResolved", "patroller"],
     ["MarkAsResolved-restricted", "goodeditor"],
 ])("%s", (name, group) => {
+    const restricted = name.endsWith("-restricted");
+    it("keeps group permissions and status choices separate", async () => {
+        const { dialog } = await loadDialog(name, restricted ? "honoredmaintainer" : "sysop");
+        expect(dialog.constructor.statusList.map(([key]) => key)).toEqual(restricted ? [..."rpwn"] : [..."rpaswdn"]);
+        expect(dialog.constructor.archiveOffsetsFromStatus).toEqual(restricted ? { r: 3, p: 3, w: 3, n: 10 } : { r: 3, p: 3, a: 3, s: 10, w: 3, d: 3, n: 10, c: 10 });
+        expect(dialog.archiveOffsetNumberInput.options).toMatchObject({ min: 1, max: restricted ? 10 : 30 });
+        expect(await loadDialog(name, restricted ? "patroller" : "goodeditor")).toEqual({});
+    });
+
     it("reads and edits the selected section at the same base revision", async () => {
         const { submit, post, postWithToken, notify } = await loadDialog(name, group);
         await submit();
@@ -128,6 +146,11 @@ describe.each([
             text: `${source}\n\n{{MarkAsResolved|time={{subst:#timel:Ymd}}|status=r|archive-offset=3|comment=|sign=~~~~}}`,
         }));
         expect(postWithToken.mock.calls[0][1]).not.toHaveProperty("appendtext");
+        if (restricted) {
+            expect(postWithToken.mock.calls[0][1].watchlist).toBe("nochange");
+        } else {
+            expect(postWithToken.mock.calls[0][1]).not.toHaveProperty("watchlist");
+        }
         expect(notify).toHaveBeenCalledOnce();
     });
 

@@ -12,7 +12,7 @@ export default defineConfig({
         // include 设置即覆盖默认匹配模式；默认模式会递归扫到 packages/ 的测试，
         // 而那些测试依赖各自 vitest.config.ts 的 jsdom / setupFiles，不能在本配置下运行，
         // 故只匹配仓库根目录 tests/ 下的脚本、小工具与 Widget 测试。
-        include: ["tests/**/*.test.js"],
+        include: ["tests/**/*.test.js", "tests/shared/**/*.test.ts"],
         env: {
             // toLocalTimeZoneStrings 的实现基于 Date 本地分量与 getTimezoneOffset，
             // 固定 UTC 使期望值可预先确定（CI runner 本就是 UTC，此举让本地开发与 CI 一致）。
