@@ -81,6 +81,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -159,7 +160,7 @@ jobs:
       - name: Show git status & push
         run: node scripts/postCommit/push.js
         env:
-          REGENERATE_STALE_POSTCOMMIT: 'true'
+          REGENERATE_STALE_POSTCOMMIT: "true"
   # 三路使用独立检出和 dist，避免并行构建互相清理产物。
   lint_static:
     runs-on: ubuntu-latest
