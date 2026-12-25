@@ -73,7 +73,13 @@ console.info("packages:", orderedNames.map((name) => `${name}(${testCounts.get(n
  */
 const runPackage = async (name) => {
     const packageDir = path.join("packages", name);
-    const scriptEntries = await fs.promises.readdir(path.join(packageDir, "scripts"), { withFileTypes: true });
+    // 纯源码包没有独立产物和构建脚本，仍参与下方的包内测试。
+    const scriptEntries = await fs.promises.readdir(path.join(packageDir, "scripts"), { withFileTypes: true }).catch(async (error) => {
+        if (error?.code === "ENOENT" && !await fileExists(path.join(packageDir, "artifacts.yaml"))) {
+            return [];
+        }
+        throw error;
+    });
     const scriptNames = scriptEntries.filter((dirent) => dirent.isFile()).map(({ name: fileName }) => fileName);
     const steps = [];
     // 构建脚本：build.js（JS）与 build-css.js（CSS）各自独立产出，不存在的脚本会被跳过

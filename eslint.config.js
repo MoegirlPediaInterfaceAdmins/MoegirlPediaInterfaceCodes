@@ -209,6 +209,7 @@ const config = [
         // packages/UserMessages 与 jQuery Promise / OOUI 打交道的固有写法：整包统一关闭。
         files: [
             "packages/UserMessages/src/**/*.ts",
+            "packages/shared/src/ooui/openWindow.ts",
         ],
         rules: {
             // postWithToken 以 (code, result) 多参 reject，await 只能拿到第一个参数

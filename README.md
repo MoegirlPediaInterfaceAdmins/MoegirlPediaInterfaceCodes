@@ -116,6 +116,7 @@
 机器人通过以下流程编译代码，然后提交到萌百：
 
 - 执行 `npm ci` 安装依赖；
+- [`packages/shared/`](packages/shared/README.md) 存放浏览器端共享源码。QuickRequest 和 UserMessages 通过 `#packages/shared/src/…` 导入窗口、消息框和 API 错误处理代码，Rolldown 将代码分别打入两个小工具。`shared` 没有 `artifacts.yaml` 和 `scripts/`，不生成独立产物。`package:test` 仍运行其单元测试。
 - 执行 `npm run build` 完成编译：其中 `build:artifacts` 先把三类产物（browserify 打包、vendor 从 `node_modules` 读取、packages/ 源码包构建）生成到中间目录 `dist/_generated`，随后分别编译手写 CSS、JavaScript 和 Widget。JS 链会压缩编译后的代码、处理产物 CSS 并清理中间目录。Widget 在打包和压缩资源后，输出完整的站内页面到 `dist/widgets/`；
 - Widget 产物映射：`dist/widgets/<站点>/<名称>.wiki` 对应该站点的 `Widget:<名称>`；`zh` 为中文站，`commons` 为共享站。部署端应按这条规则整批扫描，不通过常规 JS/CSS 的页面映射。
 - 根据模板生成 `MediaWiki:Gadgets-definition` 页面。
