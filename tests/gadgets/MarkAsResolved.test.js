@@ -15,6 +15,8 @@ const stale = "页面已更新，请刷新后重新选择讨论串。";
 
 const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource = source } = {}) => {
     let dialog;
+    let contentChange;
+    let clickButton;
     const config = {
         wgUserGroups: [group],
         wgPageName: "萌娘百科_talk:讨论版/测试",
@@ -25,18 +27,34 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     };
     const post = vi.fn(({ action, rvprop, rvslots }) => Promise.resolve(action === "parse"
         ? { parse: { revid, sections: [{ anchor: "Target", index }] } }
-        : { query: { pages: [{ pageid: 7, revisions: [{ revid: 41, slots: rvprop?.split("|").includes("content") && rvslots === "main" ? { main: { content: sectionSource } } : {} }] }] } }));
+        : { query: { pages: [{ pageid: 7, revisions: [{ revid, slots: rvprop?.split("|").includes("content") && rvslots === "main" ? { main: { content: sectionSource } } : {} }] }] } }));
     const postWithToken = vi.fn((token, { action }) => token === "csrf" && action === "edit"
         ? Promise.resolve({ edit: { result: "Success" } })
         : Promise.reject(new Error("Expected a CSRF edit request")));
     const notify = vi.fn();
-    const $ = (arg) => typeof arg === "function" ? arg() : { append: noop, appendTo: noop };
+    const button = {
+        attr: () => button,
+        prop: () => button,
+        addClass: () => button,
+        text: () => button,
+        on: (_, handler) => { clickButton = handler; },
+    };
+    const $ = (arg) => typeof arg === "function" ? arg() : arg === "<a>" ? button : { append: noop, appendTo: noop };
+    const insertionPoint = { after: () => insertionPoint };
+    const header = {
+        find: () => ({ first: () => insertionPoint }),
+    };
     $.when = (promise) => ({ promise: () => promise });
-    class Widget {}
+    class Widget {
+        setData(value) { this.data = value; }
+        getData() { return this.data; }
+        $element = { text: noop };
+    }
     class WindowManager {
         addWindows = ([window]) => {
             dialog = window;
         };
+        openWindow = noop;
     }
 
     runInNewContext(await readFile(new URL(`../../src/gadgets/${name}/Gadget-${name}.js`, import.meta.url), "utf8"), {
@@ -52,7 +70,7 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
                     "MultilineTextInputWidget",
                     "TextInputWidget",
                 ].map((name) => [name, Widget])),
-                ProcessDialog: class { close = noop; },
+                ProcessDialog: class { close = noop; isVisible = () => false; },
                 Process: class { constructor(promise) { this.result = promise; } },
                 Error: DialogError,
                 WindowManager,
@@ -63,20 +81,33 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
             config: { get: (key) => config[key] },
             notify,
         },
-        window: { libDiscussionUtil: { getDiscussionHeader: () => [], onContentChange: noop } },
+        window: { libDiscussionUtil: {
+            getDiscussionHeader: () => [{ self: header, sectionTitle: "Target" }],
+            onContentChange: (handler) => { contentChange = handler; },
+        } },
         wgULS: (simplified) => simplified,
         console: { error: vi.fn() },
         setTimeout: vi.fn(),
     });
     Object.defineProperties(dialog, {
-        sectionTitle: { value: "Target" },
         status: { value: "r" },
         statusLabel: { value: "Resolved" },
         precomment: { value: "" },
         archiveOffset: { value: 3 },
         comment: { value: "" },
     });
-    return { submit: () => dialog.getActionProcess("submit").result, post, postWithToken, notify };
+    clickButton();
+    return {
+        submit: () => dialog.getActionProcess("submit").result,
+        updateContent: (revision) => {
+            config.wgRevisionId = config.wgCurRevisionId = revision;
+            contentChange();
+        },
+        openDialog: () => clickButton(),
+        post,
+        postWithToken,
+        notify,
+    };
 };
 
 describe.each([
@@ -97,6 +128,23 @@ describe.each([
         }));
         expect(postWithToken.mock.calls[0][1]).not.toHaveProperty("appendtext");
         expect(notify).toHaveBeenCalledOnce();
+    });
+
+    it("marks a discussion after DiscussionTools updates the displayed revision", async () => {
+        const repliedSource = `${source}:New reply.\n`;
+        const { submit, updateContent, openDialog, post, postWithToken } = await loadDialog(name, group, { revid: 42, sectionSource: repliedSource });
+        updateContent(42);
+        openDialog();
+        await submit();
+        expect(post).toHaveBeenNthCalledWith(2, expect.objectContaining({ action: "query", revids: 42, rvsection: "2" }), { timeout: 15_000 });
+        expect(postWithToken).toHaveBeenCalledExactlyOnceWith("csrf", expect.objectContaining({ action: "edit", baserevid: 42, section: "2", text: `${repliedSource}\n\n{{MarkAsResolved|time={{subst:#timel:Ymd}}|status=r|archive-offset=3|comment=|sign=~~~~}}` }));
+    });
+
+    it("keeps an already opened dialog bound to its original revision", async () => {
+        const { submit, updateContent, postWithToken } = await loadDialog(name, group, { revid: 42 });
+        updateContent(42);
+        await expect(submit()).rejects.toThrow(stale);
+        expect(postWithToken).not.toHaveBeenCalled();
     });
 
     it("does not write when the same anchor now refers to a different thread", async () => {

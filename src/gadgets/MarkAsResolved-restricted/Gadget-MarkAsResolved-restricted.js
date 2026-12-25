@@ -14,7 +14,6 @@ $(() => {
     $("#mw-notification-area").appendTo($body);
     const api = new mw.Api();
     const pageid = mw.config.get("wgArticleId");
-    const baserevid = mw.config.get("wgRevisionId");
     const staleSectionMessage = wgULS("页面已更新，请刷新后重新选择讨论串。", "頁面已更新，請重新整理後再選擇討論串。");
 
     /**
@@ -178,6 +177,7 @@ $(() => {
                     if (!this.status) {
                         throw new OO.ui.Error(wgULS("请选择一个状态", "請選擇一個狀態"));
                     }
+                    const baserevid = this.baserevid;
                     const { parse } = await api.post({
                         action: "parse",
                         assertuser: mw.config.get("wgUserName"),
@@ -195,7 +195,7 @@ $(() => {
                         });
                     }
                     try {
-                        await this.markAsResolved({ section });
+                        await this.markAsResolved({ section, baserevid });
                         this.close({ action });
                         mw.notify(wgULS("即将刷新……", "即將重新整理……"), {
                             title: wgULS("标记成功", "標記成功"),
@@ -218,7 +218,7 @@ $(() => {
             }
             return super.getActionProcess(action);
         }
-        async markAsResolved({ section }) {
+        async markAsResolved({ section, baserevid }) {
             // appendtext 会从编辑时的最新版本读取段落，需改用同一基准版本的原始文本。
             const { query } = await api.post({
                 action: "query",
@@ -253,7 +253,8 @@ $(() => {
                 throw d.error.code;
             }
         }
-        setSectionTitle(sectionTitle) {
+        setSectionTitle(sectionTitle, baserevid) {
+            this.baserevid = baserevid;
             this.sectionTitleWidget.setData(sectionTitle);
             this.sectionTitleWidget.$element.text(sectionTitle);
         }
@@ -266,6 +267,7 @@ $(() => {
     });
     windowManager.addWindows([marDialog]);
     const injectButtons = () => {
+        const baserevid = mw.config.get("wgRevisionId");
         for (const { self, sectionTitle } of window.libDiscussionUtil.getDiscussionHeader(["saveNotice", "MarkAsResolved"])) {
             if (self.find(".AnnTools_MarkAsResolved")[0]) {
                 continue;
@@ -277,7 +279,7 @@ $(() => {
                 .after(button);
             button.on("click", () => {
                 if (!marDialog.isVisible()) {
-                    marDialog.setSectionTitle(sectionTitle);
+                    marDialog.setSectionTitle(sectionTitle, baserevid);
                     windowManager.openWindow(marDialog);
                 }
                 return false;
