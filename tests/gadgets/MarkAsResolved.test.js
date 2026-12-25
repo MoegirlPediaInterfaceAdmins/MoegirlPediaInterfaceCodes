@@ -17,6 +17,7 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     let dialog;
     let contentChange;
     let clickButton;
+    let serverRevision = revid;
     const config = {
         wgUserGroups: [group],
         wgPageName: "萌娘百科_talk:讨论版/测试",
@@ -26,8 +27,8 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
         wgUserName: "Editor",
     };
     const post = vi.fn(({ action, rvprop, rvslots }) => Promise.resolve(action === "parse"
-        ? { parse: { revid, sections: [{ anchor: "Target", index }] } }
-        : { query: { pages: [{ pageid: 7, revisions: [{ revid, slots: rvprop?.split("|").includes("content") && rvslots === "main" ? { main: { content: sectionSource } } : {} }] }] } }));
+        ? { parse: { revid: serverRevision, sections: [{ anchor: "Target", index }] } }
+        : { query: { pages: [{ pageid: 7, revisions: [{ revid: serverRevision, slots: rvprop?.split("|").includes("content") && rvslots === "main" ? { main: { content: sectionSource } } : {} }] }] } }));
     const postWithToken = vi.fn((token, { action }) => token === "csrf" && action === "edit"
         ? Promise.resolve({ edit: { result: "Success" } })
         : Promise.reject(new Error("Expected a CSRF edit request")));
@@ -100,7 +101,7 @@ const loadDialog = async (name, group, { revid = 41, index = "2", sectionSource 
     return {
         submit: () => dialog.getActionProcess("submit").result,
         updateContent: (revision) => {
-            config.wgRevisionId = config.wgCurRevisionId = revision;
+            serverRevision = config.wgRevisionId = config.wgCurRevisionId = revision;
             contentChange();
         },
         openDialog: () => clickButton(),
@@ -132,7 +133,7 @@ describe.each([
 
     it("marks a discussion after DiscussionTools updates the displayed revision", async () => {
         const repliedSource = `${source}:New reply.\n`;
-        const { submit, updateContent, openDialog, post, postWithToken } = await loadDialog(name, group, { revid: 42, sectionSource: repliedSource });
+        const { submit, updateContent, openDialog, post, postWithToken } = await loadDialog(name, group, { sectionSource: repliedSource });
         updateContent(42);
         openDialog();
         await submit();
@@ -141,7 +142,7 @@ describe.each([
     });
 
     it("keeps an already opened dialog bound to its original revision", async () => {
-        const { submit, updateContent, postWithToken } = await loadDialog(name, group, { revid: 42 });
+        const { submit, updateContent, postWithToken } = await loadDialog(name, group);
         updateContent(42);
         await expect(submit()).rejects.toThrow(stale);
         expect(postWithToken).not.toHaveBeenCalled();
