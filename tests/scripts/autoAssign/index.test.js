@@ -16,11 +16,11 @@ vi.mock("#modules/workflowEvent.js", () => ({ "default": workflowEvent }));
 vi.mock("#modules/yamlModule.js", () => ({ "default": { readFile: () => config } }));
 
 const request = { owner: "Example", repo: "wiki", pull_number: 42 };
-const response = (suggestions = ["alice", "bob"], codeOwner = false) => ({
+const response = (suggestions = ["alice", "bob"], codeOwner = false, requested = []) => ({
     repository: { pullRequest: {
         isDraft: false,
         state: "OPEN",
-        reviewRequests: { nodes: [{ asCodeOwner: codeOwner }] },
+        reviewRequests: { nodes: [{ asCodeOwner: codeOwner }, ...requested.map((login) => ({ asCodeOwner: false, requestedReviewer: { login } }))] },
         suggestedReviewers: suggestions.map((login) => ({ reviewer: { login } })),
     } },
 });
@@ -55,7 +55,26 @@ describe("autoAssign", () => {
         data.repository.pullRequest.suggestedReviewers.unshift(null, { reviewer: null });
         graphql.mockResolvedValue(data);
         await run();
-        expect(requestReviewers.mock.calls.flatMap(([options]) => options.reviewers).sort()).toEqual(["AnnAngela", "alice", "bob", "carol"]);
+        expect(requestReviewers).toHaveBeenCalledTimes(1);
+        const [options] = requestReviewers.mock.calls[0];
+        expect(options).toMatchObject(request);
+        expect([...options.reviewers].sort()).toEqual(["AnnAngela", "alice", "bob", "carol"]);
+    });
+    it("推荐名单里已被请求的人不再重复请求", async () => {
+        graphql.mockResolvedValue(response(["alice", "bob"], false, ["alice"]));
+        await run();
+        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
+    });
+    it("兜底名单里已被请求的人不再重复请求", async () => {
+        workflowEvent.mockReturnValue({ action: "opened", number: 42, pull_request: { draft: false, user: { login: "dave" } } });
+        graphql.mockResolvedValue(response(["external"], false, ["AnnAngela"]));
+        await run();
+        expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["lovelyCARDINAL"] });
+    });
+    it("符合条件的人都已被请求时不发请求", async () => {
+        graphql.mockResolvedValue(response([], false, ["AnnAngela"]));
+        await run();
+        expect(requestReviewers).not.toHaveBeenCalled();
     });
     it("无有效推荐时请求兜底 reviewer，排除 PR 作者", async () => {
         graphql.mockResolvedValue(response(["external", "lovelyCARDINAL"]));
