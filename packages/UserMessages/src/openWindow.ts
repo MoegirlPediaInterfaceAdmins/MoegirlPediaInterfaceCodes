@@ -1,4 +1,4 @@
-import { createOpenWindow } from "#packages/shared/src/ooui/openWindow.ts";
+import { createOpenWindow } from "#shared/ooui/openWindow.ts";
 
 const openWindow = createOpenWindow("UserMessages");
 

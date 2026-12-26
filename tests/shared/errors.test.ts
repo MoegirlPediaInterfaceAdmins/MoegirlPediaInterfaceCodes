@@ -6,7 +6,7 @@ afterEach(() => {
 
 it("区分不同调用方的错误文案，并兼容两种 API 错误信封", async () => {
     vi.stubGlobal("wgULS", (text: string) => text);
-    const { createSendErrorFormatter, toErrorMessage } = await import("#packages/shared/src/mediawiki/errors.ts");
+    const { createSendErrorFormatter, toErrorMessage } = await import("#shared/mediawiki/errors.ts");
     const format = createSendErrorFormatter({ denied: "拒绝" }, "被濫用過濾器阻止");
     const other = createSendErrorFormatter({}, "被濫用過濾器阻止");
     expect(format("denied", { error: { info: "详情" } })).toBe("拒绝（详情）");

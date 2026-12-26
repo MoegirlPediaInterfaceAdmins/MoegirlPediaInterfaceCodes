@@ -1,4 +1,4 @@
-import { createSendErrorFormatter } from "#packages/shared/src/mediawiki/errors.ts";
+import { createSendErrorFormatter } from "#shared/mediawiki/errors.ts";
 
 const describeSendError = createSendErrorFormatter({
     permissiondenied: wgULS("权限不足，无法编辑该讨论页。", "權限不足，無法編輯該討論頁。"),
@@ -6,4 +6,4 @@ const describeSendError = createSendErrorFormatter({
 }, "被濫用過濾器阻止");
 
 export { describeSendError };
-export { type ApiRejectPayload, toErrorMessage } from "#packages/shared/src/mediawiki/errors.ts";
+export { type ApiRejectPayload, toErrorMessage } from "#shared/mediawiki/errors.ts";
