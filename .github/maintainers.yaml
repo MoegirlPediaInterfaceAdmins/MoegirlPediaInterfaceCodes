@@ -1,0 +1,12 @@
+# 仓库管理员，亦用于评审兜底和 CI 告警通知。
+admins:
+  - AnnAngela
+  - lovelyCARDINAL
+
+# 其他拥有 write 权限的用户。
+writers:
+  - Saoutax
+  - Mustafabot
+  - BearBin1215
+  - dragon-fish
+  - fallenice2022

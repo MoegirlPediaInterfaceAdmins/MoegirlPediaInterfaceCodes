@@ -7,7 +7,7 @@ import { Octokit } from "@octokit/rest";
 import console from "#modules/console.js";
 import { debugConsole, debugLoggingEnabled } from "#modules/debugLog.js";
 import yamlModule from "#modules/yamlModule.js";
-const { assignees } = await yamlModule.readFile(".github/auto_assign.yaml");
+const { admins } = await yamlModule.readFile(".github/maintainers.yaml");
 const isInGithubActions = process.env.GITHUB_ACTIONS === "true";
 const isInMasterBranch = process.env.GITHUB_REF === "refs/heads/master";
 const isPush = ["push"].includes(process.env.GITHUB_EVENT_NAME);
@@ -104,7 +104,7 @@ const createIssue = async (issueTitle, issueBody, labels, replyBody) => {
     console.info(issues);
     endGroup();
     let issue_number;
-    let body = `${assignees.map((assignee) => `@${assignee}`).join(" ")} Occured at ${workflowLink}`;
+    let body = `${admins.map((login) => `@${login}`).join(" ")} Occured at ${workflowLink}`;
     if (replyBody?.length > 0) {
         body += `\n\n<hr>\n\n${replyBody}`;
     }
@@ -134,7 +134,6 @@ const createIssue = async (issueTitle, issueBody, labels, replyBody) => {
             title: issueTitle,
             body: issueBody,
             labels,
-            assignees,
         };
         console.info("[createIssue]", "No relative issue found, start to create issue:", options);
         const result = await octokit.rest.issues.create(options);

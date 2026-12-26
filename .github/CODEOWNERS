@@ -1,0 +1,23 @@
+# 非业务代码（工程基建、构建链和 CI）
+/.github/ @AnnAngela
+/.husky/ @AnnAngela
+/.vscode/ @AnnAngela
+/scripts/ @AnnAngela
+/eslint.config.js @AnnAngela
+/vitest.config.js @AnnAngela
+/commitlint.config.mjs @AnnAngela
+/tsconfig*.json @AnnAngela
+/.browserslistrc @AnnAngela
+/.editorconfig @AnnAngela
+/.gitattributes @AnnAngela
+/.gitignore @AnnAngela
+/.markdownlint.yaml @AnnAngela
+/.postcssrc.yaml @AnnAngela
+/.prettierrc.yaml @AnnAngela
+/.stylelintrc.yaml @AnnAngela
+/.v8rrc.yaml @AnnAngela
+
+# 主动认领
+/scripts/buildWidgets/ @lovelyCARDINAL
+/widgets/*/Batch*/ @lovelyCARDINAL
+/src/gadgets/DisamAssist/ @Mustafabot

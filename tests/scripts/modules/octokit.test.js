@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // octokit.js 模块级就会完成鉴权与实例化，mock 掉 @octokit/rest 以拦截 paginate 调用参数；
-// 其余依赖（yamlModule 读 .github/auto_assign.yaml 等）保持真实。雷模块处理惯例见
+// 其余依赖（yamlModule 读 .github/maintainers.yaml 等）保持真实。雷模块处理惯例见
 // createCommit.test.js
 const octokitMocks = vi.hoisted(() => ({}));
 vi.mock("@octokit/rest", () => {
@@ -61,8 +61,10 @@ describe("octokit/createIssue", () => {
             body: "Some body",
             labels: ["ci:some-label"],
         }));
+        expect(octokitMocks.instance.rest.issues.create.mock.calls[0][0]).not.toHaveProperty("assignees");
         expect(octokitMocks.instance.rest.issues.createComment).toHaveBeenCalledWith(expect.objectContaining({
             issue_number: 42,
+            body: expect.stringContaining("@AnnAngela @lovelyCARDINAL"),
         }));
         expect(issueNumber).toBe(42);
     });
