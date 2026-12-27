@@ -236,7 +236,9 @@ $(() => {
                 checkPreviousMove();
                 // 摘要链接与模板参数需按各自解析链路转义（两个转义函数的注释说明了分层机制）
                 const fromAnchor = `${wgPageName}#${escapeAnchorForSummaryLink(anchor)}`;
+                const toAnchor = `${target}#${escapeAnchorForSummaryLink(anchor)}`;
                 const fromAnchorEscaped = `${wgPageName}#${escapeAnchorForTemplateParam(anchor)}`;
+                const toAnchorEscaped = `${target}#${escapeAnchorForTemplateParam(anchor)}`;
 
                 const { wikitext, revid } = (await api.get({
                     action: "parse",
@@ -256,55 +258,9 @@ $(() => {
                 const rawTitle = original.match(/^== *(.*?) *==[ \t]*$/m)?.[1] || anchor;
                 // 剥离标题行：greedy 回溯到行内最后一个 ==，与上面的提取口径一致
                 original = original.replace(/^==.*==/, "").trim();
-
-                // 每次移动只保留本次来源；移回原页面时另外尝试复用旧占位章节。
-                const pageDb = (title) => mw.Title.newFromText(title)?.getPrefixedDb();
-                const returningFrom = [];
-                original = original.replace(/^(?:\{\{movedfrom\|1=[^\n]+?\}\}[ \t]*\r?\n\s*)+/i, (notices) => {
-                    for (const [, page, fragment] of notices.matchAll(/^\{\{movedfrom\|1=([^#\n]+)#([^\n]+?)\}\}/gim)) {
-                        if (pageDb(page) === pageDb(target)) {
-                            returningFrom.push(fragment);
-                        }
-                    }
-                    return "";
-                });
+                // 每次移动只保留本次来源，移除正文开头历次移动留下的通知。
+                original = original.replace(/^(?:\{\{[ \t]*movedfrom[ \t]*\|[^{}\r\n]*\}\}[ \t]*(?:\r?\n(?:[ \t]*\r?\n)*|$))+/i, "");
                 original = `{{movedfrom|1=${fromAnchorEscaped}}}\n\n${original}`;
-
-                let destinationAnchor = anchor;
-                let destination = { section: "new", sectiontitle: rawTitle, text: original };
-                if (returningFrom.length > 0) {
-                    const { parse } = await api.get({
-                        action: "parse",
-                        assertuser: wgUserName,
-                        page: target,
-                        prop: "sections|revid",
-                    });
-                    const previousSection = parse.sections.find((item) => returningFrom.includes(escapeAnchorForTemplateParam(item.anchor)));
-                    if (previousSection) {
-                        const { parse: previous } = await api.get({
-                            action: "parse",
-                            assertuser: wgUserName,
-                            page: target,
-                            prop: "wikitext|revid",
-                            section: previousSection.index,
-                        });
-                        // 只覆盖确实指向当前讨论串的 movedto 占位，保留其他章节及后续留言。
-                        const placeholder = previous.wikitext["*"].replace(/^==.*==/, "").trim().match(/^\{\{movedto\|1=([^#\n]+)#([^\n]+?)\}\}$/i);
-                        const previousTitle = previous.wikitext["*"].match(/^== *(.*?) *==[ \t]*$/m)?.[1];
-                        if (parse.revid !== previous.revid || previousTitle !== rawTitle || !placeholder || pageDb(placeholder[1]) !== pageDb(wgPageName) || placeholder[2] !== escapeAnchorForTemplateParam(anchor)) {
-                            throw new Error(wgULS("原页面的移动提示已变化，请手动处理后重试。", "原頁面的移動提示已變化，請手動處理後重試。"));
-                        }
-                        destinationAnchor = previousSection.anchor;
-                        destination = {
-                            section: previousSection.index,
-                            baserevid: previous.revid,
-                            text: `== ${rawTitle} ==\n${original}`,
-                        };
-                    }
-                }
-
-                const toAnchor = `${target}#${escapeAnchorForSummaryLink(destinationAnchor)}`;
-                const toAnchorEscaped = `${target}#${escapeAnchorForTemplateParam(destinationAnchor)}`;
 
                 // 请求发出后即保留状态；网络错误不代表目标页未保存。
                 checkPreviousMove();
@@ -319,7 +275,9 @@ $(() => {
                     action: "edit",
                     assertuser: wgUserName,
                     title: target,
-                    ...destination,
+                    section: "new",
+                    sectiontitle: rawTitle,
+                    text: original,
                     summary: `/* ${anchor} */ 移动讨论串自[[${fromAnchor}]] !nobot!`,
                     tags: "Automation tool",
                 }).catch((error) => {
