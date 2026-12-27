@@ -137,11 +137,11 @@ const returnMove = (placeholder, sections = [{ index: "7", anchor: "Thread" }]) 
     return { parse: { wikitext: { "*": placeholder }, revid: 41 } };
 });
 
-test("moving back replaces the original movedto section, without copying a self-referencing movedfrom", async () => {
+test("moving back replaces the original movedto section, discarding all old movedfrom notices", async () => {
     const { dialog, writes } = returnMove("== Thread ==\n{{movedto|1=Talk:Source#Thread}}");
     await dialog.doMove();
     assert.deepEqual(writes.map(({ title, section, baserevid, text }) => [title, section, baserevid, text]), [
-        ["Talk:Target", "7", 41, "== Thread ==\n{{movedfrom|1=Talk:Source#Thread}}\n\n{{movedfrom|1=Talk:Other#Thread}}\n\nText"],
+        ["Talk:Target", "7", 41, "== Thread ==\n{{movedfrom|1=Talk:Source#Thread}}\n\nText"],
         ["Talk:Source", 2, 42, "== Thread ==\n{{movedto|1=Talk:Target#Thread}}"],
     ]);
 });
@@ -156,5 +156,13 @@ test("moving back after the original placeholder was archived appends without a 
     const { dialog, writes } = returnMove("", []);
     await dialog.doMove();
     assert.equal(writes[0].section, "new");
-    assert.equal(writes[0].text, "{{movedfrom|1=Talk:Source#Thread}}\n\n{{movedfrom|1=Talk:Other#Thread}}\n\nText");
+    assert.equal(writes[0].text, "{{movedfrom|1=Talk:Source#Thread}}\n\nText");
+});
+
+test("moving to a third page also discards all old movedfrom notices", async () => {
+    const { dialog, writes } = returnMove("");
+    dialog.target = "Talk:New";
+    await dialog.doMove();
+    assert.equal(writes[0].section, "new");
+    assert.equal(writes[0].text, "{{movedfrom|1=Talk:Source#Thread}}\n\nText");
 });

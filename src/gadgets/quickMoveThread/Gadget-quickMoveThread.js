@@ -257,17 +257,17 @@ $(() => {
                 // 剥离标题行：greedy 回溯到行内最后一个 ==，与上面的提取口径一致
                 original = original.replace(/^==.*==/, "").trim();
 
-                // 移回原页面时，旧 movedfrom 不应指向自己的章节，也不能在原占位章节后再追加同名讨论串。
+                // 每次移动只保留本次来源；移回原页面时另外尝试复用旧占位章节。
                 const pageDb = (title) => mw.Title.newFromText(title)?.getPrefixedDb();
                 const returningFrom = [];
-                original = original.replace(/^(?:\{\{movedfrom\|1=[^\n]+?\}\}[ \t]*\r?\n\s*)+/i, (notices) =>
-                    notices.replace(/^\{\{movedfrom\|1=([^#\n]+)#([^\n]+?)\}\}[ \t]*(?:\r?\n[ \t]*)*/gim, (notice, page, fragment) => {
-                        if (pageDb(page) !== pageDb(target)) {
-                            return notice;
+                original = original.replace(/^(?:\{\{movedfrom\|1=[^\n]+?\}\}[ \t]*\r?\n\s*)+/i, (notices) => {
+                    for (const [, page, fragment] of notices.matchAll(/^\{\{movedfrom\|1=([^#\n]+)#([^\n]+?)\}\}/gim)) {
+                        if (pageDb(page) === pageDb(target)) {
+                            returningFrom.push(fragment);
                         }
-                        returningFrom.push(fragment);
-                        return "";
-                    }));
+                    }
+                    return "";
+                });
                 original = `{{movedfrom|1=${fromAnchorEscaped}}}\n\n${original}`;
 
                 let destinationAnchor = anchor;
