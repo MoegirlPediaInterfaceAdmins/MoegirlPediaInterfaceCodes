@@ -6,7 +6,7 @@ import { test } from "vitest";
 const gadget = await readFile(new URL("../../src/gadgets/quickMoveThread/Gadget-quickMoveThread.js", import.meta.url), "utf8");
 const success = { edit: { result: "Success" } };
 
-const setup = (edit) => {
+const setup = (edit, get = () => ({ parse: { wikitext: { "*": "== Thread ==\nText" }, revid: 42 } })) => {
     let dialog;
     const writes = [];
     runInNewContext(gadget, {
@@ -26,8 +26,9 @@ const setup = (edit) => {
             config: {
                 get: () => ({ wgRevisionId: 42, wgNamespaceNumber: 1, wgPageName: "Talk:Source", wgRestrictionEdit: [], wgUserName: "Tester" }),
             },
+            Title: { newFromText: (title) => ({ getPrefixedDb: () => title.replaceAll(" ", "_") }) },
             Api: class {
-                get = () => Promise.resolve({ parse: { wikitext: { "*": "== Thread ==\nText" }, revid: 42 } });
+                get = (params) => Promise.resolve(get(params));
                 postWithToken = (_, params) => {
                     writes.push(params);
                     return new Promise((resolve) => resolve(edit(params)));
@@ -124,4 +125,36 @@ test("overlapping moves in the same dialog append only one copy", async () => {
     await assert.rejects(second, /无法确认「Talk:Target」是否已保存/);
     await first;
     assert.deepEqual(writes.map(({ title }) => title), ["Talk:Target", "Talk:Source"]);
+});
+
+const returnMove = (placeholder, sections = [{ index: "7", anchor: "Thread" }]) => setup(() => success, ({ page, prop }) => {
+    if (page === "Talk:Source") {
+        return { parse: { wikitext: { "*": "== Thread ==\n{{movedfrom|1=Talk:Target#Thread}}\n\n{{movedfrom|1=Talk:Other#Thread}}\n\nText" }, revid: 42 } };
+    }
+    if (prop === "sections|revid") {
+        return { parse: { sections, revid: 41 } };
+    }
+    return { parse: { wikitext: { "*": placeholder }, revid: 41 } };
+});
+
+test("moving back replaces the original movedto section, without copying a self-referencing movedfrom", async () => {
+    const { dialog, writes } = returnMove("== Thread ==\n{{movedto|1=Talk:Source#Thread}}");
+    await dialog.doMove();
+    assert.deepEqual(writes.map(({ title, section, baserevid, text }) => [title, section, baserevid, text]), [
+        ["Talk:Target", "7", 41, "== Thread ==\n{{movedfrom|1=Talk:Source#Thread}}\n\n{{movedfrom|1=Talk:Other#Thread}}\n\nText"],
+        ["Talk:Source", 2, 42, "== Thread ==\n{{movedto|1=Talk:Target#Thread}}"],
+    ]);
+});
+
+test("moving back does not replace an occupied section", async () => {
+    const { dialog, writes } = returnMove("== Thread ==\n{{movedto|1=Talk:Source#Thread}}\nA reply");
+    await assert.rejects(dialog.doMove(), /原页面的移动提示已变化/);
+    assert.equal(writes.length, 0);
+});
+
+test("moving back after the original placeholder was archived appends without a self-reference", async () => {
+    const { dialog, writes } = returnMove("", []);
+    await dialog.doMove();
+    assert.equal(writes[0].section, "new");
+    assert.equal(writes[0].text, "{{movedfrom|1=Talk:Source#Thread}}\n\n{{movedfrom|1=Talk:Other#Thread}}\n\nText");
 });
