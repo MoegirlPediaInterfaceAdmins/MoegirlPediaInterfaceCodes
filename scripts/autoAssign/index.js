@@ -44,19 +44,21 @@ const assignReviewers = async () => {
     }
 
     const author = event.pull_request.user.login;
-    // draft 期间可能已有人手动请求过评审人，转 ready 时会再触发一次；已被请求的人不再重复请求，
-    // 以免 GitHub 拒绝这条请求时，同一条请求里的其他人也收不到请求
-    const requested = new Set((pr?.reviewRequests?.nodes ?? []).map((node) => node?.requestedReviewer?.login));
-    const isEligible = (login) => login !== author && !requested.has(login) && (config.admins.includes(login) || config.writers.includes(login));
-    const reviewers = (pr?.suggestedReviewers ?? [])
+    const isEligible = (login) => login !== author && (config.admins.includes(login) || config.writers.includes(login));
+    const suggested = (pr?.suggestedReviewers ?? [])
         .map((item) => item?.reviewer?.login)
         .filter(isEligible);
-    const selected = reviewers.length ? reviewers : config.admins.filter(isEligible);
+    // 先按原规则决定用推荐名单还是兜底名单，再排除已被请求的人：如果把排除放进 isEligible，
+    // 「推荐的人都被请求过」会被当成「没有推荐」，转而请求两位 admin。
+    // draft 期间可能已有人手动请求过评审人，转 ready 时会再触发一次；重复请求实测返回 201，
+    // 但这个接口会触发通知，所以不再重复请求。过滤后为空说明该来的人都已被请求
+    const requested = new Set((pr?.reviewRequests?.nodes ?? []).map((node) => node?.requestedReviewer?.login));
+    const selected = (suggested.length ? suggested : config.admins.filter(isEligible)).filter((login) => !requested.has(login));
     if (selected.length === 0) {
         console.info("[autoAssign]", "No eligible reviewer, skip.");
         return;
     }
-    console.info("[autoAssign]", reviewers.length ? "Requesting suggested reviewers:" : "Requesting fallback reviewers:", selected);
+    console.info("[autoAssign]", suggested.length ? "Requesting suggested reviewers:" : "Requesting fallback reviewers:", selected);
     await octokit.rest.pulls.requestReviewers({ ...request, reviewers: selected });
 };
 

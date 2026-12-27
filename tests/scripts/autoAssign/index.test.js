@@ -65,6 +65,12 @@ describe("autoAssign", () => {
         await run();
         expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({ ...request, reviewers: ["bob"] });
     });
+    it("推荐名单里的人都被请求过时不走兜底", async () => {
+        workflowEvent.mockReturnValue({ action: "opened", number: 42, pull_request: { draft: false, user: { login: "dave" } } });
+        graphql.mockResolvedValue(response(["alice"], false, ["alice"]));
+        await run();
+        expect(requestReviewers).not.toHaveBeenCalled();
+    });
     it("兜底名单里已被请求的人不再重复请求", async () => {
         workflowEvent.mockReturnValue({ action: "opened", number: 42, pull_request: { draft: false, user: { login: "dave" } } });
         graphql.mockResolvedValue(response(["external"], false, ["AnnAngela"]));
