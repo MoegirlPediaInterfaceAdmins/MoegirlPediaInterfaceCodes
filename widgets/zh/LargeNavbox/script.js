@@ -26,9 +26,5 @@ window.RLQ.push(["jquery", () => {
                 }
             });
         });
-        $(".largeNavbox-toggle").css({
-            position: "absolute",
-            "user-select": "none",
-        }).find("a").css("cursor", "pointer");
     });
 }]);
