@@ -13,7 +13,7 @@
 /widgets/zh/AkIndexSupplement/ @AnnAngela
 /widgets/zh/Akalin/ @AnnAngela
 /widgets/zh/Aktext/ @AnnAngela
-/widgets/zh/AppleMusic/ @AnnAngela
+/widgets/zh/AppleMusic/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/Applybutton/ @AnnAngela
 /widgets/zh/AprilFoolsDay2019/ @AnnAngela
 /widgets/zh/AprilFoolsDay2020/ @AnnAngela
@@ -25,13 +25,13 @@
 /widgets/zh/BilibiliCount/ @AnnAngela
 /widgets/zh/BilibiliUP/ @AnnAngela
 /widgets/zh/BilibiliVideo/ @AnnAngela
-/widgets/zh/Blur/ @AnnAngela
+/widgets/zh/Blur/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/BrokenPageLink/ @AnnAngela
 /widgets/zh/Carousel/ @AnnAngela
 /widgets/zh/CatPageLink/ @AnnAngela
 /widgets/zh/ColorToggle/ @AnnAngela
 /widgets/zh/Countdown/ @AnnAngela
-/widgets/zh/DeceasedPerson/ @AnnAngela
+/widgets/zh/DeceasedPerson/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/Echart/ @AnnAngela
 /widgets/zh/EditWarWarning/ @AnnAngela
 /widgets/zh/FateCalculator/ @AnnAngela
@@ -44,38 +44,38 @@
 /widgets/zh/Html5media/ @AnnAngela
 /widgets/zh/KancolleFloatingMap/ @AnnAngela
 /widgets/zh/KizunaAIFace/ @AnnAngela
-/widgets/zh/LargeNavbox/ @AnnAngela
+/widgets/zh/LargeNavbox/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/LrcPlayer/ @AnnAngela
 /widgets/zh/MGP10An/ @AnnAngela
 /widgets/zh/MMDPreviewer/ @AnnAngela
 /widgets/zh/MWFilter/ @AnnAngela
 /widgets/zh/MagicWordsForNonSysop/ @AnnAngela
-/widgets/zh/Mainpage/ @AnnAngela
+/widgets/zh/Mainpage/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/Mask/ @AnnAngela
 /widgets/zh/Music163/ @AnnAngela
 /widgets/zh/NiconicoCount/ @AnnAngela
 /widgets/zh/NoSubpage/ @AnnAngela
 /widgets/zh/NospzGothicMoe/ @AnnAngela
 /widgets/zh/PageLang/ @AnnAngela
-/widgets/zh/PageTilt/ @AnnAngela
-/widgets/zh/PhotransButton/ @AnnAngela
+/widgets/zh/PageTilt/ @AnnAngela @lovelyCARDINAL
+/widgets/zh/PhotransButton/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/PrefixindexListTable/ @AnnAngela
 /widgets/zh/QQVideo/ @AnnAngela
 /widgets/zh/Soundcloud/ @AnnAngela
 /widgets/zh/Spotify/ @AnnAngela
 /widgets/zh/Sprites/ @AnnAngela
 /widgets/zh/StringSearch/ @AnnAngela
-/widgets/zh/TalkPage/ @AnnAngela
-/widgets/zh/TalkToc/ @AnnAngela
-/widgets/zh/TextToggleDisplay/ @AnnAngela
+/widgets/zh/TalkPage/ @AnnAngela @lovelyCARDINAL
+/widgets/zh/TalkToc/ @AnnAngela @lovelyCARDINAL
+/widgets/zh/TextToggleDisplay/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/TimeSinceLastEdit/ @AnnAngela
-/widgets/zh/Toc2Table/ @AnnAngela
-/widgets/zh/Tochide/ @AnnAngela
-/widgets/zh/TopicNavBar/ @AnnAngela
+/widgets/zh/Toc2Table/ @AnnAngela @lovelyCARDINAL
+/widgets/zh/Tochide/ @AnnAngela @lovelyCARDINAL
+/widgets/zh/TopicNavBar/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/UserGender/ @AnnAngela
 /widgets/zh/UserName/ @AnnAngela
 /widgets/zh/UserStatus/ @AnnAngela
-/widgets/zh/UserTalkArchive/ @AnnAngela
+/widgets/zh/UserTalkArchive/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/Vimeo/ @AnnAngela
 /widgets/zh/Vote/ @AnnAngela
 /widgets/zh/WarshipGirls/ @AnnAngela
