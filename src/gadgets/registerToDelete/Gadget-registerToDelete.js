@@ -180,6 +180,7 @@ $(() => {
                     assertuser: mw.config.get("wgUserName"),
                     format: "json",
                     title: mw.config.get("wgPageName"),
+                    baserevid: mw.config.get("wgRevisionId"),
                     text: `<noinclude>{{${template}|1=${this.reason}|user=${mw.config.get("wgUserName")}}}</noinclude>`,
                     summary: `挂删：${this.reason}`,
                     nocreate: true,
