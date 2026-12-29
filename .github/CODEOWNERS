@@ -12,6 +12,9 @@
 /scripts/buildWidgets/ @lovelyCARDINAL
 /widgets/*/Batch*/ @lovelyCARDINAL
 /src/gadgets/DisamAssist/ @Mustafabot
+/src/gadgets/usergroup/ @lovelyCARDINAL
+/src/gadgets/userblocked/ @lovelyCARDINAL
+/src/groups/**/*.js @lovelyCARDINAL
 /widgets/zh/AcfunVideo/ @AnnAngela
 /widgets/zh/AkIndexSupplement/ @AnnAngela
 /widgets/zh/Akalin/ @AnnAngela
