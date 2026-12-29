@@ -305,7 +305,6 @@
         "Package/libIframePlayer",
         "Package/Navigation_popups",
         "Package/QuickRequest",
-        "Package/shared",
         "Package/UserMessages",
         "Package/Watermark"
     ],
