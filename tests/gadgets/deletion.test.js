@@ -35,7 +35,7 @@ const prepareCategory = async (...reasons) => {
     await new Promise((resolve) => $(resolve));
     $("#ca-batdel").trigger("click");
     $(".batdel-select").prop("checked", true).trigger("change");
-    $('#batdel-control button').filter((_, button) => button.textContent === "提交").trigger("click");
+    $("#batdel-control button").filter((_, button) => button.textContent === "提交").trigger("click");
     return { prompt, postWithToken };
 };
 
