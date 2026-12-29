@@ -6,7 +6,7 @@ import { test } from "vitest";
 const gadget = await readFile(new URL("../../src/gadgets/quickMoveThread/Gadget-quickMoveThread.js", import.meta.url), "utf8");
 const success = { edit: { result: "Success" } };
 
-const setup = (edit) => {
+const setup = (edit, wikitext = "== Thread ==\nText") => {
     let dialog;
     const writes = [];
     runInNewContext(gadget, {
@@ -27,7 +27,7 @@ const setup = (edit) => {
                 get: () => ({ wgRevisionId: 42, wgNamespaceNumber: 1, wgPageName: "Talk:Source", wgRestrictionEdit: [], wgUserName: "Tester" }),
             },
             Api: class {
-                get = () => Promise.resolve({ parse: { wikitext: { "*": "== Thread ==\nText" }, revid: 42 } });
+                get = () => Promise.resolve({ parse: { wikitext: { "*": wikitext }, revid: 42 } });
                 postWithToken = (_, params) => {
                     writes.push(params);
                     return new Promise((resolve) => resolve(edit(params)));
@@ -124,4 +124,12 @@ test("overlapping moves in the same dialog append only one copy", async () => {
     await assert.rejects(second, /无法确认「Talk:Target」是否已保存/);
     await first;
     assert.deepEqual(writes.map(({ title }) => title), ["Talk:Target", "Talk:Source"]);
+});
+
+test("only the latest source notice is retained, regardless of destination", async () => {
+    const { dialog, writes } = setup(() => success, "== Thread ==\n{{movedfrom|1=Talk:Target#Thread}}\n\n{{Movedfrom|Talk:Other#Thread}}\n\nText");
+    await dialog.doMove();
+    assert.equal(writes[0].section, "new");
+    assert.equal(writes[0].text, "{{movedfrom|1=Talk:Source#Thread}}\n\nText");
+    assert.equal(writes[1].text, "== Thread ==\n{{movedto|1=Talk:Target#Thread}}");
 });

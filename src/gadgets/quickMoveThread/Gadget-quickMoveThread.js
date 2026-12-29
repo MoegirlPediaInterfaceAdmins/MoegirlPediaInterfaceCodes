@@ -258,6 +258,8 @@ $(() => {
                 const rawTitle = original.match(/^== *(.*?) *==[ \t]*$/m)?.[1] || anchor;
                 // 剥离标题行：greedy 回溯到行内最后一个 ==，与上面的提取口径一致
                 original = original.replace(/^==.*==/, "").trim();
+                // 每次移动只保留本次来源，移除正文开头历次移动留下的通知。
+                original = original.replace(/^(?:\{\{[ \t]*movedfrom[ \t]*\|[^{}\r\n]*\}\}[ \t]*(?:\r?\n(?:[ \t]*\r?\n)*|$))+/i, "");
                 original = `{{movedfrom|1=${fromAnchorEscaped}}}\n\n${original}`;
 
                 // 请求发出后即保留状态；网络错误不代表目标页未保存。
@@ -360,7 +362,7 @@ $(() => {
         const injectButtons = () => {
             $(".mw-parser-output .mw-heading h2").each((_, ele) => {
                 const $ele = $(ele).parent();
-                if (!$ele.find(".mw-editsection")[0] || $ele.find(".lr-qmt-link")[0] || $ele.next(".movedToNotice, .movedFromNotice, .saveNotice")[0]) {
+                if (!$ele.find(".mw-editsection")[0] || $ele.find(".lr-qmt-link")[0] || $ele.next(".movedToNotice, .saveNotice")[0]) {
                     return;
                 }
                 const anchor = $(ele).attr("id");
