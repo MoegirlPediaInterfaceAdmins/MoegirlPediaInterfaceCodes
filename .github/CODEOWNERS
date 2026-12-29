@@ -14,6 +14,10 @@
 /src/gadgets/DisamAssist/ @Mustafabot
 /src/gadgets/usergroup/ @lovelyCARDINAL
 /src/gadgets/userblocked/ @lovelyCARDINAL
+/src/gadgets/userpageDelete/ @lovelyCARDINAL
+/src/gadgets/wikiBlame/ @lovelyCARDINAL
+/src/gadgets/displayname*/ @lovelyCARDINAL
+/src/gadgets/Heimu*/ @lovelyCARDINAL
 /src/groups/**/*.js @lovelyCARDINAL
 /widgets/zh/AcfunVideo/ @AnnAngela
 /widgets/zh/AkIndexSupplement/ @AnnAngela
