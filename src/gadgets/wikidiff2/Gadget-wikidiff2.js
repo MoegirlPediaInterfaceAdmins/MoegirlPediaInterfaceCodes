@@ -7,21 +7,27 @@
 
     const recoverLines = async (JsDiff) => {
         const rows = new Map();
-        let lineNumber = 0;
+        let leftLine, rightLine;
         for (const row of diffTable.rows) {
             const { cells } = row;
             if (cells[0]?.classList.contains("diff-lineno")) {
-                lineNumber = Number(cells[0].id.match(/^mw-diff-left-l(\d+)$/u)?.[1]);
+                leftLine = Number(cells[0].id.match(/^mw-diff-left-l(\d+)$/u)?.[1]);
+                rightLine = Number(cells[1]?.textContent.match(/\d+/u)?.[0]);
                 continue;
             }
-            if (!lineNumber || cells[0]?.colSpan === 2) {
+            if (!leftLine || !rightLine) {
                 continue;
             }
             if (cells.length === 4 && cells[1].classList.contains("diff-deletedline")
                 && cells[3].classList.contains("diff-addedline") && cells[1].textContent === cells[3].textContent) {
-                rows.set(lineNumber, row);
+                rows.set(leftLine, { row, rightLine });
             }
-            lineNumber++;
+            if (cells[0]?.colSpan !== 2) {
+                leftLine++;
+            }
+            if (cells[2]?.colSpan !== 2) {
+                rightLine++;
+            }
         }
         const { wgDiffOldId, wgDiffNewId } = mw.config.get(["wgDiffOldId", "wgDiffNewId"]);
         if (!rows.size || !(wgDiffOldId > 0 && wgDiffNewId > 0)) {
@@ -30,17 +36,25 @@
 
         await mw.loader.using("mediawiki.api");
         const ids = [wgDiffOldId, wgDiffNewId];
-        const { query } = await new mw.Api().get({
-            action: "query",
-            prop: "revisions",
-            revids: ids.join("|"),
-            rvprop: "ids|content",
-            rvslots: "*",
-            formatversion: 2,
-        });
-        const revisions = query?.pages?.flatMap((page) => page.revisions ?? []);
-        const sources = ids.map((id) => {
-            const revision = revisions?.find(({ revid }) => revid === id);
+        const api = new mw.Api();
+        const fetchRevisions = async (props) => {
+            const { query } = await api.post({
+                action: "query",
+                prop: "revisions",
+                revids: ids.join("|"),
+                formatversion: 2,
+                ...props,
+            }, { timeout: 5000 });
+            const revisions = query?.pages?.flatMap((page) => page.revisions ?? []);
+            return ids.map((id) => revisions?.find(({ revid }) => revid === id));
+        };
+        // 先查大小，避免下载和拆分超过 1 MiB 的修订。
+        const metadata = await fetchRevisions({ rvprop: "ids|size" });
+        if (!metadata.every((revision) => revision?.size <= 1024 * 1024 && !revision.texthidden)) {
+            return;
+        }
+        const revisions = await fetchRevisions({ rvprop: "ids|content", rvslots: "*" });
+        const sources = revisions.map((revision) => {
             const slots = revision?.slots;
             if (slots && Object.keys(slots).length === 1 && !revision.texthidden && !slots.main?.texthidden) {
                 return slots.main?.content;
@@ -56,9 +70,10 @@
             return;
         }
         const recovered = new Map();
-        let oldLine = 1;
+        let oldLine = 1, newLine = 1;
         for (const [index, change] of changes.entries()) {
             if (change.added) {
+                newLine += change.count;
                 continue;
             }
             const next = changes[index + 1];
@@ -66,8 +81,8 @@
                 const left = change.value.split("\n");
                 const right = next.value.split("\n");
                 for (let i = 0; i < change.count; i++) {
-                    const row = rows.get(oldLine + i);
-                    if (!row || left[i] === right[i]) {
+                    const { row, rightLine: expectedLine } = rows.get(oldLine + i) ?? {};
+                    if (expectedLine !== newLine + i || left[i] === right[i]) {
                         continue;
                     }
                     const prefix = row.cells[1].textContent;
@@ -77,6 +92,9 @@
                 }
             }
             oldLine += change.count;
+            if (!change.removed) {
+                newLine += change.count;
+            }
         }
         return recovered;
     };
