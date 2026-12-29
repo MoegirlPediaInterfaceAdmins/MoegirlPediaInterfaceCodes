@@ -12,10 +12,10 @@
             const { cells } = row;
             if (cells[0]?.classList.contains("diff-lineno")) {
                 leftLine = Number(cells[0].id.match(/^mw-diff-left-l(\d+)$/u)?.[1]);
-                rightLine = Number(cells[1]?.textContent.match(/\d+/u)?.[0]);
+                rightLine = Number(cells[1]?.textContent.replace(/\D/gu, ""));
                 continue;
             }
-            if (!leftLine || !rightLine) {
+            if (!leftLine || !rightLine || cells.length !== 3 && cells.length !== 4) {
                 continue;
             }
             if (cells.length === 4 && cells[1].classList.contains("diff-deletedline")
