@@ -40,7 +40,7 @@ interface RevisionsResponse {
             missing?: unknown;
             invalid?: unknown;
             revisions?: readonly {
-                timestamp?: string | undefined;
+                revid?: number | undefined;
                 slots?: { main?: { content?: string | undefined } };
             }[];
         }[];
@@ -235,7 +235,7 @@ const createApi = (userName: string): ApiClient => {
             action: "query",
             prop: "revisions",
             titles: title,
-            rvprop: "content|timestamp",
+            rvprop: "content|ids",
             rvslots: "main",
             curtimestamp: 1,
             formatversion: 2,
@@ -244,7 +244,7 @@ const createApi = (userName: string): ApiClient => {
         const revision = page?.revisions?.[0];
         return {
             content: revision?.slots?.main?.content,
-            timestamp: revision?.timestamp,
+            revid: revision?.revid,
             curtimestamp: response.curtimestamp,
             missing: !page || Boolean(page.missing),
             invalid: Boolean(page?.invalid),
@@ -344,10 +344,14 @@ const createApi = (userName: string): ApiClient => {
 
     const editPage = async (params: EditPageParams): Promise<void> => {
         requireLoggedIn();
+        if (!Number.isSafeInteger(params.baserevid) || params.baserevid <= 0) {
+            throw createBusinessError("invalid-baserevid", uls("无法读取页面版本", "無法讀取頁面版本"));
+        }
         const payload: Record<string, string | number | boolean> = {
             action: "edit",
             title: params.title,
             text: params.text,
+            baserevid: params.baserevid,
             summary: params.summary,
             watchlist: params.watchlist,
             nocreate: true,
@@ -362,9 +366,6 @@ const createApi = (userName: string): ApiClient => {
         }
         if (params.bot) {
             payload.bot = true;
-        }
-        if (typeof params.basetimestamp === "string" && params.basetimestamp !== "") {
-            payload.basetimestamp = params.basetimestamp;
         }
         if (typeof params.starttimestamp === "string" && params.starttimestamp !== "") {
             payload.starttimestamp = params.starttimestamp;

@@ -17,7 +17,7 @@ import type {
 /** 构造页面 wikitext 查询结果。 */
 const page = (content: string, overrides: Partial<PageWikitext> = {}): PageWikitext => ({
     content,
-    timestamp: "2026-01-01T00:00:00Z",
+    revid: 42,
     curtimestamp: "2026-01-02T00:00:00Z",
     missing: false,
     invalid: false,
@@ -226,6 +226,7 @@ describe("startBatch：前置校验", () => {
         expect(setup.editPage).toHaveBeenCalledTimes(1);
         expect(setup.editPage).toHaveBeenCalledWith(expect.objectContaining({
             title: "Category:Source",
+            baserevid: 42,
             text: "#重定向 [[:Category:Target]]\n{{分类重定向|Target}}",
             summary: "[[Help:Cat-a-lot|Cat-a-lot]]：分类重定向至[[Cat:Target]]",
         }));
@@ -319,7 +320,7 @@ describe("startBatch：编辑与标签", () => {
             minor: false,
             bot: false,
             tags: "Cat-a-lot",
-            basetimestamp: "2026-01-01T00:00:00Z",
+            baserevid: 42,
             starttimestamp: "2026-01-02T00:00:00Z",
         }));
         expect(setup.onPageDone).toHaveBeenCalledWith("Page:1");
@@ -358,15 +359,23 @@ describe("startBatch：编辑与标签", () => {
         expect(setup.editPage.mock.calls[0][0].summary).toBe(expected);
     });
 
-    it("A13：页面时间戳缺失时不写入 edit payload", async () => {
+    it("页面时间戳缺失时仍写入版本 ID", async () => {
         const setup = createSetup({
             titles: ["Page:1"],
-            page: () => Promise.resolve(page("text", { timestamp: undefined, curtimestamp: undefined })),
+            page: () => Promise.resolve(page("text", { curtimestamp: undefined })),
         });
         await startBatch(setup.options).result;
         const payload = setup.editPage.mock.calls[0][0];
+        expect(payload.baserevid).toBe(42);
         expect(payload).not.toHaveProperty("basetimestamp");
         expect(payload).not.toHaveProperty("starttimestamp");
+    });
+
+    it("页面版本 ID 缺失时跳过编辑", async () => {
+        const setup = createSetup({ page: () => Promise.resolve(page("text", { revid: undefined })) });
+        const result = await startBatch(setup.options).result;
+        expect(setup.editPage).not.toHaveBeenCalled();
+        expect(result.skippedServer).toHaveLength(1);
     });
 
     it("move 保留 sortkey 并删除源分类", async () => {

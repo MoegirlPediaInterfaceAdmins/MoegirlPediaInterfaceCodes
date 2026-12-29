@@ -1277,18 +1277,19 @@ $(() => {
             action: "query",
             titles: pageTitles.join("|"),
             prop: "revisions",
-            rvprop: "timestamp|content",
+            rvprop: "ids|content",
+            curtimestamp: 1,
             formatversion: 2,
         })
-            .done(({ query }) => {
+            .done(({ query, curtimestamp }) => {
                 const results = {};
-                for (const { title, revisions, redirect, starttimestamp } of query.pages) {
+                for (const { title, revisions, redirect } of query.pages) {
                     const content = revisions ? revisions[0].content : "";
                     results[title] = {
                         redirect: !!redirect || /^\s*#(REDIRECT|重定向)\s*\[\[/i.test(content),
                         content,
-                        baseTimeStamp: revisions ? revisions[0].timestamp : null,
-                        startTimeStamp: starttimestamp,
+                        baseRevId: revisions?.[0]?.revid,
+                        startTimeStamp: curtimestamp,
                     };
                 }
                 dfd.resolve(results);
@@ -1401,11 +1402,15 @@ $(() => {
      */
     const savePage = (title, page, summary) => {
         const dfd = new $.Deferred();
+        if (!Number.isSafeInteger(page.baseRevId) || page.baseRevId <= 0) {
+            dfd.reject(wgULS("无法读取页面版本：$1", "無法讀取頁面版本：$1").replace("$1", title));
+            return dfd.promise();
+        }
         api.postWithToken("csrf", {
             action: "edit",
             title,
             text: page.content,
-            basetimestamp: page.baseTimeStamp,
+            baserevid: page.baseRevId,
             starttimestamp: page.startTimeStamp,
             summary,
             watchlist: cfg.watch,
