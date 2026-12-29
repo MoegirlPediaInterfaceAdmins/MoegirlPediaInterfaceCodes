@@ -1,27 +1,33 @@
-# 非业务代码（工程基建、构建链和 CI）
+# Infrastructure and CI
+/* @AnnAngela
 /.github/ @AnnAngela
 /.husky/ @AnnAngela
 /.vscode/ @AnnAngela
 /scripts/ @AnnAngela
-/* @AnnAngela
-/README.md @MoegirlPediaInterfaceAdmins/interface-admin
+/scripts/buildWidgets/ @lovelyCARDINAL
+
+# Repository documentation
 /AGENTS.md @MoegirlPediaInterfaceAdmins/interface-admin
 /CONTRIBUTING.md @MoegirlPediaInterfaceAdmins/interface-admin
+/README.md @MoegirlPediaInterfaceAdmins/interface-admin
 
-# 主动认领
-/scripts/buildWidgets/ @lovelyCARDINAL
-/widgets/*/Batch*/ @lovelyCARDINAL
+# User groups
+/src/groups/**/*.js @lovelyCARDINAL
+
+# Gadgets
 /src/gadgets/DisamAssist/ @Mustafabot
-/src/gadgets/usergroup/ @lovelyCARDINAL
-/src/gadgets/userblocked/ @lovelyCARDINAL
-/src/gadgets/userpageDelete/ @lovelyCARDINAL
-/src/gadgets/wikiBlame/ @lovelyCARDINAL
 /src/gadgets/displayname*/ @lovelyCARDINAL
 /src/gadgets/Heimu*/ @lovelyCARDINAL
-/src/groups/**/*.js @lovelyCARDINAL
+/src/gadgets/userblocked/ @lovelyCARDINAL
+/src/gadgets/usergroup/ @lovelyCARDINAL
+/src/gadgets/userpageDelete/ @lovelyCARDINAL
+/src/gadgets/wikiBlame/ @lovelyCARDINAL
+
+# Widgets
+/widgets/*/Batch*/ @lovelyCARDINAL
 /widgets/zh/AcfunVideo/ @AnnAngela
-/widgets/zh/AkIndexSupplement/ @AnnAngela
 /widgets/zh/Akalin/ @AnnAngela
+/widgets/zh/AkIndexSupplement/ @AnnAngela
 /widgets/zh/Aktext/ @AnnAngela
 /widgets/zh/AppleMusic/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/Applybutton/ @AnnAngela
@@ -45,9 +51,9 @@
 /widgets/zh/Echart/ @AnnAngela
 /widgets/zh/EditWarWarning/ @AnnAngela
 /widgets/zh/FateCalculator/ @AnnAngela
-/widgets/zh/GHIACodeBody/ @AnnAngela
 /widgets/zh/GadgetsPreferencesToc/ @AnnAngela
 /widgets/zh/GadgetsToc/ @AnnAngela
+/widgets/zh/GHIACodeBody/ @AnnAngela
 /widgets/zh/Heading/ @AnnAngela
 /widgets/zh/HelpBox/ @AnnAngela
 /widgets/zh/HighBrightnessMod/ @AnnAngela
@@ -56,16 +62,16 @@
 /widgets/zh/KizunaAIFace/ @AnnAngela
 /widgets/zh/LargeNavbox/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/LrcPlayer/ @AnnAngela
-/widgets/zh/MGP10An/ @AnnAngela
-/widgets/zh/MMDPreviewer/ @AnnAngela
-/widgets/zh/MWFilter/ @AnnAngela
 /widgets/zh/MagicWordsForNonSysop/ @AnnAngela
 /widgets/zh/Mainpage/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/Mask/ @AnnAngela
+/widgets/zh/MGP10An/ @AnnAngela
+/widgets/zh/MMDPreviewer/ @AnnAngela
 /widgets/zh/Music163/ @AnnAngela
+/widgets/zh/MWFilter/ @AnnAngela
 /widgets/zh/NiconicoCount/ @AnnAngela
-/widgets/zh/NoSubpage/ @AnnAngela
 /widgets/zh/NospzGothicMoe/ @AnnAngela
+/widgets/zh/NoSubpage/ @AnnAngela
 /widgets/zh/PageLang/ @AnnAngela
 /widgets/zh/PageTilt/ @AnnAngela @lovelyCARDINAL
 /widgets/zh/PhotransButton/ @AnnAngela @lovelyCARDINAL
@@ -91,7 +97,7 @@
 /widgets/zh/WarshipGirls/ @AnnAngela
 /widgets/zh/WatchTalkPages/ @AnnAngela
 /widgets/zh/Wglogo/ @AnnAngela
-/widgets/zh/YouTube/ @AnnAngela
 /widgets/zh/YoukuVideo/ @AnnAngela
+/widgets/zh/YouTube/ @AnnAngela
 /widgets/zh/YoutubeChannel/ @AnnAngela
 /widgets/zh/YoutubeCount/ @AnnAngela
