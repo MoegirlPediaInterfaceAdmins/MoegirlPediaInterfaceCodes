@@ -48,6 +48,7 @@ const rejectWith = (code: string, result: unknown) => ({
 const editParams = (overrides: Partial<EditPageParams> = {}): EditPageParams => ({
     title: "TestPage",
     text: "new text",
+    baserevid: 42,
     summary: "summary",
     watchlist: "preferences",
     minor: false,
@@ -59,7 +60,7 @@ const editParams = (overrides: Partial<EditPageParams> = {}): EditPageParams => 
 /** 页面 wikitext 查询结果。 */
 const pageResult = (overrides: Partial<PageWikitext> = {}): PageWikitext => ({
     content: "text",
-    timestamp: "2026-01-01T00:00:00Z",
+    revid: 42,
     curtimestamp: "2026-01-02T00:00:00Z",
     missing: false,
     invalid: false,
@@ -88,14 +89,14 @@ describe("createApi：mw.Api 生命周期", () => {
 });
 
 describe("fetchPageWikitext", () => {
-    it("用 POST 查询内容、时间戳与 curtimestamp", async () => {
+    it("用 POST 查询内容、版本 ID 与 curtimestamp", async () => {
         const api = createApi("TestUser");
         postMock.mockReturnValue(Promise.resolve({
             curtimestamp: "cur",
             query: {
                 pages: [{
                     revisions: [{
-                        timestamp: "ts",
+                        revid: 42,
                         slots: { main: { content: "page text" } },
                     }],
                 }],
@@ -103,7 +104,7 @@ describe("fetchPageWikitext", () => {
         }));
         await expect(api.fetchPageWikitext("TestPage")).resolves.toEqual({
             content: "page text",
-            timestamp: "ts",
+            revid: 42,
             curtimestamp: "cur",
             missing: false,
             invalid: false,
@@ -112,7 +113,7 @@ describe("fetchPageWikitext", () => {
             action: "query",
             prop: "revisions",
             titles: "TestPage",
-            rvprop: "content|timestamp",
+            rvprop: "content|ids",
             rvslots: "main",
             curtimestamp: 1,
             formatversion: 2,
@@ -126,7 +127,7 @@ describe("fetchPageWikitext", () => {
         }));
         await expect(api.fetchPageWikitext("Missing")).resolves.toEqual({
             content: undefined,
-            timestamp: undefined,
+            revid: undefined,
             curtimestamp: undefined,
             missing: true,
             invalid: false,
@@ -137,7 +138,7 @@ describe("fetchPageWikitext", () => {
         }));
         await expect(api.fetchPageWikitext("Invalid")).resolves.toEqual({
             content: undefined,
-            timestamp: undefined,
+            revid: undefined,
             curtimestamp: undefined,
             missing: false,
             invalid: true,
@@ -257,6 +258,7 @@ describe("editPage", () => {
             action: "edit",
             title: "TestPage",
             text: "new text",
+            baserevid: 42,
             summary: "summary",
             watchlist: "preferences",
             nocreate: true,
@@ -271,23 +273,23 @@ describe("editPage", () => {
         expect(payload).not.toHaveProperty("starttimestamp");
     });
 
-    it("A13：basetimestamp / starttimestamp 仅在字符串时加入", async () => {
+    it("无有效版本 ID 时拒绝写入；starttimestamp 非空时才加入", async () => {
         const api = createApi("TestUser");
         postWithTokenMock.mockReturnValue(Promise.resolve({ edit: { result: "Success" } }));
+        await expect(api.editPage(editParams({ baserevid: 0 }))).rejects.toMatchObject({
+            error: { code: "invalid-baserevid" },
+        });
+        expect(postWithTokenMock).not.toHaveBeenCalled();
 
-        await api.editPage(editParams({ basetimestamp: "", starttimestamp: "" }));
+        await api.editPage(editParams({ starttimestamp: "" }));
         let payload = postWithTokenMock.mock.calls[0][1];
+        expect(payload.baserevid).toBe(42);
         expect(payload).not.toHaveProperty("basetimestamp");
         expect(payload).not.toHaveProperty("starttimestamp");
 
-        postWithTokenMock.mockClear();
-        postWithTokenMock.mockReturnValue(Promise.resolve({ edit: { result: "Success" } }));
-        await api.editPage(editParams({
-            basetimestamp: "2026-01-01T00:00:00Z",
-            starttimestamp: "2026-01-02T00:00:00Z",
-        }));
-        payload = postWithTokenMock.mock.calls[0][1];
-        expect(payload.basetimestamp).toBe("2026-01-01T00:00:00Z");
+        await api.editPage(editParams({ baserevid: 43, starttimestamp: "2026-01-02T00:00:00Z" }));
+        payload = postWithTokenMock.mock.calls[1][1];
+        expect(payload.baserevid).toBe(43);
         expect(payload.starttimestamp).toBe("2026-01-02T00:00:00Z");
     });
 

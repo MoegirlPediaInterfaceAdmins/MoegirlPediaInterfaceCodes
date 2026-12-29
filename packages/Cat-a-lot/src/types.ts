@@ -25,7 +25,7 @@ interface CategoryTree {
 
 interface PageWikitext {
     content: string | undefined;
-    timestamp: string | undefined;
+    revid: number | undefined;
     curtimestamp: string | undefined;
     missing: boolean;
     invalid: boolean;
@@ -39,7 +39,7 @@ interface EditPageParams {
     minor: boolean;
     bot: boolean;
     tags: string;
-    basetimestamp?: string;
+    baserevid: number;
     starttimestamp?: string;
 }
 

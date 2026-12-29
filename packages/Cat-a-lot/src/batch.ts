@@ -271,8 +271,12 @@ const startBatch = (options: BatchOptions): BatchRun => {
                         if (isStopped()) {
                             return result;
                         }
+                        if (page.revid === undefined || !Number.isSafeInteger(page.revid) || page.revid <= 0) {
+                            throw new Error(wgULS("无法读取页面版本", "無法讀取頁面版本"));
+                        }
                         const editParams: EditPageParams = {
                             title: categoryTitle,
+                            baserevid: page.revid,
                             text: redirectText,
                             summary: `[[Help:Cat-a-lot|Cat-a-lot]]：分类重定向至[[Cat:${cleanTarget}]]`,
                             watchlist: prefs.watchlist,
@@ -280,9 +284,6 @@ const startBatch = (options: BatchOptions): BatchRun => {
                             bot: initiallyHasBotRight,
                             tags: activeChangeTags(initiallyHasBotRight),
                         };
-                        if (typeof page.timestamp === "string" && page.timestamp !== "") {
-                            editParams.basetimestamp = page.timestamp;
-                        }
                         if (typeof page.curtimestamp === "string" && page.curtimestamp !== "") {
                             editParams.starttimestamp = page.curtimestamp;
                         }
@@ -446,7 +447,7 @@ const startBatch = (options: BatchOptions): BatchRun => {
                     if (isStopped()) {
                         break;
                     }
-                    if (page.missing || page.invalid || page.content === undefined) {
+                    if (page.missing || page.invalid || page.content === undefined || page.revid === undefined || !Number.isSafeInteger(page.revid) || page.revid <= 0) {
                         result.skippedServer.push(`${title}（${wgULS("页面不存在或无法读取", "頁面不存在或無法讀取")}）`);
                     } else {
                         const pageContent = page.content;
@@ -517,6 +518,7 @@ const startBatch = (options: BatchOptions): BatchRun => {
                         } else {
                             const editParams: EditPageParams = {
                                 title,
+                                baserevid: page.revid,
                                 text: computed.text,
                                 summary: buildEditSummary(mode, sourceCat, cleanTarget),
                                 watchlist: prefs.watchlist,
@@ -524,9 +526,6 @@ const startBatch = (options: BatchOptions): BatchRun => {
                                 bot: hasBotRight,
                                 tags: activeChangeTags(hasBotRight),
                             };
-                            if (typeof page.timestamp === "string" && page.timestamp !== "") {
-                                editParams.basetimestamp = page.timestamp;
-                            }
                             if (typeof page.curtimestamp === "string" && page.curtimestamp !== "") {
                                 editParams.starttimestamp = page.curtimestamp;
                             }
