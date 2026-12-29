@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interfaceAdminPathValidator, parseNumstatPaths, pathValidator, renamePathValidator } from "#scripts/generateCommitsHistory/pathValidators.js";
+import { getChangeUnitKey, interfaceAdminPathValidator, parseNumstatPaths, pathValidator, renamePathValidator } from "#scripts/generateCommitsHistory/pathValidators.js";
 
 describe("pathValidator", () => {
     it("src/ 下的路径通过校验", () => {
@@ -16,6 +16,24 @@ describe("pathValidator", () => {
 
     it("src/@types/ 黑名单内的类型声明不通过", () => {
         expect(pathValidator("src/@types/libCachedCode.d.ts")).toBe(false);
+    });
+
+    it("shared/ 下的源码通过校验，测试、声明和文档不通过", () => {
+        expect(pathValidator("shared/MarkAsResolved/index.js")).toBe(true);
+        expect(pathValidator("shared/mediawiki/errors.ts")).toBe(true);
+        expect(pathValidator("shared/README.md")).toBe(false);
+        expect(pathValidator("shared/mediawiki/errors.test.ts")).toBe(false);
+        expect(pathValidator("shared/__tests__/errors.ts")).toBe(false);
+        expect(pathValidator("shared/mediawiki/types.d.ts")).toBe(false);
+    });
+});
+
+describe("getChangeUnitKey", () => {
+    it("shared/ 源码与 packages/shared/ 归并到同一去重键", () => {
+        expect(getChangeUnitKey("shared/MarkAsResolved/index.js")).toBe("package:shared");
+        expect(getChangeUnitKey("shared/mediawiki/errors.ts")).toBe("package:shared");
+        expect(getChangeUnitKey("packages/shared/src/mediawiki/errors.ts")).toBe("package:shared");
+        expect(getChangeUnitKey("shared/README.md")).toBe("shared/README.md");
     });
 });
 
@@ -89,6 +107,8 @@ describe("interfaceAdminPathValidator", () => {
         "packages/Example/src/a.scss",
         "packages/Example/src/a.vue",
         "packages/Example/src/a.less",
+        "shared/MarkAsResolved/index.js",
+        "shared/mediawiki/errors.ts",
     ])("统计可部署的源码路径 %s", (file) => {
         expect(interfaceAdminPathValidator(file)).toBe(true);
     });
@@ -104,6 +124,10 @@ describe("interfaceAdminPathValidator", () => {
         "packages/Example/src/entry.d.ts",
         "packages/Example/src/a.json",
         "packages/Example/src/a.md",
+        "shared/README.md",
+        "shared/tests/errors.test.ts",
+        "shared/mediawiki/errors.test.ts",
+        "shared/mediawiki/types.d.ts",
     ])("不统计源码包中的非发布路径 %s", (file) => {
         expect(interfaceAdminPathValidator(file)).toBe(false);
     });
