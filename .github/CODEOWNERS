@@ -14,14 +14,39 @@
 # User groups
 /src/groups/**/*.js @lovelyCARDINAL
 
+# Packages
+/packages/Cat-a-lot/ @Saoutax
+/packages/HotCat/ @Saoutax
+/packages/QuickRequest/ @Saoutax
+/packages/UserMessages/ @Saoutax
+
+# Shared
+/shared/ @Saoutax
+
 # Gadgets
-/src/gadgets/DisamAssist/ @Mustafabot
+/src/gadgets/AiAssisted/ @Saoutax
+/src/gadgets/BatchToolkit/ @Saoutax
+/src/gadgets/Cat-a-lot/ @Saoutax
+/src/gadgets/DisamAssist/ @Mustafabot @Saoutax
 /src/gadgets/displayname*/ @lovelyCARDINAL
+/src/gadgets/draftInfo/ @Saoutax
+/src/gadgets/editCount/ @Saoutax
 /src/gadgets/Heimu*/ @lovelyCARDINAL
+/src/gadgets/HotCat/ @Saoutax
+/src/gadgets/libStandardMessages/ @Saoutax
+/src/gadgets/MarkAsResolved*/ @Saoutax
+/src/gadgets/moveToUserSubpage/ @Saoutax
+/src/gadgets/noteTA/ @Saoutax
+/src/gadgets/pageInfo/ @Saoutax
+/src/gadgets/patrolCount/ @Saoutax
+/src/gadgets/queryContributions/ @Saoutax
+/src/gadgets/queryWhatlinkshere/ @Saoutax
 /src/gadgets/userblocked/ @lovelyCARDINAL
 /src/gadgets/usergroup/ @lovelyCARDINAL
+/src/gadgets/UserMessages/ @Saoutax
 /src/gadgets/userpageDelete/ @lovelyCARDINAL
 /src/gadgets/wikiBlame/ @lovelyCARDINAL
+/src/gadgets/wikidiff2/ @Saoutax
 
 # Widgets
 /widgets/*/Batch*/ @lovelyCARDINAL
