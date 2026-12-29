@@ -1,4 +1,4 @@
-import { createMessageDialogs } from "#packages/shared/src/ooui/messageDialog.ts";
+import { createMessageDialogs } from "#shared/ooui/messageDialog.ts";
 import { openWindow } from "./openWindow.ts";
 
 /**

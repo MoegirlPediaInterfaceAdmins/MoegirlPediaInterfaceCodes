@@ -2,11 +2,14 @@
     "$schema": "https://json.schemastore.org/tsconfig",
     "extends": "./tsconfig.json",
     "compilerOptions": {
+        "noEmit": false,
+        "allowImportingTsExtensions": false,
         "outDir": "./dist/_compiled",
         "rootDir": "./src/",
         "target": "es2020",
     },
     "exclude": [
+        "shared",
         "scripts",
         "tests",
     ],

@@ -16,8 +16,8 @@
 | `scripts/browserify/`、`scripts/vendor/` | 从 npm 包生成第三方库产物。改动这两个目录的 `targets.yaml`（增删条目或改字段）时，须同步更新同目录 `README.md` 的「当前配置」表格（README 记录当前全部条目）；新增步骤与 `definition.yaml` 的 `_files` 核对规则也见同目录 `README.md` | 
 | `src/global/<site>/`、`src/groups/<site>/<group>/` | 全站与用户组级脚本/样式，按站点（`zh`/`commons`）与用户组分目录，文件名与 MediaWiki 页面名一致 | 
 | `src/@types/` | 站内公共库与站点 API 的全局类型声明 | 
-| `packages/shared/` | 仅供其他包导入的浏览器端共享源码。修改前读包内 `README.md`。禁止声明 `artifacts.yaml`、添加 `scripts/` 或反向依赖具体小工具。共享代码随调用方打包，运行时依赖由调用方声明，仍须运行包内测试 |
-| `packages/<name>/`（shared 除外） | 以 monorepo 管理的源码包（TS / TSX / Vue SFC）。修改前先读包内 `README.md` 与 `artifacts.yaml`，只改包内源码、测试及包内配置/构建脚本；禁止在子包内新建 `package.json` 或单独装依赖（依赖与 lint 统一由根目录管理）；构建产物不入库 |
+| `shared/` | 供 `src/` 和 `packages/` 通过静态 `#shared/*` 导入的浏览器端共享源码。修改前读包内 `README.md`。禁止声明 `artifacts.yaml`、添加 `scripts/` 或反向依赖具体小工具。共享代码随调用方打包，运行时依赖由调用方声明，测试放在 `tests/shared/`，通过 `npm run test:unit` 运行 |
+| `packages/<name>/` | 以 monorepo 管理的源码包（TS / TSX / Vue SFC）。修改前先读包内 `README.md` 与 `artifacts.yaml`，只改包内源码、测试及包内配置/构建脚本；禁止在子包内新建 `package.json` 或单独装依赖（依赖与 lint 统一由根目录管理）；构建产物不入库 |
 | `scripts/` | 构建、校验与 CI 自动化脚本 | 
 | `dist/` | 构建输出目录（含中间目录 `dist/_generated`、`dist/_compiled`），**严禁手工修改或提交到 Git** | 
 
@@ -62,7 +62,7 @@ npm run build           # 完整生产构建（clean -> build:artifacts -> build
 
 * **界面脚本加载**：不要在会部署到 `MediaWiki:` 的小工具、全站或用户组 JavaScript 中新增 `$.getScript` 或 `jQuery.getScript` 调用。ResourceLoader 模块优先声明依赖，确需按需加载时用 `mw.loader.using()`；确需加载外部脚本时，复用仓库中适用的加载工具。
 
-* **仓库内的模块导入**：跨目录引用仓库内的模块时使用根 `package.json` 的 `imports` 说明符，不写 `../`——`scripts/modules/` 下的模块写作 `#modules/<文件>`，`scripts/` 下的其他脚本写作 `#scripts/<路径>`，`packages/<包名>/` 下的文件写作 `#packages/<包名>/<路径>`。说明符要写完整的扩展名（模式键不推断扩展名）。除根 `package.json` 与 `src/package.json`（标记 CommonJS）外不要再添加嵌套的 `package.json`：`imports` 只在最近的 `package.json` 作用域内生效。`packages/*/src` 内部保留相对导入（Navigation_popups 与 HotCat 按上游逐句移植，需要与上游对照）。`tests/imports/noParentRelativeImports.test.js` 会检查仓库内没有 `../` 导入。
+* **仓库内的模块导入**：跨目录引用仓库内的模块时使用根 `package.json` 的 `imports` 说明符，不写 `../`——`scripts/modules/` 下的模块写作 `#modules/<文件>`，`scripts/` 下的其他脚本写作 `#scripts/<路径>`，`shared/` 下的文件写作 `#shared/<路径>`，`packages/<包名>/` 下的文件写作 `#packages/<包名>/<路径>`。说明符要写完整的扩展名（模式键不推断扩展名）。除根 `package.json` 与 `src/package.json`（标记 CommonJS）外不要再添加嵌套的 `package.json`：`imports` 只在最近的 `package.json` 作用域内生效。`packages/*/src` 内部保留相对导入（Navigation_popups 与 HotCat 按上游逐句移植，需要与上游对照）。`tests/imports/noParentRelativeImports.test.js` 会检查仓库内没有 `../` 导入。
 
 ## Git 与 CI 约束
 

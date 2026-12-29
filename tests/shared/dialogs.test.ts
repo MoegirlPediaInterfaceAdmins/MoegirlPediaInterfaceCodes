@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createOpenWindow } from "#packages/shared/src/ooui/openWindow.ts";
-import { createMessageDialogs } from "#packages/shared/src/ooui/messageDialog.ts";
+import { createOpenWindow } from "#shared/ooui/openWindow.ts";
+import { createMessageDialogs } from "#shared/ooui/messageDialog.ts";
 
 afterEach(() => {
     vi.unstubAllGlobals();

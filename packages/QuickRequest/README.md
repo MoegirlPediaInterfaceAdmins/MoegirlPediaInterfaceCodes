@@ -115,7 +115,7 @@ scripts/build.js       # Rolldown 打包（产物写 dist/_generated/gadgets/Qui
 vitest.config.ts       # vitest 配置（node 环境，覆盖率只统计纯逻辑模块：wikitext / config / blockInfo / deleteContent / registry / uitext / storage / submissionHistory / api（api 仅 canPreviewParse 属纯逻辑））
 ```
 
-窗口管理、消息对话框和 API 错误解析复用 [shared](../shared/README.md)。本包保留日志前缀、错误码差异、重试提示及业务确认流程。
+窗口管理、消息对话框和 API 错误解析复用 [shared](../../shared/README.md)。本包保留日志前缀、错误码差异、重试提示及业务确认流程。
 
 ## 构建与门禁
 

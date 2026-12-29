@@ -4,6 +4,9 @@
         "./node_modules/@annangela/eslint-config/dist/tsconfigs/tsconfig.browser.json"
     ],
     "compilerOptions": {
+        "noEmit": true,
+        "allowImportingTsExtensions": true,
+        "paths": { "#shared/*": ["./shared/*"] },
         "outDir": "./dist/",
         "lib": [
             "ESNext",
@@ -12,6 +15,7 @@
     },
     "include": [
         "src",
+        "shared",
         "scripts",
         "tests",
         "node_modules/types-mediawiki",

@@ -1,10 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
-// 跨目录引用仓库内模块时写根 package.json 的 imports 说明符（#modules/*、#scripts/*、#packages/*），不写 ../。
+// 跨目录引用仓库内模块时写根 package.json 的 imports 说明符（#modules/*、#scripts/*、#packages/*、#shared/*），不写 ../。
 // ESLint 的 no-restricted-imports 只检查静态 import 与 export … from，不检查 import() 与 vi.mock()，
 // 而本仓库的测试以这两种写法为主，因此在这里扫描源码。
-const scannedRoots = ["scripts", "tests", "packages", "widgets", "src"];
+const scannedRoots = ["scripts", "tests", "packages", "shared", "widgets", "src"];
 const skippedDirectories = new Set(["node_modules", "dist", ".cache", ".git", ".tmp"]);
 // packages/<包名>/src 内部保留相对导入：Navigation_popups 与 HotCat 是按上游逐句移植的代码，需要与上游对照
 const allowedFiles = /^packages\/[^/]+\/src\//;

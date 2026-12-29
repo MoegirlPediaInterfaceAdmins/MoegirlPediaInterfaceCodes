@@ -1,6 +1,12 @@
 import { isWidgetName, widgetSites } from "#modules/widgetEntries.js";
 
 const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\.yaml$|rollup\.config\.js$)/;
+const SHARED_SOURCE_RE = /^shared\/.+\.(?:[cm]?[jt]sx?|vue|css|s[ac]ss|less)$/;
+const isExcludedNonDeployable = (file) =>
+    /(?:^|\/)(?:tests?|__tests__|__mocks__)(?:\/|\.)/.test(file)
+    || /\.(?:test|spec)\./.test(file)
+    || file.endsWith(".d.ts");
+const isSharedSource = (file) => SHARED_SOURCE_RE.test(file) && !isExcludedNonDeployable(file);
 
 /**
  * @param { string } file file path like "src/@types/libBottomRightCorner.d.ts"
@@ -8,7 +14,8 @@ const PACKAGE_VALID_PATH_RE = /^packages\/([^/]+)\/(?:src\/|scripts\/|artifacts\
  */
 export const pathValidator = (file) =>
     file.startsWith("src/") && !file.startsWith("src/@types/")
-    || PACKAGE_VALID_PATH_RE.test(file);
+    || PACKAGE_VALID_PATH_RE.test(file)
+    || isSharedSource(file);
 
 /**
  * 展开 --numstat -M 的重命名路径，返回所有涉及的路径。
@@ -47,7 +54,7 @@ export const renamePathValidator = (raw) => {
 };
 
 /**
- * 获取变更单元的去重键：packages/<pkg>/ 下有效路径按包名归并，其余返回原路径。
+ * 获取变更单元的去重键：packages/<pkg>/ 下有效路径按包名归并，shared/ 下源码按 package:shared 归并，其余返回原路径。
  * @param { string } raw
  * @returns { string }
  */
@@ -56,6 +63,9 @@ export const getChangeUnitKey = (raw) => {
         const match = PACKAGE_VALID_PATH_RE.exec(file);
         if (match) {
             return `package:${match[1]}`;
+        }
+        if (isSharedSource(file)) {
+            return "package:shared";
         }
     }
     return raw;
@@ -81,13 +91,10 @@ export const getWidgetChangeUnitKey = (raw) => {
 };
 export const widgetPathValidator = (raw) => getWidgetChangeUnitKey(raw) !== undefined;
 
-// 只统计部署到 MediaWiki 的脚本与样式，以及源码包中用于生成这些产物的代码。
+// 只统计部署到 MediaWiki 的脚本与样式，以及源码包和共享目录中用于生成这些产物的代码。
 // 站内对应规则见 WikiBots 的 tasks/moegirl/lib/maintainer-helper.ts 中的 isInterfaceAdminEdit。
 export const interfaceAdminPathValidator = (raw) => expandRenamePaths(raw).some((file) => {
     const direct = /^src\/(?:gadgets|global|groups)\/.+\.(?:js|css)$/.test(file);
     const packageSource = /^packages\/[^/]+\/src\/.+\.(?:[cm]?[jt]sx?|vue|css|s[ac]ss|less)$/.test(file);
-    const testDirectory = /(?:^|\/)(?:tests?|__tests__|__mocks__)(?:\/|\.)/.test(file);
-    const testFile = /\.(?:test|spec)\./.test(file);
-    const declaration = file.endsWith(".d.ts");
-    return direct || packageSource && !(testDirectory || testFile || declaration);
+    return direct || packageSource && !isExcludedNonDeployable(file) || isSharedSource(file);
 });

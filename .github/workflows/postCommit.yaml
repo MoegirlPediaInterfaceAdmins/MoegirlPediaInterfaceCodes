@@ -12,6 +12,7 @@ on:
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
       - tests/**/*.js
+      - tests/shared/**/*.ts
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json
@@ -20,6 +21,7 @@ on:
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
+      - shared/**
       - widgets/**
       - tsconfig.widgets.json
       - tsconfig.json
@@ -49,6 +51,7 @@ on:
       - "!scripts/detectHardcodedOutdatedNPMPackages/*.yaml"
       - "!scripts/autoAssign/*.js"
       - tests/**/*.js
+      - tests/shared/**/*.ts
       - src/**/*.js
       - src/**/*.css
       - src/**/*.json
@@ -57,6 +60,7 @@ on:
       - src/**/definition.yaml
       - src/gadgets/Gadgets-definition-list.yaml
       - packages/**
+      - shared/**
       - widgets/**
       - tsconfig.widgets.json
       - tsconfig.json

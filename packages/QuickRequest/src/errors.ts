@@ -1,4 +1,4 @@
-import { ASSERT_USER_FAILED_MESSAGE, createSendErrorFormatter } from "#packages/shared/src/mediawiki/errors.ts";
+import { ASSERT_USER_FAILED_MESSAGE, createSendErrorFormatter } from "#shared/mediawiki/errors.ts";
 
 const describeSendError = createSendErrorFormatter({
     assertuserfailed: ASSERT_USER_FAILED_MESSAGE,
@@ -11,4 +11,4 @@ const describeSendError = createSendErrorFormatter({
 }, "被防濫用過濾器阻止");
 
 export { describeSendError };
-export { type ApiRejectPayload, extractInfo, toErrorMessage } from "#packages/shared/src/mediawiki/errors.ts";
+export { type ApiRejectPayload, extractInfo, toErrorMessage } from "#shared/mediawiki/errors.ts";
