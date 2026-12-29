@@ -1,7 +1,8 @@
 "use strict";
 $(() => {
     const protectLevel = ["sysop", "patrolleredit", "extendedconfirmed", "techedit", "autoconfirmed"];
-    if ($("#EditWarWarningEndTime")[0] || mw.config.get("wgNamespaceNumber") !== 0 || !mw.config.get("wgUserGroups").includes("sysop") || !protectLevel.includes(mw.config.get("wgRestrictionEdit")[0])) {
+    const baserevid = mw.config.get("wgRevisionId");
+    if (!Number.isSafeInteger(baserevid) || baserevid <= 0 || $("#EditWarWarningEndTime")[0] || mw.config.get("wgNamespaceNumber") !== 0 || !mw.config.get("wgUserGroups").includes("sysop") || !protectLevel.includes(mw.config.get("wgRestrictionEdit")[0])) {
         return;
     }
 
@@ -46,14 +47,17 @@ $(() => {
                     autoHide: false,
                     tag: "lr-flagEditWar",
                 });
-                let text = (await api.get({
+                const { parse } = await api.get({
                     action: "parse",
                     assertuser: username,
-                    prop: "wikitext",
-                    page: pagename,
+                    prop: "wikitext|revid",
+                    oldid: baserevid,
                     section: 0,
-                })).parse.wikitext["*"];
-                text = text.replace(/\{\{编辑战(?:\|.*?)?\}\}\n?/, template);
+                });
+                if (parse.revid !== baserevid) {
+                    throw new Error("页面版本不匹配，请刷新后重试。");
+                }
+                const text = parse.wikitext["*"].replace(/\{\{编辑战(?:\|.*?)?\}\}\n?/, template);
 
                 mw.notify("正在修改编辑战模板……", {
                     title: "正在标记编辑战",
@@ -64,9 +68,11 @@ $(() => {
                     action: "edit",
                     assertuser: username,
                     title: pagename,
+                    baserevid,
                     section: 0,
                     text,
                     minor: true,
+                    nocreate: true,
                     summary: `修改${summary}`,
                     tags: "Automation tool",
                 });
@@ -80,9 +86,11 @@ $(() => {
                     action: "edit",
                     assertuser: username,
                     title: pagename,
+                    baserevid,
                     // section: 0,
                     prependtext: template,
                     minor: true,
+                    nocreate: true,
                     summary: `添加${summary}`,
                     tags: "Automation tool",
                 });
