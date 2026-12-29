@@ -14,36 +14,31 @@
 # User groups
 /src/groups/**/*.js @lovelyCARDINAL
 
-# Packages
-/packages/Cat-a-lot/ @Saoutax
-/packages/HotCat/ @Saoutax
-/packages/QuickRequest/ @Saoutax
-/packages/UserMessages/ @Saoutax
-
-# Shared
-/shared/ @Saoutax
-
 # Gadgets
 /src/gadgets/AiAssisted/ @Saoutax
-/src/gadgets/BatchToolkit/ @Saoutax
-/src/gadgets/Cat-a-lot/ @Saoutax
+/src/gadgets/BatchToolkit/ @Saoutax @lovelyCARDINAL
+**/Cat-a-lot/ @Saoutax
 /src/gadgets/DisamAssist/ @Mustafabot @Saoutax
 /src/gadgets/displayname*/ @lovelyCARDINAL
 /src/gadgets/draftInfo/ @Saoutax
 /src/gadgets/editCount/ @Saoutax
 /src/gadgets/Heimu*/ @lovelyCARDINAL
-/src/gadgets/HotCat/ @Saoutax
+**/HotCat/ @Saoutax
 /src/gadgets/libStandardMessages/ @Saoutax
-/src/gadgets/MarkAsResolved*/ @Saoutax
+**/MarkAsResolved*/ @Saoutax
 /src/gadgets/moveToUserSubpage/ @Saoutax
 /src/gadgets/noteTA/ @Saoutax
 /src/gadgets/pageInfo/ @Saoutax
 /src/gadgets/patrolCount/ @Saoutax
 /src/gadgets/queryContributions/ @Saoutax
 /src/gadgets/queryWhatlinkshere/ @Saoutax
+**/QuickRequest/ @Saoutax
+/src/gadgets/QuickRequest/Gadget-QuickRequest.json @lovelyCARDINAL
+/src/gadgets/quickSave/Gadget-quickSave.json @lovelyCARDINAL
 /src/gadgets/userblocked/ @lovelyCARDINAL
 /src/gadgets/usergroup/ @lovelyCARDINAL
-/src/gadgets/UserMessages/ @Saoutax
+**/UserMessages/ @Saoutax
+/src/gadgets/UserMessages/Gadget-UserMessages.json @lovelyCARDINAL
 /src/gadgets/userpageDelete/ @lovelyCARDINAL
 /src/gadgets/wikiBlame/ @lovelyCARDINAL
 /src/gadgets/wikidiff2/ @Saoutax
