@@ -17,7 +17,11 @@
     flex-direction: column;
     padding-block-start: 17px;
     max-width: calc(100vw - 16px);
-    max-height: 68vh;
+    // 扣除 17px 顶部、12px 底部内边距和上下各 1px 边框。
+    --popup-height-limit: 68vh;
+    --popup-content-height: max(0px, calc(var(--popup-height-limit) - 31px));
+
+    max-height: var(--popup-height-limit);
     box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
 }
 
@@ -27,7 +31,15 @@
     inset-block-start: 1px;
     inset-inline-end: 4px;
     display: flex;
+    align-items: center;
+    height: 16px;
     gap: 2px;
+}
+
+.popup-controls .popup_setup_menu {
+    display: flex;
+    align-items: center;
+    height: 16px;
 }
 
 .navpopup .popup-controls .cdx-button {
@@ -56,6 +68,10 @@
 .popup-heading {
     flex: none;
     min-width: 0;
+    // 仅在抬头自身过高时滚动，尽量为正文留出一行可读空间；
+    // 极矮视口下则在抬头与正文间分配实际可用空间。
+    max-height: calc(var(--popup-content-height) - min(1.5em, var(--popup-content-height) / 2));
+    overflow: auto;
 }
 
 // 不让长篇正文把自适应弹窗撑宽，只由标题及导航的固有宽度决定。

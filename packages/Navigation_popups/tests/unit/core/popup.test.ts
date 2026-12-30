@@ -256,7 +256,23 @@ describe("reposition 与视口适配", () => {
         navpop.showSoonIfStable(200);
         vi.advanceTimersByTime(200);
         expect(navpop.top).toBe(window.innerHeight - 124);
-        expect(parseInt(navpop.mainDiv.style.maxHeight, 10)).toBeLessThanOrEqual(window.innerHeight * 0.68);
+        expect(parseInt(navpop.mainDiv.style.getPropertyValue("--popup-height-limit"), 10)).toBeLessThanOrEqual(window.innerHeight * 0.68);
+    });
+
+    it("抬头已裁剪时仍计入完整高度，底部空间不足则向上展开", () => {
+        vi.stubGlobal("innerHeight", 300);
+        const navpop = new Navpopup();
+        navpop.setInnerHTML('<div class="popupTopLinks">navigation</div><div class="popupPreview">preview</div>', "menus");
+        const heading = navpop.mainDiv.querySelector(".popup-heading");
+        Reflect.defineProperty(heading as HTMLElement, "clientHeight", { value: 20 });
+        Reflect.defineProperty(heading as HTMLElement, "scrollHeight", { value: 200 });
+        stubGeometry(navpop.mainDiv, 300, 60);
+        Navpopup.tracker.x = 300;
+        Navpopup.tracker.y = 200;
+        navpop.showSoonIfStable(200);
+        vi.advanceTimersByTime(200);
+        expect(navpop.top).toBe(136);
+        expect(navpop.mainDiv.style.getPropertyValue("--popup-height-limit")).toBe("188px");
     });
 
     it("普通弹窗在页面横纵滚动和轮询后仍锚定原文档位置", () => {

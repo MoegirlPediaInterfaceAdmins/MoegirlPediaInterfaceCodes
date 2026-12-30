@@ -42,8 +42,8 @@ export const bindPopupMenus = (root: HTMLElement): () => void => {
         }
         const rect = trigger.getBoundingClientRect();
         const { clientWidth, clientHeight } = document.documentElement;
-        // 滚动预览内容时，触发器若已完全滚出裁剪区域，就不再保留悬空菜单。
-        const clip = trigger.closest(".popup-scroll-body")?.getBoundingClientRect();
+        // 滚动抬头或预览内容时，触发器若已完全滚出裁剪区域，就不再保留悬空菜单。
+        const clip = trigger.closest(".popup-heading, .popup-scroll-body")?.getBoundingClientRect();
         if (
             rect.bottom < Math.max(0, clip?.top ?? 0)
             || rect.top > Math.min(clientHeight, clip?.bottom ?? clientHeight)

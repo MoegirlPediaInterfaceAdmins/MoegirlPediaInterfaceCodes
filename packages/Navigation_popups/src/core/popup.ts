@@ -157,11 +157,12 @@ export class Navpopup {
         const anchor = this.anchorY === null ? null : Math.max(margin, Math.min(this.anchorY - originY, viewportHeight - margin));
         const below = anchor === null ? viewportHeight : viewportHeight - anchor - margin;
         const above = anchor === null ? 0 : anchor - margin;
-        // Scroll height includes content that is already clipped by the scroll body.
-        const naturalHeight = this.mainDiv.offsetHeight - this.scrollBody.clientHeight + this.scrollBody.scrollHeight;
+        // 计算自然高度时计入正文和抬头中已被裁剪的内容。
+        const naturalHeight = this.mainDiv.offsetHeight - this.scrollBody.clientHeight + this.scrollBody.scrollHeight
+            - this.heading.clientHeight + this.heading.scrollHeight;
         const openAbove = anchor !== null && above > below && below < naturalHeight + 4;
         const space = anchor === null ? viewportHeight - 2 * margin : (openAbove ? above : below) - 4;
-        this.mainDiv.style.maxHeight = `${Math.max(1, Math.min(Math.floor(viewportHeight * 0.68), space))}px`;
+        this.mainDiv.style.setProperty("--popup-height-limit", `${Math.max(1, Math.min(Math.floor(viewportHeight * 0.68), space))}px`);
         this.updateDimensions();
 
         const x = (this.left ?? originX) - originX;
@@ -463,6 +464,7 @@ export class Navpopup {
             this.heading.append(slot);
         }
         this.mainDiv.classList.toggle("popup-adaptive", Boolean(slot));
+        this.heading.scrollTop = 0;
         this.scrollBody.scrollTop = 0;
     }
 
