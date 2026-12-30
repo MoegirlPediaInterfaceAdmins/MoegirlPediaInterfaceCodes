@@ -180,11 +180,14 @@ const buildForm = (editor: CategoryEditor): HTMLFormElement => {
     if (editor.engineSelector) {
         span.appendChild(editor.engineSelector);
     }
+    const controls = make("span");
+    controls.className = "hotcat-controls";
     if (!state.noSuggestions) {
-        span.appendChild(editor.icon);
+        controls.appendChild(editor.icon);
     }
-    span.appendChild(OK);
-    span.appendChild(cancel);
+    controls.appendChild(OK);
+    controls.appendChild(cancel);
+    span.appendChild(controls);
     form.appendChild(span);
     form.style.display = "none";
     editor.span.appendChild(form);

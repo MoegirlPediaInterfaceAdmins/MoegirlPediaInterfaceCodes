@@ -57,6 +57,17 @@ describe("展开表单", () => {
         expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_exists);
     });
 
+    it("状态图标和确定、取消放在同一组", () => {
+        state.noSuggestions = false;
+        vi.spyOn(jQuery, "ajax").mockImplementation(() => ({}) as unknown as JQuery.jqXHR);
+        const { editor } = makeEditor();
+        editor.open(new MouseEvent("click"));
+        expect(editor.icon.parentElement).toBe(editor.ok.parentElement);
+        expect(editor.ok.parentElement).toBe(editor.cancelButton.parentElement);
+        expect(editor.text.parentElement).not.toBe(editor.ok.parentElement);
+        expect(editor.text.size).toBe(HC.editbox_width);
+    });
+
     it("show 支持只读模式", () => {
         const { editor } = makeEditor();
         editor.show(new MouseEvent("click"), "subcat", true);
@@ -231,6 +242,29 @@ describe("建议列表", () => {
         expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_exists);
         editor.showSuggestions(null, false, "Fo", "combined");
         expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_missing);
+    });
+
+    it("候选和搜索方式同宽，向下展开避开整个编辑组", () => {
+        const { editor } = makeEditor();
+        editor.open(new MouseEvent("click"));
+        editor.text.value = "Fo";
+        const group = editor.text.parentElement!;
+        const list = editor.list!;
+        const engine = editor.engineSelector!;
+        vi.spyOn(editor.text, "offsetWidth", "get").mockReturnValue(240);
+        vi.spyOn(group, "offsetHeight", "get").mockReturnValue(72);
+        vi.spyOn(list, "offsetHeight", "get").mockReturnValue(64);
+        vi.spyOn(engine, "offsetHeight", "get").mockReturnValue(32);
+        editor.showSuggestions(titles("Foo", "Foobar"), false, "Fo", "combined");
+        expect(list.style.width).toBe("240px");
+        expect(engine.style.width).toBe("240px");
+        expect(engine.style.top).toBe("72px");
+        expect(list.style.top).toBe("105px");
+        expect(list.options[1].title).toBe("Foobar");
+        vi.spyOn(group, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 400, 240, 72));
+        editor.displayList();
+        expect(engine.style.top).toBe("-33px");
+        expect(list.style.top).toBe("-97px");
     });
 
     it("多候选按前缀排序并选中第一个", () => {

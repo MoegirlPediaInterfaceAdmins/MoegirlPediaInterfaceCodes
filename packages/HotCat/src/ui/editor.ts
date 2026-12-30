@@ -10,7 +10,7 @@ import { performChanges } from "../api/summary.ts";
 import { checkMultiInput, makeActive, setMultiInput, showDab } from "./multi.ts";
 import { alertError } from "./dialogs.ts";
 import { getSelectionRange, setSelectionRange } from "./editor/selection.ts";
-import { position, scrollOffset, viewport } from "../util/layout.ts";
+import { position } from "../util/layout.ts";
 import { styleAction, updateStatus } from "./icons.ts";
 import { buildForm } from "./editor/form.ts";
 import { fireSuggestionRequests, type SuggestionCallback } from "./editor/suggest.ts";
@@ -173,14 +173,12 @@ class CategoryEditor {
             lk.href = "#catlinks";
             lk.onclick = this.remove.bind(this);
             styleAction(lk, "remove");
-            this.normalLinks.appendChild(make(" ", true));
             this.normalLinks.appendChild(lk);
         }
         lk = make("a");
         lk.href = "#catlinks";
         lk.onclick = this.open.bind(this);
         styleAction(lk, "change");
-        this.normalLinks.appendChild(make(" ", true));
         this.normalLinks.appendChild(lk);
         if (!state.noSuggestions && HC.use_up_down) {
             this.upDownLinks = make("span");
@@ -188,18 +186,16 @@ class CategoryEditor {
             lk.href = "#catlinks";
             lk.onclick = this.down.bind(this);
             styleAction(lk, "down");
-            this.upDownLinks.appendChild(make(" ", true));
             this.upDownLinks.appendChild(lk);
             lk = make("a");
             lk.href = "#catlinks";
             lk.onclick = this.up.bind(this);
             styleAction(lk, "up");
-            this.upDownLinks.appendChild(make(" ", true));
             this.upDownLinks.appendChild(lk);
             this.normalLinks.appendChild(this.upDownLinks);
         }
         this.linkSpan = make("span");
-        this.linkSpan.className = "noprint nopopups hotcatlink";
+        this.linkSpan.className = "noprint nopopups hotcatlink hotcat-category-actions";
         this.linkSpan.appendChild(this.normalLinks);
         this.undelLink = make("span");
         this.undelLink.className = "nopopups hotcatlink";
@@ -208,7 +204,6 @@ class CategoryEditor {
         lk.href = "#catlinks";
         lk.onclick = this.restore.bind(this);
         styleAction(lk, "restore");
-        this.undelLink.appendChild(make(" ", true));
         this.undelLink.appendChild(lk);
         this.linkSpan.appendChild(this.undelLink);
         return normalLinks;
@@ -478,7 +473,6 @@ class CategoryEditor {
             lk.href = "#catlinks";
             lk.onclick = this.rollback.bind(this);
             styleAction(lk, "undo");
-            span.appendChild(make(" ", true));
             span.appendChild(lk);
             this.normalLinks.appendChild(span);
             this.undoLink = span;
@@ -771,6 +765,7 @@ class CategoryEditor {
         for (i = 0; i < titles.length; i++) {
             const opt = make("option");
             opt.appendChild(make(titles[i], true));
+            opt.title = titles[i];
             opt.selected = completed && i === 0;
             list.appendChild(opt);
         }
@@ -796,6 +791,8 @@ class CategoryEditor {
         }
         list.size = nofItems;
         list.style.setProperty("align", state.is_rtl ? "right" : "left");
+        const textBoxWidth = this.text.offsetWidth || this.text.clientWidth;
+        list.style.width = `${textBoxWidth}px`;
         list.style.zIndex = "5";
         list.style.position = "absolute";
         const anchor = state.is_rtl ? "right" : "left";
@@ -816,7 +813,6 @@ class CategoryEditor {
         const group = this.text.parentElement!;
         const textPos = position(group);
         const nl = 0;
-        const textBoxWidth = this.text.offsetWidth || this.text.clientWidth;
         const engineSelector = this.engineName ? this.engineSelector : undefined;
         let nt;
         let offset = 0;
@@ -847,7 +843,6 @@ class CategoryEditor {
             }
         }
         list.style.top = `${nt}px`;
-        list.style.width = "";
         list.style.setProperty(anchor, `${nl}px`);
         if (this.engineName) {
             this.selectEngine(this.engineName);
@@ -856,39 +851,6 @@ class CategoryEditor {
             }
         }
         list.style.display = "block";
-        if (list.offsetWidth < textBoxWidth) {
-            list.style.width = `${textBoxWidth}px`;
-            return;
-        }
-        const scroll = scrollOffset("Left");
-        const view_w = viewport("Width");
-        let w = list.offsetWidth;
-        const l_pos = position(list);
-        let left = l_pos.x;
-        let right = left + w;
-        if (left < scroll || right > scroll + view_w) {
-            if (w > view_w) {
-                w = view_w;
-                list.style.width = `${w}px`;
-                if (state.is_rtl) {
-                    left = right - w;
-                } else {
-                    right = left + w;
-                }
-            }
-            let relative_offset = 0;
-            if (left < scroll) {
-                relative_offset = scroll - left;
-            } else if (right > scroll + view_w) {
-                relative_offset = -(right - scroll - view_w);
-            }
-            if (state.is_rtl) {
-                relative_offset = -relative_offset;
-            }
-            if (relative_offset) {
-                list.style.setProperty(anchor, `${nl + relative_offset}px`);
-            }
-        }
     }
 
     autoComplete(newVal: string, _actVal: string, normalizedActVal: string, key: string, dontModify?: boolean): boolean {

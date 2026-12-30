@@ -12,6 +12,7 @@ const paths = {
     edit: "m15.4.4 4.2 4.2-3.2 3.2-4.2-4.2zM10.8 5 15 9.2l-8.6 8.6-4.5 1.5-1.2-1.2 1.5-4.5z",
     arrowUp: "M16.414 7.71 15 9.124l-4-4V19H9V5.124l-4 4L3.586 7.71l5.707-5.707h1.414z",
     arrowDown: "M11 1v13.876l4-4 1.414 1.414-5.707 5.707H9.293L3.586 12.29 5 10.876l4 4V1z",
+    listBullet: "M1 3h2v2H1zm0 6h2v2H1zm0 6h2v2H1zM5 3h14v2H5zm0 6h14v2H5zm0 6h14v2H5z",
     undo: "m9.124 4-3 3H11a6 6 0 0 1 6 6v5h-2v-5a4 4 0 0 0-4-4H6.124l3 3-1.414 1.414-4.707-4.707V7.293L7.71 2.586z",
 };
 
@@ -57,11 +58,7 @@ const styleBatchAction = (link: HTMLAnchorElement): void => {
     const useIcon = HC.addmulti === "<span>+<sup>+</sup></span>";
     styleQuietLink(link, HC.multi_tooltip, useIcon);
     if (useIcon) {
-        link.appendChild(createIcon("add"));
-        const mark = make("sup");
-        mark.textContent = "+";
-        mark.setAttribute("aria-hidden", "true");
-        link.appendChild(mark);
+        link.appendChild(createIcon("listBullet"));
     } else {
         link.innerHTML = HC.addmulti;
     }
