@@ -1324,7 +1324,7 @@ describe("menus / shortmenus 填充器", () => {
         const x = ctx(f, "Foo");
         const html = htmlOf(f.structures.getSlotFiller("menus.popupTopLinks")?.(x));
         expect(html).toContain('<div class="popup_drop">');
-        expect(html).toContain('<button type="button" class="cdx-button cdx-button--weight-quiet popup_menu_trigger">');
+        expect(html).toContain('<button type="button" class="cdx-button cdx-button--weight-quiet popup_menu_trigger" aria-expanded="false">');
         expect(html).toContain('<ul class="popup_menu">');
         expect(html).toContain('<li class="popup_menu_row">');
         expect(html).toContain("popup_historyfeed");

@@ -32,14 +32,14 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 - `removeTitles=true`〔默认〕时暂存并清空锚点原生 title；同链接弹窗已可见则跳过。
 - 静止检测：悬停后 `popupDelay`〔默认 0.5s〕内鼠标静止（间隔 delay/2 轮询）才显示；显示后每 600ms 检查重定位，弹窗隐藏即停表。
 - simplePopups 模式：先渲染简版骨架，`popupPreviewButton` 时附「show preview」按钮转完整预览。
-- 隐藏：mouseout 后鼠标仍在弹窗内（fuzz=5 容差）或菜单展开中则保留；`popupHideDelay`〔默认 0.5s〕延迟隐藏；killPopup（mousedown）中止该弹窗全部下载。
+- 隐藏：mouseout 后鼠标仍在弹窗内（fuzz=5 容差）、固定、键盘焦点位于弹窗内或菜单展开中则保留；`popupHideDelay`〔默认 0.5s〕延迟隐藏；killPopup（mousedown）关闭未固定的弹窗，不中止固定弹窗的下载。
 - 拖拽：`popupDraggable=true`〔默认〕，150ms 后可拖；无 handle 时需按住 Shift（`shiftKey` 读取保留 try/catch，上游老浏览器路径）；`popupDragHandle` 指定把手。
 - 修饰键：`popupModifier` 开启时按 `popupModifierAction`（`enable`=按下才弹 / `disable`=按下不弹）在 keydown/keyup 上挂全局监听，退出时摘除两类监听（挂时只挂其一）。
 
 ## 3. 弹窗本体与结构
 
 - 每弹窗一个 `div.navpopup`（absolute、minWidth 350、id=`navpopup_maindiv<uid>`、点击置顶）；hooks：create/unhide/hide × before/after（uid 去重、返回 true 注销）——懒加载〔默认开〕、maxWidth〔默认 350〕、快捷键挂载都靠 hooks。
-- 定位：右溢出时移出屏幕测量宽度再贴右缘（tooWide 一次性豁免）。
+- 定位：普通预览 408px，历史和差异 560px（可通过 popupMaxWidth / popupWideWidth 配置）；按视口宽高限制，底部空间不足时向上展开，正文独立滚动。固定按钮切换定位方式，关闭按钮和 Esc 可关闭弹窗。
 - 结构 7 种：original/nostalgia/fancy/fancy2/menus/shortmenus〔默认〕/lite；布局槽顺序见 popupLayout（menus 系列把 TopLinks 提到 Title 前）；`setPopupHTML` 目标不存在时 600ms 轮询重试（至多 10 次）；`popupActiveNavlinks` 时 TopLinks 槽内递归绑定子弹窗〔`popupSubpopups=true` 默认〕。
 - 槽位与 id 约定：`.navpopup` 容器 + `popup<槽名><idNumber>` 形式的槽 div（`popupTitle`/`popupTopLinks`/`popupData`/`popupPreview`/`popupPreviewMore`/`popupRedir*`/`popupMiscTools`/`popupPostPreview`/`popupFixDab`/`popupError` 等）；`popupSecondPreview` 复用 `popupPreview` 样式类（id 仍按槽名生成）；`popupImage` 槽骨架为 `<a id="popupImageLink<N>"><img id="popupImg<N>">`。结构表在 `src/core/structures.ts`，槽填充器由 `src/navlinks/navlinks.ts` 与 `src/preview/images.ts` 在模块求值时注册（`registerSlotFiller`）。
 - 重定向态：`popupRedir*` 槽显示目标与「修复重定向」链接〔`popupFixRedirs` 默认关，开启时输出「修复重定向」+ 目标/目标与标签两条 autoedit 链接，关闭时输出「重定向 至 <目标链>」〕；`lite` 结构无重定向槽表，重定向状态下无槽可填。
@@ -135,6 +135,6 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 `.navpopup`、`#popupImg<id>`、`#popupImageLink<id>`、`#popupPreview<id>` 等 id 命名规则与 `.popup_menu`、`.popup_drop`、`.popupDiff`、`.popup_history_row_even`、`.popup_mainlink`、`#selectionPreview` 等 class/id 集合必须与 `src/css/main.scss` 匹配（原有槽位及导航链接契约保持不变）。
 
 - 槽位 id 由 `src/core/htmlout.ts` 的 `emptySpanHTML` 生成（`<div id="<槽名><idNumber>" class="<槽名>">`），`popupSecondPreview` 的 class 别名为 `popupPreview`，`popupDragHandle` 选项命中时对应槽追加 `popupDragHandle` 类。
-- 菜单标题和“更多”使用 Codex CSS-only 按钮，导航菜单项目保留原生链接；悬停或键盘可见焦点展开菜单。
+- 菜单标题和“更多”使用 Codex CSS-only 按钮，导航菜单项目保留原生链接；悬停或键盘可见焦点展开菜单；点击锁定/关闭，方向键、Home、End 导航，Esc 返回触发器，点击外部关闭；按视口空间定位。
 - 暗色适配：复用 `ext.gadget.skin-variable-bridge` 和 `codex-styles`，文字、卡片底色、边框、链接、状态色自动跟随 Vector 2022 与 MoeSkin 的主题。
 - 弹窗容器链（萌百定制，`src/core/events.ts` 的 `defaultPopupsContainer`）：`.skin-vector-2022 .vector-body` → `#mw_content` → `#content` → `#article` → 裸 `<article>`（Moeskin）→ `document`，逐级回落；`popupOnlyArticleLinks=false` 时直接用 `document`。

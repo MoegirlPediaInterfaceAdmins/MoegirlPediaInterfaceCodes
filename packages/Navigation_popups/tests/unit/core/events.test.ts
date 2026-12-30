@@ -722,7 +722,7 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         expect(a.navpopup?.parentPopup).toBe(owner);
     });
 
-    it("registerHooks：unhide 前置钩子钉 maxWidth（默认 350）", async () => {
+    it("registerHooks：普通预览默认宽度 408", async () => {
         const mod = await fresh();
         stubClientWidth(1000);
         const content = contentHost();
@@ -734,8 +734,34 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         if (!navpop) {
             throw new Error("navpopup missing");
         }
-        expect(navpop.mainDiv.style.maxWidth).toBe("350px");
-        expect(navpop.maxWidth).toBe(350);
+        expect(navpop.mainDiv.style.width).toBe("408px");
+        expect(navpop.maxWidth).toBe(408);
+    });
+
+    it("历史预览使用宽布局，固定后不受悬停退出影响", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        const content = contentHost();
+        const anchor = wikiAnchor("Foo&action=history");
+        content.append(anchor);
+        mod.events.setupTooltips();
+        hoverToShow(mod, anchor);
+        const navpop = anchor.navpopup;
+        if (!navpop) {
+            throw new Error("navpopup missing");
+        }
+        expect(navpop.maxWidth).toBe(560);
+        navpop.togglePin();
+        const second = wikiAnchor("Bar");
+        content.append(second);
+        hoverToShow(mod, second);
+        mod.events.mouseOverWikiLink2(anchor);
+        expect(navpop.pinned).toBe(true);
+        mod.popup.Navpopup.tracker.setPosition(900, 700);
+        expect(mod.events.posCheckerHook(navpop)()).toBe(false);
+        Reflect.apply(mod.events.killPopup, anchor, [true]);
+        expect(navpop.isVisible()).toBe(true);
+        navpop.destroy();
     });
 
     it("popupMaxWidth 非数字时不注册 maxWidth 钩子", async () => {
@@ -747,7 +773,7 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         content.append(a);
         mod.events.setupTooltips();
         hoverToShow(mod, a);
-        expect(a.navpopup?.mainDiv.style.maxWidth).toBe("");
+        expect(a.navpopup?.mainDiv.style.width).toBe("408px");
         expect(a.navpopup?.maxWidth).toBeUndefined();
     });
 
@@ -953,7 +979,7 @@ describe("mouseOut 与隐藏流", () => {
         content.append(a);
         mod.events.setupTooltips();
         a.dispatchEvent(mouseEvent("mouseout"));
-        expect(mod.popup.Navpopup.tracker.hooks).toHaveLength(0);
+        expect(mod.popup.Navpopup.tracker.hooks.size).toBe(0);
     });
 
     it("弹窗尚不可见：立即 banish（此后不再显示）", async () => {
@@ -985,7 +1011,67 @@ describe("mouseOut 与隐藏流", () => {
         hoverToShow(mod, a);
         a.dispatchEvent(mouseEvent("mouseout"));
         expect(a.title).toBe("原生提示");
-        expect(mod.popup.Navpopup.tracker.hooks).toHaveLength(1);
+        expect(mod.popup.Navpopup.tracker.hooks.size).toBe(1);
+    });
+
+    it("固定后反复进出链接仅有一个位置检查，取消固定后隐藏及时注销", async () => {
+        const mod = await fresh();
+        stubClientWidth(1000);
+        setWindowOption("popupHideDelay", 0);
+        const content = contentHost();
+        const a = wikiAnchor("Foo");
+        content.append(a);
+        mod.events.setupTooltips();
+        hoverToShow(mod, a);
+        const navpop = a.navpopup;
+        if (!navpop) {
+            throw new Error("navpopup missing");
+        }
+        const tracker = mod.popup.Navpopup.tracker;
+        navpop.togglePin();
+        for (let i = 0; i < 10; ++i) {
+            a.dispatchEvent(mouseEvent("mouseover"));
+            a.dispatchEvent(mouseEvent("mouseout"));
+            mod.events.ensurePositionChecker(navpop);
+            tracker.runHooks();
+        }
+        expect(tracker.hooks.size).toBe(1);
+        expect(navpop.visible).toBe(true);
+        navpop.togglePin();
+        tracker.setPosition(900, 700);
+        tracker.runHooks();
+        expect(navpop.visible).toBe(false);
+        expect(tracker.hooks.size).toBe(0);
+        hoverToShow(mod, a);
+        a.dispatchEvent(mouseEvent("mouseout"));
+        expect(tracker.hooks.size).toBe(1);
+        const hideHooks = navpop.hooks.hide?.length;
+        navpop.banish();
+        expect(tracker.hooks.size).toBe(0);
+        navpop.hide();
+        hoverToShow(mod, a);
+        a.dispatchEvent(mouseEvent("mouseout"));
+        expect(navpop.hooks.hide).toHaveLength(hideHooks ?? 0);
+        navpop.banish();
+        expect(tracker.hooks.size).toBe(0);
+    });
+
+    it("选区定时器与动态内容位置检查不会重复登记", async () => {
+        const mod = await fresh();
+        const navpop = new mod.popup.Navpopup();
+        navpop.unhide();
+        mod.events.runStopPopupTimer(navpop);
+        mod.events.ensurePositionChecker(navpop);
+        expect(mod.popup.Navpopup.tracker.hooks.size).toBe(0);
+        expect(navpop.stopPopupTimer).toBeDefined();
+        navpop.hide();
+        navpop.unhide();
+        mod.events.ensurePositionChecker(navpop);
+        mod.events.runStopPopupTimer(navpop);
+        expect(mod.popup.Navpopup.tracker.hooks.size).toBe(1);
+        expect(navpop.stopPopupTimer).toBeUndefined();
+        navpop.destroy();
+        expect(mod.popup.Navpopup.tracker.hooks.size).toBe(0);
     });
 
     it("posCheckerHook：弹窗不可见返回 true 注销自身", async () => {
@@ -1024,7 +1110,7 @@ describe("mouseOut 与隐藏流", () => {
             throw new Error("navpopup missing");
         }
         stubGeometry(navpop.mainDiv, 200, 100);
-        navpop.reposition(10, 10);
+        navpop.reposition(10, 10, true);
         const hook = mod.events.posCheckerHook(navpop);
         // 鼠标在弹窗内（fuzz=5 容差）：保留
         mod.popup.Navpopup.tracker.setPosition(12, 12);
@@ -1050,7 +1136,7 @@ describe("mouseOut 与隐藏流", () => {
             throw new Error("navpopup missing");
         }
         stubGeometry(navpop.mainDiv, 200, 100);
-        navpop.reposition(10, 10);
+        navpop.reposition(10, 10, true);
         const hook = mod.events.posCheckerHook(navpop);
         mod.popup.Navpopup.tracker.setPosition(500, 500);
         // legacy mouseLeavingTime 为可选字段不初始化：hook 首拍前是 undefined
@@ -1107,7 +1193,7 @@ describe("mouseOut 与隐藏流", () => {
         if (!navpop) {
             throw new Error("navpopup missing");
         }
-        const spy = vi.spyOn(navpop, "limitHorizontalPosition");
+        const spy = vi.spyOn(navpop, "fitViewport");
         vi.advanceTimersByTime(600);
         expect(spy).toHaveBeenCalledTimes(1);
         vi.advanceTimersByTime(600);
@@ -1165,7 +1251,7 @@ describe("mouseOut 与隐藏流", () => {
         // 鼠标远处 mouseOut 后 posCheckerHook 仍视为悬停，弹窗保留；
         // 前置一个非菜单 ul 覆盖循环的跳过分支
         navpop.unhide();
-        navpop.reposition(10, 10);
+        navpop.reposition(10, 10, true);
         stubGeometry(navpop.mainDiv, 200, 100);
         navpop.mainDiv.append(document.createElement("ul"));
         const menu = document.createElement("ul");
@@ -1204,7 +1290,7 @@ describe("mouseOut 与隐藏流", () => {
         closed.className = "popup_menu";
         navpop.mainDiv.append(closed);
         stubGeometry(navpop.mainDiv, 200, 100);
-        navpop.reposition(10, 10);
+        navpop.reposition(10, 10, true);
         navpop.unhide();
         mod.popup.Navpopup.tracker.setPosition(500, 500);
         a.dispatchEvent(mouseEvent("mouseout"));
@@ -1292,7 +1378,7 @@ describe("htmlout 注册缝接线", () => {
         if (!navpop) {
             throw new Error("navpopup missing");
         }
-        const spy = vi.spyOn(navpop, "limitHorizontalPosition");
+        const spy = vi.spyOn(navpop, "fitViewport");
         // 先错开 600ms 位置轮询的相位（hover 挂起的 interval 与本缝都调
         // checkPopupPosition，同帧到期会重复计数），使后续断言只数缝的这一次
         vi.advanceTimersByTime(101);

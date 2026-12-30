@@ -13,7 +13,28 @@
 }
 
 .navpopup {
+    box-sizing: border-box;
+    flex-direction: column;
+    max-width: calc(100vw - 16px);
+    max-height: 68vh;
     box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
+}
+
+.popup-controls {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.popup-controls .cdx-button[aria-pressed="true"] {
+    color: var(--moe-link-color-accent, #36c);
+    background: var(--moe-background-color-progressive-subtle, #eaf3ff);
+}
+
+.popup-scroll-body {
+    min-height: 0;
+    overflow: auto;
 }
 
 .navpopup a,
@@ -78,13 +99,13 @@
 
 .popup_menu {
     display: none;
-    position: absolute;
-    inset-inline-start: 0;
-    top: 100%;
+    position: fixed;
     z-index: 2;
-    min-width: 10em;
+    box-sizing: border-box;
+    overflow: auto;
+    min-width: min(10em, calc(100vw - 16px));
     width: max-content;
-    max-width: 18em;
+    max-width: min(18em, calc(100vw - 16px));
     margin: 0;
     padding: 4px 0;
     line-height: 1.5;
@@ -95,14 +116,12 @@
     box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
 }
 
-.popup_drop:hover > .popup_menu,
-.popup_drop:has(:focus-visible) > .popup_menu {
+.popup_menu[data-popup-open] {
     display: block;
 }
 
-// 键盘焦点进入另一个菜单时优先显示该菜单，避免停留的鼠标同时展开两个菜单。
-.navpopup:has(.popup_drop :focus-visible) .popup_drop:not(:has(:focus-visible)) > .popup_menu {
-    display: none;
+.popup_menu_trigger[aria-expanded="true"] {
+    background: var(--background-color-interactive-subtle--hover, var(--moe-background-color-interactive-subtle, #f8f9fa));
 }
 
 .popup_menu li {

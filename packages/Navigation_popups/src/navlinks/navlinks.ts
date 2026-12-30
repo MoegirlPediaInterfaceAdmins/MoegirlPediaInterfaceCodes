@@ -684,7 +684,7 @@ const menusPopupTopLinks = (x: StructureContext, shorter?: boolean): string => {
 };
 const menuTitle = (dropclass: string, s: string) => {
     const text = popupString(s); // i18n
-    return `<div class="${dropclass}"><button type="button" class="cdx-button cdx-button--weight-quiet popup_menu_trigger">${text}</button>`;
+    return `<div class="${dropclass}"><button type="button" class="cdx-button cdx-button--weight-quiet popup_menu_trigger" aria-expanded="false">${text}</button>`;
 };
 // shortmenus：menus 的 shorter=true 变体
 const shortmenusPopupTopLinks = (x: StructureContext): string => menusPopupTopLinks(x, true);

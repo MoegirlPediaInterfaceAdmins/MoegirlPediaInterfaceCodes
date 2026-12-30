@@ -18,8 +18,7 @@
 // 本段登记这些委托范围，并给可见弹窗续上位置守卫（否则整页
 // 换页后已经展开的弹窗再也没人盯着鼠标离没离开）。
 import { boot, setupPopups } from "./boot.ts";
-import { captureAnnotationTooltipScopes, eventsState, posCheckerHook, setupTooltips } from "./core/events.ts";
-import { Navpopup } from "./core/popup.ts";
+import { captureAnnotationTooltipScopes, eventsState, ensurePositionChecker, setupTooltips } from "./core/events.ts";
 import { state } from "./state.ts";
 
 const alreadyLoaded = !!window.pg && !(window.pg instanceof HTMLElement);
@@ -43,7 +42,7 @@ if (!alreadyLoaded) {
                 for (const link of eventsState.current.links) {
                     const navpop = link.navpopup;
                     if (navpop?.isVisible()) {
-                        Navpopup.tracker.addHook(posCheckerHook(navpop));
+                        ensurePositionChecker(navpop);
                     }
                 }
             });

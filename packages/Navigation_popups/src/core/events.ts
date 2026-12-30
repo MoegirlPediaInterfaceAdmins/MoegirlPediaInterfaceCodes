@@ -12,7 +12,7 @@ import { getValueOf, optionStore, setDefault } from "./options.ts";
 import { fillEmptySpans, popupHTML, registerPositionChecker, registerTooltipScanner, setPopupHTML, setPopupIdNumber } from "./htmlout.ts";
 import { setupDraggable } from "./drag.ts";
 import { Navpopup } from "./popup.ts";
-import { Title, isPopupLink } from "../title/title.ts";
+import { Title, isPopupLink, parseParams } from "../title/title.ts";
 import { popupString } from "./strings.ts";
 import { doSelectionPopup } from "./selection.ts";
 import { addPopupShortcuts, rmPopupShortcuts } from "./shortcutkeys.ts";
@@ -252,7 +252,7 @@ const onTooltipDown = (event: MouseEvent): void => {
             restoreTitle(hoveredAnchor);
             hoveredAnchor = null;
         }
-        Reflect.apply(killPopup, anchor, []);
+        Reflect.apply(killPopup, anchor, [true]);
     }
 };
 
@@ -460,7 +460,7 @@ export const mouseOverWikiLink2 = (a: HTMLAnchorElement, evt?: MouseEvent): void
     if (!isCorrectModifier(a, evt)) {
         return;
     }
-    if (a === eventsState.current.link && a.navpopup?.isVisible()) {
+    if (a.navpopup?.isVisible() && (a === eventsState.current.link || a.navpopup.pinned)) {
         if (getValueOf("removeTitles")) {
             removeTitle(a);
         }
@@ -548,14 +548,11 @@ export const nonsimplePopupContent = (a: HTMLAnchorElement, article: Title): voi
     dispatchNonsimplePopupContent(a, article);
 };
 
-const registerHooks = (np: Navpopup): void => {
-    const popupMaxWidth = getValueOf("popupMaxWidth");
-    if (typeof popupMaxWidth === "number") {
-        const setMaxWidth = function (this: Navpopup): void {
-            this.mainDiv.style.maxWidth = `${popupMaxWidth}px`;
-            this.maxWidth = popupMaxWidth;
-        };
-        np.addHook(setMaxWidth, "unhide", "before");
+const registerHooks = (np: Navpopup, anchor: HTMLAnchorElement): void => {
+    const params = parseParams(anchor.href);
+    const width = getValueOf(params.diff || params.action === "history" ? "popupWideWidth" : "popupMaxWidth");
+    if (typeof width === "number" && Number.isFinite(width) && width > 0) {
+        np.maxWidth = width;
     }
     np.addHook(addPopupShortcuts, "unhide", "after");
     np.addHook(rmPopupShortcuts, "hide", "before");
@@ -577,7 +574,7 @@ const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup | null
     navpopup.parentAnchor = a;
     navpopup.parentPopup = getTooltipScope(a)?.owner;
     navpopup.article = article;
-    registerHooks(navpopup);
+    registerHooks(navpopup, a);
     // 当前弹窗隐藏时停掉 600ms 位置轮询；其他弹窗（如仍可见的父弹窗）隐藏
     // 不影响该定时器，避免误停别人的监控
     navpopup.addHook(() => {
@@ -588,17 +585,17 @@ const newNavpopup = (a: HTMLAnchorElement, article: Title): BoundNavpopup | null
     return navpopup;
 };
 
-export function killPopup(this: GlobalEventHandlers): boolean {
+export function killPopup(this: GlobalEventHandlers, preservePinned = false): boolean {
     removeModifierKeyHandler(this as HTMLAnchorElement);
     if (getValueOf("popupShortcutKeys")) {
         rmPopupShortcuts();
     }
     const navpop = eventsState.current.link?.navpopup;
-    if (navpop) {
+    if (navpop && (!preservePinned || !navpop.pinned)) {
         navpop.banish();
     }
     eventsState.current.link = null;
-    if (abortAllFn) {
+    if (abortAllFn && !eventsState.current.links.some((link) => link.navpopup?.pinned)) {
         abortAllFn();
     }
     stopPositionChecker();
@@ -620,7 +617,7 @@ const fuzzyCursorOffMenus = (_x: number | undefined, _y: number | undefined, _fu
 export const checkPopupPosition = (): void => {
     const navpop = eventsState.current.link?.navpopup;
     if (navpop) {
-        navpop.limitHorizontalPosition();
+        navpop.fitViewport();
     }
 };
 
@@ -635,13 +632,46 @@ export function mouseOut(this: GlobalEventHandlers): void {
         a.navpopup.banish();
         return;
     }
-    Navpopup.tracker.addHook(posCheckerHook(a.navpopup));
+    ensurePositionChecker(a.navpopup);
 }
+
+// 同一弹窗只登记一个位置检查；隐藏时立即从 tracker 及登记表移除。
+// 动态内容回调也走此入口，避免刷新正文与重复 mouseout 叠加。
+const positionChecks = new WeakMap<Navpopup, { tracker: typeof Navpopup.tracker; hook: () => boolean }>();
+
+export const ensurePositionChecker = (navpop: Navpopup): void => {
+    if (positionChecks.has(navpop) || navpop.stopPopupTimer) {
+        return;
+    }
+    const tracker = Navpopup.tracker;
+    const check = posCheckerHook(navpop);
+    const hook = (): boolean => {
+        const done = check();
+        if (done) {
+            positionChecks.delete(navpop);
+        }
+        return done;
+    };
+    positionChecks.set(navpop, { tracker, hook });
+    tracker.addHook(hook);
+    // 固定 uid 复用同一个清理钩子，反复显示/隐藏也不会累积 hide 钩子空槽。
+    navpop.addHook(() => {
+        const registered = positionChecks.get(navpop);
+        if (registered) {
+            registered.tracker.removeHook(registered.hook);
+            positionChecks.delete(navpop);
+        }
+    }, "hide", "before", "POSITION_CHECK");
+};
 
 // 返回 true 请求从 tracker 注销自身（弹窗已隐藏或已完成隐藏）
 export const posCheckerHook = (navpop: Navpopup): () => boolean => () => {
     if (!navpop.isVisible()) {
         return true;
+    }
+    if (navpop.pinned || navpop.mainDiv.querySelector(":focus-visible")) {
+        navpop.mouseLeavingTime = null;
+        return false;
     }
     if (Navpopup.tracker.dirty) {
         return false;
@@ -682,7 +712,7 @@ export const posCheckerHook = (navpop: Navpopup): () => boolean => () => {
 
 // 选区弹窗等无锚点场景的兜底轮询（500ms 独立于 tracker；hide 时经前置钩子停表）
 export const runStopPopupTimer = (navpop: Navpopup): void => {
-    if (!navpop.stopPopupTimer) {
+    if (!navpop.stopPopupTimer && !positionChecks.has(navpop)) {
         navpop.stopPopupTimer = setInterval(posCheckerHook(navpop), 500);
         navpop.addHook(() => {
             clearInterval(navpop.stopPopupTimer);
