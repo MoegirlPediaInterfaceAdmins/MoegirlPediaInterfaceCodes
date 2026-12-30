@@ -78,7 +78,10 @@ test("keeps disabled pages unselected and removes checkbox wrappers on cancel", 
     $(".batdel-controlButton").trigger("click");
     expect($(".batdel-select:enabled:checked")).toHaveLength(1);
     expect($(".batdel-select:disabled:checked")).toHaveLength(0);
-    expect($("#batdel-control").text()).toContain("[1/1]");
+    expect($("#batdel-control .batdel-toolbar > span").text()).toContain("[1/1]");
+    expect($("#batdel-control .batdel-actions > button")).toHaveLength(3);
+    $("#batdel-control .batdel-actions > button").first().trigger("click");
+    expect($("#batdel-control .batdel-toolbar > span").text()).toContain("[0/1]");
     $("#batdel-control button").last().trigger("click");
     expect($(".batdel-checkbox, .batdel-controlButton, #batdel-control")).toHaveLength(0);
     $("#ca-batdel").trigger("click");

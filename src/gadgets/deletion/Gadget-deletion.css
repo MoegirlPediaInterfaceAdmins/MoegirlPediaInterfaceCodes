@@ -7,12 +7,23 @@
 }
 
 .batdel-body #batdel-control {
-    border: 1px dashed var(--moe-border-color-interactive, #72777d);
+    margin-bottom: 1em;
+    border: 1px solid var(--moe-border-color, #a2a9b1);
+    border-radius: 4px;
+    background-color: var(--moe-background-color-subtle, #f8f9fa);
     padding: 0.5em;
 }
 
-.batdel-body #batdel-control button {
-    margin: 0 0.5em;
+#batdel-control .batdel-toolbar,
+#batdel-control .batdel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+}
+
+#batdel-control .batdel-status {
+    margin-top: 0.5em;
 }
 
 .batdel-body .batdel-checkbox {

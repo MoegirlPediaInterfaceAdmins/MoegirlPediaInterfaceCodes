@@ -240,16 +240,12 @@ $(() => (async () => {
         const toggleSelection = $(`<button type="button" class="cdx-button">${wgULS("全选/全不选", "全選/全不選")}</button>`),
             runDeletion = $('<button type="button" class="cdx-button cdx-button--action-destructive">提交</button>'),
             cancelDeletion = $('<button type="button" class="cdx-button">取消</button>');
-        $control.empty().append([
-            `${wgULS("请选择要删除的页面", "請選擇要刪除的頁面")} [`,
-            selectedNum,
-            "/",
-            totalNum,
-            "] ",
-            toggleSelection,
-            runDeletion,
-            cancelDeletion,
-        ]).prependTo($root);
+        $control.empty().append(
+            $('<div class="batdel-toolbar">').append(
+                $("<span>").append(`${wgULS("请选择要删除的页面", "請選擇要刪除的頁面")} [`, selectedNum, "/", totalNum, "]"),
+                $('<div class="batdel-actions">').append(toggleSelection, runDeletion, cancelDeletion),
+            ),
+        ).prependTo($root);
         $("body").addClass("batdel-body");
 
         // Add checkboxes
@@ -318,7 +314,7 @@ $(() => (async () => {
             try {
                 $root.find(".batdel-result").remove();
                 $root.find(".batdel-select").prop("disabled", true);
-                $control.append("<br>", $status, $progress);
+                $control.append($('<div class="batdel-status">').append($status, $progress));
                 $root.find("a:not(.batdel-bypass)").each((_, ele) => {
                     const self = $(ele);
                     if (!self.closest("li").find(".batdel-select:checked")[0]) {
