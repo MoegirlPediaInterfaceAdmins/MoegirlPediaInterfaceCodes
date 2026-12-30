@@ -29,6 +29,10 @@ rights:
 peers: []
 
 dependencies:
+  - jquery
+  - mediawiki.util
+  - vue
+  - '@wikimedia/codex'
   - mediawiki.Title
   - mediawiki.api
   - mediawiki.user

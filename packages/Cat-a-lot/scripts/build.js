@@ -2,7 +2,7 @@ import { buildGadget } from "#build/rolldown";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { vueSfcPlugin } from "./vueSfcPlugin.js";
+import { vueSfcPlugin } from "#modules/vueSfcPlugin.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(root, "..", "..");

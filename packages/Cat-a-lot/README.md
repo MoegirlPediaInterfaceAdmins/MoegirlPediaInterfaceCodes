@@ -75,15 +75,14 @@ src/
 └── index.css             # 小工具样式（由 postcss 链处理）
 tests/                    # vitest（jsdom）
 scripts/
-├── build.js              # Rolldown + 产物门禁 + 幂等检查
-└── vueSfcPlugin.js       # 基于 vue/compiler-sfc 的包内 SFC 插件
+└── build.js              # Rolldown + 产物门禁 + 幂等检查
 ```
 
 ## Vue SFC 与工具链
 
 - 模板放在 `CatALot.vue`，由 `vue-tsc` 检查模板/脚本，由 `eslint-plugin-vue` 的 `flat/essential` 规则 lint。
 - **样式不放 SFC `<style>`**：继续使用 `src/index.css`，以保留仓库的 PostCSS / Stylelint 覆盖；SFC 中出现 `<style>` 会让构建直接报错。
-- SFC 构建是包内 `vueSfcPlugin.js`：用 `vue/compiler-sfc` 预编译模板，并把生成的 Vue helper 导入改写为从 `runtime.ts` 的 `mw.loader.require("vue")` 取值，构建产物里不会出现静态 `import ... from "vue"`，也不会把 Vue 打包进去。
+- SFC 构建是共享插件 `scripts/modules/vueSfcPlugin.js`：用 `vue/compiler-sfc` 预编译模板，并把生成的 Vue helper 导入改写为从 `runtime.ts` 的 `mw.loader.require("vue")` 取值，构建产物里不会出现静态 `import ... from "vue"`，也不会把 Vue 打包进去。
 - Codex 组件在模板中是全局组件；`components.d.ts` 声明 `GlobalComponents`，具体 props/事件以实际 Codex 版本为准。
 
 ## 构建与测试
