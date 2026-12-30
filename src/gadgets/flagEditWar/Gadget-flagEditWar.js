@@ -91,7 +91,7 @@ $(() => {
                     assertuser: username,
                     title: pagename,
                     baserevid,
-                    // section: 0,
+                    section: 0,
                     prependtext: template,
                     minor: true,
                     nocreate: true,
