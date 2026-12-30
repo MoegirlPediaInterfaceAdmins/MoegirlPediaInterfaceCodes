@@ -27,6 +27,8 @@ peers: []
 
 dependencies:
   - ext.gadget.site-lib
+  - ext.gadget.skin-variable-bridge
+  - codex-styles
   - mediawiki.util
   - mediawiki.api
   - mediawiki.user

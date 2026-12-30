@@ -5,7 +5,7 @@
 > [!NOTE]
 > **产物由源码编译生成，也不要把上游新版代码直接复制粘贴进来。**
 > 源码（`src/**/*.ts`）→ 根目录 `npm run package:build` → 构建到 `dist/`，一切修改在源码进行。
-> 萌百版相对上游有大量定制（简繁翻译内置、moment 时间格式化、中文站点适配、Moeskin/vector-2022 容器适配、暗色三变体等）；上游同步必须对照 [docs/functional-spec.md](./docs/functional-spec.md)。
+> 萌百版相对上游有大量定制（简繁翻译内置、moment 时间格式化、中文站点适配、Moeskin/vector-2022 容器适配、皮肤语义变量等）；上游同步必须对照 [docs/functional-spec.md](./docs/functional-spec.md)。
 
 ## 迁移说明
 
@@ -21,7 +21,7 @@
 
 - 本小工具源自英文维基百科站内页面 [MediaWiki:Gadget-popups.js](https://en.wikipedia.org/wiki/MediaWiki:Gadget-popups.js)，迁移基线为 [oldid=1322962085](https://en.wikipedia.org/w/index.php?title=MediaWiki:Gadget-popups.js&oldid=1322962085)。上游贡献者名单见该页面编辑历史。
 - 许可证：[CC BY-SA-4.0](./LICENSE)，与英文维基百科站内文本授权一致。
-- `Gadget-popups.css` 源自 [Gadget-navpop.css oldid=825269631](https://en.wikipedia.org/w/index.php?title=MediaWiki:Gadget-navpop.css&oldid=825269631)（`src/css/main.scss` 平铺部分 + `src/css/_darkmode.scss` 暗色适配）。暗色部分（16 组规则 × 3 皮肤变体）与 `.navpopup` 的 line-height、`.popupPreview td` 的 word-break 均为萌百本地专属，上游同步时勿被上游内容覆盖。
+- `Gadget-popups.css` 源自 [Gadget-navpop.css oldid=825269631](https://en.wikipedia.org/w/index.php?title=MediaWiki:Gadget-navpop.css&oldid=825269631)；现有样式基于 Codex 及站内 `skin-variable-bridge` 语义变量，保留萌百预览表格的 word-break 定制，上游同步时勿覆盖。
 
 ## 目录结构
 
@@ -43,7 +43,7 @@ src/
 ├── actions/            # autoedit(编辑页 URL 协议引擎)
 ├── i18n/               # popupStrings(242 键萌百/繁简翻译表)
 ├── types/              # globals.d.ts(站点全局与 DOM 增广声明)
-└── css/                # main.scss(上游平铺 + 萌百定制)、_darkmode.scss(16 组 × 三变体 mixin)
+└── css/                # main.scss（Codex 样式与站内语义变量）
 tests/                  # vitest（unit 按 src 域镜像 + integration；jsdom + 真 jQuery，coverage 100%）
 scripts/                # build.js / build-css.js（构建+幂等检查）、terser-check.js（部署链等价门禁）
 docs/                   # functional-spec.md（功能基准）、semantic-notes.md（偏差登记）、smoke-test.md（人工冒烟）

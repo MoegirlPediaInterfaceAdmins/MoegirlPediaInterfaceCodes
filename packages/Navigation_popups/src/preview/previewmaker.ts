@@ -552,9 +552,10 @@ export class Previewmaker {
         setPopupHTML(more, "popupPreviewMore", this.owner?.idNumber);
     }
 
-    moreLink(): HTMLAnchorElement {
-        const a = document.createElement("a");
-        a.className = "popupMoreLink";
+    moreLink(): HTMLButtonElement {
+        const a = document.createElement("button");
+        a.type = "button";
+        a.className = "popupMoreLink cdx-button cdx-button--weight-quiet cdx-button--action-progressive";
         a.innerHTML = popupString("more...");
         a.onclick = () => {
             // more...：扩容 +2000 字符 / +20 句后从头重算重渲。
