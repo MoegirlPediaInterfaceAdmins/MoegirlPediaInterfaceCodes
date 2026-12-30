@@ -9,6 +9,7 @@ import { resetSite } from "./helpers/site.ts";
 beforeEach(() => {
     resetSite();
     Reflect.deleteProperty(window, "hotcat_no_autocommit");
+    Reflect.deleteProperty(window, "hotcat_autocommit");
     Reflect.deleteProperty(window, "hotcat_multi_autocommit");
     Reflect.deleteProperty(window, "JSconfig");
     Reflect.deleteProperty(window, "hotcat_del_needs_diff");
@@ -132,23 +133,25 @@ describe("initialize：window 覆盖与边界", () => {
         expect(HC.use_up_down).toBe(false);
     });
 
-    it("多分类自动保存默认关闭，不受单分类自动保存设置影响", () => {
+    it("未配置统一自动保存时保留默认行为", () => {
         window.hotcat_no_autocommit = false;
         initialize();
-        expect(HC.multi_autocommit).toBe(false);
+        expect(HC.autocommit).toBeUndefined();
     });
 
-    it("读取多分类自动保存配置，用户设置优先于站点配置", () => {
+    it("统一自动保存配置的个人设置优先于站点配置，旧名称仍可用", () => {
         window.JSconfig = { keys: { HotCatMultiAutoCommit: true } };
         initialize();
-        expect(HC.multi_autocommit).toBe(true);
-        window.hotcat_multi_autocommit = false;
+        expect(HC.autocommit).toBe(true);
+        window.JSconfig.keys = { HotCatAutoCommit: false, HotCatMultiAutoCommit: true };
         initialize();
-        expect(HC.multi_autocommit).toBe(false);
+        expect(HC.autocommit).toBe(false);
         window.hotcat_multi_autocommit = true;
-        window.JSconfig.keys = { HotCatMultiAutoCommit: false };
         initialize();
-        expect(HC.multi_autocommit).toBe(true);
+        expect(HC.autocommit).toBe(true);
+        window.hotcat_autocommit = false;
+        initialize();
+        expect(HC.autocommit).toBe(false);
     });
 
     it("listSize 落在 [5, 30]", () => {

@@ -91,7 +91,8 @@ const performChanges = (failure: FailureHandler, singleEditor?: CategoryEditor):
         }
     }
     const action = commitForm.wpDiff;
-    const autoCommit = !HC.no_autocommit && (singleEditor ? !singleEditor.noCommit : HC.multi_autocommit);
+    const defaultAutoCommit = Boolean(singleEditor && (singleEditor.state !== CategoryEditor.DELETED || !HC.del_needs_diff));
+    const autoCommit = !HC.no_autocommit && !singleEditor?.noCommit && (HC.autocommit ?? defaultAutoCommit);
     // 仅在全部分类修改成功且有令牌、无自我编辑冲突时直接保存。
     if (autoCommit && error === null && state.editToken && !selfEditConflict) {
         commitForm.wpEditToken.value = state.editToken;
