@@ -130,15 +130,14 @@
 
 ## 8. 暗色模式（萌百定制）
 
-CSS 变体已在 `dist/Gadget-popups.css` 展开；用开发者工具切换根元素类名即可验证（无需刷新）：
+弹窗与菜单复用站内皮肤语义变量及 Codex；切换皮肤主题即可验证（无需刷新）：
 
 - [ ] **Vector 2022 夜间**：给 `<html>` 加 `skin-theme-clientpref-night` → 弹窗背景转为暗色、
-      文字为浅色、`ins.popupDiff`/`del.popupDiff` 背景为半透明色块。
+      文字为浅色、`ins.popupDiff`/`del.popupDiff` 背景为增删状态色块。
 - [ ] **Moeskin 暗色**：给 `<html>` 加 `dark`（萌百自有皮肤暗色类）→ 同上。
 - [ ] **跟随系统**：把 `skin-theme-clientpref-night` 换成 `skin-theme-clientpref-os`，
-      并在开发者工具中把 `prefers-color-scheme` 切到 `dark` → 同上（该变体在
-      `@media screen and (prefers-color-scheme: dark)` 内）；切回 `light` → 恢复亮色。
-- [ ] 三种变体共 16 组规则，覆盖 `.navpopup`、`.navpopup hr`、`.popup_menu*`、
+      并在开发者工具中把 `prefers-color-scheme` 切到 `dark` → 同上；切回 `light` → 恢复亮色。
+- [ ] 核对以下元素随皮肤变化： `.navpopup`、`.navpopup hr`、`.popup_menu*`、
       `.popup_drop*`、`.popup_mainlink a`、`.popup_history_row_even`、
       `.popupPreview a.extiw/.external`、`#selectionPreview`、`ins/del.popupDiff` 等。
 

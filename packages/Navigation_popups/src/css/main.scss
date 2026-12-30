@@ -1,50 +1,54 @@
-// Navigation popups 样式源文件。
-//
-// 平铺部分 = 上游 Gadget-navpop.css（oldid=825269631）+ 萌百定制
-// （.navpopup 的 line-height、.popupPreview td 两条 word-break）。
-// 值的形态（十六进制大写、rgb(… / …%) 现代颜色语法、overflow-wrap）
-// 沿用萌百现行文件——那已是旧仓 stylelint/prettier 规范化后的形态。
-// 暗色部分见 _darkmode.scss。
-@use "darkmode";
-
-.popupMoreLink {
-    display: block;
-    text-align: right;
-    cursor: pointer;
-}
-
-ins.popupDiff {
-    background: #AFE;
-}
-
-del.popupDiff {
-    background: #FFE6E6;
-}
-
+// Navigation popups：保留上游弹窗、槽位与导航链接；界面使用 Codex 样式及站内语义变量。
+// 颜色随 skin-variable-bridge 与 Codex 变量自动切换，不单独维护三套暗色规则。
+.navpopup,
 #selectionPreview {
-    border: 2px solid #DDD;
-    background-color: #EEF;
-    padding: 6px;
+    color: var(--moe-text-color, #202122);
+    border: 1px solid var(--moe-border-color, #a2a9b1);
+    border-radius: var(--border-radius-base, 2px);
+    background-color: var(--moe-background-color-card, #fff);
+    padding: 12px;
+    font-size: var(--font-size-small, 0.875rem);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
 }
 
 .navpopup {
-    border: 1px solid #BBB;
-    background-color: #FFF;
-    padding: 10px;
-    padding-bottom: 5px;
-    font-size: 11px;
-    box-shadow: 0 3px 8px rgb(50 50 50 / 35%);
-    overflow-wrap: break-word;
-    line-height: normal;
+    box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
+}
+
+.navpopup a,
+#selectionPreview a {
+    color: var(--moe-link-color, #36c);
+}
+
+.navpopup a:visited,
+#selectionPreview a:visited {
+    color: var(--moe-link-color--visited, #6a60b0);
+}
+
+.navpopup a.new,
+#selectionPreview a.new {
+    color: var(--moe-color-danger, #bf3c2c);
+}
+
+.navpopup a.new:visited,
+#selectionPreview a.new:visited {
+    color: var(--moe-color-danger--visited, #9f5555);
 }
 
 .navpopup hr {
-    color: #AAA !important;
-    background-color: #AAA !important;
+    height: 1px;
+    margin: 4px 0;
+    border: 0;
+    background-color: var(--moe-border-color-subtle, #a2a9b1);
+}
+
+.navpopup .popupPreviewMore {
+    text-align: right;
 }
 
 .popupDrag {
-    background-color: #FFBE20;
+    background-color: var(--moe-link-color-accent, #36c);
     height: 5px;
     margin-top: -5px;
     margin-bottom: 5px;
@@ -55,21 +59,45 @@ del.popupDiff {
     position: relative;
 }
 
+.popup_drop {
+    display: inline-block;
+    position: relative;
+}
+
+.popup_menu_trigger::after {
+    content: "";
+    display: inline-block;
+    width: 0;
+    height: 0;
+    margin-inline-start: 6px;
+    border: 4px solid transparent;
+    border-bottom: 0;
+    border-top-color: currentcolor;
+    vertical-align: middle;
+}
+
 .popup_menu {
     display: none;
     position: absolute;
-    left: 0;
-    margin: 0;
-    margin-top: 1.4em;
-    line-height: 1.25em;
-    top: 0;
+    inset-inline-start: 0;
+    top: 100%;
     z-index: 2;
-    width: 10em;
-    background: white;
-    border: 1px solid grey;
-    padding: 0 !important;
-    margin-left: -6px;
-    border-width: 1px 1px 1px 6px;
+    min-width: 10em;
+    width: max-content;
+    max-width: 18em;
+    margin: 0;
+    padding: 4px 0;
+    line-height: 1.5;
+    color: var(--moe-text-color, #202122);
+    background: var(--moe-background-color-card, #fff);
+    border: 1px solid var(--moe-border-color, #a2a9b1);
+    border-radius: var(--border-radius-base, 2px);
+    box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
+}
+
+.popup_drop:hover > .popup_menu,
+.popup_drop:has(:focus-visible) > .popup_menu {
+    display: block;
 }
 
 .popup_menu li {
@@ -78,63 +106,45 @@ del.popupDiff {
     padding: 0;
 }
 
-.popup_menu a {
+.navpopup .popup_menu a,
+.navpopup .popup_menu a:visited {
     display: block;
-    padding: 3px;
-    color: #555;
+    padding: 6px 12px;
+    color: var(--moe-text-color, #202122);
+    text-decoration: none;
 }
 
-.popup_menu_row a {
+.navpopup .popup_menu_row a {
     display: inline-block;
 }
 
 .popup_menu_row {
-    color: #AAA;
+    color: var(--moe-text-color-subtle, #54595d);
 }
 
-.popup_drop {
-    display: inline;
-    position: relative;
+.navpopup .popup_menu a:hover,
+.navpopup .popup_menu a:focus-visible {
+    background: var(--background-color-interactive-subtle--hover, var(--moe-background-color-interactive-subtle, #f8f9fa));
+    color: var(--moe-text-color, #202122);
 }
 
-.popup_drop a,
-.popup_drop a:visited {
-    padding: 3px;
-    margin: 0;
-    font-weight: bold;
-    color: #0645AD;
-}
-
-.popup_drop:hover .popup_menu,
-.popup_drop .popup_menu:hover {
-    display: inline;
-    background: white;
-    padding: 2px;
-    color: #555;
-}
-
-.popup_drop:hover {
-    background: #CCF;
-    color: #44F;
-}
-
-.popup_menu a:hover {
-    background: grey;
-    color: #FFF;
-    text-decoration: none;
+.navpopup .popup_menu a:focus-visible {
+    outline: 2px solid var(--color-progressive, #36c);
+    outline-offset: -2px;
 }
 
 .popup_mainlink {
-    font-size: 140%;
+    font-size: 1.125em;
     font-weight: bold;
 }
 
-.popup_mainlink a {
-    color: #000;
+.navpopup .popup_mainlink a,
+.navpopup .popup_mainlink a:visited {
+    color: var(--moe-text-color-emphasized, #101418);
 }
 
-a.popup_change_title_link {
-    color: #152;
+.navpopup a.popup_change_title_link {
+    color: var(--moe-color-success, #177860);
 }
 
 .popup_diff_dates {
@@ -142,28 +152,33 @@ a.popup_change_title_link {
     background: none;
 }
 
-.popup_menu_item a {
-    display: block;
-}
-
 .popup_history_row_even {
-    background: #EEE;
+    background: var(--moe-background-color-subtle, #f8f9fa);
 }
 
 .popup_history_date {
     font-weight: bold;
-    font-size: 120%;
+    font-size: 1.125em;
+}
+
+// Diff 色块在两种主题下均保留增删语义，使用主题色及半透明兜底。
+ins.popupDiff {
+    background: var(--background-color-success-subtle, rgb(0 165 110 / 22%));
+}
+
+del.popupDiff {
+    background: var(--moe-background-color-error-subtle, rgb(255 90 90 / 22%));
 }
 
 .popupPreview a.extiw,
 .popupPreview a.extiw:active {
-    color: #36B;
+    color: var(--moe-link-color, #36c);
     background: none;
     padding: 0;
 }
 
 .popupPreview .external {
-    color: #36B;
+    color: var(--moe-link-color, #36c);
 }
 
 .popupPreview .plainlinks a {
@@ -179,5 +194,3 @@ a.popup_change_title_link {
 .popupPreview td:last-child {
     word-break: break-all;
 }
-
-@include darkmode.dark-mode-rules;

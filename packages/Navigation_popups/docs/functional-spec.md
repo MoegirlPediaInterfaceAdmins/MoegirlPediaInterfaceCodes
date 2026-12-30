@@ -130,10 +130,11 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 - mw.* 面（重写版实际引用，核对方法 `grep -rn "mw\.[a-zA-Z]*" src/`）：`mw.config.get`（键全集，共 12 个：wgArticlePath/wgContentLanguage/wgDBname/wgFormattedNamespaces/wgNamespaceIds/wgPageName/wgScript/wgScriptPath/wgServerName/wgUserGroups/wgUserLanguage/wgUserName）、`mw.util.getParamValue`/`mw.util.escapeRegExp`、`mw.user.options.get`/`mw.user.sessionId`、`mw.Api`（构造）、`mw.loader.load`、`mw.message`、`mw.notify`、`mw.Title.newFromText`（`src/navlinks/links.ts:613`）。`mw.hook`（动态内容重扫，见 §1）已由 `src/entry.ts` 引用；`mw.loader.using`（legacy 中即被注释，见 `diffpreview.ts`）当前未被引用。
 - interwiki〔萌百：zh→en|ja、en→zh|ja、ja→zh|en；表外语言保持缺省〕，装配在 `src/title/namespaces.ts` 的 `setInterwiki`。
 
-## 14. DOM / CSS 约定（不得改动）
+## 14. DOM / CSS 约定
 
-`.navpopup`、`#popupImg<id>`、`#popupImageLink<id>`、`#popupPreview<id>` 等 id 命名规则与 `.popup_menu`、`.popup_drop`、`.popupDiff`、`.popup_history_row_even`、`.popup_mainlink`、`#selectionPreview` 等 class/id 集合必须与 `src/css/main.scss` + `_darkmode.scss` 完全匹配（CSS 不随重写改动）。
+`.navpopup`、`#popupImg<id>`、`#popupImageLink<id>`、`#popupPreview<id>` 等 id 命名规则与 `.popup_menu`、`.popup_drop`、`.popupDiff`、`.popup_history_row_even`、`.popup_mainlink`、`#selectionPreview` 等 class/id 集合必须与 `src/css/main.scss` 匹配（原有槽位及导航链接契约保持不变）。
 
 - 槽位 id 由 `src/core/htmlout.ts` 的 `emptySpanHTML` 生成（`<div id="<槽名><idNumber>" class="<槽名>">`），`popupSecondPreview` 的 class 别名为 `popupPreview`，`popupDragHandle` 选项命中时对应槽追加 `popupDragHandle` 类。
-- 暗色适配（萌百专属，上游无对应）：`_darkmode.scss` 以 `dark-mode-variants` mixin 把 **16 组规则**展开为三个变体——`html.skin-theme-clientpref-night`、`html.dark`（Moeskin 暗色）、`@media (prefers-color-scheme: dark)` 下的 `html.skin-theme-clientpref-os`。产物中 `html.dark`/`html.skin-theme-clientpref-night`/`html.skin-theme-clientpref-os` 各出现 20 次（含合并选择器）。上游同步时勿被上游内容覆盖。
+- 菜单标题和“更多”使用 Codex CSS-only 按钮，导航菜单项目保留原生链接；悬停或键盘可见焦点展开菜单。
+- 暗色适配：复用 `ext.gadget.skin-variable-bridge` 和 `codex-styles`，文字、卡片底色、边框、链接、状态色自动跟随 Vector 2022 与 MoeSkin 的主题。
 - 弹窗容器链（萌百定制，`src/core/events.ts` 的 `defaultPopupsContainer`）：`.skin-vector-2022 .vector-body` → `#mw_content` → `#content` → `#article` → 裸 `<article>`（Moeskin）→ `document`，逐级回落；`popupOnlyArticleLinks=false` 时直接用 `document`。

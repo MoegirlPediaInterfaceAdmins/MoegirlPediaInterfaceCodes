@@ -1323,8 +1323,8 @@ describe("menus / shortmenus 填充器", () => {
         const f = await fresh();
         const x = ctx(f, "Foo");
         const html = htmlOf(f.structures.getSlotFiller("menus.popupTopLinks")?.(x));
-        expect(html).toContain('<div class="popup_drop" style="--navpop-m-len:');
-        expect(html).toContain('<a href="#" noPopup=1>');
+        expect(html).toContain('<div class="popup_drop">');
+        expect(html).toContain('<button type="button" class="cdx-button cdx-button--weight-quiet popup_menu_trigger">');
         expect(html).toContain('<ul class="popup_menu">');
         expect(html).toContain('<li class="popup_menu_row">');
         expect(html).toContain("popup_historyfeed");
@@ -1354,7 +1354,7 @@ describe("menus / shortmenus 填充器", () => {
         const f = await fresh({ popupActionsMenu: false });
         const html = htmlOf(f.structures.getSlotFiller("menus.popupTopLinks")?.(ctx(f, "Foo")));
         expect(html.startsWith('<div class="popup_drop"><span class="popup_mainlink">')).toBe(true);
-        expect(html).not.toContain(`>${f.strings.popupString("actions")}</a>`);
+        expect(html).not.toContain(`>${f.strings.popupString("actions")}</button>`);
     });
 
     it("shortmenus（shorter=true）：无 historyfeed/lastContrib/viewOptions/nullPurge/search 等长段", async () => {

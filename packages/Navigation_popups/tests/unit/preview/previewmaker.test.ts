@@ -617,9 +617,11 @@ describe("showPreview", () => {
         const pm = new f.previewmaker.Previewmaker("One. Two words here. Three.", BASE_URL, ownerWith(f, "Foo"));
         pm.showPreview();
         expect(document.getElementById("popupPreview1")?.innerHTML).toBe("<p>One.  </p>");
-        const more = document.getElementById("popupPreviewMore1")?.firstChild as HTMLAnchorElement;
-        expect(more.tagName).toBe("A");
-        expect(more.className).toBe("popupMoreLink");
+        const more = document.getElementById("popupPreviewMore1")?.firstChild as HTMLButtonElement;
+        expect(more.tagName).toBe("BUTTON");
+        expect(more.classList.contains("popupMoreLink")).toBe(true);
+        expect(more.classList.contains("cdx-button")).toBe(true);
+        expect(more.type).toBe("button");
         expect(more.innerHTML).toBe(f.strings.popupString("more..."));
     });
 
@@ -628,7 +630,7 @@ describe("showPreview", () => {
         slotDivs(1, ["popupPrePreviewSep", "popupPreview", "popupPreviewMore"]);
         const pm = new f.previewmaker.Previewmaker("One. Two words here. Three.", BASE_URL, ownerWith(f, "Foo"));
         pm.showPreview();
-        const anchor = document.getElementById("popupPreviewMore1")?.firstChild as HTMLAnchorElement;
+        const anchor = document.getElementById("popupPreviewMore1")?.firstChild as HTMLButtonElement;
         expect(anchor.onclick).toBeTypeOf("function");
         anchor.click();
         expect(pm.maxCharacters).toBe(2600);
@@ -648,7 +650,7 @@ describe("showPreview", () => {
         pm.showPreview();
         const slot = document.getElementById("popupPreview1");
         expect(slot?.textContent.trim()).toBe(prefix.trim());
-        const more = document.querySelector<HTMLAnchorElement>("#popupPreviewMore1 .popupMoreLink");
+        const more = document.querySelector<HTMLButtonElement>("#popupPreviewMore1 .popupMoreLink");
         expect(more).not.toBeNull();
         more?.click();
         expect(slot?.textContent.trim()).toBe(`${prefix}可见内容。`);
