@@ -8,13 +8,16 @@ supportsUrlLoad: false
 
 skins: []
 
-actions: []
+actions:
+  - view
+  - edit
 
 categories: []
 
 namespaces: []
 
-contentModels: []
+contentModels:
+  - wikitext
 
 type: general
 

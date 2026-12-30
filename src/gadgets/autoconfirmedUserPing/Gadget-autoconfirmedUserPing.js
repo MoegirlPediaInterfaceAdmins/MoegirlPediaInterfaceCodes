@@ -1,10 +1,5 @@
 "use strict";
 $(() => (async () => {
-    if (!mw.config.get("wgPageName").startsWith("萌娘百科_talk:提案/讨论中提案/")) {
-        return;
-    }
-    // await mw.loader.using(["mediawiki.api", "oojs-ui-core", "moment"]);
-
     const api = new mw.Api({ timeout: 5000 });
     const chunkify = (arr, size = 50) => Array.from({ length: Math.ceil(arr.length / size) }, (_, i) => arr.slice(i * size, i * size + size));
     const sleep = (ms = 1000) => new Promise((res) => setTimeout(res, ms));

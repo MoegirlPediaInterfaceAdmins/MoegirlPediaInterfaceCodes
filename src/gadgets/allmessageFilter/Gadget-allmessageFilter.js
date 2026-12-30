@@ -1,7 +1,7 @@
 "use strict";
 ((isCompleted) => {
     const run = () => {
-        if (mw.config.get("wgNamespaceNumber") !== -1 || mw.config.get("wgCanonicalSpecialPageName") !== "Allmessages") {
+        if (mw.config.get("wgCanonicalSpecialPageName") !== "Allmessages") {
             return;
         }
         mw.util.addCSS([

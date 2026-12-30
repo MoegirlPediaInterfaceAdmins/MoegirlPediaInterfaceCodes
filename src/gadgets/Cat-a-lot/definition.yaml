@@ -8,11 +8,14 @@ supportsUrlLoad: true
 
 skins: []
 
-actions: []
+actions:
+  - view
 
 categories: []
 
-namespaces: []
+namespaces:
+  - -1
+  - 14
 
 contentModels: []
 
@@ -33,7 +36,7 @@ dependencies:
   - mediawiki.util
   - ext.gadget.site-lib
   - vue
-  - '@wikimedia/codex'
+  - "@wikimedia/codex"
 
 _sites:
   - zh
