@@ -25,6 +25,7 @@ rights: []
 peers: []
 
 dependencies:
+  - codex-styles
   - ext.gadget.site-lib
 
 _sites:
