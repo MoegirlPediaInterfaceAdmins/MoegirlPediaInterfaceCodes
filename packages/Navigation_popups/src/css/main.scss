@@ -111,12 +111,15 @@
     padding: 0;
 }
 
-.navpopup .popup_menu a,
-.navpopup .popup_menu a:visited {
+.navpopup .popup_menu a {
     display: block;
     padding: 6px 12px;
     color: var(--moe-text-color, #202122);
     text-decoration: none;
+}
+
+.navpopup .popup_menu a:visited {
+    color: var(--moe-text-color, #202122);
 }
 
 .navpopup .popup_menu_row a {
