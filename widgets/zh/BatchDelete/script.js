@@ -352,6 +352,29 @@
         };
         const FallbackProgressBar = { template: "<div></div>" };
 
+        // 挂删前固定各页面的修订版本，不跟随重定向。
+        const fetchBaseRevisions = async (titles) => {
+            const revisions = new Map();
+            for (let i = 0; i < titles.length; i += 50) {
+                const chunk = titles.slice(i, i + 50);
+                const { query } = await api.post({
+                    action: "query",
+                    prop: "info",
+                    titles: chunk.join("|"),
+                    formatversion: "2",
+                });
+                const normalized = new Map((query.normalized || []).map(({ from, fromencoded, to }) => [fromencoded ? decodeURIComponent(from) : from, to]));
+                const pages = new Map(query.pages.map((page) => [page.title, page]));
+                for (const title of chunk) {
+                    const page = pages.get(normalized.get(title) ?? title);
+                    if (page && !page.missing && !page.invalid && Number.isSafeInteger(page.lastrevid) && page.lastrevid > 0) {
+                        revisions.set(title, page.lastrevid);
+                    }
+                }
+            }
+            return revisions;
+        };
+
         const postWithCsrf = (payload) =>
             new Promise((resolve) => {
                 api.postWithToken("csrf", payload)
@@ -690,7 +713,10 @@
                     } catch {}
                     return mw.util.getUrl(title);
                 },
-                async executeSinglePage(title, reasonText, watchlist, useSelfDelete = false) {
+                async executeSinglePage(title, reasonText, watchlist, useSelfDelete = false, baserevid = null) {
+                    if ((useSelfDelete || !this.isSysopOrStaff) && (!Number.isSafeInteger(baserevid) || baserevid <= 0)) {
+                        return { ok: false, message: uls("无法获取页面修订版本，已跳过", "無法取得頁面修訂版本，已跳過") };
+                    }
                     const payload = (() => {
                         if (useSelfDelete) {
                             const selfEditPayload = {
@@ -698,6 +724,7 @@
                                 formatversion: "2",
                                 action: "edit",
                                 title,
+                                baserevid,
                                 text: buildSelfDeleteWikitext(),
                                 summary: "[[MediaWiki:BatchDelete|自助删除]]：用户页自助挂删",
                                 watchlist,
@@ -731,6 +758,7 @@
                             formatversion: "2",
                             action: "edit",
                             title,
+                            baserevid,
                             text: buildTagWikitext(reasonText),
                             summary: `[[MediaWiki:BatchDelete|批量挂删]]：${currentSiteDetail.s}${reasonText}`,
                             watchlist,
@@ -853,24 +881,39 @@
                             `請確認是否要執行【${actionName}】？\n本次共涉及 ${targetRows.length} 個頁面。`,
                         );
 
-                    const confirmed = await this.showConfirm(`${confirmText}\n\n${targetRows.map(({ title }) => title).join("\n")}`);
-                    if (!confirmed) {
-                        return;
-                    }
-
                     this.isRunning = true;
-                    this.hasRunOnce = true;
-                    this.stepCount = 0;
-                    this.totalCount = targetRows.length;
-                    this.kpiSuccess = 0;
-                    this.kpiFailed = 0;
-                    this.kpiIgnored = 0;
-                    $legacyTotal.text(targetRows.length);
-                    $legacyCurrent.text(0);
-
-                    const reportLines = [`=== ${actionName}报告（共 ${targetRows.length} 个页面） ===`];
-
                     try {
+                        let baseRevisions;
+                        if (useSelfDelete || !this.isSysopOrStaff) {
+                            try {
+                                baseRevisions = await fetchBaseRevisions(targetRows
+                                    .filter(({ title }) => !useSelfDelete || isOwnUserPageOrSubpage(title))
+                                    .map(({ title }) => title));
+                            } catch (err) {
+                                await this.showAlert(uls(
+                                    `获取页面修订版本失败：${err?.message || String(err)}`,
+                                    `取得頁面修訂版本失敗：${err?.message || String(err)}`,
+                                ));
+                                return;
+                            }
+                        }
+
+                        const confirmed = await this.showConfirm(`${confirmText}\n\n${targetRows.map(({ title }) => title).join("\n")}`);
+                        if (!confirmed) {
+                            return;
+                        }
+
+                        this.hasRunOnce = true;
+                        this.stepCount = 0;
+                        this.totalCount = targetRows.length;
+                        this.kpiSuccess = 0;
+                        this.kpiFailed = 0;
+                        this.kpiIgnored = 0;
+                        $legacyTotal.text(targetRows.length);
+                        $legacyCurrent.text(0);
+
+                        const reportLines = [`=== ${actionName}报告（共 ${targetRows.length} 个页面） ===`];
+
                         for (const row of targetRows) {
                             if (useSelfDelete && !isOwnUserPageOrSubpage(row.title)) {
                                 this.stepCount += 1;
@@ -888,7 +931,7 @@
                             row.status = "running";
                             row.message = "";
 
-                            const outcome = await this.executeSinglePage(row.title, row.reason, watchlist, useSelfDelete);
+                            const outcome = await this.executeSinglePage(row.title, row.reason, watchlist, useSelfDelete, baseRevisions?.get(row.title));
                             this.stepCount += 1;
                             $legacyCurrent.text(this.stepCount);
 
