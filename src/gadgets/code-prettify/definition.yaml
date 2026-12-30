@@ -16,9 +16,7 @@ categories: []
 
 namespaces: []
 
-contentModels:
-  - Scribunto
-  - wikitext
+contentModels: []
 
 type: general
 
