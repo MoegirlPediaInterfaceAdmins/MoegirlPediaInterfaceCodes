@@ -22,10 +22,11 @@ beforeEach(() => {
         Title: class {
             constructor(readonly title: string) {}
             getPrefixedText() {
-                return this.title.split("#")[0];
+                return this.title.split("#")[0].replaceAll("_", " ");
             }
         },
-        config: { get: () => "/$1" },
+        config: { get: (key: string) => key === "wgScript" ? "/index.php" : "/$1" },
+        util: { getParamValue: (key: string, href: string) => new URL(href, location.href).searchParams.get(key) },
     });
 });
 
@@ -77,6 +78,16 @@ test("嵌套链接保留显示文字，新锚点优先", () => {
     }
     expect(replaceLink(text, "目标", link, false)).toBe("[[File:A|图注[[目标#一|文字]]]]");
     expect(replaceLink(text, "目标#二", link, false)).toBe("[[File:A|图注[[目标#二|文字]]]]");
+    expect(replaceLink(text, "文字", link, false)).toBe("[[File:A|图注[[文字#一|文字]]]]");
+});
+
+test("红链与普通链接统一规范化标题，锚点中的下划线保持不变", () => {
+    document.body.innerHTML = `<div id="mw-content-text"><ul>
+        <li><a class="new" href="/index.php?title=Foo_bar&amp;redlink=1">红链</a></li>
+        <li><a class="new" href="/index.php?title=Foo_bar%23A_B&amp;redlink=1">红链章节</a></li>
+        <li><a href="/Foo_bar#A_B">普通章节</a></li>
+    </ul></div>`;
+    expect(markOptions().map(({ title }) => title)).toEqual(["Foo bar", "Foo bar#A_B", "Foo bar#A_B"]);
 });
 
 test("嵌套列表不重复插入候选，遇到重定向循环回退原名", () => {

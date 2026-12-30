@@ -79,7 +79,7 @@ export const replaceLink = (text: string, title: string, link: Link, isRedirect:
             anchor = link.title.substring(hashPos);
         }
     }
-    if (titleHashPos === -1 && isSamePage(title, link.description)) {
+    if (!anchor && isSamePage(title, link.description)) {
         newContent = link.description;
     } else if (isRedirect) {
         newContent = titleWithoutAnchor + anchor;

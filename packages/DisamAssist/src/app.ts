@@ -55,6 +55,7 @@ export const component = Vue.defineComponent({
             if (event?.isComposing) {
                 return;
             }
+            event?.preventDefault();
             const title = input.value.trim();
             if (title) {
                 dialog.value = false;
@@ -90,6 +91,7 @@ export const component = Vue.defineComponent({
             if (session.value) {
                 return;
             }
+            // history 内部不做代理。每次选择、复原都会替换 current，触发面板重读计数和复原按钮状态。
             const active = Vue.shallowReactive(new Session(target, cfg, api, queue, report));
             active.loading = true;
             session.value = active;

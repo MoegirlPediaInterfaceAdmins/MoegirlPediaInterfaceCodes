@@ -51,7 +51,7 @@
         >
             <cdx-field>
                 <template #label>{{ uls("新的链接目标", "新的連結目標") }}</template>
-                <cdx-text-input v-model="input" @keydown.enter.prevent="submit" />
+                <cdx-text-input v-model="input" @keydown.enter="submit" />
             </cdx-field>
         </cdx-dialog>
         <teleport v-for="(marker, index) in markers" :key="index" :to="marker.host">

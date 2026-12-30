@@ -1,6 +1,6 @@
 import { getCanonicalTitle } from "./wikitext.ts";
 
-const extractPageName = (link: HTMLAnchorElement) => {
+const extractRawTitle = (link: HTMLAnchorElement) => {
     const href = link.getAttribute("href");
     if (!href || link.classList.contains("image")) {
         return null;
@@ -13,12 +13,20 @@ const extractPageName = (link: HTMLAnchorElement) => {
         return null;
     }
     try {
-        const name = decodeURIComponent(href.slice(prefix.length, href.length - suffix.length));
-        const hash = name.indexOf("#");
-        return hash < 0 ? getCanonicalTitle(name) : getCanonicalTitle(name.slice(0, hash)) + name.slice(hash);
+        return decodeURIComponent(href.slice(prefix.length, href.length - suffix.length));
     } catch {
         return null;
     }
+};
+
+const extractPageName = (link: HTMLAnchorElement) => {
+    const name = extractRawTitle(link);
+    if (!name) {
+        return null;
+    }
+    // 红链与普通链接只规范化标题，保留原始锚点。
+    const hash = name.indexOf("#");
+    return hash < 0 ? getCanonicalTitle(name) : getCanonicalTitle(name.slice(0, hash)) + name.slice(hash);
 };
 
 // 取各无序列表项的首个站内链接。嵌套列表可能重复命中同一个链接。
