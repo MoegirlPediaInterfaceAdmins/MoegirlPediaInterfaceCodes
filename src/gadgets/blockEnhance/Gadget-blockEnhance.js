@@ -25,7 +25,24 @@
     panel.id = "mw-checkuser-cidrform";
     // 站点样式通过 checkuser-show 向非用户查核员隐藏 CIDR 面板。
     panel.className = "checkuser-show blockEnhance-cidr";
-    panel.innerHTML = "<legend>检查指定IP列表的共同区段</legend><textarea id=\"mw-checkuser-iplist\" dir=\"ltr\" rows=\"5\" cols=\"50\"></textarea><br>通用CIDR：&nbsp;<input size=\"35\" id=\"mw-checkuser-cidr-res\" name=\"mw-checkuser-cidr-res\">&nbsp;<strong id=\"mw-checkuser-ipnote\">?</strong>";
+    panel.innerHTML = `
+        <legend class="cdx-label">
+            <span class="cdx-label__label__text">${wgULS("检查指定IP列表的共同区段", "檢查指定 IP 清單的共同區段")}</span>
+        </legend>
+        <div class="cdx-label">
+            <label class="cdx-label__label" for="mw-checkuser-iplist">${wgULS("IP 列表", "IP 清單")}</label>
+        </div>
+        <div class="cdx-text-area">
+            <textarea class="cdx-text-area__textarea" id="mw-checkuser-iplist" dir="ltr" rows="5" cols="50"></textarea>
+        </div>
+        <div class="cdx-label">
+            <label class="cdx-label__label" for="mw-checkuser-cidr-res">${wgULS("通用CIDR", "通用 CIDR")}</label>
+        </div>
+        <div class="cdx-text-input">
+            <input class="cdx-text-input__input" size="35" id="mw-checkuser-cidr-res" name="mw-checkuser-cidr-res" dir="ltr">
+        </div>
+        <div aria-live="polite">${wgULS("地址数量", "位址數量")}：<strong id="mw-checkuser-ipnote">?</strong></div>
+    `;
     const ipList = panel.querySelector("textarea");
     const cidrResult = panel.querySelector("input");
     const ipNote = panel.querySelector("strong");
@@ -223,10 +240,15 @@
         }
     };
 
-    const statusNote = document.createElement("p");
+    const statusNote = document.createElement("div");
     statusNote.setAttribute("role", "status");
     statusNote.className = "blockEnhance-loading";
-    statusNote.textContent = wgULS("正在核查封禁目标的权限……", "正在查核封鎖目標的權限……");
+    statusNote.innerHTML = `
+        <span>${wgULS("正在核查封禁目标的权限……", "正在查核封鎖目標的權限……")}</span>
+        <div class="cdx-progress-bar cdx-progress-bar--inline" aria-hidden="true">
+            <div class="cdx-progress-bar__bar"></div>
+        </div>
+    `;
 
     const syncLookupStatus = (form = document.querySelector(FORM_SELECTOR)) => {
         if (submissionStates.get(form) !== "checking") {

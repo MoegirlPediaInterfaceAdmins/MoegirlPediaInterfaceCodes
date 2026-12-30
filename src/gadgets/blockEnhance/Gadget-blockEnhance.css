@@ -16,6 +16,20 @@
     min-width: 0;
     max-width: 100%;
     margin: 0;
+    border: 1px solid var(--moe-border-color, #a2a9b1);
+    border-radius: 4px;
+    background-color: var(--moe-background-color-subtle, #f8f9fa);
+    padding: 0.75em;
+}
+
+.blockEnhance-cidr .cdx-label {
+    margin-bottom: 0.25em;
+}
+
+.blockEnhance-cidr .cdx-text-area,
+.blockEnhance-cidr .cdx-text-input {
+    min-width: 0;
+    margin-bottom: 0.75em;
 }
 
 .blockEnhance-cidr textarea,
@@ -26,4 +40,8 @@
 
 .blockEnhance-cidr textarea {
     width: 100%;
+}
+
+.blockEnhance-loading {
+    margin-block: 0.75em;
 }
