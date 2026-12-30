@@ -21,6 +21,7 @@ export class Session {
     current: { page: Page; link: Link } | null = null;
     loading = false;
     failed = false;
+    failedPage: string | null = null;
     limited = true;
 
     constructor(
@@ -85,6 +86,7 @@ export class Session {
     async nextPage() {
         this.loading = true;
         this.failed = false;
+        this.failedPage = null;
         const { signal } = this.controller;
         try {
             while (!signal.aborted && !this.current) {
@@ -114,7 +116,15 @@ export class Session {
                     return;
                 }
                 if (!this.cache.has(this.remaining[0])) {
-                    await this.loadBatch();
+                    try {
+                        await this.loadBatch();
+                    } catch (error) {
+                        // 批量读取失败时仅允许跳过队首页面，不丢弃同批其他页面。
+                        if (!this.isCancelled()) {
+                            this.failedPage = this.remaining[0];
+                        }
+                        throw error;
+                    }
                 }
                 if (this.isCancelled()) {
                     return;
@@ -144,6 +154,16 @@ export class Session {
         } finally {
             this.loading = false;
         }
+    }
+
+    async skipFailedPage() {
+        const title = this.failedPage;
+        if (!title || !this.failed || this.loading || this.isCancelled() || this.remaining[0] !== title) {
+            return;
+        }
+        this.remaining.shift();
+        this.displayed.add(title);
+        await this.nextPage();
     }
 
     // null 表示移除内链，undefined 表示跳过。
@@ -199,6 +219,7 @@ export class Session {
         change.page.content = step.before;
         this.current = { page: change.page, link: step.link };
         this.failed = false;
+        this.failedPage = null;
         if (!change.steps.length) {
             this.history.pop();
         }
