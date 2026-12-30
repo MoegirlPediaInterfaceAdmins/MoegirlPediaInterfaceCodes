@@ -236,7 +236,7 @@ export const getLocales = (): string[] => {
 };
 export const getMWDateFormat = (): string | null => mw.user.options.get("date") as string | null;
 export const editPreviewTable = (article: Title, h: RevisionRow[], reallyContribs?: boolean): string => {
-    let html = ["<table>"];
+    let html = ["<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"];
     let day: string | null = null;
     let curart: Title | string = article;
     let page: string | null = null;
@@ -276,7 +276,7 @@ export const editPreviewTable = (article: Title, h: RevisionRow[], reallyContrib
             day = thisDay;
         }
         if (thisDay) {
-            html.push(`<tr><td colspan=3><span class="popup_history_date">${thisDay}</span></td></tr>`);
+            html.push(`<tr><td colspan="4"><span class="popup_history_date">${thisDay}</span></td></tr>`);
         }
         html.push(`<tr class="popup_history_row_${i % 2 ? "odd" : "even"}">`);
         html.push(`<td>${makeFirstColumnLinks(h[i])}</td>`);
@@ -313,7 +313,7 @@ export const editPreviewTable = (article: Title, h: RevisionRow[], reallyContrib
         html.push("</tr>");
         html = [html.join("")];
     }
-    html.push("</table>");
+    html.push("</table></div>");
     return html.join("");
 };
 export const adjustDate = (d: Date, offset: number): Date => {
