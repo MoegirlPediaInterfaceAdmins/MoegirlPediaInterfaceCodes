@@ -223,9 +223,16 @@ const isEligiblePopupAnchor = (anchor: HTMLAnchorElement): boolean =>
     anchor.isConnected && getTooltipScope(anchor) !== undefined && isPopupLink(anchor)
     && (Boolean(getValueOf("popupTocLinks")) || !anchor.closest("#toc"));
 
+// 关闭图片链接弹窗时在事件入口阻止装配；含图片的图文混合链接也作为一个锚点处理。
+// 不能复用预览分派的直接子 img 判定：图片还可能被 picture/span 等元素包裹。
+const allowsImageLinkPopup = (anchor: HTMLAnchorElement): boolean =>
+    getValueOf("imagePopupsForImages") !== false || !anchor.querySelector("img");
+
+const isEligiblePopupHover = (anchor: HTMLAnchorElement): boolean => isEligiblePopupAnchor(anchor) && allowsImageLinkPopup(anchor);
+
 const onTooltipOver = (event: MouseEvent): void => {
     const anchor = eventAnchor(event.target);
-    if (!anchor || !crossedAnchorBoundary(anchor, event.relatedTarget) || !isEligiblePopupAnchor(anchor)) {
+    if (!anchor || !crossedAnchorBoundary(anchor, event.relatedTarget) || !isEligiblePopupHover(anchor)) {
         return;
     }
     if (hoveredAnchor && hoveredAnchor !== anchor) {
@@ -422,7 +429,7 @@ const mouseOverWikiLink = (a: HTMLAnchorElement, event: MouseEvent): void => {
         const key = action === "disable" ? "keyup" : "keydown";
         removeModifierKeyHandler(a);
         a.modifierKeyHandler = (e: Event): void => {
-            if (!isEligiblePopupAnchor(a)) {
+            if (!isEligiblePopupHover(a)) {
                 hoveredAnchor = null;
                 Reflect.apply(mouseOut, a, []);
                 return;
@@ -457,7 +464,7 @@ const isCorrectModifier = (_a: HTMLAnchorElement, evt?: MouseEvent): boolean => 
 };
 
 export const mouseOverWikiLink2 = (a: HTMLAnchorElement, evt?: MouseEvent): void => {
-    if (!isCorrectModifier(a, evt)) {
+    if (!allowsImageLinkPopup(a) || !isCorrectModifier(a, evt)) {
         return;
     }
     if (a.navpopup?.isVisible() && (a === eventsState.current.link || a.navpopup.pinned)) {

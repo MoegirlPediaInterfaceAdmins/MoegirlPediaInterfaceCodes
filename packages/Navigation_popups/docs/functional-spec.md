@@ -57,6 +57,7 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 
 ## 5. 页面预览
 
+- `imagePopupsForImages=false` 时含 `img` 子孙元素的链接不触发悬停弹窗（包括图文共用同一锚点），不会装配骨架或创建请求；文字文件链接仍可预览，默认 `true`。
 - 预览分派优先级（`nonsimplePopupContent`，锚点形态判定，顺序即优先级）：脚注/引用 → diff（`diff=…` 且 `popupPreviewDiffs`）→ 历史（`action=history` 且 `popupPreviewHistory`）→ 贡献（contribs 正则）→ 链入（backlinks 正则）→ 图片页（File 名字空间，且 `imagePopupsForImages` 或锚点不含图片）→ 其余（分类成员 + 用户信息按需追加，最后 revision 预览）；分类/用户预览与 revision 预览**并存**是上游设计。
 - 七类 API 查询（`loadAPIPreview` 的 queryType，各有独立 HTML 生成器）：`revision`（条目/模板正文与统计）、`history`（`rvlimit=popupHistoryPreviewLimit`）、`contribs`（`list=usercontribs&uclimit=popupContribsPreviewLimit`）、`userinfo`（IP → `list=blocks`；注册用户 → `list=users|usercontribs`〔萌百未部署 CentralAuth，globaluserinfo 族参数已移除，见 semantic-notes A11〕，随后 `loadMessagesIfMissing` 批量取用户组消息）、`category`（`list=categorymembers`）、`backlinks`（`list=backlinks`）、`imagepagepreview`（`prop=revisions|imageinfo`，`popupImageLinks` 开时附 `list=imageusage`）；另有两个独立 JSONP/表格路径：commons 共享资源页二段查询（见 §7）与 diff 的 `action=compare`（见 §6）。结果按 queryType 写入不同槽：`imagelinks`/`category` → `popupPostPreview`，`userinfo` → `popupUserData`，其余 → `popupPreview`（`revision` 走 `insertPreview` 管线，生成器失败时改写失败提示，见 semantic-notes A12）。
 - revision 查询：`action=query&prop=revisions|pageprops|info|images|categories&rvslots=main&rvprop=ids|timestamp|flags|comment|user|content&cllimit=max&imlimit=max`（oldid 用 revids，否则 titles；萌百未部署 Wikibase，`meta=wikibase` 已移除，见 semantic-notes A11）；提取 wikitext/lastModified/wikibase item。
