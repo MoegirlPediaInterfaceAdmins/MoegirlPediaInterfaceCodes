@@ -114,6 +114,7 @@ export const resetSite = (overrides: Partial<SiteConfig> = {}): void => {
     HC.use_up_down = true;
     HC.fixed_search = false;
     HC.no_autocommit = true;
+    HC.multi_autocommit = false;
     HC.del_needs_diff = true;
     HC.changeTag = "HotCat";
 

@@ -148,8 +148,6 @@ interface CommitForm {
     wpAutoSummary: HTMLInputElement;
     wpChangeTags: HTMLInputElement;
     wpEditToken: HTMLInputElement;
-    /** 表单中没有 wpSave 控件 */
-    wpSave?: HTMLInputElement;
     wpDiff: HTMLInputElement;
     oldid: HTMLInputElement;
     hcCommit: HTMLInputElement;

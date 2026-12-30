@@ -20,6 +20,7 @@ declare global {
     interface Window {
         HotCat?: HotCat & { nodeName?: string };
         hotcat_no_autocommit?: boolean;
+        hotcat_multi_autocommit?: boolean;
         hotcat_del_needs_diff?: boolean;
         hotcat_dont_add_to_watchlist?: boolean;
         hotcat_suggestion_delay?: number;

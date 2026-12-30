@@ -98,6 +98,21 @@ describe("performChanges：单编辑器", () => {
         HC.messages.prefix = "";
     });
 
+    it("开启多分类自动保存不改变单分类的差异确认", () => {
+        const [editor] = setupPage("text\n[[Category:Foo]]");
+        editor.currentCategory = "Bar";
+        editor.state = CategoryEditor.CHANGED;
+        HC.multi_autocommit = true;
+        state.editToken = "token";
+        const form = makeCommitForm();
+
+        performChanges(vi.fn(), editor);
+
+        expect(form.wpDiff.name).toBe("wpDiff");
+        expect(form.wpDiff.value).toBe("wpDiff");
+        expect(form.wpChangeTags.value).toBe("");
+    });
+
     it("自我编辑冲突时退回 diff", () => {
         const [editor] = setupPage("text\n[[Category:Foo]]");
         editor.currentCategory = "Bar";
