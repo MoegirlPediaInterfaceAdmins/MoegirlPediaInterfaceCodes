@@ -56,6 +56,8 @@ const HC: HotCat = {
         using: "——[[Help:HotCat小工具|HotCat]]",
         multi_change: "$1个分类",
         commit: "保存",
+        category_exists: "分类已存在",
+        category_missing: "分类不存在",
         suggestion_list: "分类建议",
         suggestion_engine: "搜索方式",
         ok: "确定",
@@ -103,8 +105,8 @@ const HC: HotCat = {
             || ns === nsIds.user && /\.(js|css|json)$/.test(site.conf.wgTitle);
     },
     wikitextContentModels: ["wikitext"],
-    existsYes: "https://storage.moegirl.org.cn/moegirl/commons/b/be/P_yes.svg",
-    existsNo: "https://storage.moegirl.org.cn/moegirl/commons/4/42/P_no.svg",
+    existsYes: "",
+    existsNo: "",
     engine_names: {
         searchindex: "搜索索引",
         pagelist: "页面列表",

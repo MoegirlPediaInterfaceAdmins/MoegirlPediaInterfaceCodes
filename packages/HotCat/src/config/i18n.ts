@@ -15,6 +15,8 @@ const hant: Pick<HotCat, "messages" | "categories" | "disambig_category" | "redi
         using: "——[[Help:HotCat小工具|HotCat]]",
         multi_change: "$1個分類",
         commit: "儲存",
+        category_exists: "分類已存在",
+        category_missing: "分類不存在",
         suggestion_list: "分類建議",
         suggestion_engine: "搜尋方式",
         ok: "確定",

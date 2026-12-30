@@ -11,6 +11,7 @@ import { checkMultiInput, makeActive, setMultiInput, showDab } from "./multi.ts"
 import { alertError } from "./dialogs.ts";
 import { getSelectionRange, setSelectionRange } from "./editor/selection.ts";
 import { position, scrollOffset, viewport } from "../util/layout.ts";
+import { styleAction, updateStatus } from "./icons.ts";
 import { buildForm } from "./editor/form.ts";
 import { fireSuggestionRequests, type SuggestionCallback } from "./editor/suggest.ts";
 import type { TitleList } from "../types.ts";
@@ -52,7 +53,7 @@ class CategoryEditor {
 
     form: HTMLFormElement | null = null;
     text!: HTMLInputElement;
-    icon!: HTMLImageElement;
+    icon!: HTMLElement;
     list: HTMLSelectElement | null = null;
     engineSelector?: HTMLSelectElement;
     ok!: HTMLInputElement;
@@ -112,8 +113,7 @@ class CategoryEditor {
             const lk = make("a");
             lk.href = "#catlinks";
             lk.onclick = this.open.bind(this);
-            lk.appendChild(make(HC.links.add, true));
-            lk.title = HC.tooltips.add;
+            styleAction(lk, "add");
             this.linkSpan.appendChild(lk);
             span = make(state.newDOM ? "li" : "span");
             span.className = "noprint";
@@ -172,16 +172,14 @@ class CategoryEditor {
             lk = make("a");
             lk.href = "#catlinks";
             lk.onclick = this.remove.bind(this);
-            lk.appendChild(make(HC.links.remove, true));
-            lk.title = HC.tooltips.remove;
+            styleAction(lk, "remove");
             this.normalLinks.appendChild(make(" ", true));
             this.normalLinks.appendChild(lk);
         }
         lk = make("a");
         lk.href = "#catlinks";
         lk.onclick = this.open.bind(this);
-        lk.appendChild(make(HC.links.change, true));
-        lk.title = HC.tooltips.change;
+        styleAction(lk, "change");
         this.normalLinks.appendChild(make(" ", true));
         this.normalLinks.appendChild(lk);
         if (!state.noSuggestions && HC.use_up_down) {
@@ -189,15 +187,13 @@ class CategoryEditor {
             lk = make("a");
             lk.href = "#catlinks";
             lk.onclick = this.down.bind(this);
-            lk.appendChild(make(HC.links.down, true));
-            lk.title = HC.tooltips.down;
+            styleAction(lk, "down");
             this.upDownLinks.appendChild(make(" ", true));
             this.upDownLinks.appendChild(lk);
             lk = make("a");
             lk.href = "#catlinks";
             lk.onclick = this.up.bind(this);
-            lk.appendChild(make(HC.links.up, true));
-            lk.title = HC.tooltips.up;
+            styleAction(lk, "up");
             this.upDownLinks.appendChild(make(" ", true));
             this.upDownLinks.appendChild(lk);
             this.normalLinks.appendChild(this.upDownLinks);
@@ -211,8 +207,7 @@ class CategoryEditor {
         lk = make("a");
         lk.href = "#catlinks";
         lk.onclick = this.restore.bind(this);
-        lk.appendChild(make(HC.links.restore, true));
-        lk.title = HC.tooltips.restore;
+        styleAction(lk, "restore");
         this.undelLink.appendChild(make(" ", true));
         this.undelLink.appendChild(lk);
         this.linkSpan.appendChild(this.undelLink);
@@ -258,7 +253,7 @@ class CategoryEditor {
         this.currentExists = this.lastSavedExists;
         this.currentHidden = this.lastSavedHidden;
         this.currentKey = this.lastSavedKey;
-        this.icon.src = this.currentExists ? HC.existsYes : HC.existsNo;
+        updateStatus(this.icon, this.currentExists);
         this.text.value = this.currentCategory + (this.currentKey !== null ? `|${this.currentKey}` : "");
         this.originalState = this.state;
         this.lastInput = this.currentCategory;
@@ -482,8 +477,7 @@ class CategoryEditor {
             const lk = make("a");
             lk.href = "#catlinks";
             lk.onclick = this.rollback.bind(this);
-            lk.appendChild(make(HC.links.undo, true));
-            lk.title = HC.tooltips.undo;
+            styleAction(lk, "undo");
             span.appendChild(make(" ", true));
             span.appendChild(lk);
             this.normalLinks.appendChild(span);
@@ -749,7 +743,7 @@ class CategoryEditor {
                 this.engineSelector.style.display = "none";
             }
             if (engineName && !suggestionConfigs[engineName].temp) {
-                this.icon.src = HC.existsNo;
+                updateStatus(this.icon, false);
                 this.inputExists = false;
             }
             return;
@@ -758,7 +752,7 @@ class CategoryEditor {
         const completed = this.autoComplete(firstTitle, v, vNormalized, key, dontAutocomplete);
         const existing = completed || Boolean(knownToExist) || firstTitle === replaceShortcuts(v, HC.shortcuts);
         if (engineName && !suggestionConfigs[engineName].temp) {
-            this.icon.src = existing ? HC.existsYes : HC.existsNo;
+            updateStatus(this.icon, existing);
             this.inputExists = existing;
         }
         if (completed) {
@@ -819,7 +813,8 @@ class CategoryEditor {
         if (nofItems < HC.listSize) {
             maxListHeight = listh / nofItems * HC.listSize;
         }
-        const textPos = position(this.text);
+        const group = this.text.parentElement!;
+        const textPos = position(group);
         const nl = 0;
         const textBoxWidth = this.text.offsetWidth || this.text.clientWidth;
         const engineSelector = this.engineName ? this.engineSelector : undefined;
@@ -841,9 +836,9 @@ class CategoryEditor {
             engineSelector.style.setProperty(anchor, `${nl}px`);
         }
         if (textPos.y < maxListHeight + offset + 1) {
-            nt = this.text.offsetHeight + offset + 1;
+            nt = group.offsetHeight + offset + 1;
             if (engineSelector) {
-                engineSelector.style.top = `${this.text.offsetHeight}px`;
+                engineSelector.style.top = `${group.offsetHeight}px`;
             }
         } else {
             nt = -listh - offset - 1;
@@ -993,7 +988,7 @@ class CategoryEditor {
             }
             this.lastInput = list.options[tgt].text;
             this.inputExists = true;
-            this.icon.src = HC.existsYes;
+            updateStatus(this.icon, true);
             this.state = CategoryEditor.CHANGE_PENDING;
         }
         return true;

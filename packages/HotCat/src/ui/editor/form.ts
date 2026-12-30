@@ -86,8 +86,9 @@ const buildForm = (editor: CategoryEditor): HTMLFormElement => {
         });
     }
     editor.text = text;
-    editor.icon = make("img");
-    editor.icon.width = 20;
+    editor.icon = make("span");
+    editor.icon.className = "hotcat-status";
+    editor.icon.setAttribute("role", "img");
     let list: HTMLSelectElement | null = null;
     if (!state.noSuggestions) {
         list = make("select");

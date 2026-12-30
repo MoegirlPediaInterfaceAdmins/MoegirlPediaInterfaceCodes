@@ -40,7 +40,45 @@ html.skin-theme-clientpref-night .skin-vector-2022 {
 }
 
 @media (width <= 640px) {
+    /* Vector 分类项目为 inline-block，限制其宽度而不仅是内部表单。 */
+    #catlinks li:has(> form > .hotcatinput) {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
     .hotcatinput {
         display: flex;
+        max-width: min(100%, calc(100vw - 2rem));
     }
+}
+
+a.hotcat-action.cdx-button {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 3px;
+    color: var(--moe-text-color, CanvasText);
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+.hotcat-action > sup {
+    margin-inline-start: -7px;
+    align-self: flex-start;
+    line-height: 1;
+}
+
+.hotcat-icon,
+.hotcat-status > img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    fill: currentcolor;
+}
+
+.hotcat-status--exists {
+    color: var(--moe-color-success, #177860);
+}
+
+.hotcat-status--missing {
+    color: var(--moe-color-danger, var(--color-destructive, #d73333));
 }

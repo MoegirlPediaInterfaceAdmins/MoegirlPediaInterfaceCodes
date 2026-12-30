@@ -54,6 +54,7 @@ describe("展开表单", () => {
         expect(editor.form?.style.display).toBe("inline");
         expect(editor.linkSpan.style.display).toBe("none");
         expect(editor.text.value).toBe("Foo");
+        expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_exists);
     });
 
     it("show 支持只读模式", () => {
@@ -227,6 +228,9 @@ describe("建议列表", () => {
         editor.showSuggestions(titles("Foo"), false, "Fo", "combined");
         expect(editor.text.value).toBe("Foo");
         expect(editor.lastInput).toBe("Foo");
+        expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_exists);
+        editor.showSuggestions(null, false, "Fo", "combined");
+        expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_missing);
     });
 
     it("多候选按前缀排序并选中第一个", () => {
@@ -245,6 +249,7 @@ describe("建议列表", () => {
         editor.text.value = "Fo";
         editor.showSuggestions(titles("Foo", "Foobar"), false, "Fo", "combined");
         expect(editor.highlightSuggestion(1)).toBe(true);
+        expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_exists);
         expect(editor.text.value).toBe("Foobar");
         expect(editor.resetKeySelection()).toBe(true);
         // 回到「上一次真实输入」——此时它已被首个候选的自动补全改写为 Foo

@@ -1,3 +1,4 @@
+import { styleBatchAction } from "./icons.ts";
 import { HC } from "../config/hotcat.ts";
 import { site, state } from "../runtime.ts";
 import { make, findByClass } from "../util/dom.ts";
@@ -189,15 +190,15 @@ const setup = (additionalWork?: () => void): void => {
         enableMulti.appendChild(make("\u00A0", true));
         state.multiSpan = make("span");
         enableMulti.appendChild(state.multiSpan);
-        state.multiSpan.innerHTML = `(<a>${HC.addmulti}</a>)`;
-        const lk = state.multiSpan.getElementsByTagName("a")[0];
+        const lk = make("a");
+        lk.href = "#catlinks";
+        styleBatchAction(lk);
+        state.multiSpan.appendChild(lk);
         lk.onclick = (evt) => {
             setMultiInput();
             checkMultiInput();
             return evtKill(evt);
         };
-        lk.title = HC.multi_tooltip;
-        lk.style.cursor = "pointer";
     }
     state.cleanedText = null;
     additionalWork?.();
