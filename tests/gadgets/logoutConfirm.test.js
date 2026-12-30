@@ -54,3 +54,9 @@ test("leaves the logged-out and other non-confirmation pages untouched", async (
     const $ = await setup("Userlogout", html);
     expect($("#mw-content-text").html()).toBe(html);
 });
+
+test("preserves a logout confirmation form without a tokenized link", async () => {
+    const html = '<p>If you wish to log out</p><form action="/Special:Userlogout" method="post"><input type="hidden" name="logoutToken" value="confirm"><button type="submit">Log out</button></form>';
+    const $ = await setup("Userlogout", html);
+    expect($("#mw-content-text").html()).toBe(html);
+});
