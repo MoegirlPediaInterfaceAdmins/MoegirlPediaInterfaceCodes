@@ -522,18 +522,18 @@ describe("editPreviewTable · history 态（经 APIhistoryPreviewHTML）", () =>
         { revid: 80, timestamp: "2026-01-01T09:00:00Z", user: "Bob", commenthidden: true },
     ];
 
-    it("日期分组、奇偶行、cur/last 锚、IP 用户 Special:Contributions、minor 与隐藏摘要（照搬勿修：colspan 不加引号）", async () => {
+    it("日期分组、奇偶行、cur/last 锚、IP 用户 Special:Contributions、minor 与隐藏摘要", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const TB = f.site.siteState.titlebase;
         const html = f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: ROWS } } } }), navpopWith(f));
         expect(html).toBe(
-            "<table>"
-            + "<tr><td colspan=3><span class=\"popup_history_date\">2026-01-02</span></td></tr>"
+            "<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"
+            + "<tr><td colspan=\"4\"><span class=\"popup_history_date\">2026-01-02</span></td></tr>"
             + `<tr class="popup_history_row_even"><td>(<a href="${TB}Foo&diff=100&oldid=100">当前</a>&nbsp;|&nbsp;<a href="${TB}Foo&diff=prev&oldid=100">之前</a>)</td><td><a href="${TB}Foo&oldid=100">03:04:05</a></td><td><a href="${TB}User:Alice">Alice</a></td><td>fix typo</td></tr>`
             + `<tr class="popup_history_row_odd"><td>(<a href="${TB}Foo&diff=100&oldid=90">当前</a>&nbsp;|&nbsp;<a href="${TB}Foo&diff=prev&oldid=90">之前</a>)</td><td><a href="${TB}Foo&oldid=90">05:06:07</a></td><td><a href="${TB}Special:Contributions&target=1.2.3.4">1.2.3.4</a></td><td><b>小 </b></td></tr>`
-            + "<tr><td colspan=3><span class=\"popup_history_date\">2026-01-01</span></td></tr>"
+            + "<tr><td colspan=\"4\"><span class=\"popup_history_date\">2026-01-01</span></td></tr>"
             + `<tr class="popup_history_row_even"><td>(<a href="${TB}Foo&diff=100&oldid=80">当前</a>&nbsp;|&nbsp;<a href="${TB}Foo&diff=prev&oldid=80">之前</a>)</td><td><a href="${TB}Foo&oldid=80">09:00:00</a></td><td><a href="${TB}User:Bob">Bob</a></td><td>历史版本被隐藏</td></tr>`
-            + "</table>",
+            + "</table></div>",
         );
     });
 
@@ -566,24 +566,24 @@ describe("editPreviewTable · contribs 态（经 APIcontribsPreviewHTML）", () 
             { revid: 190, title: "Bar Baz", timestamp: "2026-01-02T04:05:06Z", user: "Alice", minor: true },
         ] } }), navpopWith(f));
         expect(html).toBe(
-            "<table>"
-            + "<tr><td colspan=3><span class=\"popup_history_date\">2026-01-02</span></td></tr>"
+            "<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"
+            + "<tr><td colspan=\"4\"><span class=\"popup_history_date\">2026-01-02</span></td></tr>"
             + `<tr class="popup_history_row_even"><td>(<a href="${TB}Foo&diff=prev&oldid=200">差异</a>&nbsp;|&nbsp;<a href="${TB}Foo&action=history">历史</a>)</td><td><a href="${TB}Foo&oldid=200">03:04:05</a></td><td><a href="${TB}Foo">Foo</a></td><td>c1</td></tr>`
             + `<tr class="popup_history_row_odd"><td>(<a href="${TB}Bar_Baz&diff=prev&oldid=190">差异</a>&nbsp;|&nbsp;<a href="${TB}Bar_Baz&action=history">历史</a>)</td><td><a href="${TB}Bar_Baz&oldid=190">04:05:06</a></td><td><b>小 </b><a href="${TB}Bar_Baz">Bar Baz</a></td><td></td></tr>`
-            + "</table>",
+            + "</table></div>",
         );
     });
 
     it("空贡献列表产出空表（contribs 态不取 h[0]，不抛）", async () => {
         const f = await fresh();
-        expect(f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [] } }), navpopWith(f))).toBe("<table></table>");
+        expect(f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [] } }), navpopWith(f))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
     });
 
     it("响应无 query/usercontribs：usercontribs ?? [] 兜底为空表", async () => {
         const f = await fresh();
         const art = new f.title.Title("User:Alice");
-        expect(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, { query: {} }), navpopWith(f))).toBe("<table></table>");
-        expect(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, {}), navpopWith(f))).toBe("<table></table>");
+        expect(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, { query: {} }), navpopWith(f))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
+        expect(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, {}), navpopWith(f))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
     });
 
     it("行缺 title/timestamp：空标题与 Invalid Date 照落（三处 ?? 兜底）", async () => {
@@ -591,10 +591,10 @@ describe("editPreviewTable · contribs 态（经 APIcontribsPreviewHTML）", () 
         const TB = f.site.siteState.titlebase;
         const html = f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [{ revid: 200, user: "Alice" }] } }), navpopWith(f));
         expect(html).toBe(
-            "<table>"
-            + "<tr><td colspan=3><span class=\"popup_history_date\">NaN-NaN-NaN</span></td></tr>"
+            "<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"
+            + "<tr><td colspan=\"4\"><span class=\"popup_history_date\">NaN-NaN-NaN</span></td></tr>"
             + `<tr class="popup_history_row_even"><td>(<a href="${TB}&diff=prev&oldid=200">差异</a>&nbsp;|&nbsp;<a href="${TB}&action=history">历史</a>)</td><td><a href="${TB}&oldid=200">NaN:NaN:NaN</a></td><td><a href="${TB}"></a></td><td></td></tr>`
-            + "</table>",
+            + "</table></div>",
         );
     });
 });

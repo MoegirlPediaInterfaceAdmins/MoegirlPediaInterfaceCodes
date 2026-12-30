@@ -179,6 +179,71 @@
     background: none;
 }
 
+// 历史/贡献预览保留两列操作和时刻的完整显示；较长用户名与摘要自然换行。
+.popup_history_wrap {
+    container-type: inline-size;
+    overflow-x: auto;
+}
+
+.popup_history_table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.popup_history_table td {
+    padding: 2px 4px;
+    vertical-align: top;
+}
+
+.popup_history_table td:first-child:not([colspan]),
+.popup_history_table td:nth-child(2) {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.popup_history_table td:nth-child(3) {
+    min-width: 6em;
+    max-width: 12em;
+}
+
+.popupPreview .popup_history_table td:last-child:not([colspan]) {
+    min-width: 7em;
+    word-break: normal;
+}
+
+// 窄弹窗中让摘要独占一行，避免为了容纳四列而出现难以阅读的窄栏。
+@container (width < 24em) {
+    .popup_history_table,
+    .popup_history_table tbody {
+        display: block;
+    }
+
+    .popup_history_table tr {
+        display: grid;
+        grid-template-columns: max-content max-content minmax(0, 1fr);
+    }
+
+    .popup_history_table td:first-child:not([colspan]),
+    .popup_history_table td:nth-child(2) {
+        width: auto;
+    }
+
+    .popup_history_table td:nth-child(3) {
+        min-width: 0;
+        max-width: none;
+    }
+
+    .popup_history_table td[colspan],
+    .popupPreview .popup_history_table td:last-child:not([colspan]) {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .popup_history_table td:last-child:not([colspan]):empty {
+        display: none;
+    }
+}
+
 .popup_history_row_even {
     background: var(--moe-background-color-subtle, #f8f9fa);
 }
