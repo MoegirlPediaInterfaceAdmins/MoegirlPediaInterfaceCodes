@@ -8,7 +8,7 @@
     (window.RLQ ||= []).push([
         ["jquery", "mediawiki.base", "ext.gadget.libCachedCode", "ext.gadget.site-lib"],
         () => {
-            const MERMAID_LIB_URL = "https://testingcf.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js";
+            const MERMAID_LIB_URL = "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js";
             const CONTAINER_SELECTOR = "pre.mermaid";
 
             const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -25,7 +25,7 @@
 
             let pendingRequest;
             const requestMermaid = async () => {
-                await libCachedCode.injectCachedCode(MERMAID_LIB_URL, "script", undefined, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 });
+                await libCachedCode.loadFirst(libCachedCode.jsDelivrURLs(MERMAID_LIB_URL), (url) => libCachedCode.injectCachedCode(url, "script", undefined, { revalidateAfterMs: 30 * 24 * 60 * 60 * 1000 }));
 
                 return window.mermaid;
             };

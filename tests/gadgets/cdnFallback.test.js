@@ -367,3 +367,36 @@ test("Prism retries a failed configuration without executing Wikiparser again", 
     expect(highlightElement).toHaveBeenCalledOnce();
     log.mockRestore();
 });
+
+test.each([0, 1, 2])("Mermaid tries jsDelivr sources in order after %i failures", async (failures) => {
+    const { window, storage } = await setup();
+    const $ = jQueryFactory(window);
+    let renderContent;
+    window.mw = { hook: () => ({ add: (fn) => {
+        renderContent = fn;
+    } }) };
+    window.matchMedia = () => ({ matches: false, addEventListener: vi.fn() });
+    window.mermaid = {
+        initialize: vi.fn(),
+        render: vi.fn().mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }),
+    };
+    const request = vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve("/* Mermaid */") });
+    for (let i = 0; i < failures; i++) {
+        request.mockResolvedValueOnce({ ok: false, status: 503 });
+    }
+    window.fetch = request;
+    window.eval(await readFile(new URL("../../widgets/zh/Mermaid/script.js", import.meta.url), "utf8"));
+    window.RLQ[0][1]();
+    const content = $('<div><pre class="mermaid">graph TD; A-->B</pre></div>');
+    const rendered = renderContent(content);
+    const urls = ["cdn", "fastly", "testingcf"].map((mirror) => `https://${mirror}.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js`);
+    await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
+    window.document.scripts[0].dispatchEvent(new window.Event("load"));
+    await rendered;
+    expect(request.mock.calls.map(([url]) => url)).toEqual(urls.slice(0, failures + 1));
+    expect(content.find("pre").attr("data-mermaid-status")).toBe("done");
+    expect(storage.get(`AnnTools-libCachedCode:v2:${urls[failures]}`)).toEqual({
+        code: "/* Mermaid */",
+        fetchedAt: expect.any(Number),
+    });
+});
