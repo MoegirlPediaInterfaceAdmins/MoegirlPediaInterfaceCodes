@@ -10,6 +10,8 @@ interface HotCatMessages {
     using: string;
     multi_change: string | string[];
     commit: string;
+    suggestion_list: string;
+    suggestion_engine: string;
     ok: string;
     cancel: string;
     multi_error: string;

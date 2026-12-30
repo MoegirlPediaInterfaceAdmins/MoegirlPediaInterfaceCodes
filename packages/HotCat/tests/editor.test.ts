@@ -67,6 +67,9 @@ describe("展开表单", () => {
         vi.spyOn(jQuery, "ajax").mockImplementation(() => ({}) as unknown as JQuery.jqXHR);
         const { editor } = makeEditor();
         editor.open(new MouseEvent("click"));
+        expect(editor.text.getAttribute("aria-label")).toBe(HC.categories);
+        expect(editor.list?.getAttribute("aria-label")).toBe(HC.messages.suggestion_list);
+        expect(editor.engineSelector?.getAttribute("aria-label")).toBe(HC.messages.suggestion_engine);
         editor.selectEngine("pagelist");
         expect(editor.engineSelector?.value).toBe("pagelist");
     });

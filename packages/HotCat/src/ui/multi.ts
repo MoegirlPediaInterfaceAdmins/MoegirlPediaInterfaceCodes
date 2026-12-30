@@ -115,6 +115,7 @@ const setMultiInput = (): void => {
     }
     const commitButton = make("input");
     commitButton.type = "button";
+    commitButton.className = "cdx-button cdx-button--action-progressive cdx-button--weight-primary";
     commitButton.value = HC.messages.commit;
     commitButton.onclick = multiSubmit;
     state.commitButton = commitButton;

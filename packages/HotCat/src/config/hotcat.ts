@@ -56,6 +56,8 @@ const HC: HotCat = {
         using: "——[[Help:HotCat小工具|HotCat]]",
         multi_change: "$1个分类",
         commit: "保存",
+        suggestion_list: "分类建议",
+        suggestion_engine: "搜索方式",
         ok: "确定",
         cancel: "取消",
         multi_error: "无法连接到萌百服务器，因此您的分类更改无法保存，由此引发的不便我们深表歉意。",

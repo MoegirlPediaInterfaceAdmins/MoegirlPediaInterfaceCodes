@@ -8,3 +8,39 @@ html.skin-theme-clientpref-night .skin-vector-2022 {
         --hotcat-changed-background: var(--background-color-warning-subtle, #403219);
     }
 }
+
+.hotcatinput {
+    display: inline-flex;
+    position: relative;
+    flex-wrap: wrap;
+    gap: 0.25em;
+    align-items: center;
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+/* 保留 size（HotCat.editbox_width）与候选框的定位参照。 */
+.hotcatinput > .cdx-text-input__input {
+    width: auto;
+    max-width: 100%;
+}
+
+.hotcatinput > .cdx-select {
+    min-width: 0;
+}
+
+/* 多行候选列表不是单选下拉按钮，保留浏览器原有的选择及键盘行为。 */
+.hotcatinput > select[size] {
+    box-sizing: border-box;
+    border: 1px solid var(--moe-border-color, currentColor);
+    border-radius: 2px;
+    background-color: var(--moe-background-color-card, Canvas);
+    color: var(--moe-text-color, CanvasText);
+    font: inherit;
+}
+
+@media (width <= 640px) {
+    .hotcatinput {
+        display: flex;
+    }
+}
