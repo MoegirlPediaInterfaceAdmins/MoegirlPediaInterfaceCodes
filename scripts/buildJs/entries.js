@@ -1,6 +1,7 @@
 import path from "node:path";
 import ts from "typescript";
 import { browserBundleOptions, bundleWithRolldown } from "#build/rolldown";
+import { check, productionConfig } from "./productionConfig.js";
 
 // 每个入口独立遍历，循环引用只在本次查找中去重。
 export const importsShared = (fileName, source = ts.sys.readFile(fileName)) => {
@@ -31,6 +32,8 @@ export const importsShared = (fileName, source = ts.sys.readFile(fileName)) => {
 export const bundleEntry = async (input) => {
     const options = browserBundleOptions({
         input,
+        // Rolldown 只打包，类字段等语法交给 TypeScript 按生产配置统一降级。
+        target: "esnext",
         plugins: [{
             name: "resource-loader",
             // require 由 MediaWiki 提供，不能解析到本地 npm 副本。
@@ -49,5 +52,11 @@ export const bundleEntry = async (input) => {
     if (files.size !== 1 || typeof code !== "string") {
         throw new Error(`Expected one script for ${input}`);
     }
-    return code;
+    const result = ts.transpileModule(code, {
+        fileName: input,
+        compilerOptions: { ...productionConfig.options, rootDir: undefined, outDir: undefined },
+        reportDiagnostics: true,
+    });
+    check(result.diagnostics);
+    return result.outputText;
 };

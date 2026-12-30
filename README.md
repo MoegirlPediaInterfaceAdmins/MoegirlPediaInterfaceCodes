@@ -86,7 +86,7 @@
   - `npm run test:tsc:widgets` 使用独立的 TypeScript 项目，只检查类型，`npm test` 也会执行这项检查。新 JS 可用 `// @ts-check` 启用类型检查。
 - `npm run build` 手动编译全部（CSS、JS 和 Widget）源码
   - `npm run build:css` 手动编译所有 CSS 代码
-  - `npm run build:js` 手动编译所有 JS 代码。对 `src/` 下静态导入 `#shared/` 的 JS 入口，[构建脚本](scripts/buildJs/index.js) 使用 Rolldown 生成独立的 ES2020 脚本，其他入口沿用 tsc
+  - `npm run build:js` 手动编译所有 JS 代码。对 `src/` 下静态导入 `#shared/` 的 JS 入口，[构建脚本](scripts/buildJs/index.js) 先用 Rolldown 打包为独立脚本，再用 TypeScript 按 `tsconfig.production.json` 降级到 ES2020，其他入口沿用 tsc
 - `npm run package:build` 编译 [`packages`](packages) 下的源码包，产物写入 `dist/`（构建链暂存区，不进入仓库）
 - `npm run package:test` 对源码包执行构建幂等检查与单元测试
 
