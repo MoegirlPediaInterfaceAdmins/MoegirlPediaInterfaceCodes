@@ -47,17 +47,21 @@ $(() => {
                     autoHide: false,
                     tag: "lr-flagEditWar",
                 });
-                const { parse } = await api.get({
-                    action: "parse",
+                const { query } = await api.get({
+                    action: "query",
                     assertuser: username,
-                    prop: "wikitext|revid",
-                    oldid: baserevid,
-                    section: 0,
+                    formatversion: 2,
+                    prop: "revisions",
+                    revids: baserevid,
+                    rvprop: "content",
+                    rvslots: "main",
+                    rvsection: 0,
                 });
-                if (parse.revid !== baserevid) {
-                    throw new Error("页面版本不匹配，请刷新后重试。");
+                const source = query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content;
+                if (typeof source !== "string") {
+                    throw new Error("无法读取页面导言，请刷新后重试。");
                 }
-                const text = parse.wikitext["*"].replace(/\{\{编辑战(?:\|.*?)?\}\}\n?/, template);
+                const text = source.replace(/\{\{编辑战(?:\|.*?)?\}\}\n?/, template);
 
                 mw.notify("正在修改编辑战模板……", {
                     title: "正在标记编辑战",
