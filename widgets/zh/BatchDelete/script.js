@@ -363,7 +363,7 @@
                     titles: chunk.join("|"),
                     formatversion: "2",
                 });
-                const normalized = new Map((query.normalized || []).map(({ from, to }) => [from, to]));
+                const normalized = new Map((query.normalized || []).map(({ from, fromencoded, to }) => [fromencoded ? decodeURIComponent(from) : from, to]));
                 const pages = new Map(query.pages.map((page) => [page.title, page]));
                 for (const title of chunk) {
                     const page = pages.get(normalized.get(title) ?? title);

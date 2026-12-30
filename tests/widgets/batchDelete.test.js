@@ -152,6 +152,25 @@ it("captures revisions before confirmation, including normalized titles and redi
     expect(rows[0].message).toContain("editconflict");
 });
 
+it("captures the revision of a non-NFC title when the API encodes normalized.from", async () => {
+    const { app, post, postWithToken } = await loadWidget(["patroller"]);
+    const title = "か\u3099";
+    const rows = [{ title }];
+    post.mockResolvedValueOnce({
+        query: {
+            normalized: [{ from: "%E3%81%8B%E3%82%99", fromencoded: true, to: "が" }],
+            pages: [{ title: "が", lastrevid: 42 }],
+        },
+    });
+    app.showConfirm.mockResolvedValue(true);
+    postWithToken.mockImplementationOnce(() => window.$.Deferred().resolve({ edit: { result: "Success", newrevid: 43 } }).promise());
+    await app.runBatchTask(rows);
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ prop: "info", titles: title }));
+    expect(postWithToken).toHaveBeenCalledOnce();
+    expect(postWithToken).toHaveBeenCalledWith("csrf", expect.objectContaining({ action: "edit", title, baserevid: 42, nocreate: true }));
+    expect(rows[0].status).toBe("success");
+});
+
 it("protects self-deletion and does not recreate a page deleted after confirmation", async () => {
     const { app, post, postWithToken } = await loadWidget(["autoconfirmed"]);
     const rows = ["User:Alice/Test", "User:Alice/Missing", "User:Bob/Test"].map((title) => ({ title }));
