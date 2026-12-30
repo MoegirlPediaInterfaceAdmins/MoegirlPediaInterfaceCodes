@@ -34,8 +34,8 @@ describe("HC 默认值", () => {
             up: "(↑)",
         });
         expect(HC.automationChangeTag).toBe("Automation tool");
-        expect(HC.existsYes).toContain("P_yes.svg");
-        expect(HC.existsNo).toContain("P_no.svg");
+        expect(HC.existsYes).toBe("");
+        expect(HC.existsNo).toBe("");
         expect(HC.wikitextContentModels).toEqual(["wikitext"]);
     });
 
@@ -85,7 +85,7 @@ describe("简体中文覆盖层", () => {
 
     it("浅拷贝不会清掉未覆盖的块（links / existsYes）", () => {
         expect(HC.links.add).toBe("(+)");
-        expect(HC.existsYes).toContain("P_yes.svg");
+        expect(HC.existsYes).toBe("");
     });
 
     it("繁体变体应用繁体覆盖（覆盖为单向合并，简体默认值无需覆盖）", () => {

@@ -162,14 +162,14 @@ describe("resolveOne", () => {
         resolveOne({ title: "Category:Foo", categoryinfo: { hidden: "" } }, [editor]);
         expect(editor.currentHidden).toBe(true);
         expect(editor.inputExists).toBe(true);
-        expect(editor.icon.src).toBe(HC.existsYes);
+        expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_exists);
     });
 
     it("缺失页面标记为不存在", () => {
         const editor = makeEditor("Foo");
         resolveOne({ title: "Category:Foo", missing: "" }, [editor]);
         expect(editor.inputExists).toBe(false);
-        expect(editor.icon.src).toBe(HC.existsNo);
+        expect(editor.icon.getAttribute("aria-label")).toBe(HC.messages.category_missing);
     });
 
     it("重定向分类给出唯一目标", () => {
@@ -248,12 +248,12 @@ describe("resolveMulti", () => {
         expect(first.text.value).toBe("X|K");
         expect(first.currentHidden).toBe(true);
         expect(first.inputExists).toBe(true);
-        expect(first.icon.src).toBe(HC.existsYes);
+        expect(first.icon.getAttribute("aria-label")).toBe(HC.messages.category_exists);
         expect(second.text.value).toBe("Y");
         expect(second.currentHidden).toBe(false);
         expect(missing.text.value).toBe("Missing");
         expect(missing.inputExists).toBe(false);
-        expect(missing.icon.src).toBe(HC.existsNo);
+        expect(missing.icon.getAttribute("aria-label")).toBe(HC.messages.category_missing);
     });
 
     it("请求失败时仍然回调（并标记 noSuggestions）", async () => {

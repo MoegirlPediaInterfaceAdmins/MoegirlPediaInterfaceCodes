@@ -14,6 +14,8 @@ const buildForm = (editor: CategoryEditor): HTMLFormElement => {
     editor.form = form;
     const text = make("input");
     text.type = "text";
+    text.className = "cdx-text-input__input";
+    text.setAttribute("aria-label", HC.categories);
     text.size = HC.editbox_width;
     if (!state.noSuggestions) {
         text.onkeyup = (evt) => {
@@ -84,11 +86,13 @@ const buildForm = (editor: CategoryEditor): HTMLFormElement => {
         });
     }
     editor.text = text;
-    editor.icon = make("img");
-    editor.icon.width = 20;
+    editor.icon = make("span");
+    editor.icon.className = "hotcat-status";
+    editor.icon.setAttribute("role", "img");
     let list: HTMLSelectElement | null = null;
     if (!state.noSuggestions) {
         list = make("select");
+        list.setAttribute("aria-label", HC.messages.suggestion_list);
         list.onclick = () => {
             if (editor.highlightSuggestion(0)) {
                 editor.textchange(false, true);
@@ -116,6 +120,8 @@ const buildForm = (editor: CategoryEditor): HTMLFormElement => {
         };
         if (!HC.fixed_search) {
             const engineSelector = make("select");
+            engineSelector.className = "cdx-select";
+            engineSelector.setAttribute("aria-label", HC.messages.suggestion_engine);
             for (const key in suggestionConfigs) {
                 if (suggestionConfigs[key].show) {
                     const opt = make("option");
@@ -155,31 +161,33 @@ const buildForm = (editor: CategoryEditor): HTMLFormElement => {
     };
     const OK = make("input");
     OK.type = "button";
+    OK.className = "cdx-button cdx-button--action-progressive";
     OK.value = button_label("wpOkUploadLbl", HC.messages.ok);
     OK.onclick = editor.accept.bind(editor);
     editor.ok = OK;
     const cancel = make("input");
     cancel.type = "button";
+    cancel.className = "cdx-button";
     cancel.value = button_label("wpCancelUploadLbl", HC.messages.cancel);
     cancel.onclick = editor.cancel.bind(editor);
     editor.cancelButton = cancel;
     const span = make("span");
     span.className = "hotcatinput";
-    span.style.position = "relative";
     span.appendChild(text);
-    span.appendChild(make("\u00A0", true));
-    span.style.whiteSpace = "nowrap";
     if (list) {
         span.appendChild(list);
     }
     if (editor.engineSelector) {
         span.appendChild(editor.engineSelector);
     }
+    const controls = make("span");
+    controls.className = "hotcat-controls";
     if (!state.noSuggestions) {
-        span.appendChild(editor.icon);
+        controls.appendChild(editor.icon);
     }
-    span.appendChild(OK);
-    span.appendChild(cancel);
+    controls.appendChild(OK);
+    controls.appendChild(cancel);
+    span.appendChild(controls);
     form.appendChild(span);
     form.style.display = "none";
     editor.span.appendChild(form);

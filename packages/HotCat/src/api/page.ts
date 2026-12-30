@@ -1,3 +1,4 @@
+import { updateStatus } from "../ui/icons.ts";
 import { HC } from "../config/hotcat.ts";
 import { site, state } from "../runtime.ts";
 import { replaceShortcuts } from "../util/text.ts";
@@ -114,7 +115,7 @@ const resolveOne = (page: ApiPage, toResolve: CategoryEditor[], normalized?: Rea
     for (const editor of editors) {
         editor.currentHidden = is_hidden;
         editor.inputExists = !is_missing;
-        editor.icon.src = is_missing ? HC.existsNo : HC.existsYes;
+        updateStatus(editor.icon, !is_missing);
     }
     if (is_missing) {
         return;

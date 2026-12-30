@@ -8,3 +8,138 @@ html.skin-theme-clientpref-night .skin-vector-2022 {
         --hotcat-changed-background: var(--background-color-warning-subtle, #403219);
     }
 }
+
+.hotcatinput {
+    display: inline-flex;
+    position: relative;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+/* 输入框按 HotCat.editbox_width 保留原有 size，空间不足时适当收窄。 */
+.hotcatinput > .cdx-text-input__input {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.hotcat-controls {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+}
+
+/* 两个原生选择框与输入框保持同一视觉规格；保留原生键盘选取。 */
+.hotcatinput > .cdx-text-input__input,
+.hotcatinput > .cdx-select,
+.hotcatinput > select[size] {
+    box-sizing: border-box;
+    border: 1px solid var(--moe-border-color, currentcolor);
+    border-radius: 2px;
+    background-color: var(--background-color-base, var(--moe-background-color-card, Canvas));
+    color: var(--moe-text-color, CanvasText);
+    padding: 4px 8px;
+    font: inherit;
+    line-height: 1.375;
+}
+
+.hotcatinput > .cdx-select:enabled {
+    min-width: 0;
+    appearance: auto;
+    background-image: none;
+}
+
+/* Codex 的 CSS 选择器箭头为固定颜色；用原生箭头随主题切换。 */
+.hotcatinput > select {
+    color-scheme: light;
+}
+
+html.dark .skin-moeskin .hotcatinput > select,
+html.skin-theme-clientpref-night .skin-vector-2022 .hotcatinput > select {
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os .skin-vector-2022 .hotcatinput > select {
+        color-scheme: dark;
+    }
+}
+
+.hotcatinput > :is(.cdx-text-input__input, select):enabled:hover {
+    border-color: var(--moe-border-color-interactive, currentcolor);
+}
+
+.hotcatinput > .cdx-select:enabled:hover {
+    color: var(--moe-text-color, CanvasText);
+}
+
+.hotcatinput > :is(.cdx-text-input__input, select):enabled:focus {
+    border-color: var(--border-color-progressive--focus, #36c);
+    box-shadow: inset 0 0 0 1px var(--box-shadow-color-progressive--focus, #36c);
+    outline: 1px solid transparent;
+}
+
+.hotcatinput > select[size] > option {
+    padding-block: 2px;
+}
+
+.hotcatinput > select[size] > option:hover {
+    background-color: var(--background-color-interactive, var(--moe-background-color-interactive-subtle, #f8f9fa));
+}
+
+.hotcatinput > select[size] > option:checked {
+    background-color: var(--background-color-progressive-subtle, var(--moe-background-color-progressive-subtle, #f1f4fd));
+    color: var(--moe-text-color, CanvasText);
+}
+
+@media (640px < width <= 1200px) {
+    .hotcatinput > .cdx-text-input__input {
+        max-width: 28vw;
+    }
+}
+
+@media (width <= 640px) {
+    /* Vector 分类项目为 inline-block，限制其宽度而不仅是内部表单。 */
+    #catlinks li:has(> form > .hotcatinput) {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    .hotcatinput {
+        display: flex;
+        max-width: min(100%, calc(100vw - 2rem));
+    }
+
+    .hotcatinput > .cdx-text-input__input {
+        flex: 0 1 auto;
+    }
+}
+
+a.hotcat-action.cdx-button {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 3px;
+    color: var(--moe-text-color, CanvasText);
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+.hotcat-category-actions {
+    margin-inline-start: 4px;
+}
+
+.hotcat-icon,
+.hotcat-status > img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    fill: currentcolor;
+}
+
+.hotcat-status {
+    color: var(--moe-text-color, CanvasText);
+}
