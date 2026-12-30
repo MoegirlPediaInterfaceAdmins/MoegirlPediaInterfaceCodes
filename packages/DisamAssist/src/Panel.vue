@@ -9,7 +9,7 @@
                 <span class="disamassist-top">
                     <span aria-live="polite">
                         <a v-if="session.current" :href="url">{{ session.current.page.title }}</a>
-                        <template v-else-if="session.loading">{{ uls("正在查找入链…", "正在查找入連…") }}</template>
+                        <template v-else-if="session.loading">{{ uls("正在查找入链…", "正在查找反向連結…") }}</template>
                         <template v-else-if="session.failed">{{ uls("加载失败", "載入失敗") }}</template>
                         <template v-else>{{ uls("没有需要消歧义的链接了。", "沒有需要消歧義的連結了。") }}</template>
                     </span>
