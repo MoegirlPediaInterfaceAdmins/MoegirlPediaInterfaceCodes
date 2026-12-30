@@ -734,7 +734,8 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         if (!navpop) {
             throw new Error("navpopup missing");
         }
-        expect(navpop.mainDiv.style.width).toBe("408px");
+        expect(navpop.mainDiv.style.width).toBe("max-content");
+        expect(navpop.mainDiv.style.minWidth).toBe("408px");
         expect(navpop.maxWidth).toBe(408);
     });
 
@@ -773,7 +774,8 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         content.append(a);
         mod.events.setupTooltips();
         hoverToShow(mod, a);
-        expect(a.navpopup?.mainDiv.style.width).toBe("408px");
+        expect(a.navpopup?.mainDiv.style.width).toBe("max-content");
+        expect(a.navpopup?.mainDiv.style.minWidth).toBe("408px");
         expect(a.navpopup?.maxWidth).toBeUndefined();
     });
 

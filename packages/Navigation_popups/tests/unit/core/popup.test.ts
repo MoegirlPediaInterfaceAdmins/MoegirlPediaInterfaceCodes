@@ -228,6 +228,26 @@ describe("reposition 与视口适配", () => {
         expect(navpop.mainDiv.style.width).toBe("408px");
     });
 
+    it("主导航驱动宽度，窄屏限制上限并可恢复固定宽度", () => {
+        const navpop = new Navpopup();
+        navpop.maxWidth = 408;
+        navpop.setInnerHTML('<div class="popupTopLinks">navigation</div><div class="popupPreview">preview</div>', "menus");
+        stubGeometry(navpop.mainDiv, 500, 100);
+        navpop.unhide();
+        expect(navpop.mainDiv.style.width).toBe("max-content");
+        expect(navpop.mainDiv.style.minWidth).toBe("408px");
+        expect(navpop.mainDiv.style.maxWidth).toBe("720px");
+        stubClientWidth(320);
+        navpop.fitViewport();
+        expect(navpop.mainDiv.style.minWidth).toBe("304px");
+        expect(navpop.mainDiv.style.maxWidth).toBe("304px");
+        navpop.setInnerHTML("<b>replacement</b>", "original");
+        navpop.fitViewport();
+        expect(navpop.mainDiv.style.minWidth).toBe("");
+        expect(navpop.mainDiv.style.maxWidth).toBe("");
+        expect(navpop.mainDiv.style.width).toBe("304px");
+    });
+
     it("靠近底部时向上展开", () => {
         const navpop = new Navpopup();
         stubGeometry(navpop.mainDiv, 300, 100);
@@ -343,8 +363,12 @@ describe("reposition 与视口适配", () => {
         navpop.parentAnchor = anchor;
         navpop.unhide();
         const buttons = navpop.mainDiv.querySelectorAll("button");
+        expect(buttons[0].getAttribute("aria-label")).toBe("固定");
+        expect(buttons[1].getAttribute("aria-label")).toBe("关闭");
+        expect(buttons[0].querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
         buttons[0].click();
         expect(navpop.pinned).toBe(true);
+        expect(buttons[0].getAttribute("aria-label")).toBe("取消固定");
         expect(navpop.mainDiv.style.position).toBe("fixed");
         expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
         buttons[0].click();
@@ -622,6 +646,24 @@ describe("isWithin 与尺寸", () => {
         navpop.updateDimensions();
         expect(navpop.width).toBe(123);
         expect(navpop.height).toBe(45);
+    });
+
+    it.each(["menus", "shortmenus", "lite", "original"])("布局 %s 只移动主导航或标题槽", (structure) => {
+        const navpop = new Navpopup();
+        navpop.setInnerHTML('<div class="popupTopLinks">navigation<div class="popup_drop popup_setup_menu">settings</div></div><div class="popupTitle">title</div><div class="popupRedirTopLinks">redirect</div>', structure);
+        navpop.moveSetupMenu();
+        const heading = navpop.mainDiv.querySelector(".popup-heading");
+        const body = navpop.mainDiv.querySelector(".popup-scroll-body");
+        const menuLayout = structure === "menus" || structure === "shortmenus";
+        expect(heading?.querySelector(".popupTopLinks") !== null).toBe(menuLayout);
+        expect(heading?.querySelector(".popupTitle") !== null).toBe(structure === "lite");
+        expect(body?.querySelector(".popupRedirTopLinks")).not.toBeNull();
+        expect(navpop.mainDiv.querySelector(".popup-controls .popup_setup_menu") !== null).toBe(menuLayout);
+        navpop.setInnerHTML("<b>new</b>", structure);
+        navpop.moveSetupMenu();
+        expect(navpop.mainDiv.querySelector(".popup-controls .popup_setup_menu")).toBeNull();
+        expect(heading?.childElementCount).toBe(0);
+        expect(navpop.mainDiv.classList.contains("popup-adaptive")).toBe(false);
     });
 
     it("setInnerHTML 写主 div", () => {
