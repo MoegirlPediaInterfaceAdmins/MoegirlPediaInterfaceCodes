@@ -530,8 +530,9 @@ export const simplePopupContent = (a: HTMLAnchorElement, article: Title): void =
         return;
     }
     navpop.hasPopupMenu = false;
-    navpop.setInnerHTML(popupHTML(a));
+    navpop.setInnerHTML(popupHTML(a), getValueOf("popupStructure"));
     fillEmptySpans({ navpopup: navpop });
+    navpop.moveSetupMenu();
     setupDraggable(navpop);
     // 红链槽（legacy :275-277）：popupRedlinkRemoval 开启且锚点 className 恰为
     // "new" 时追加「移除该链接」入口。<br> 前缀与 className 严格相等判定

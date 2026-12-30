@@ -15,21 +15,68 @@
 .navpopup {
     box-sizing: border-box;
     flex-direction: column;
+    padding-block-start: 17px;
     max-width: calc(100vw - 16px);
-    max-height: 68vh;
+    // 扣除 17px 顶部、12px 底部内边距和上下各 1px 边框。
+    --popup-height-limit: 68vh;
+    --popup-content-height: max(0px, calc(var(--popup-height-limit) - 31px));
+
+    max-height: var(--popup-height-limit);
     box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
 }
 
 .popup-controls {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 1px;
+    inset-inline-end: 4px;
     display: flex;
-    flex: none;
-    justify-content: flex-end;
-    gap: 4px;
+    align-items: center;
+    height: 16px;
+    gap: 2px;
+}
+
+.popup-controls .popup_setup_menu {
+    display: flex;
+    align-items: center;
+    height: 16px;
+}
+
+.navpopup .popup-controls .cdx-button {
+    min-width: 16px;
+    min-height: 16px;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+}
+
+.popup-controls .popup_menu_trigger::after {
+    display: none;
+}
+
+.popup-controls svg {
+    width: 12px;
+    height: 12px;
+    fill: currentcolor;
 }
 
 .popup-controls .cdx-button[aria-pressed="true"] {
     color: var(--moe-link-color-accent, #36c);
     background: var(--moe-background-color-progressive-subtle, #eaf3ff);
+}
+
+.popup-heading {
+    flex: none;
+    min-width: 0;
+    // 仅在抬头自身过高时滚动，尽量为正文留出一行可读空间；
+    // 极矮视口下则在抬头与正文间分配实际可用空间。
+    max-height: calc(var(--popup-content-height) - min(1.5em, var(--popup-content-height) / 2));
+    overflow: auto;
+}
+
+// 不让长篇正文把自适应弹窗撑宽，只由标题及导航的固有宽度决定。
+.popup-adaptive .popup-scroll-body {
+    contain: inline-size;
 }
 
 .popup-scroll-body {
@@ -83,6 +130,12 @@
 .popup_drop {
     display: inline-block;
     position: relative;
+    max-width: 100%;
+}
+
+.navpopup .popup_menu_trigger {
+    min-width: 0;
+    padding-inline: 5px;
 }
 
 .popup_menu_trigger::after {
@@ -90,8 +143,8 @@
     display: inline-block;
     width: 0;
     height: 0;
-    margin-inline-start: 6px;
-    border: 4px solid transparent;
+    margin-inline-start: 4px;
+    border: 3px solid transparent;
     border-bottom: 0;
     border-top-color: currentcolor;
     vertical-align: middle;

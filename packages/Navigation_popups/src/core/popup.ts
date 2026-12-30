@@ -72,6 +72,8 @@ export class Navpopup {
     private drag?: Drag;
     private disposeMenus?: () => void;
     private scrollBody!: HTMLDivElement;
+    private heading!: HTMLDivElement;
+    private toolbar!: HTMLDivElement;
     private pinButton!: HTMLButtonElement;
     // 预览管线装配的条目态（legacy navpopup.ts 39-40）：article=当前条目
     // （重定向跟随时被 loadPreviewFromRedir 换成目标）、originalArticle=首次
@@ -141,16 +143,26 @@ export class Navpopup {
         const originX = this.pinned ? 0 : this.viewportOriginX;
         const originY = this.pinned ? 0 : this.viewportOriginY;
         const width = Math.max(1, Math.min(this.maxWidth ?? 408, viewportWidth - 2 * margin));
-        this.mainDiv.style.width = `${width}px`;
+        if (this.heading.childElementCount) {
+            // 正文保留原有紧凑宽度，仅在导航标题需要空间时适当展开。
+            this.mainDiv.style.width = "max-content";
+            this.mainDiv.style.minWidth = `${width}px`;
+            this.mainDiv.style.maxWidth = `${Math.max(width, Math.min(720, viewportWidth - 2 * margin))}px`;
+        } else {
+            this.mainDiv.style.width = `${width}px`;
+            this.mainDiv.style.minWidth = "";
+            this.mainDiv.style.maxWidth = "";
+        }
 
         const anchor = this.anchorY === null ? null : Math.max(margin, Math.min(this.anchorY - originY, viewportHeight - margin));
         const below = anchor === null ? viewportHeight : viewportHeight - anchor - margin;
         const above = anchor === null ? 0 : anchor - margin;
-        // Scroll height includes content that is already clipped by the scroll body.
-        const naturalHeight = this.mainDiv.offsetHeight - this.scrollBody.clientHeight + this.scrollBody.scrollHeight;
+        // 计算自然高度时计入正文和抬头中已被裁剪的内容。
+        const naturalHeight = this.mainDiv.offsetHeight - this.scrollBody.clientHeight + this.scrollBody.scrollHeight
+            - this.heading.clientHeight + this.heading.scrollHeight;
         const openAbove = anchor !== null && above > below && below < naturalHeight + 4;
         const space = anchor === null ? viewportHeight - 2 * margin : (openAbove ? above : below) - 4;
-        this.mainDiv.style.maxHeight = `${Math.max(1, Math.min(Math.floor(viewportHeight * 0.68), space))}px`;
+        this.mainDiv.style.setProperty("--popup-height-limit", `${Math.max(1, Math.min(Math.floor(viewportHeight * 0.68), space))}px`);
         this.updateDimensions();
 
         const x = (this.left ?? originX) - originX;
@@ -164,7 +176,9 @@ export class Navpopup {
     };
 
     private updatePinButton(): void {
-        this.pinButton.textContent = this.pinned ? wgULS("取消固定", "取消固定") : wgULS("固定", "固定");
+        const label = this.pinned ? wgULS("取消固定", "取消固定") : wgULS("固定", "固定");
+        this.pinButton.title = label;
+        this.pinButton.setAttribute("aria-label", label);
         this.pinButton.setAttribute("aria-pressed", String(this.pinned));
     }
 
@@ -325,20 +339,30 @@ export class Navpopup {
         this.disposeMenus = bindPopupMenus(mainDiv);
         const toolbar = document.createElement("div");
         toolbar.className = "popup-controls";
-        const makeButton = (label: string, handler: () => void): HTMLButtonElement => {
+        this.toolbar = toolbar;
+        const makeButton = (label: string, iconPath: string, handler: () => void): HTMLButtonElement => {
             const button = document.createElement("button");
             button.type = "button";
-            button.className = "cdx-button cdx-button--weight-quiet cdx-button--size-small";
-            button.textContent = label;
+            button.className = "cdx-button cdx-button--weight-quiet cdx-button--size-small cdx-button--icon-only";
+            button.title = label;
+            button.setAttribute("aria-label", label);
+            const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            icon.setAttribute("viewBox", "0 0 20 20");
+            icon.setAttribute("aria-hidden", "true");
+            icon.setAttribute("focusable", "false");
+            const path = document.createElementNS(icon.namespaceURI, "path");
+            path.setAttribute("d", iconPath);
+            icon.append(path);
+            button.append(icon);
             button.addEventListener("click", handler);
             toolbar.append(button);
             return button;
         };
-        this.pinButton = makeButton("", () => {
+        this.pinButton = makeButton("", "M5 2h10v2h-1v5l2 2v2h-5v4l-1 2-1-2v-4H4v-2l2-2V4H5z", () => {
             this.togglePin();
         });
         this.updatePinButton();
-        makeButton(wgULS("关闭", "關閉"), () => {
+        makeButton(wgULS("关闭", "關閉"), "M4 2.6 10 8.6 16 2.6 17.4 4 11.4 10 17.4 16 16 17.4 10 11.4 4 17.4 2.6 16 8.6 10 2.6 4z", () => {
             this.closeFromControl();
         });
         mainDiv.addEventListener("keydown", (event) => {
@@ -348,9 +372,11 @@ export class Navpopup {
                 this.closeFromControl();
             }
         });
+        this.heading = document.createElement("div");
+        this.heading.className = "popup-heading";
         this.scrollBody = document.createElement("div");
         this.scrollBody.className = "popup-scroll-body";
-        mainDiv.append(toolbar, this.scrollBody);
+        mainDiv.append(toolbar, this.heading, this.scrollBody);
         document.body.appendChild(mainDiv);
         this.runHooks("create", "after");
     }
@@ -427,10 +453,26 @@ export class Navpopup {
         this.runHooks("unhide", "after");
     }
 
-    setInnerHTML(html: string) {
+    setInnerHTML(html: string, structure?: unknown) {
         closePopupMenus(this.mainDiv);
+        this.heading.replaceChildren();
+        this.toolbar.querySelector(":scope > .popup_setup_menu")?.remove();
         this.scrollBody.innerHTML = html;
+        const selector = structure === "menus" || structure === "shortmenus" ? ".popupTopLinks" : structure === "lite" ? ".popupTitle" : "";
+        const slot = selector ? this.scrollBody.querySelector(`:scope > ${selector}`) : null;
+        if (slot) {
+            this.heading.append(slot);
+        }
+        this.mainDiv.classList.toggle("popup-adaptive", Boolean(slot));
+        this.heading.scrollTop = 0;
         this.scrollBody.scrollTop = 0;
+    }
+
+    moveSetupMenu(): void {
+        const setup = this.heading.querySelector(".popup_setup_menu");
+        if (setup) {
+            this.toolbar.prepend(setup);
+        }
     }
 
     updateDimensions() {

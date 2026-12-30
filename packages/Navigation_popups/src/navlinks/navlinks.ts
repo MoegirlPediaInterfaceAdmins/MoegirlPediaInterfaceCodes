@@ -674,7 +674,7 @@ const menusPopupTopLinks = (x: StructureContext, shorter?: boolean): string => {
     s.push(`</menu>${enddiv}}`);
     if (getValueOf("popupSetupMenu") && !x.navpop.hasPopupMenu) {
         x.navpop.hasPopupMenu = true;
-        s.push(`*${menuTitle(dropclass, "popupsMenu")}<menu>`);
+        s.push(`<div class="${dropclass} popup_setup_menu"><button type="button" class="cdx-button cdx-button--weight-quiet cdx-button--size-small cdx-button--icon-only popup_menu_trigger" aria-label="${wgULS("弹窗设置", "彈窗設定")}" title="${wgULS("弹窗设置", "彈窗設定")}" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M8 1h4l.5 2.8 1.4.8 2.7-1 2 3.4-2.2 1.8v1.6l2.2 1.8-2 3.4-2.7-1-1.4.8L12 19H8l-.5-2.8-1.4-.8-2.7 1-2-3.4 2.2-1.8V9.2L1.4 7.4l2-3.4 2.7 1 1.4-.8L8 1zm2 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button><menu>`);
         s.push("<<togglePreviews|toggle previews>>");
         s.push("<<purgePopups|reset>>");
         s.push("<<disablePopups|disable>>");
@@ -684,7 +684,7 @@ const menusPopupTopLinks = (x: StructureContext, shorter?: boolean): string => {
 };
 const menuTitle = (dropclass: string, s: string) => {
     const text = popupString(s); // i18n
-    return `<div class="${dropclass}"><button type="button" class="cdx-button cdx-button--weight-quiet popup_menu_trigger" aria-expanded="false">${text}</button>`;
+    return `<div class="${dropclass}"><button type="button" class="cdx-button cdx-button--weight-quiet cdx-button--size-small popup_menu_trigger" aria-expanded="false">${text}</button>`;
 };
 // shortmenus：menus 的 shorter=true 变体
 const shortmenusPopupTopLinks = (x: StructureContext): string => menusPopupTopLinks(x, true);

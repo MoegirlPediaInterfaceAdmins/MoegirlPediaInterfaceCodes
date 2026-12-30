@@ -182,6 +182,13 @@ describe("弹窗菜单交互", () => {
         vi.spyOn(body, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 60, 450, 200));
         positionPopupMenu(root);
         expect(isOpen(a)).toBe(false);
+        body.className = "popup-heading";
+        rect.mockReturnValue(new DOMRect(210, 70, 40, 30));
+        a.click();
+        expect(isOpen(a)).toBe(true);
+        rect.mockReturnValue(new DOMRect(210, 10, 40, 30));
+        window.dispatchEvent(new Event("scroll"));
+        expect(isOpen(a)).toBe(false);
     });
 
     it("隐藏、异步替换及销毁时清理菜单与监听", async () => {
