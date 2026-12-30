@@ -9,7 +9,9 @@ const parsed = (text) => ({ parse: { text: { "*": `<div class="mw-collapsible">$
 
 const setup = async (skin = "moeskin", variant = "zh-cn") => {
     const { window } = new JSDOM('<div id="p-noteTA-moeskin"><button></button></div><div id="vector-variants-dropdown"></div><div id="mw-content-text"><div class="mw-parser-output"><div class="noteTA"></div></div></div>', {
-        url: "https://mzh.moegirl.org.cn/Test", runScripts: "outside-only", pretendToBeVisual: true,
+        url: "https://mzh.moegirl.org.cn/Test",
+        runScripts: "outside-only",
+        pretendToBeVisual: true,
     });
     onTestFinished(() => window.close());
     const $ = jQueryFactory(window);
@@ -31,12 +33,13 @@ const setup = async (skin = "moeskin", variant = "zh-cn") => {
     $.fn.makeCollapsible = makeCollapsible;
     let reparse;
     Object.assign(window, {
-        $, wgULS: (zh) => zh,
+        $,
+        wgULS: (zh) => zh,
         mw: {
             config: { get: () => ({ skin, wgUserVariant: variant, wgUserId: 123, wgUserName: "User", wgPageName: "Test", wgAction: "view" }) },
             loader: { using },
             Api: class { post = post; postWithToken = postWithToken; },
-            hook: () => ({ add: (callback) => { reparse = callback; } }),
+            hook: () => ({ add: (handler) => { reparse = handler; } }),
         },
     });
     window.eval(source);
@@ -64,7 +67,9 @@ test.each(["moeskin", "vector-2022"])("%s opens on demand and reuses the parsed,
 test("changing the rules during a request discards the previous result", async () => {
     const { $, post, trigger, reparse } = await setup();
     let finish;
-    post.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    post.mockImplementationOnce(() => new Promise((resolve) => {
+        finish = resolve;
+    }));
     trigger().trigger("click");
     await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
     $(".noteTA").append('<div class="noteTA-title" data-noteta-code="Example"></div>');
