@@ -15,11 +15,12 @@
 .navpopup {
     box-sizing: border-box;
     flex-direction: column;
-    padding-block-start: 17px;
+    padding-block-start: var(--popup-padding-block-start);
     max-width: calc(100vw - 16px);
-    // 扣除 17px 顶部、12px 底部内边距和上下各 1px 边框。
+    // 扣除顶部、12px 底部内边距和上下各 1px 边框。
+    --popup-padding-block-start: 17px;
     --popup-height-limit: 68vh;
-    --popup-content-height: max(0px, calc(var(--popup-height-limit) - 31px));
+    --popup-content-height: max(0px, calc(var(--popup-height-limit) - var(--popup-padding-block-start) - 14px));
 
     max-height: var(--popup-height-limit);
     box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
@@ -71,6 +72,50 @@
     // 仅在抬头自身过高时滚动，尽量为正文留出一行可读空间；
     // 极矮视口下则在抬头与正文间分配实际可用空间。
     max-height: calc(var(--popup-content-height) - min(1.5em, var(--popup-content-height) / 2));
+    overflow: auto;
+}
+
+// 非自适应布局没有独立的导航抬头，保留原来的右上角控制区。
+.popup-header {
+    display: contents;
+}
+
+.popup-adaptive {
+    --popup-padding-block-start: 4px;
+}
+
+// 控制区右浮动，主导航的后续行可在图标下方使用完整宽度。
+.popup-adaptive .popup-header {
+    display: flow-root;
+    flex: none;
+}
+
+.popup-adaptive .popup-controls {
+    position: static;
+    float: inline-end;
+    margin-block-start: 3px;
+    margin-inline-start: 4px;
+}
+
+.popup-adaptive .popup-heading {
+    overflow: visible;
+}
+
+// 仅当抬头本身需要滚动时改为双列，避免滚动的文字覆盖固定图标。
+.popup-adaptive.popup-heading-scrolls .popup-header {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.popup-adaptive.popup-heading-scrolls .popup-controls {
+    flex: none;
+    margin-inline-start: 0;
+}
+
+.popup-adaptive.popup-heading-scrolls .popup-heading {
+    flex: 1 1 auto;
     overflow: auto;
 }
 

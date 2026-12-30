@@ -265,7 +265,7 @@ describe("reposition 与视口适配", () => {
         navpop.setInnerHTML('<div class="popupTopLinks">navigation</div><div class="popupPreview">preview</div>', "menus");
         const heading = navpop.mainDiv.querySelector(".popup-heading");
         Reflect.defineProperty(heading as HTMLElement, "clientHeight", { value: 20 });
-        Reflect.defineProperty(heading as HTMLElement, "scrollHeight", { value: 200 });
+        Reflect.defineProperty(heading as HTMLElement, "scrollHeight", { value: 200, configurable: true });
         stubGeometry(navpop.mainDiv, 300, 60);
         Navpopup.tracker.x = 300;
         Navpopup.tracker.y = 200;
@@ -273,6 +273,13 @@ describe("reposition 与视口适配", () => {
         vi.advanceTimersByTime(200);
         expect(navpop.top).toBe(136);
         expect(navpop.mainDiv.style.getPropertyValue("--popup-height-limit")).toBe("188px");
+        expect(navpop.mainDiv.classList.contains("popup-heading-scrolls")).toBe(true);
+        (heading as HTMLElement).scrollTop = 70;
+        navpop.fitViewport();
+        expect((heading as HTMLElement).scrollTop).toBe(70);
+        Reflect.defineProperty(heading as HTMLElement, "scrollHeight", { value: 20 });
+        navpop.fitViewport();
+        expect(navpop.mainDiv.classList.contains("popup-heading-scrolls")).toBe(false);
     });
 
     it("普通弹窗在页面横纵滚动和轮询后仍锚定原文档位置", () => {
@@ -670,6 +677,10 @@ describe("isWithin 与尺寸", () => {
         navpop.moveSetupMenu();
         const heading = navpop.mainDiv.querySelector(".popup-heading");
         const body = navpop.mainDiv.querySelector(".popup-scroll-body");
+        const header = navpop.mainDiv.querySelector(".popup-header");
+        expect(header?.contains(heading)).toBe(true);
+        expect(header?.querySelector(".popup-controls")).not.toBeNull();
+        expect(header?.contains(body)).toBe(false);
         const menuLayout = structure === "menus" || structure === "shortmenus";
         expect(heading?.querySelector(".popupTopLinks") !== null).toBe(menuLayout);
         expect(heading?.querySelector(".popupTitle") !== null).toBe(structure === "lite");
