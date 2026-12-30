@@ -368,7 +368,7 @@ test("Prism retries a failed configuration without executing Wikiparser again", 
     log.mockRestore();
 });
 
-test.each([false, true])("Mermaid keeps the primary CDN and falls back only on failure (%s)", async (failPrimary) => {
+test.each([0, 1, 2])("Mermaid tries jsDelivr sources in order after %i failures", async (failures) => {
     const { window, storage } = await setup();
     const $ = jQueryFactory(window);
     let renderContent;
@@ -381,7 +381,7 @@ test.each([false, true])("Mermaid keeps the primary CDN and falls back only on f
         render: vi.fn().mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }),
     };
     const request = vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve("/* Mermaid */") });
-    if (failPrimary) {
+    for (let i = 0; i < failures; i++) {
         request.mockResolvedValueOnce({ ok: false, status: 503 });
     }
     window.fetch = request;
@@ -389,14 +389,13 @@ test.each([false, true])("Mermaid keeps the primary CDN and falls back only on f
     window.RLQ[0][1]();
     const content = $('<div><pre class="mermaid">graph TD; A-->B</pre></div>');
     const rendered = renderContent(content);
-    const primary = "https://testingcf.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js";
-    const fallback = "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js";
+    const urls = ["cdn", "fastly", "testingcf"].map((mirror) => `https://${mirror}.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js`);
     await vi.waitFor(() => expect(window.document.scripts).toHaveLength(1));
     window.document.scripts[0].dispatchEvent(new window.Event("load"));
     await rendered;
-    expect(request.mock.calls.map(([url]) => url)).toEqual(failPrimary ? [primary, fallback] : [primary]);
+    expect(request.mock.calls.map(([url]) => url)).toEqual(urls.slice(0, failures + 1));
     expect(content.find("pre").attr("data-mermaid-status")).toBe("done");
-    expect(storage.get(`AnnTools-libCachedCode:v2:${failPrimary ? fallback : primary}`)).toEqual({
+    expect(storage.get(`AnnTools-libCachedCode:v2:${urls[failures]}`)).toEqual({
         code: "/* Mermaid */",
         fetchedAt: expect.any(Number),
     });
