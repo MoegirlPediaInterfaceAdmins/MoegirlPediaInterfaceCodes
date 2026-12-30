@@ -1,6 +1,7 @@
 import jQuery from "jquery";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HC } from "#packages/HotCat/src/config/hotcat.ts";
+import { initialize } from "#packages/HotCat/src/core/initialize.ts";
 import { state } from "#packages/HotCat/src/runtime.ts";
 import { CategoryEditor } from "#packages/HotCat/src/ui/editor.ts";
 import { checkMultiInput, makeActive, multiSubmit, setMultiInput, showDab } from "#packages/HotCat/src/ui/multi.ts";
@@ -132,5 +133,92 @@ describe("multiSubmit", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
 
         expect((form.hcCommit as HTMLInputElement).click).toHaveBeenCalled();
+    });
+});
+
+describe("多分类保存按钮", () => {
+    afterEach(() => {
+        Reflect.deleteProperty(window, "hotcat_multi_autocommit");
+        Reflect.deleteProperty(window, "hotcat_no_autocommit");
+        Reflect.deleteProperty(window, "JSconfig");
+        HC.messages.using = "——[[Help:HotCat小工具|HotCat]]";
+    });
+
+    it.each([
+        { description: "默认预览差异", enabled: undefined, noAutoCommit: false, token: "tok", conflicted: false, missing: false, action: "wpDiff" },
+        { description: "开启后直接保存全部改动", enabled: true, noAutoCommit: false, token: "tok", conflicted: false, missing: false, action: "wpSave" },
+        { description: "禁止自动保存时不绕过差异确认", enabled: true, noAutoCommit: true, token: "tok", conflicted: false, missing: false, action: "wpDiff" },
+        { description: "缺少令牌时仍预览差异", enabled: true, noAutoCommit: false, token: undefined, conflicted: false, missing: false, action: "wpDiff" },
+        { description: "与自己的编辑冲突时仍预览差异", enabled: true, noAutoCommit: false, token: "tok", conflicted: true, missing: false, action: "wpDiff" },
+        { description: "分类处理失败时仍预览差异", enabled: true, noAutoCommit: false, token: "tok", conflicted: false, missing: true, action: "wpDiff" },
+    ])("$description", async ({ enabled, noAutoCommit, token, conflicted, missing, action }) => {
+        window.JSconfig = { keys: { HotCatChangeTag: "HotCat" } };
+        window.hotcat_no_autocommit = noAutoCommit;
+        if (enabled !== undefined) {
+            window.hotcat_multi_autocommit = enabled;
+        }
+        initialize();
+        const [foo, bar] = setupPage();
+        createCommitForm();
+        const form = state.commitForm as unknown as HTMLFormElement;
+        hydrateNamedControls(form);
+        // 截获真实提交事件，验证 POST 字段（不访问站点）。
+        const submissions: FormData[] = [];
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            submissions.push(new FormData(form));
+        });
+
+        state.noSuggestions = true;
+        state.multiSpan!.querySelector("a")!.click();
+        foo.normalLinks.querySelector("a")!.click();
+        bar.normalLinks.querySelectorAll("a")[1].click();
+        bar.text.value = "Baz";
+        bar.ok.click();
+        expect(state.commitButton?.disabled).toBe(false);
+        expect(submissions).toHaveLength(0);
+
+        vi.spyOn(jQuery, "getJSON").mockReturnValue(Promise.resolve({
+            query: {
+                pages: {
+                    1: {
+                        lastrevid: conflicted ? 101 : 100,
+                        revisions: [
+                            {
+                                slots: { main: { "*": missing ? "text\n[[Category:Bar]]" : "text\n[[Category:Foo]]\n[[Category:Bar]]" } },
+                                revid: 100,
+                                timestamp: "2026-10-18T00:00:00Z",
+                            },
+                            ...conflicted ? [{ revid: 101, user: "Alice" }] : [],
+                        ],
+                    },
+                },
+                general: { time: "2026-10-19T00:00:00Z" },
+                tokens: { csrftoken: token },
+            },
+        }) as unknown as JQuery.jqXHR);
+
+        state.commitButton!.click();
+        await vi.waitFor(() => {
+            expect(submissions).toHaveLength(1);
+        });
+        const [submission] = submissions;
+        expect(submission.get(action)).toBe(action);
+        expect(submission.has(action === "wpSave" ? "wpDiff" : "wpSave")).toBe(false);
+        expect(submission.get("wpTextbox1")).toBe("text\n[[Category:Baz]]");
+        expect(submission.get("wpSummary")).toContain("Baz");
+        expect(submission.get("wpStarttime")).toBe("20261019000000");
+        expect(submission.get("wpEdittime")).toBe("20261018000000");
+        if (action === "wpSave") {
+            expect(submission.get("wpEditToken")).toBe("tok");
+            expect(submission.get("wpChangeTags")).toBe("HotCat,Automation tool");
+            expect(submission.get("wpSummary")).toBe("-[[Category:Foo]]; ±[[Category:Bar]]→[[Category:Baz]]");
+        } else {
+            expect(submission.get("wpChangeTags")).toBe("");
+            expect(submission.get("wpAutoSummary")).toBe("HotCat");
+        }
+        if (conflicted) {
+            expect(submission.get("oldid")).toBe("100");
+        }
     });
 });

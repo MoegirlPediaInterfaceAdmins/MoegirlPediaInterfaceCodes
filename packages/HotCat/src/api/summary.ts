@@ -49,14 +49,7 @@ const performChanges = (failure: FailureHandler, singleEditor?: CategoryEditor):
         HC.messages.short_catchange = `[[${HC.category_canonical}:$1]]`;
     }
     const commitForm = requireCommitForm();
-    let action: HTMLInputElement | undefined;
     const selfEditConflict = Boolean((state.lastRevId !== null && state.lastRevId !== site.conf.wgCurRevisionId || state.pageTextRevId !== null && state.pageTextRevId !== site.conf.wgCurRevisionId) && state.conflictingUser && state.conflictingUser === site.conf.wgUserName);
-    if (singleEditor && !singleEditor.noCommit && !HC.no_autocommit && state.editToken && !selfEditConflict) {
-        commitForm.wpEditToken.value = state.editToken;
-        action = commitForm.wpDiff;
-        action.name = action.value = "wpSave";
-        commitForm.wpChangeTags.value += `,${HC.automationChangeTag}`;
-    }
     let result: ChangeResult = {
         text: pageText,
         summary: [],
@@ -97,11 +90,13 @@ const performChanges = (failure: FailureHandler, singleEditor?: CategoryEditor):
             }
         }
     }
-    if (error !== null) {
-        action = commitForm.wpSave;
-        if (action) {
-            action.name = action.value = "wpDiff";
-        }
+    const action = commitForm.wpDiff;
+    const autoCommit = !HC.no_autocommit && (singleEditor ? !singleEditor.noCommit : HC.multi_autocommit);
+    // 仅在全部分类修改成功且有令牌、无自我编辑冲突时直接保存。
+    if (autoCommit && error === null && state.editToken && !selfEditConflict) {
+        commitForm.wpEditToken.value = state.editToken;
+        action.name = action.value = "wpSave";
+        commitForm.wpChangeTags.value += `,${HC.automationChangeTag}`;
     }
     commitForm.wpMinoredit.checked = state.minorEdits;
     commitForm.wpWatchthis.checked = !site.conf.wgArticleId && state.watchCreate || state.watchEdit || state.pageWatched;
@@ -113,7 +108,7 @@ const performChanges = (failure: FailureHandler, singleEditor?: CategoryEditor):
         }
     }
     if (site.conf.wgArticleId || singleEditor) {
-        if (action && action.value === "wpSave") {
+        if (action.value === "wpSave") {
             if (HC.changeTag) {
                 commitForm.wpChangeTags.value = `${HC.changeTag},${HC.automationChangeTag}`;
                 HC.messages.using = "";
