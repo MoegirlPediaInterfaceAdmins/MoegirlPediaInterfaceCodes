@@ -193,6 +193,23 @@ test("入链查询失败时没有可跳过的页面，仍可重试", async () =>
     expect(session.current?.page.title).toBe("A");
 });
 
+test("关闭会话后在途页面加载失败不设置失败页", async () => {
+    const { start, api } = fixture();
+    const session = start();
+    const { promise, reject } = Promise.withResolvers<Map<string, Page>>();
+    vi.mocked(api.loadPagesBatch).mockReturnValueOnce(promise);
+    const result = session.nextPage();
+    await vi.waitFor(() => {
+        expect(api.loadPagesBatch).toHaveBeenCalledOnce();
+    });
+    session.close();
+    reject(new Error("已关闭"));
+    await result;
+    expect(session.failed).toBe(false);
+    expect(session.failedPage).toBeNull();
+    expect(session.loading).toBe(false);
+});
+
 test("关闭后迟到的入链查询不会继续加载页面", async () => {
     const { start, api } = fixture();
     const session = start();

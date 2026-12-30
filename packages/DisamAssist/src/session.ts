@@ -120,7 +120,9 @@ export class Session {
                         await this.loadBatch();
                     } catch (error) {
                         // 批量读取失败时仅允许跳过队首页面，不丢弃同批其他页面。
-                        this.failedPage = this.remaining[0];
+                        if (!this.isCancelled()) {
+                            this.failedPage = this.remaining[0];
+                        }
                         throw error;
                     }
                 }
