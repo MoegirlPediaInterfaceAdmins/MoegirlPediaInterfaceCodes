@@ -64,8 +64,8 @@ const DEFAULT_SUMMARY_KEYS = [
 ] as const;
 
 describe("萌百翻译表 popupStrings", () => {
-    it("规模与原表完全一致（242 项）", () => {
-        expect(Object.keys(popupStrings)).toHaveLength(242);
+    it("保留原表并补齐重定向文案（249 项）", () => {
+        expect(Object.keys(popupStrings)).toHaveLength(249);
     });
 
     it("全部值为非空字符串", () => {

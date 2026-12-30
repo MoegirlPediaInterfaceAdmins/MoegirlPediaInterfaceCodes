@@ -133,9 +133,13 @@ export const popupStrings: Record<string, string> = {
     defaultpopupQueriedRevertSummary: wgULS("回退到$3在$2时编辑的修订版本$1 ——[[Help:Popups小工具|Popups]]", "還原到$3在$2時製作的修訂版本$1 ——[[Help:Popups小工具|Popups]]"),
     defaultpopupRmDabLinkSummary: wgULS("移除到消歧义页[[%s]]的链接 ——[[Help:Popups小工具|Popups]]", "移除到消歧義頁[[%s]]的連結 ——[[Help:Popups小工具|Popups]]"),
     Redirects: wgULS("重定向", "重定向"),
-    // as in Redirects to ...
-    // " to ": wgULS("到", "到"),
-    // as in Redirects to ...
+    "Redirects to: (Fix ": wgULS("重定向至：（修复链接", "重新導向至：（修復連結"),
+    target: wgULS("目标", "目標"),
+    " or ": "或",
+    "target & label": wgULS("目标及显示文字", "目標及顯示文字"),
+    "Fix this redirect, changing just the link target": wgULS("修复此重定向，仅修改链接目标", "修復此重新導向，僅修改連結目標"),
+    "Fix this redirect, changing the link target and label": wgULS("修复此重定向，同时修改链接目标及显示文字", "修復此重新導向，同時修改連結目標及顯示文字"),
+    ")": "）",
     "Bypass redirect": wgULS("忽略重定向", "忽略重新導向"),
     "Fix this redirect": wgULS("修复重定向", "修復重新導向"),
     disambig: wgULS("消歧义", "消歧義"),

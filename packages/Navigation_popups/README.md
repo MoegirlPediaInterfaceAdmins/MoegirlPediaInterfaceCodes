@@ -41,7 +41,7 @@ src/
 │                       #   images(图片与文件页)、dab(消歧与红链)
 ├── navlinks/           # navlinks(DSL 解析 + 60 个 navlink + 7 结构槽填充器)、links(链接构造器与 pg.fn.* 实现)
 ├── actions/            # autoedit(编辑页 URL 协议引擎)
-├── i18n/               # popupStrings(242 键萌百/繁简翻译表)
+├── i18n/               # popupStrings(249 键萌百/繁简翻译表)
 ├── types/              # globals.d.ts(站点全局与 DOM 增广声明)
 └── css/                # main.scss（Codex 样式与站内语义变量）
 tests/                  # vitest（unit 按 src 域镜像 + integration；jsdom + 真 jQuery，coverage 100%）

@@ -618,6 +618,18 @@ describe("redirLink", () => {
         );
     });
 
+    it.each([
+        ["简体", "重定向至：（修复链接目标或目标及显示文字）", "修复此重定向，仅修改链接目标", "修复此重定向，同时修改链接目标及显示文字"],
+        ["繁体", "重新導向至：（修復連結目標或目標及顯示文字）", "修復此重新導向，僅修改連結目標", "修復此重新導向，同時修改連結目標及顯示文字"],
+    ])("重定向修复提示及悬停文案使用%s", async (variant, label, targetHint, targetAndLabelHint) => {
+        vi.stubGlobal("wgULS", (cn: string, tw: string) => variant === "繁体" ? tw : cn);
+        const f = await fresh({ popupFixRedirs: true });
+        const container = document.createElement("div");
+        container.innerHTML = f.links.redirLink("Bar", new f.title.Title("Foo"));
+        expect(container.textContent).toBe(label);
+        expect(Array.from(container.querySelectorAll("a"), (link) => link.title)).toEqual([targetHint, targetAndLabelHint]);
+    });
+
     it("popupNavLinks 关闭：绕过重定向链接", async () => {
         const f = await fresh({ popupNavLinks: false });
         const out = f.links.redirLink("Bar", new f.title.Title("Foo"));

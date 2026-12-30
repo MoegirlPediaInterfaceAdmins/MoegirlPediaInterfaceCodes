@@ -5,7 +5,7 @@
 import { popupStrings } from "../i18n/popupStrings.ts";
 
 // 英文默认串表 = legacy pg.string 全量照搬（键值逐字保留，含
-// defaultpopup*Summary 的 enwiki 署名与 popups 链接）。现行萌百表（242 键）
+// defaultpopup*Summary 的 enwiki 署名与 popups 链接）。现行萌百表（249 键）
 // 覆盖本表全部 216 键，因此该兜底层在缺省数据下不可达——它为未来翻译表
 // 删键时提供英文回落（对应测试以合成键锁定此契约）。
 export const englishStrings: Record<string, string> = {
