@@ -15,6 +15,11 @@
     margin: 0 0.5em;
 }
 
+.batdel-body .batdel-checkbox {
+    margin-right: 0.25em;
+    vertical-align: middle;
+}
+
 .batdel-body .batdel-disabled {
     opacity: 0.3;
 }

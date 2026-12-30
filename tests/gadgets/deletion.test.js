@@ -5,9 +5,9 @@ import { expect, onTestFinished, test, vi } from "vitest";
 
 const source = await readFile(new URL("../../src/gadgets/deletion/Gadget-deletion.js", import.meta.url), "utf8");
 
-const prepareCategory = async (...reasons) => {
+const openCategory = async (...reasons) => {
     const { window } = new JSDOM(
-        '<ul id="p-cactions"></ul><div class="mw-category-generated"><div><ul><li><a href="/Example">Example</a></li></ul></div></div>',
+        '<ul id="p-cactions"></ul><div class="mw-category-generated"><div><p>页面</p><ul><li><a href="/Example">Example</a></li><li><a href="/Skipped">Skipped</a><div class="batdel-error">禁止删除</div></li></ul></div></div>',
         { url: "https://mzh.moegirl.org.cn/Category:Test", runScripts: "outside-only" },
     );
     onTestFinished(() => window.close());
@@ -34,7 +34,12 @@ const prepareCategory = async (...reasons) => {
     window.eval(source);
     await new Promise((resolve) => $(resolve));
     $("#ca-batdel").trigger("click");
-    $(".batdel-select").prop("checked", true).trigger("change");
+    return { $, prompt, postWithToken };
+};
+
+const prepareCategory = async (...reasons) => {
+    const { $, prompt, postWithToken } = await openCategory(...reasons);
+    $(".batdel-select:enabled").prop("checked", true).trigger("change");
     $("#batdel-control button").filter((_, button) => button.textContent === "提交").trigger("click");
     return { prompt, postWithToken };
 };
@@ -65,4 +70,19 @@ test("keeps an ordinary valid reason unchanged without a second prompt", async (
         title: "Example",
         reason: "批量删除【Category:Test】下的页面（测试理由）",
     }), expect.anything());
+});
+
+test("keeps disabled pages unselected and removes checkbox wrappers on cancel", async () => {
+    const { $, postWithToken } = await openCategory();
+    expect($(".batdel-select:enabled").attr("aria-label")).toBe("Example");
+    $(".batdel-controlButton").trigger("click");
+    expect($(".batdel-select:enabled:checked")).toHaveLength(1);
+    expect($(".batdel-select:disabled:checked")).toHaveLength(0);
+    expect($("#batdel-control").text()).toContain("[1/1]");
+    $("#batdel-control button").last().trigger("click");
+    expect($(".batdel-checkbox, .batdel-controlButton, #batdel-control")).toHaveLength(0);
+    $("#ca-batdel").trigger("click");
+    expect($(".batdel-checkbox")).toHaveLength(2);
+    expect($("#batdel-control").text()).toContain("[0/1]");
+    expect(postWithToken).not.toHaveBeenCalled();
 });

@@ -27,6 +27,7 @@ rights:
 peers: []
 
 dependencies:
+  - codex-styles
   - ext.gadget.skin-variable-bridge
   - ext.gadget.site-lib
   - ext.gadget.libOOUIDialog
