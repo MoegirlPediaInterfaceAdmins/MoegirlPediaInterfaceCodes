@@ -14,7 +14,7 @@ const { wgUserVariant, wgUserName, wgPageName, wgUserId, skin, wgAction } = mw.c
 const noteTAState = {
     trigger: null,
     viewer: null,
-    windowManager: null,
+    source: null,
 };
 
 const parse = async (wikitext, retryCount = 0) => {
@@ -88,176 +88,117 @@ const buildNoteTAWikitext = ($dom) => {
     return `${wikitext}{{noteTA/footer}}\n`;
 };
 
-class NoteTAViewer extends OO.ui.ProcessDialog {
-    static static = {
-        ...super.static,
-        tagName: "div",
-        name: "AnnTools_noteTA",
-        title: wgULS("字词转换", "字詞轉換"),
-        actions: [
-            {
-                action: "close",
-                label: wgULS("关闭", "關閉"),
-                flags: ["safe", "close"],
-            },
-        ],
-    };
+const createViewer = (require) => {
+    const { createApp, h, ref } = require("vue");
+    const { CdxDialog, CdxMessage, CdxProgressBar } = require("@wikimedia/codex");
+    const open = ref(false);
+    const status = ref("loading");
+    const mount = document.createElement("div");
+    document.body.append(mount);
 
-    source = null;
-    sourceKey = null;
-    loadPromise = null;
-    requestId = 0;
-    loaded = false;
-    sizeUpdateFrame = null;
-
-    constructor(config) {
-        super(config);
-        this.$realContent = $("<div>", {
-            "class": "noteTA-dialog-content",
-        });
-        this.panelLayout = new OO.ui.PanelLayout({
-            expanded: false,
-            padded: true,
-            scrollable: false,
-        });
-    }
-
-    initialize() {
-        super.initialize();
-        this.panelLayout.$element.append(this.$realContent);
-        this.$body.append(this.panelLayout.$element);
-        this.showLoading();
-    }
-
-    getActionProcess(action) {
-        if (action === "close") {
-            return new OO.ui.Process(() => {
-                this.close({ action });
-            }, this);
-        }
-        return super.getActionProcess(action);
-    }
-
-    getBodyHeight() {
-        return Math.min(this.$body[0].scrollHeight, Math.round($(window).height() * 0.8));
-    }
-
-    updateSizeAfterContentChange() {
-        if (this.sizeUpdateFrame !== null) {
-            return;
-        }
-        this.sizeUpdateFrame = requestAnimationFrame(() => {
-            this.sizeUpdateFrame = null;
-            if (this.isVisible()) {
-                this.updateSize();
+    // 保留已展开的转换组；关闭、重开同一份规则不重复解析。
+    const attachContent = (element) => {
+        const source = noteTAState.source;
+        if (element && source?.content && element.firstChild !== source.content) {
+            element.replaceChildren(source.content);
+            if (!source.enhanced) {
+                $(source.content).find(".mw-collapsible").makeCollapsible({ collapsed: true });
+                source.enhanced = true;
             }
-        });
-    }
-
-    setSource($source, sourceKey) {
-        this.source = $source;
-        if (this.sourceKey === sourceKey) {
-            return;
         }
-        this.sourceKey = sourceKey;
-        this.requestId++;
-        this.loadPromise = null;
-        this.loaded = false;
-        if (this.isVisible()) {
-            this.close();
-        }
-        this.showLoading();
-    }
-
-    showLoading() {
-        this.$realContent
-            .empty()
-            .append($("<div>", {
-                "class": "mw-ajax-loader",
-            }));
-        this.updateSize();
-    }
-
-    showError() {
-        this.$realContent
-            .empty()
-            .append($("<span>", {
-                "class": "noteTAViewer-error",
-                text: `${wgULS("网络错误", "網路錯誤", null, null, "網絡錯誤")}，${wgULS("请稍后再试", "請稍後再試")}`,
-            }));
-        this.updateSize();
-    }
-
-    load() {
-        if (this.loaded) {
-            return;
-        }
-        if (this.loadPromise) {
-            return this.loadPromise;
-        }
-        const requestId = this.requestId;
-        const $source = this.source;
-        if (!$source?.length) {
-            return;
-        }
-        this.showLoading();
-        this.loadPromise = (async () => {
-            try {
-                const result = await parse(buildNoteTAWikitext($source));
-                if (requestId !== this.requestId) {
-                    return;
+    };
+    const app = createApp({
+        render: () => h(CdxDialog, {
+            "class": "noteTA-dialog",
+            open: open.value,
+            title: wgULS("字词转换", "字詞轉換"),
+            closeButtonLabel: wgULS("关闭", "關閉"),
+            "onUpdate:open": (value) => {
+                open.value = value;
+            },
+        }, {
+            "default": () => {
+                if (status.value === "loaded") {
+                    return h("div", { "class": "noteTA-dialog-content", ref: attachContent });
                 }
-                this.$realContent.html(result);
-                const $collapsibles = this.$realContent.find(".mw-collapsible").makeCollapsible({
-                    collapsed: true,
-                });
-                $collapsibles.on(
-                    "afterExpand.mw-collapsible.noteTAViewer afterCollapse.mw-collapsible.noteTAViewer",
-                    () => this.updateSizeAfterContentChange(),
-                );
-                this.loaded = true;
-                this.updateSize();
+                if (status.value === "error") {
+                    return h(CdxMessage, { type: "error" }, () => `${wgULS("网络错误", "網路錯誤", null, null, "網絡錯誤")}，${wgULS("请稍后再试", "請稍後再試")}`);
+                }
+                return h(CdxProgressBar, { "aria-label": wgULS("正在加载转换规则", "正在載入轉換規則") });
+            },
+        }),
+    });
+    app.mount(mount);
+    return {
+        close: () => {
+            open.value = false;
+        },
+        show: async (source) => {
+            open.value = true;
+            if (source.content) {
+                status.value = "loaded";
+                return;
+            }
+            status.value = "loading";
+            if (source.loading) {
+                return;
+            }
+            source.loading = true;
+            try {
+                const html = await parse(source.wikitext);
+                if (source === noteTAState.source) {
+                    source.content = $("<div>").html(html)[0];
+                    status.value = "loaded";
+                }
             } catch {
-                if (requestId === this.requestId) {
-                    this.showError();
+                if (source === noteTAState.source) {
+                    status.value = "error";
                 }
             } finally {
-                if (requestId === this.requestId) {
-                    this.loadPromise = null;
-                }
+                source.loading = false;
             }
-        })();
-        return this.loadPromise;
+        },
+    };
+};
+
+const setSource = (wikitext) => {
+    if (noteTAState.source?.wikitext !== wikitext) {
+        noteTAState.viewer?.close();
+        noteTAState.source = wikitext ? { wikitext } : null;
     }
-}
+};
 
 const cleanupViewer = () => {
     if (noteTAState.trigger) {
         noteTAState.trigger.off(".noteTA");
         noteTAState.trigger = null;
     }
-    if (noteTAState.viewer) {
-        noteTAState.viewer.setSource(null);
-    }
+    setSource();
     $("#p-noteTA-moeskin > button").removeClass("noteTAViewer-button");
     $("#noteTA-vector-menu-tabs").remove();
 };
 
-const openViewer = (event) => {
+const openViewer = async (event) => {
     if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") {
         return;
     }
-    if (!noteTAState.viewer || !noteTAState.windowManager) {
-        return;
-    }
     event.preventDefault();
-    if (noteTAState.windowManager.isClosing(noteTAState.viewer)) {
+    const source = noteTAState.source;
+    if (!source) {
         return;
     }
-    if (!noteTAState.viewer.isVisible() && !noteTAState.windowManager.isOpening(noteTAState.viewer)) {
-        noteTAState.windowManager.openWindow(noteTAState.viewer);
+    try {
+        if (!noteTAState.viewer) {
+            const require = await mw.loader.using(["vue", "@wikimedia/codex"]);
+            if (source !== noteTAState.source) {
+                return;
+            }
+            noteTAState.viewer ??= createViewer(require);
+        }
+        await noteTAState.viewer.show(source);
+    } catch {
+        mw.notify(wgULS("无法打开字词转换。", "無法開啟字詞轉換。"), { type: "error" });
     }
-    noteTAState.viewer.load();
 };
 
 const getContentDom = ($content) => {
@@ -298,6 +239,7 @@ const setupViewer = ($dom) => {
                                 $("<a>", {
                                     href: "#",
                                     role: "button",
+                                    "aria-label": wgULS("字词转换", "字詞轉換"),
                                 }).append($noteTAIndicatorImg),
                             ),
                         ),
@@ -312,17 +254,7 @@ const setupViewer = ($dom) => {
         cleanupViewer();
         return;
     }
-    if (!noteTAState.windowManager) {
-        noteTAState.windowManager = new OO.ui.WindowManager();
-        noteTAState.windowManager.$element.appendTo("body");
-    }
-    if (!noteTAState.viewer) {
-        noteTAState.viewer = new NoteTAViewer({
-            size: "larger",
-        });
-        noteTAState.windowManager.addWindows([noteTAState.viewer]);
-    }
-    noteTAState.viewer.setSource($dom, buildNoteTAWikitext($dom));
+    setSource(buildNoteTAWikitext($dom));
     $trigger
         .off(".noteTA")
         .on("click.noteTA keydown.noteTA", openViewer);
@@ -338,11 +270,11 @@ const setupVariantNotice = () => {
     if (url.searchParams.has("variant") || url.searchParams.has("uselang") || url.pathname.startsWith("/index.php") || !names.includes(wgUserVariant)) {
         return;
     }
-    $("body").append(`<div id="noteTA-lang"><p>检测到您当前使用的<b>内容</b>语言变体 ${wgUserVariant}${map[wgUserVariant]}会导致繁简转换无法正常工作，我们建议您切换到以下三种<b>内容</b>语言变体之一：</p><p><span class="noteTA-lang-changer mw-ui-button" data-lang="zh-cn">zh-cn（简体-中国）</span> <span class="noteTA-lang-changer mw-ui-button" data-lang="zh-hk">zh-hk（繁体-中国香港）</span> <span class="noteTA-lang-changer mw-ui-button" data-lang="zh-tw">zh-tw（繁体-中国台湾）</span> | <span id="noteTA-lang-explainer" class="mw-ui-button">了解更多</span> <span id="noteTA-lang-disable" class="mw-ui-button mw-ui-destructive">不再提示</span></div>`);
+    $("body").append(`<div id="noteTA-lang"><p>检测到您当前使用的<b>内容</b>语言变体 ${wgUserVariant}${map[wgUserVariant]}会导致繁简转换无法正常工作，我们建议您切换到以下三种<b>内容</b>语言变体之一：</p><p><button type="button" class="noteTA-lang-changer cdx-button" data-lang="zh-cn">zh-cn（简体-中国）</button> <button type="button" class="noteTA-lang-changer cdx-button" data-lang="zh-hk">zh-hk（繁体-中国香港）</button> <button type="button" class="noteTA-lang-changer cdx-button" data-lang="zh-tw">zh-tw（繁体-中国台湾）</button> <button type="button" id="noteTA-lang-disable" class="cdx-button cdx-button--action-destructive">不再提示</button></p></div>`);
     const container = $("#noteTA-lang");
     $(".noteTA-lang-changer").on("click", async (e) => {
-        const target = e.target;
-        const text = target.innerText;
+        const target = e.currentTarget;
+        const text = target.textContent;
         const lang = target.dataset.lang;
         container.html(`<p>正在切换至 ${text} ……</p>`);
         try {
@@ -363,10 +295,7 @@ const setupVariantNotice = () => {
             console.info("noteTA-lang-changer:", reason);
             container.html(`<p class="mw-parser-output">发生错误，无法切换，请手动访问<b>【<a href="/Special:Preferences#mw-prefsection-personal-i18n" target="_blank" class="external text">设置页面 - 语言</a> - 内容语言变种】处</b>修改您的内容语言变种为 ${text}</p>`);
         }
-    }).filter(`[data-lang="${wgUserVariant}"]`).addClass("mw-ui-progressive");
-    $("#noteTA-lang-explainer").on("click", () => {
-        // open(mw.config.get("wgServer") + mw.config.get("wgScriptPath") +,"_blank");
-    }).hide();
+    });
     $("#noteTA-lang-disable").on("click", () => {
         $("#noteTA-lang").remove();
         localStorage.setItem("AnnTools-noteTA-alert", "true");

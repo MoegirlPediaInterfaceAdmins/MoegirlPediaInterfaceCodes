@@ -7,27 +7,24 @@
  * User:AnnAngela做了整合
  */
 #noteTA-lang {
-    background: #36C;
-    color: white;
+    background: var(--moe-background-color-progressive-subtle, var(--background-color-progressive-subtle, #f1f4fd));
+    color: var(--moe-text-color, var(--color-base, #202122));
+    border-bottom: 1px solid var(--moe-border-color, var(--border-color-base, #a2a9b1));
     text-align: center;
     padding: .5rem;
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    z-index: 9999;
+    z-index: var(--z-index-sticky, 100);
 }
 
 [id^="mobile-noteTA-" i] {
     cursor: pointer;
 }
 
-.noteTA-dialog-content > .mw-ajax-loader {
-    margin-top: 48px;
-}
-
-.noteTAViewer-error {
-    display: block;
+.cdx-dialog.noteTA-dialog {
+    max-width: 1000px;
 }
 
 .noteTA-indicator-icon {
@@ -38,13 +35,13 @@
 
 /* 只有打开小工具才有的按钮动画, written by User:机智的小鱼君 */
 .noteTAViewer-button:hover {
-    border-color: #36ad6a;
-    color: #36ad6a;
+    border-color: var(--moe-link-color-accent);
+    color: var(--moe-link-color-accent);
 }
 
 .noteTAViewer-button:active {
-    border-color: #0c7a43;
-    color: #0c7a43;
+    border-color: var(--moe-link-color);
+    color: var(--moe-link-color);
 }
 
 .noteTAViewer-button::after {
@@ -54,7 +51,7 @@
     top: 0;
     width: 100%;
     height: 100%;
-    box-shadow: 0 0 0 6px #36ad6a;
+    box-shadow: 0 0 0 6px var(--moe-link-color-accent);
     opacity: 0;
     transition: all 0.4s ease;
     border-radius: 100vw;
@@ -62,6 +59,6 @@
 
 .noteTAViewer-button:active::after {
     transition: 0s;
-    box-shadow: 0 0 0 1px #36ad6a;
+    box-shadow: 0 0 0 1px var(--moe-link-color-accent);
     opacity: 1;
 }
