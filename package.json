@@ -67,7 +67,7 @@
         "envify": "^4.1.0",
         "esmify": "^2.1.1",
         "hash-wasm": "^4.13.0",
-        "javascript-obfuscator": "^5.12.2",
+        "javascript-obfuscator": "^5.12.3",
         "json5": "^2.2.3",
         "jsonc-parser": "^3.3.1",
         "localforage": "^1.10.0",
@@ -126,7 +126,7 @@
         "vitest": "^5.0.1",
         "vue": "~3.5.42",
         "vue-eslint-parser": "^10.5.1",
-        "vue-tsc": "^3.4.4"
+        "vue-tsc": "^3.4.5"
     },
     "allowScripts": {
         "es5-ext@0.10.63": true,
