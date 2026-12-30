@@ -2,7 +2,8 @@
 $(() => {
     const usergroup = mw.config.get("wgUserGroups");
     const pagename = mw.config.get("wgPageName");
-    if (mw.config.get("wgNamespaceNumber") !== 2 || !mw.config.get("wgIsArticle") || /\//.test(pagename) || !usergroup.includes("sysop") && !usergroup.includes("patroller")) {
+    const baserevid = mw.config.get("wgRevisionId");
+    if (!Number.isSafeInteger(baserevid) || baserevid <= 0 || mw.config.get("wgNamespaceNumber") !== 2 || !mw.config.get("wgIsArticle") || /\//.test(pagename) || !usergroup.includes("sysop") && !usergroup.includes("patroller")) {
         return;
     }
 
@@ -50,6 +51,7 @@ $(() => {
             await api.postWithToken("csrf", {
                 action: "edit",
                 title: pagename,
+                baserevid,
                 text: template,
                 minor: true,
                 nocreate: true, // 无需创建不存在用户页的永久封禁用户的用户页

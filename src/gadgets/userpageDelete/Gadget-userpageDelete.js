@@ -1,7 +1,8 @@
 "use strict";
 $(() => {
     try {
-        if (!$(".ns-2")[0] || mw.config.get("wgRevisionId") === 0 || mw.config.get("wgTitle").replace(/\/.+$/, "") !== mw.config.get("wgUserName") || mw.config.get("wgUserGroups").includes("sysop")) {
+        const baserevid = mw.config.get("wgRevisionId");
+        if (!$(".ns-2")[0] || !Number.isSafeInteger(baserevid) || baserevid <= 0 || mw.config.get("wgTitle").replace(/\/.+$/, "") !== mw.config.get("wgUserName") || mw.config.get("wgUserGroups").includes("sysop")) {
             return;
         }
 
@@ -74,6 +75,7 @@ $(() => {
                     assertuser: mw.config.get("wgUserName"),
                     format: "json",
                     title: mw.config.get("wgPageName"),
+                    baserevid,
                     text: "<noinclude>{{ns2d}}</noinclude>",
                     summary: "自助挂删用户页面",
                     nocreate: true,
