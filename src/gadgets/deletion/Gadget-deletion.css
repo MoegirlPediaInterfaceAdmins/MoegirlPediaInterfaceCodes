@@ -7,16 +7,70 @@
 }
 
 .batdel-body #batdel-control {
-    border: 1px dashed var(--moe-border-color-interactive, #72777d);
+    margin-bottom: 1em;
+    border: 1px solid var(--moe-border-color, #a2a9b1);
+    border-radius: 4px;
+    background-color: var(--moe-background-color-subtle, #f8f9fa);
     padding: 0.5em;
 }
 
-.batdel-body #batdel-control button {
-    margin: 0 0.5em;
+#batdel-control .batdel-toolbar,
+#batdel-control .batdel-selection,
+#batdel-control .batdel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+}
+
+#batdel-control .batdel-count {
+    border-inline-end: 1px solid var(--moe-border-color, #a2a9b1);
+    padding-inline-end: 0.75em;
+}
+
+#batdel-control .batdel-actions {
+    margin-inline-start: auto;
+}
+
+@media (width <= 480px) {
+    #batdel-control .batdel-selection,
+    #batdel-control .batdel-actions {
+        flex: 1 1 100%;
+    }
+
+    #batdel-control .batdel-selection {
+        justify-content: space-between;
+    }
+
+    #batdel-control .batdel-count {
+        border: 0;
+        padding-inline-end: 0;
+    }
+
+    #batdel-control .batdel-actions {
+        justify-content: flex-end;
+        border-top: 1px solid var(--moe-border-color, #a2a9b1);
+        padding-top: 0.5em;
+    }
+}
+
+#batdel-control .batdel-status {
+    margin-top: 0.5em;
+}
+
+.batdel-body .batdel-checkbox {
+    margin-right: 0.25em;
+    vertical-align: middle;
 }
 
 .batdel-body .batdel-disabled {
     opacity: 0.3;
+}
+
+.batdel-warning {
+    margin-block: 0.25em;
+    font-size: 0.875em;
+    font-weight: normal;
 }
 
 .batdel-error {

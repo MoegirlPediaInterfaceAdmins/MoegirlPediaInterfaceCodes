@@ -6,8 +6,6 @@ $(() => (async () => {
         return;
     }
 
-    // await mw.loader.using(["ext.gadget.site-lib", "mediawiki.util", "mediawiki.api", "ext.gadget.libOOUIDialog"]);
-
     const deduplicate = (iterable) => [...new Set(iterable).values()];
     const generatePageLinkSelector = (title) => deduplicate([encodeURI(title), mw.util.wikiUrlencode(title)]).map((selector) => `a[href$="/${selector}"]`).join(",");
     // e.stack 可能缺失或只有一行（此时取第二行会抛错），须做防御
@@ -50,6 +48,15 @@ $(() => (async () => {
         return { reason: (args.get("1") ?? "").trim(), actor: (args.get("user") ?? "").trim() };
     };
 
+    const createWarning = (reason) => $('<div class="batdel-warning cdx-message cdx-message--warning cdx-message--inline">').append(
+        '<span class="cdx-message__icon" aria-hidden="true"></span>',
+        $('<div class="cdx-message__content">').append(
+            $("<strong>").text(wgULS("不可批量删除：", "不可批次刪除：")),
+            reason,
+            wgULS("，请手动检查", "，請手動檢查"),
+        ),
+    );
+
     let globalDeletionLock = false;
     const DELCATS = {
         "zh.moegirl.org.cn": "即将删除的页面",
@@ -87,7 +94,7 @@ $(() => (async () => {
 
     const api = new mw.Api();
     const $root = $(".mw-category-generated"), $items = $root.find("li");
-    const $control = $("<p id='batdel-control'>");
+    const $control = $("<div id='batdel-control'>");
     const $portlet = $(mw.util.addPortletLink("p-cactions", "#", wgULS("批量删除本分类下页面", "批次刪除本分類下頁面"), "ca-batdel", wgULS("批量删除本分类下页面", "批次刪除本分類下頁面"))).addClass("sysop-show"), $portletAnchor = $portlet.find("a");
     const pages = [];
 
@@ -202,7 +209,7 @@ $(() => (async () => {
                 reason,
             });
             if (!reason || !actor) {
-                link.addClass("batdel-bypass").prop("target", "_blank").after(`<div class="batdel-error">${wgULS("禁止删除：该次挂删不可靠，请手动检查（挂删模板未给出理由或挂删人）", "禁止刪除：該次掛刪不可靠，請手動檢查（掛刪模板未給出理由或掛刪人）")}</div>`);
+                link.addClass("batdel-bypass").prop("target", "_blank").after(createWarning(wgULS("挂删模板未给出理由或挂删人", "掛刪模板未給出理由或掛刪人")));
                 console.warn(`[BatchDelete] ${title} has empty reason or actor`);
             } else if (isTrusted) {
                 link.addClass("batdel-checked").after(
@@ -210,7 +217,7 @@ $(() => (async () => {
                     $("<div>").text(`${wgULS("挂删理由", "掛刪理由")}：${reason}`),
                 );
             } else {
-                link.addClass("batdel-bypass").prop("target", "_blank").after(`<div class="batdel-error">${wgULS("禁止删除：该次挂删不可靠，请手动检查", "禁止刪除：該次掛刪不可靠，請手動檢查")}（${fetched.user !== actor ? wgULS("最后编辑者与挂删人不符", "最後編輯者與掛刪人不符") : wgULS("最后编辑者没有巡查权限", "最後編輯者沒有巡查權限")}）</div>`);
+                link.addClass("batdel-bypass").prop("target", "_blank").after(createWarning(fetched.user !== actor ? wgULS("最后编辑者与挂删人不符", "最後編輯者與掛刪人不符") : wgULS("最后编辑者没有巡查权限", "最後編輯者沒有巡查權限")));
                 console.warn(`[BatchDelete] ${title} does not have a trusted flag`);
             }
         }
@@ -218,7 +225,7 @@ $(() => (async () => {
         // For unprocessed links
         $items.find("a:not(.batdel-bypass, .batdel-checked)").each((_, ele) => {
             const $link = $(ele);
-            $link.prop("target", "_blank").after(`<div class="batdel-error">${wgULS("禁止删除：无法获取页面挂删信息", "禁止刪除：無法取得頁面掛刪信息")}</div>`);
+            $link.prop("target", "_blank").after(createWarning(wgULS("无法获取页面挂删信息", "無法取得頁面掛刪資訊")));
             console.warn(`[BatchDelete] ${$link.text()} is not processed`);
         });
 
@@ -238,31 +245,41 @@ $(() => (async () => {
         }
 
         // Initialise UI
-        const selectedNum = $("<span>0</span>"), totalNum = $("<span>?</span>");
-        const toggleSelection = $(`<button>${wgULS("全选/全不选", "全選/全不選")}</button>`),
-            runDeletion = $("<button>提交</button>"),
-            cancelDeletion = $("<button>取消</button>");
-        $control.empty().append([
-            `${wgULS("请选择要删除的页面", "請選擇要刪除的頁面")} [`,
-            selectedNum,
-            "/",
-            totalNum,
-            "] ",
-            toggleSelection,
-            runDeletion,
-            cancelDeletion,
-        ]).prependTo($root);
+        const selectedNum = $("<strong>0</strong>"), totalNum = $("<span>?</span>");
+        const toggleSelection = $(`<button type="button" class="cdx-button cdx-button--action-progressive cdx-button--weight-quiet">${wgULS("反选", "反選")}</button>`),
+            runDeletion = $('<button type="button" class="cdx-button cdx-button--action-destructive cdx-button--weight-primary">').append(
+                // 使用 Codex 的 trash 图标，继承按钮前景色。
+                '<span class="cdx-icon cdx-icon--medium" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M10 0a3 3 0 0 1 3 3v1h5v2h-2v14H4V6H2V4h5V3a3 3 0 0 1 3-3M6 18h8V6H6zm4-16a1 1 0 0 0-1 1v1h2V3a1 1 0 0 0-1-1"/></svg></span>',
+                wgULS("删除所选", "刪除所選"),
+            ),
+            cancelDeletion = $('<button type="button" class="cdx-button cdx-button--weight-quiet">取消</button>');
+        $control.empty().append(
+            $('<div class="batdel-toolbar">').append(
+                $('<div class="batdel-selection">').append(
+                    $('<span class="batdel-count">').append(wgULS("已选择 ", "已選擇 "), selectedNum, " / ", totalNum, wgULS(" 个页面", " 個頁面")),
+                    toggleSelection,
+                ),
+                $('<div class="batdel-actions">').append(cancelDeletion, runDeletion),
+            ),
+        ).prependTo($root);
         $("body").addClass("batdel-body");
 
         // Add checkboxes
-        $items.each((_, ele) =>
-            $(ele).prepend($("<input type='checkbox' class='batdel-select'>").prop("disabled", $(ele).find(".batdel-error")[0]))).find(".stub").toggleClass("stub _stub");
+        $items.each((_, ele) => {
+            const $item = $(ele);
+            const $link = $item.find("a").first();
+            const $input = $('<input type="checkbox" class="batdel-select cdx-checkbox__input">')
+                .attr("aria-label", $link.attr("title") || $item.find("a").text())
+                .prop("disabled", $item.find(".batdel-warning, .batdel-error").length > 0);
+            $item.prepend($('<span class="batdel-checkbox cdx-checkbox cdx-checkbox--inline">')
+                .append($input, '<span class="cdx-checkbox__icon" aria-hidden="true"></span>'));
+        }).find(".stub").toggleClass("stub _stub");
         const checkboxes = $items.find(".batdel-select:not(:disabled)");
         totalNum.text(checkboxes.length);
         checkboxes.on("change", () =>
             selectedNum.text(checkboxes.filter(":checked").length));
         $root.children("div").children("p").each((_, ele) => {
-            $(`<button class="batdel-controlButton">${wgULS("全选/全不选本类别页面", "全選/全不選本類別頁面")}</button>`).on("click", (e) =>
+            $(`<button type="button" class="batdel-controlButton cdx-button cdx-button--action-progressive cdx-button--weight-quiet">${wgULS("反选本类别页面", "反選本類別頁面")}</button>`).on("click", (e) =>
                 $(e.target).closest(".mw-category-generated > div").find(".batdel-select:not(:disabled)").each((_, ele) => $(ele).prop("checked", !ele.checked)).trigger("change")).appendTo(ele);
         });
 
@@ -277,7 +294,7 @@ $(() => (async () => {
             $control.remove();
             $(".batdel-controlButton").remove();
             $root.find("._stub").toggleClass("stub _stub");
-            $items.find(".batdel-select").remove();
+            $items.find(".batdel-checkbox").remove();
             $(".batdel-disabled").removeClass("batdel-disabled");
             $("body").removeClass("batdel-body");
         });
@@ -307,12 +324,13 @@ $(() => (async () => {
             // eslint-disable-next-line require-atomic-updates
             globalDeletionLock = true;
 
-            const $spinner = $('<img src="https://storage.moegirl.org.cn/moegirl/commons/d/d1/Windows_10_loading.gif" style="height: 1em; margin-top: -.25em;">'), $status = $("<span>");
+            const $progress = $('<div class="cdx-progress-bar cdx-progress-bar--inline" aria-hidden="true"><div class="cdx-progress-bar__bar"></div></div>');
+            const $status = $('<span role="status">');
 
             try {
                 $root.find(".batdel-result").remove();
                 $root.find(".batdel-select").prop("disabled", true);
-                $control.append("<br>", $spinner, $status);
+                $control.append($('<div class="batdel-status">').append($status, $progress));
                 $root.find("a:not(.batdel-bypass)").each((_, ele) => {
                     const self = $(ele);
                     if (!self.closest("li").find(".batdel-select:checked")[0]) {
@@ -358,10 +376,10 @@ $(() => (async () => {
                             self.after(`<span class="batdel-result batdel-error"> ${wgULS("删除失败", "刪除失敗")}（${wgULS("同上", "同上")}）</span>`);
                         }
                     }
-                    $spinner.remove();
+                    $progress.remove();
                     $status.addClass("batdel-success").text(wgULS("删除已完成！", "刪除已完成！"));
                 } catch (e) {
-                    $spinner.remove();
+                    $progress.remove();
                     $status.text(`${wgULS("发生错误", "發生錯誤")}：${describeError(e)}`);
                 }
             } finally {
