@@ -118,7 +118,7 @@ legacy 的差异登记在 `docs/semantic-notes.md`。凡本文与 `src/` 实现�
 ## 12. 选项系统与 i18n
 
 - 覆盖链：`window.popupXxx`（用户脚本 common.js 设 window 变量）> 内置默认；无 localStorage 持久化；purgePopups 就地清空选项缓存后按默认值重新初始化（legacy 为整体替换 `pg.option`，表现等价，见 `docs/semantic-notes.md` A2）。默认值全集以 legacy `setOptions` 为准，重写版实为 **98 项**（`src/core/options.ts`），`popupAdminLinks` 随 sysop 组（遍历 `wgUserGroups` 判 `sysop`）。`simplePopups` 开启时 `shouldShow` 直接读取 window 覆盖而不看运行时选项（legacy 语义照搬）。
-- i18n：内置英文表 `englishStrings`（**216 键**，defaultpopup*Summary 带 enwiki 署名）+ 萌百翻译表 `popupStrings`（**242 键**，其中 237 项经 `wgULS`，另 5 项为 `web`/`♀`/`♂`/`autoedit_version`/`separator`/`comma` 等直值）；`popupString` 查表链为 window.popupStrings 覆盖 > 萌百表 > 英文表 > 原键兜底，未命中记入 `window.popupNoTranslation` Set 并 console.info（排除 `&autoimpl=np20140416&actoken=` 与 `*Hint` 键）；tprintf 支持 `%s` 与 `$1..$N`。
+- i18n：内置英文表 `englishStrings`（**216 键**，defaultpopup*Summary 带 enwiki 署名）+ 萌百翻译表 `popupStrings`（legacy **242 键**，另补充 7 项重定向修复文案；简繁采用 `wgULS`）；`popupString` 查表链为 window.popupStrings 覆盖 > 萌百表 > 英文表 > 原键兜底，未命中记入 `window.popupNoTranslation` Set 并 console.info（排除 `&autoimpl=np20140416&actoken=` 与 `*Hint` 键）；tprintf 支持 `%s` 与 `$1..$N`。
 - 〔萌百〕`localStorage.removeItem("popupNoTranslation")` 清旧版遗留；重写版在 boot 启动时调用一次（`cleanupLegacyNoTranslationStorage`）。
 - 站点全局依赖：wgULS、moment（`pageinfo` 的 `formatAge` 日历差值）、wikEd（wikEdUseWikEd/WikEdUpdateFrame）。
 - 弹窗调试面：`window.popupDebug`（log/errlog 开关）、`window.popupDebugging`（弹窗内 `popupError` 槽显示 idNumber/pending）、`window.popupLocalDebug`（站点与协议切到 en.wikipedia.org + http:）、`window.popupStrings`（整表覆盖）。

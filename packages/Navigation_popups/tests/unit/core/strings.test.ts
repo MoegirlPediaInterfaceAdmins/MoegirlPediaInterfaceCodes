@@ -58,7 +58,7 @@ describe("popupString 查表链", () => {
     });
 
     it("英文表兜底：内置表缺失的键回落英文表且不计缺译", () => {
-        // 现行萌百表（242 键）覆盖英文表全部 216 键，本分支仅在两表出现
+        // 现行萌百表（249 键）覆盖英文表全部 216 键，本分支仅在两表出现
         // 增删漂移时可达；注入合成键锁定回退契约。
         const key = "__testEnglishOnly__";
         englishStrings[key] = "English fallback";
