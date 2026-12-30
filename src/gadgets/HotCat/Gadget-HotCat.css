@@ -92,7 +92,7 @@ html.skin-theme-clientpref-night .skin-vector-2022 .hotcatinput > select {
 }
 
 .hotcatinput > select[size] > option:checked {
-    background-color: var(--moe-background-color-progressive-subtle, #f1f4fd);
+    background-color: var(--background-color-progressive-subtle, var(--moe-background-color-progressive-subtle, #f1f4fd));
     color: var(--moe-text-color, CanvasText);
 }
 

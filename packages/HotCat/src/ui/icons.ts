@@ -38,7 +38,7 @@ const actions: Record<keyof HotCatLinks, [string, keyof typeof paths]> = {
 };
 
 const styleQuietLink = (link: HTMLAnchorElement, label: string, iconOnly: boolean): void => {
-    link.className = "cdx-button cdx-button--fake-button--enabled cdx-button--weight-quiet hotcat-action";
+    link.className = "cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet hotcat-action";
     if (iconOnly) {
         link.classList.add("cdx-button--icon-only");
     }
