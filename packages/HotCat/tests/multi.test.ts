@@ -138,7 +138,7 @@ describe("multiSubmit", () => {
 
 describe("多分类保存按钮", () => {
     afterEach(() => {
-        Reflect.deleteProperty(window, "hotcat_multi_autocommit");
+        Reflect.deleteProperty(window, "hotcat_autocommit");
         Reflect.deleteProperty(window, "hotcat_no_autocommit");
         Reflect.deleteProperty(window, "JSconfig");
         HC.messages.using = "——[[Help:HotCat小工具|HotCat]]";
@@ -146,6 +146,7 @@ describe("多分类保存按钮", () => {
 
     it.each([
         { description: "默认预览差异", enabled: undefined, noAutoCommit: false, token: "tok", conflicted: false, missing: false, action: "wpDiff" },
+        { description: "显式关闭仍预览差异", enabled: false, noAutoCommit: false, token: "tok", conflicted: false, missing: false, action: "wpDiff" },
         { description: "开启后直接保存全部改动", enabled: true, noAutoCommit: false, token: "tok", conflicted: false, missing: false, action: "wpSave" },
         { description: "禁止自动保存时不绕过差异确认", enabled: true, noAutoCommit: true, token: "tok", conflicted: false, missing: false, action: "wpDiff" },
         { description: "缺少令牌时仍预览差异", enabled: true, noAutoCommit: false, token: undefined, conflicted: false, missing: false, action: "wpDiff" },
@@ -155,7 +156,7 @@ describe("多分类保存按钮", () => {
         window.JSconfig = { keys: { HotCatChangeTag: "HotCat" } };
         window.hotcat_no_autocommit = noAutoCommit;
         if (enabled !== undefined) {
-            window.hotcat_multi_autocommit = enabled;
+            window.hotcat_autocommit = enabled;
         }
         initialize();
         const [foo, bar] = setupPage();
@@ -220,5 +221,43 @@ describe("多分类保存按钮", () => {
         if (conflicted) {
             expect(submission.get("oldid")).toBe("100");
         }
+    });
+});
+
+describe("单分类删除保存", () => {
+    it.each([
+        { enabled: undefined, delNeedsDiff: true, ctrlKey: false, action: "wpDiff" },
+        { enabled: undefined, delNeedsDiff: false, ctrlKey: false, action: "wpSave" },
+        { enabled: true, delNeedsDiff: true, ctrlKey: false, action: "wpSave" },
+        { enabled: false, delNeedsDiff: false, ctrlKey: false, action: "wpDiff" },
+        { enabled: true, delNeedsDiff: false, ctrlKey: true, action: "wpDiff" },
+    ])("统一配置 $enabled、删除差异 $delNeedsDiff、Ctrl $ctrlKey → $action", async ({ enabled, delNeedsDiff, ctrlKey, action }) => {
+        HC.autocommit = enabled;
+        HC.no_autocommit = false;
+        HC.del_needs_diff = delNeedsDiff;
+        const [foo] = setupPage();
+        createCommitForm();
+        const form = state.commitForm as unknown as HTMLFormElement;
+        hydrateNamedControls(form);
+        const submissions: FormData[] = [];
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            submissions.push(new FormData(form));
+        });
+        vi.spyOn(jQuery, "getJSON").mockReturnValue(Promise.resolve({
+            query: {
+                pages: { 1: { lastrevid: 100, revisions: [{ slots: { main: { "*": "text\n[[Category:Foo]]\n[[Category:Bar]]" } }, revid: 100 }] } },
+                general: { time: "2026-10-19T00:00:00Z" },
+                tokens: { csrftoken: "tok" },
+            },
+        }) as unknown as JQuery.jqXHR);
+        foo.normalLinks.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey }));
+        await vi.waitFor(() => {
+            expect(submissions).toHaveLength(1);
+        });
+        expect(submissions[0].get(action)).toBe(action);
+        expect(submissions[0].get("wpTextbox1")).toBe("text\n[[Category:Bar]]");
+        HC.messages.using = "——[[Help:HotCat小工具|HotCat]]";
+        HC.messages.prefix = "";
     });
 });

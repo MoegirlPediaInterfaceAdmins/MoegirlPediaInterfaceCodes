@@ -98,19 +98,28 @@ describe("performChanges：单编辑器", () => {
         HC.messages.prefix = "";
     });
 
-    it("开启多分类自动保存不改变单分类的差异确认", () => {
+    it.each([
+        { enabled: true, manual: false, noAutoCommit: false, action: "wpSave" },
+        { enabled: false, manual: false, noAutoCommit: false, action: "wpDiff" },
+        { enabled: true, manual: true, noAutoCommit: false, action: "wpDiff" },
+        { enabled: true, manual: false, noAutoCommit: true, action: "wpDiff" },
+    ])("统一配置：单分类修改 $action（$enabled, $manual, $noAutoCommit）", ({ enabled, manual, noAutoCommit, action }) => {
         const [editor] = setupPage("text\n[[Category:Foo]]");
         editor.currentCategory = "Bar";
         editor.state = CategoryEditor.CHANGED;
-        HC.multi_autocommit = true;
+        editor.noCommit = manual;
+        HC.autocommit = enabled;
+        HC.no_autocommit = noAutoCommit;
         state.editToken = "token";
         const form = makeCommitForm();
 
         performChanges(vi.fn(), editor);
 
-        expect(form.wpDiff.name).toBe("wpDiff");
-        expect(form.wpDiff.value).toBe("wpDiff");
-        expect(form.wpChangeTags.value).toBe("");
+        expect(form.wpDiff.name).toBe(action);
+        expect(form.wpDiff.value).toBe(action);
+        expect(form.wpChangeTags.value).toBe(action === "wpSave" ? "HotCat,Automation tool" : "");
+        HC.messages.using = "——[[Help:HotCat小工具|HotCat]]";
+        HC.messages.prefix = "";
     });
 
     it("自我编辑冲突时退回 diff", () => {

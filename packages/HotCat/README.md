@@ -67,15 +67,17 @@ scripts/
 └── terser-check.js       # 部署链等价门禁（acorn es2020 + tsc es2020 emit + 仓库 terser 配置）
 ```
 
-## 多分类自动保存
+## 自动保存
 
-多分类模式默认在点击「保存」后进入差异页面，以便手动确认。若希望直接保存，可在个人脚本（如 `Special:MyPage/common.js`）中设置：
+若希望单分类与多分类模式都直接保存，可在个人脚本（如 `Special:MyPage/common.js`）中设置：
 
 ```js
-window.hotcat_multi_autocommit = true;
+window.hotcat_autocommit = true;
 ```
 
-该配置仅影响多分类模式，且仍遵守原有自动保存权限（非 autopatrol 用户仍需差异确认），不改变单分类提交策略；站点亦可通过 `JSconfig.keys.HotCatMultiAutoCommit` 设置默认值，个人脚本优先。缺少编辑令牌、分类处理出错或检测到与自己的编辑冲突时，仍然进入差异页面。
+设置为 `false` 则统一进入差异页面；不设置时保留原有单分类保存策略，多分类模式默认进入差异页面。该配置仍遵守原有自动保存权限（非 autopatrol 用户仍需差异确认）；单分类操作时按住 Ctrl 可强制查看差异，缺少编辑令牌、分类处理出错或检测到与自己的编辑冲突时也仍进入差异页面。
+
+站点可通过 `JSconfig.keys.HotCatAutoCommit` 设置默认值，个人脚本优先。
 
 ## 构建
 

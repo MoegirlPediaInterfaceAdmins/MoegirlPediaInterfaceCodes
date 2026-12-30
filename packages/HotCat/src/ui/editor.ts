@@ -555,7 +555,7 @@ class CategoryEditor {
             } else {
                 this.originalState = this.state;
                 this.state = CategoryEditor.DELETED;
-                this.noCommit = noCommit || HC.del_needs_diff;
+                this.noCommit = noCommit;
                 const self = this;
                 void initiateEdit((failure) => {
                     performChanges(failure, self);
