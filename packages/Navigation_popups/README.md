@@ -1,11 +1,15 @@
 # Navigation popups
 
-[萌娘百科](https://zh.moegirl.org.cn/) [Navigation popups](https://zh.moegirl.org.cn/MediaWiki:Gadget-popups.js) 小工具（`Gadget-popups`）的源码包。JS 源码为 TypeScript（`src/`，按功能域分层），经 **Rolldown** 打包为单文件产物；CSS 源码为 SCSS（`src/css/`），经 **sass** 编译。两份产物不进入仓库：部署机器人执行 `npm run build` 时构建到 `dist/`。
+[萌娘百科](https://zh.moegirl.org.cn/) [Navigation popups](https://zh.moegirl.org.cn/MediaWiki:Gadget-popups.js) 小工具（`Gadget-popups`）的源码包。JS 源码为 TypeScript + Vue SFC（`src/`，按功能域分层），经 **Rolldown** 打包为单文件产物；CSS 源码为 SCSS（`src/css/`），经 **sass** 编译。两份产物不进入仓库：部署机器人执行 `npm run build` 时构建到 `dist/`。
 
 > [!NOTE]
 > **产物由源码编译生成，也不要把上游新版代码直接复制粘贴进来。**
-> 源码（`src/**/*.ts`）→ 根目录 `npm run package:build` → 构建到 `dist/`，一切修改在源码进行。
+> 源码（`src/**/*.{ts,vue}`）→ 根目录 `npm run package:build` → 构建到 `dist/`，一切修改在源码进行。
 > 萌百版相对上游有大量定制（简繁翻译内置、moment 时间格式化、中文站点适配、Moeskin/vector-2022 容器适配、皮肤语义变量等）；上游同步必须对照 [docs/functional-spec.md](./docs/functional-spec.md)。
+
+浮窗框架位于 `src/core/PopupFrame.vue`。构建与 Vitest 共用 `scripts/modules/vueSfcPlugin.js` 预编译模板，运行时由 ResourceLoader 提供 Vue 和 Codex。样式统一放在 `src/css/main.scss`。
+
+`PopupLayout.vue` 根据七种布局的槽表创建唯一的 DOM 节点。`content.ts` 同步挂载 Vue 视图，在槽重写、弹窗重用和销毁前卸载。用户、版本差异、历史、文件和链接列表通过结构化参数传给各自组件。导航 DSL 继续处理条件和快捷键，`NavigationMenu.vue` 渲染入口和菜单行；wiki2html、差异标记、链接及自定义格式化器保留 HTML 输出。不要把未经转义的 API 文本传给 `v-html`。
 
 ## 迁移说明
 
@@ -51,7 +55,7 @@ docs/                   # functional-spec.md（功能基准）、semantic-notes.
 
 ## 架构约束
 
-1. **模块顶层零副作用**——模块顶层只做定义（含纯数据表构建与模块内注册表写入：`structures.ts` 的 7 种结构定义、`navlinks.ts`/`images.ts` 向槽填充器注册表 `registerSlotFiller` 的注册，都只写模块内状态）；**只有 `entry.ts` 在模块顶层触碰外部世界**（守卫 + `window.pg = state` + jQuery-ready 注册）。一切初始化经 ready/load 回调调用 `boot()` 显式展开。这是可测性基础（测试可直接 import 任意模块），也是与 legacy「全部代码在 DOM ready 回调内求值」等价性的来源。
+1. **模块顶层零副作用**——模块顶层只做定义（含纯数据表构建与模块内注册表写入：`structures.ts` 的 7 种结构定义、`navlinks.ts`/`images.ts` 向槽填充器注册表 `registerSlotFiller` 的注册，都只写模块内状态）；`core/runtime.ts` 在加载时获取已声明的 Vue 与 Codex 模块，`entry.ts` 负责启动（守卫 + `window.pg = state` + jQuery-ready 注册）。一切初始化经 ready/load 回调调用 `boot()` 显式展开。这是可测性基础（测试可直接 import 任意模块），也是与 legacy「全部代码在 DOM ready 回调内求值」等价性的来源。
 2. **循环依赖白名单**——`rolldown.config.js` 的 `onLog` 对 `CIRCULAR_DEPENDENCY` 做白名单判定：环中模块全部在 `KNOWN_CYCLE_MODULES`（options/events/selection/shortcutkeys/queries/pipeline/images/pageinfo/dispatch/dab/diffpreview/links 十二个）内则放行，**任一模块越出白名单即抛错**；其余 Rolldown 警告一律 fatal。保留该白名单的依据是「模块顶层零副作用」约束（顶层从不求值跨模块绑定），故函数级环在运行期安全，且 preview/event 各域本就相互递归（上游原始设计）；把环全部拆掉需要在五个已定型的域之间引入注册接口，且没有运行期收益。跨域解耦仍优先走显式注册接口（`registerAbortAll`/`registerSetupPopups`/`registerModifyWatchlist`/`registerPositionChecker`/`registerTooltipScanner`/`registerSlotFiller`），**新代码不应扩大环**。
 3. **状态收敛**——legacy 的 `pg` 动态域拆为各域模块级单例（`eventsState`/`optionStore`/`nsState`/`siteState`/`userState`），`window.pg` 只保留对外兼容四域（`fn`/`option`/`string`/`wiki`，函数值与模块导出引用相等）。
 4. **保持 legacy 行为语义**：DOM0 事件属性接管、`setPopupHTML` 轮询重试、`javascript:` URL 菜单项、XHR 直连下载器等按原行为实现（功能一致优先，不为现代化改变行为）；legacy 的怪癖按注释「照搬勿修」保留。只对无界增长点做了有界化（定时器回收、重试与缓存上限、弹窗实例上限、pending 配平），差异登记在 `docs/semantic-notes.md` A18。

@@ -227,7 +227,7 @@ describe("doSelectionPopup（boxpreview 模式）", () => {
         // 同过一遍 DOM 往返对齐
         const holder = document.createElement("div");
         holder.innerHTML = mod.insta.wiki2html("[[Foo|bar]]");
-        expect(div?.innerHTML).toBe(holder.innerHTML);
+        expect(div?.querySelector(".popup-wiki-content")?.innerHTML).toBe(holder.innerHTML);
         // insertBefore(div, box)：div 位于编辑框之前（previousSibling 语义
         // 用 box 侧断言——div 是 form 首子节点时其 previousSibling 为 null）
         expect(box.previousElementSibling).toBe(div);

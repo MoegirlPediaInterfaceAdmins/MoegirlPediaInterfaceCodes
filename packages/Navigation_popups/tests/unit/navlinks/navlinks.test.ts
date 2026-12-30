@@ -1,3 +1,5 @@
+import { h, render } from "vue";
+import PopupLayout from "#packages/Navigation_popups/src/core/PopupLayout.vue";
 // navlinks 域单元测试（阶段 4-N1）：navlink DSL（<<tag|opt=val|text>> 解析 /
 // if(x){...}else{...} 条件展开与递归上限 / 嵌套 <menu>/<menurow> 深度栈渲染 /
 // `*`→分隔符与伪标签展开）与 7 种弹窗结构的 navlink 槽填充器注册面。
@@ -157,7 +159,7 @@ const ctx = (f: Fresh, name: string, over: Partial<Context> = {}): Context => ({
 
 // 槽填充器返回面是 string | Node | null；navlink 域的填充器恒返回 string，
 // 测试内以恒等断言收窄（与 src 的 assume 同义）
-const htmlOf = (x: string | Node | null | undefined): string => x as string;
+const htmlOf = (x: unknown): string => x as string;
 
 // ══ 规格串（defaultNavlinkSpec） ══
 
@@ -1213,7 +1215,9 @@ describe("槽填充器注册面", () => {
         const a = document.createElement("a");
         a.href = `${TITLEBASE}Foo`;
         const pop = { idNumber: 3, parentAnchor: a };
-        document.body.innerHTML = f.htmlout.popupHTML({ navpopup: pop });
+        const root = document.createElement("div");
+        document.body.append(root);
+        render(h(PopupLayout, { slots: f.htmlout.popupLayout({ navpopup: pop }) }), root);
         f.htmlout.fillEmptySpans({ navpopup: pop });
         expect(document.getElementById("popupTopLinks3")?.innerHTML).toContain('class="popupNavLinks"');
         expect(document.getElementById("popupTitle3")?.innerHTML).toBe("");
@@ -1225,7 +1229,9 @@ describe("槽填充器注册面", () => {
         const a = document.createElement("a");
         a.href = `${TITLEBASE}Foo`;
         const pop = { idNumber: 4, parentAnchor: a };
-        document.body.innerHTML = f.htmlout.popupHTML({ navpopup: pop });
+        const root = document.createElement("div");
+        document.body.append(root);
+        render(h(PopupLayout, { slots: f.htmlout.popupLayout({ navpopup: pop }) }), root);
         f.htmlout.fillEmptySpans({ navpopup: pop });
         expect(document.getElementById("popupTopLinks4")?.innerHTML).toBe("");
         expect(document.getElementById("popupTitle4")?.innerHTML).toContain('<span class="popup_mainlink">');
@@ -1236,7 +1242,9 @@ describe("槽填充器注册面", () => {
         const a = document.createElement("a");
         a.href = `${TITLEBASE}Foo`;
         const pop = { idNumber: 5, parentAnchor: a };
-        document.body.innerHTML = f.htmlout.popupHTML({ navpopup: pop });
+        const root = document.createElement("div");
+        document.body.append(root);
+        render(h(PopupLayout, { slots: f.htmlout.popupLayout({ navpopup: pop }) }), root);
         f.htmlout.fillEmptySpans({ navpopup: pop });
         expect(document.getElementById("popupTopLinks5")?.innerHTML).toContain('<ul class="popup_menu">');
         expect(document.getElementById("popupTopLinks5")?.innerHTML).not.toContain('class="popupNavLinks"');

@@ -5,6 +5,7 @@
 // legacy navpopup.ts（commit 02c8dec）。jsdom 不做布局，几何量一律
 // Reflect.defineProperty 钉值。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as Runtime from "#packages/Navigation_popups/src/core/runtime.ts";
 import { Navpopup } from "#packages/Navigation_popups/src/core/popup.ts";
 import { Mousetracker } from "#packages/Navigation_popups/src/core/mousetracker.ts";
 
@@ -335,7 +336,30 @@ describe("reposition 与视口适配", () => {
         vi.unstubAllGlobals();
     });
 
-    it("固定、取消固定、关闭并恢复原链接焦点", () => {
+    it("菜单布局共用标题栏，固定保留异步内容，换页清空旧标题", async () => {
+        const navpop = new Navpopup();
+        const slot = (id: string) => ({ id, className: id, children: [] });
+        navpop.setInnerHTML(["popupTopLinks", "popupData", "popupPreview"].map(slot), "shortmenus");
+        const root = navpop.mainDiv;
+        expect(root.querySelector(".popup-heading .popupTopLinks")).toBeTruthy();
+        expect(root.querySelector(".popup-scroll-body")?.lastElementChild?.className).toBe("popupData");
+        const preview = root.getElementsByClassName("popupPreview")[0];
+        preview.textContent = "正文";
+        navpop.togglePin();
+        await Promise.resolve();
+        expect(root.querySelector(".popupPreview")).toBe(preview);
+        expect(preview.textContent).toBe("正文");
+        navpop.setInnerHTML([slot("popupTitle")], "lite");
+        expect(root.querySelector(".popup-heading .popupTitle")).toBeTruthy();
+        navpop.setInnerHTML([], "menus");
+        expect(root.querySelector(".popup-heading")?.textContent).toBe("");
+        navpop.setInnerHTML([slot("popupTitle")], "original");
+        expect(root.querySelector(".popup-heading")?.textContent).toBe("");
+        navpop.destroy();
+        expect(root.querySelector(".popup-controls")).toBeNull();
+    });
+
+    it("固定、取消固定、关闭并恢复原链接焦点", async () => {
         const navpop = new Navpopup();
         const anchor = document.createElement("a");
         anchor.href = "#test";
@@ -346,6 +370,7 @@ describe("reposition 与视口适配", () => {
         buttons[0].click();
         expect(navpop.pinned).toBe(true);
         expect(navpop.mainDiv.style.position).toBe("fixed");
+        await Promise.resolve();
         expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
         buttons[0].click();
         expect(navpop.pinned).toBe(false);
@@ -721,4 +746,13 @@ describe("静态装配", () => {
         // 静态成员经由类访问，两实例共享同一 tracker
         expect(Navpopup.tracker.hooks).toEqual(new Set());
     });
+});
+
+it("从 ResourceLoader 取得 Vue 和 Codex 按钮", async () => {
+    const vue = await import("vue");
+    const modules: Record<string, unknown> = { vue, "@wikimedia/codex": { CdxButton: "button" } };
+    vi.stubGlobal("mw", { loader: { require: (name: string) => modules[name] } });
+    const runtime = await vi.importActual<typeof Runtime>("#packages/Navigation_popups/src/core/runtime.ts");
+    expect(runtime.Vue).toBe(vue);
+    expect(runtime.CdxButton).toBe("button");
 });

@@ -3,6 +3,8 @@
 // 行为基准 = legacy navpopup.ts（commit 02c8dec）。
 // downloads 只约定最小中止接口 { abort() }：阶段 2 的 downloader 域把在途
 // 下载注册进集合，hide/banish 时逐个中止并清空（banish 经 hide 生效）。
+import type { PopupSlot } from "./content.ts";
+import { mountPopupFrame } from "./frame.ts";
 import { log } from "./log.ts";
 import { Drag } from "./drag.ts";
 import { Mousetracker } from "./mousetracker.ts";
@@ -72,7 +74,7 @@ export class Navpopup {
     private drag?: Drag;
     private disposeMenus?: () => void;
     private scrollBody!: HTMLDivElement;
-    private pinButton!: HTMLButtonElement;
+    private frame!: ReturnType<typeof mountPopupFrame>;
     // 预览管线装配的条目态（legacy navpopup.ts 39-40）：article=当前条目
     // （重定向跟随时被 loadPreviewFromRedir 换成目标）、originalArticle=首次
     // loadPreview 时的原始条目。类型层比 legacy 多并一个 null：events 域的
@@ -163,11 +165,6 @@ export class Navpopup {
         positionPopupMenu(this.mainDiv);
     };
 
-    private updatePinButton(): void {
-        this.pinButton.textContent = this.pinned ? wgULS("取消固定", "取消固定") : wgULS("固定", "固定");
-        this.pinButton.setAttribute("aria-pressed", String(this.pinned));
-    }
-
     togglePin(): void {
         const { left, top } = this.mainDiv.getBoundingClientRect();
         this.pinned = !this.pinned;
@@ -175,7 +172,7 @@ export class Navpopup {
         this.mouseLeavingTime = null;
         this.mainDiv.style.position = this.pinned ? "fixed" : "absolute";
         this.mainDiv.classList.toggle("popup-pinned", this.pinned);
-        this.updatePinButton();
+        this.frame.setPinned(this.pinned);
         this.reposition(left + (this.pinned ? 0 : window.scrollX), top + (this.pinned ? 0 : window.scrollY));
         this.raise();
     }
@@ -261,6 +258,7 @@ export class Navpopup {
             this.stopPopupTimer = undefined;
         }
         this.disposeMenus?.();
+        this.frame.unmount();
         this.mainDiv.remove();
         this.hooks = { create: [], unhide: [], hide: [] };
         this.hookIds = {};
@@ -320,27 +318,18 @@ export class Navpopup {
         mainDiv.style.display = "none";
         mainDiv.className = "navpopup";
         (mainDiv as NavpopupDiv).navpopup = this;
-        this.disposeMenus?.();
+        if (this.disposeMenus) {
+            this.disposeMenus();
+            this.frame.unmount();
+        }
         this.mainDiv = mainDiv;
         this.disposeMenus = bindPopupMenus(mainDiv);
-        const toolbar = document.createElement("div");
-        toolbar.className = "popup-controls";
-        const makeButton = (label: string, handler: () => void): HTMLButtonElement => {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "cdx-button cdx-button--weight-quiet cdx-button--size-small";
-            button.textContent = label;
-            button.addEventListener("click", handler);
-            toolbar.append(button);
-            return button;
-        };
-        this.pinButton = makeButton("", () => {
+        this.frame = mountPopupFrame(mainDiv, () => {
             this.togglePin();
-        });
-        this.updatePinButton();
-        makeButton(wgULS("关闭", "關閉"), () => {
+        }, () => {
             this.closeFromControl();
         });
+        this.scrollBody = this.frame.body;
         mainDiv.addEventListener("keydown", (event) => {
             if (event.key === "Escape" && !event.defaultPrevented) {
                 event.preventDefault();
@@ -348,9 +337,6 @@ export class Navpopup {
                 this.closeFromControl();
             }
         });
-        this.scrollBody = document.createElement("div");
-        this.scrollBody.className = "popup-scroll-body";
-        mainDiv.append(toolbar, this.scrollBody);
         document.body.appendChild(mainDiv);
         this.runHooks("create", "after");
     }
@@ -402,7 +388,7 @@ export class Navpopup {
         this.anchorY = null;
         this.mainDiv.style.position = "absolute";
         this.mainDiv.classList.remove("popup-pinned");
-        this.updatePinButton();
+        this.frame.setPinned(this.pinned);
         this.abortDownloads();
         if (this.visible) {
             this.mainDiv.style.display = "none";
@@ -427,10 +413,9 @@ export class Navpopup {
         this.runHooks("unhide", "after");
     }
 
-    setInnerHTML(html: string) {
+    setInnerHTML(html: PopupSlot[] | string, structure?: string) {
         closePopupMenus(this.mainDiv);
-        this.scrollBody.innerHTML = html;
-        this.scrollBody.scrollTop = 0;
+        this.frame.setContent(html, structure);
     }
 
     updateDimensions() {

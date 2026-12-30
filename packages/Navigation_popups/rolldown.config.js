@@ -1,3 +1,4 @@
+import { vueSfcPlugin } from "#modules/vueSfcPlugin.js";
 import { relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,6 +41,7 @@ const KNOWN_CYCLE_MODULES = new Set([
 export default {
     input: `${root}src/entry.ts`,
     platform: "browser",
+    plugins: [vueSfcPlugin],
     transform: { target: "es2020" },
     // 保留以前类字段编译为构造函数赋值的语义。
     tsconfig: fileURLToPath(new URL("./tsconfig.build.json", import.meta.url)),

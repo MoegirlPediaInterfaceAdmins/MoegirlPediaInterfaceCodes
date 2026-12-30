@@ -1,8 +1,17 @@
+import { vueSfcPlugin } from "#modules/vueSfcPlugin.js";
+import { transformWithOxc } from "vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
     // 默认缓存写进包内 node_modules/.vite；挪到 .cache/，包目录保持干净
     cacheDir: "../../.cache/vite/Navigation_popups",
+    plugins: [{
+        name: vueSfcPlugin.name,
+        load: async (file) => {
+            const sfc = await vueSfcPlugin.load(file);
+            return sfc ? transformWithOxc(sfc.code, file, { lang: "ts" }) : null;
+        },
+    }],
     test: {
         environment: "jsdom",
         include: ["tests/**/*.test.{ts,tsx}"],
@@ -15,7 +24,7 @@ export default defineConfig({
             // istanbul（AST 插桩）而非 v8：v8 对 typeof 收窄等形态会产生空
             // location 的合成边（永不计数），istanbul 的分支语义精确
             provider: "istanbul",
-            include: ["src/**/*.ts"],
+            include: ["src/**/*.{ts,vue}"],
             // ambient 类型声明无可执行代码；SCSS 不经 vitest 转译
             exclude: ["src/types/**"],
             // 报告写到 .cache/（已 gitignore），包目录不产生 coverage/

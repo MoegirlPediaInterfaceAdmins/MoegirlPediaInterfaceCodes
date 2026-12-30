@@ -20,21 +20,75 @@
     box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
 }
 
+.popup-header {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.popup-heading {
+    flex: 1;
+    min-width: 0;
+    max-height: 30vh;
+    overflow: auto;
+}
+
+.popup-heading .popup_mainlink {
+    line-height: 1.8;
+}
+
 .popup-controls {
     display: flex;
     flex: none;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 2px;
 }
 
 .popup-controls .cdx-button[aria-pressed="true"] {
     color: var(--moe-link-color-accent, #36c);
-    background: var(--moe-background-color-progressive-subtle, #eaf3ff);
+    background: color-mix(in srgb, currentcolor 15%, transparent);
+    box-shadow: inset 0 0 0 1px currentcolor;
 }
 
 .popup-scroll-body {
     min-height: 0;
     overflow: auto;
+}
+
+.popup-scroll-body > .popupData:last-child:not(:empty) {
+    clear: both;
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--moe-border-color-subtle, #a2a9b1);
+    color: var(--moe-text-color-subtle, #54595d);
+    font-size: 0.9em;
+    line-height: 1.6;
+}
+
+.popup-scroll-body > .popupUserData:not(:empty) {
+    margin-bottom: 8px;
+    line-height: 1.7;
+}
+
+.popup-scroll-body:has(> .popupData:last-child) > .popupPrePreviewSep {
+    display: none;
+}
+
+.popupImage img {
+    float: right;
+    max-width: calc(100% - 10px);
+    margin: 0 0 6px 10px;
+    border-radius: var(--border-radius-base, 2px);
+}
+
+.popup-wiki-content > p:first-child {
+    margin-top: 0;
+}
+
+.popup-wiki-content > p:last-child {
+    margin-bottom: 0;
 }
 
 .navpopup a,
@@ -121,7 +175,7 @@
 }
 
 .popup_menu_trigger[aria-expanded="true"] {
-    background: var(--background-color-interactive-subtle--hover, var(--moe-background-color-interactive-subtle, #f8f9fa));
+    background: var(--background-color-interactive-subtle--hover, color-mix(in srgb, currentcolor 9%, transparent));
 }
 
 .popup_menu li {
@@ -151,7 +205,7 @@
 
 .navpopup .popup_menu a:hover,
 .navpopup .popup_menu a:focus-visible {
-    background: var(--background-color-interactive-subtle--hover, var(--moe-background-color-interactive-subtle, #f8f9fa));
+    background: var(--background-color-interactive-subtle--hover, color-mix(in srgb, currentcolor 9%, transparent));
     color: var(--moe-text-color, #202122);
 }
 
@@ -174,9 +228,82 @@
     color: var(--moe-color-success, #177860);
 }
 
-.popup_diff_dates {
+.popup-page-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.popup-page-info > span {
+    min-width: 0;
+}
+
+.popup-profile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    padding-block: 6px;
+    border-block: 1px solid var(--moe-border-color-subtle, #a2a9b1);
+}
+
+.popup-profile-detail {
+    flex-basis: 100%;
+    color: var(--moe-text-color-subtle, #54595d);
+    font-variant-numeric: tabular-nums;
+}
+
+.popup-global-group {
     font-style: italic;
+}
+
+.popup-profile .popup-group-fallback {
+    padding-inline: 6px;
+    border: 1px solid var(--moe-border-color, #a2a9b1);
+    border-radius: var(--border-radius-base, 2px);
+}
+
+.popup-file-alt,
+.popup-file-source {
+    margin-block: 6px;
+    color: var(--moe-text-color-subtle, #54595d);
+}
+
+.popup-diff-chunk {
+    line-height: 1.65;
+    padding-block: 6px;
+    border-top: 1px solid var(--moe-border-color-subtle, #a2a9b1);
+}
+
+.popup-diff-chunk del.popupDiff + ins.popupDiff {
+    margin-inline-start: 0.25em;
+}
+
+.popup_diff_dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+    color: var(--moe-text-color-subtle, #54595d);
+    font-size: 0.93em;
     background: none;
+}
+
+.popup_diff_dates time {
+    color: var(--moe-text-color-subtle, #54595d);
+}
+
+.popupPostPreview h2 {
+    margin-block: 8px 4px;
+    font: inherit;
+    font-weight: bold;
+    border: 0;
+}
+
+.popup-list-more {
+    color: var(--moe-text-color-subtle, #54595d);
 }
 
 // 历史/贡献预览保留两列操作和时刻的完整显示；较长用户名与摘要自然换行。
@@ -259,7 +386,7 @@ ins.popupDiff {
 }
 
 del.popupDiff {
-    background: var(--moe-background-color-error-subtle, rgb(255 90 90 / 22%));
+    background: var(--background-color-error-subtle, rgb(255 90 90 / 22%));
 }
 
 .popupPreview a.extiw,

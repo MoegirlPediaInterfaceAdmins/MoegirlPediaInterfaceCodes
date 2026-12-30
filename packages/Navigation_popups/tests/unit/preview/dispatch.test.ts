@@ -110,7 +110,7 @@ interface AnchorFixture {
 }
 
 // 建锚点 + 弹窗 + 骨架槽（popupPreview/popupRedlink 等 <槽名><idNumber> 契约
-// id 由 popupHTML 骨架产出，setPopupHTML 因此不再走 600ms 重试）
+// id 由 popupLayout 骨架产出，setPopupHTML 因此不再走 600ms 重试）
 const anchorWithPopup = (f: Fresh, href: string, idNumber = 1): AnchorFixture => {
     const a = document.createElement("a");
     a.href = href;
@@ -120,7 +120,7 @@ const anchorWithPopup = (f: Fresh, href: string, idNumber = 1): AnchorFixture =>
     navpop.parentAnchor = a;
     navpop.delay = 0;
     a.navpopup = navpop;
-    navpop.setInnerHTML(f.htmlout.popupHTML(a));
+    navpop.setInnerHTML(f.htmlout.popupLayout(a));
     return { a, article: f.title.Title.fromAnchor(a), navpop };
 };
 
@@ -186,7 +186,7 @@ describe("footnoteTarget / footnotePreview（引用预览）", () => {
         const { article, navpop } = anchorWithPopup(f, `${TITLEBASE}Foo#cite_note-1`);
         f.dispatch.footnotePreview(list, navpop);
         // jsdom innerHTML 往返重序列化：<hr /> 去斜杠
-        expect(slotHTML("popupPreview")).toBe(`<hr>${list.innerHTML}`);
+        expect(slotHTML("popupPreview")).toContain(`<hr>${list.innerHTML}`);
         expect(article.anchor).toBe("cite_note-1");
     });
 
@@ -453,7 +453,7 @@ describe("simplePopupContent 红链槽（legacy :275-277）", () => {
         a.className = "new";
         f.events.simplePopupContent(a, article);
         const html = slotHTML("popupRedlink");
-        expect(html.startsWith("<br>")).toBe(true);
+        expect(html).toContain("<br>");
         expect(html).toContain('class="popup_change_title_link"');
         // 移除脚本的目标即红链标题（oldTarget 参与 autoedit 正则）
         expect(html).toContain("RedLink");

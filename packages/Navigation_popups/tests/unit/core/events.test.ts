@@ -674,7 +674,7 @@ describe("mouseOverWikiLink2 悬停主流程", () => {
         second.dispatchEvent(mouseEvent("mouseover"));
         expect(second.navpopup?.idNumber).toBe(2);
         mod.htmlout.setPopupHTML("X", "popupData");
-        expect(document.getElementById("popupData2")?.innerHTML).toBe("X");
+        expect(document.getElementById("popupData2")?.textContent).toBe("X");
     });
 
     it("removeTitles=false 时不触碰原生 title", async () => {
@@ -848,17 +848,15 @@ describe("simplePopups 简版渲染", () => {
         mod.events.setupTooltips();
         a.dispatchEvent(mouseEvent("mouseover"));
         const slot = document.getElementById("popupPreview1");
-        expect(slot?.querySelector("div.popupPreviewButtonDiv")).not.toBeNull();
-        const button = slot?.querySelector<HTMLElement>("span.popupPreviewButton");
-        // 〔萌百〕"show preview" 键译为「禁用预览」（popupString 取串链）
+        const button = slot?.querySelector<HTMLElement>("button.popupPreviewButton");
         expect(button?.innerHTML).toBe(mod.strings.popupString("show preview"));
-        expect(button?.innerHTML).toBe("禁用预览");
+        expect(button?.innerHTML).toBe("显示预览");
         if (!button) {
             throw new Error("preview button missing");
         }
         button.dispatchEvent(mouseEvent("click"));
         expect(a.simpleNoMore).toBe(true);
-        expect(button.parentElement?.style.display).toBe("none");
+        expect(button.isConnected).toBe(false);
     });
 
     it("popupPreviewButton 关闭（默认）时不挂按钮", async () => {

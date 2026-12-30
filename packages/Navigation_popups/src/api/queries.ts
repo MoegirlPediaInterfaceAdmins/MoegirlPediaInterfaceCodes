@@ -15,6 +15,13 @@
 //
 // 测试导出面：legacy 私有的时区链/表格装配/各 HTML 生成器在此导出为同名
 // 函数以便直接单测。
+import type { VNode } from "vue";
+import { Vue } from "../core/runtime.ts";
+import type { ProfileItem } from "../core/profile.ts";
+import LinkList from "../core/LinkList.vue";
+import FilePreview from "../core/FilePreview.vue";
+import UserProfile from "../core/UserProfile.vue";
+import HistoryPreview from "../core/HistoryPreview.vue";
 import { completedNavpopTask, insertPreview, pendingNavpopTask, prepPreviewmaker } from "../preview/pipeline.ts";
 import { getPageWithCaching } from "../net/cache.ts";
 import type { Downloader } from "../net/downloader.ts";
@@ -23,14 +30,14 @@ import { setPopupHTML, setPopupTipsAndHTML, setPopupTrailer } from "../core/html
 import { wikiLink } from "../navlinks/links.ts";
 import { errlog, log } from "../core/log.ts";
 import { getValueOf } from "../core/options.ts";
-import { getPageInfo } from "../preview/pageinfo.ts";
+import { pageInfoView } from "../preview/pageinfo.ts";
 import { Previewmaker } from "../preview/previewmaker.ts";
 import type { PreviewOwner } from "../preview/previewmaker.ts";
 import { getMwApi, siteState } from "./siteinfo.ts";
 import { popupString, tprintf } from "../core/strings.ts";
 import { nsState } from "../title/namespaces.ts";
 import { Title, wiki } from "../title/title.ts";
-import { anyChild, assume, entify, escapeQuotesHTML, getJsObj, map, zeroFill } from "../core/tools.ts";
+import { anyChild, assume, entify, getJsObj, map, zeroFill } from "../core/tools.ts";
 import { utfSpace } from "../core/utfspace.ts";
 import type { Navpopup } from "../core/popup.ts";
 // one page entry of an action=query&prop=revisions response
@@ -78,7 +85,7 @@ interface UserInfoEntry {
     blockpartial?: boolean;
     [key: string]: unknown;
 }
-type APIPreviewFn = (article: Title, download: Downloader, navpop: Navpopup) => string | undefined;
+type APIPreviewFn = (article: Title, download: Downloader, navpop: Navpopup) => VNode | string | undefined;
 export const loadAPIPreview = (queryType: string, article: Title, navpop: Navpopup): void => {
     const art = new Title(article).urlString();
     let url = `${siteState.apiwikibase}?format=json&formatversion=2&action=query&`;
@@ -168,7 +175,7 @@ export const loadAPIPreview = (queryType: string, article: Title, navpop: Navpop
         navpop.addHook(go, "unhide", "before", `DOWNLOAD_${queryType}_QUERY_DATA`);
     }
 };
-const linkList = (list: string[]): string => {
+const linkList = (list: string[]): string[] => {
     list.sort();
     const buf: (string | null)[] = [];
     for (const item of list) {
@@ -178,7 +185,7 @@ const linkList = (list: string[]): string => {
             action: "view",
         }));
     }
-    return buf.join(popupString("separator"));
+    return buf.filter((link): link is string => link !== null);
 };
 // legacy pg.user.timeZone 的模块自持缓存
 let userTimeZone: string | null = null;
@@ -235,8 +242,8 @@ export const getLocales = (): string[] => {
     return userLocales;
 };
 export const getMWDateFormat = (): string | null => mw.user.options.get("date") as string | null;
-export const editPreviewTable = (article: Title, h: RevisionRow[], reallyContribs?: boolean): string => {
-    let html = ["<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"];
+export const editPreviewTable = (article: Title, h: RevisionRow[], reallyContribs?: boolean): VNode => {
+    const rows = [];
     let day: string | null = null;
     let curart: Title | string = article;
     let page: string | null = null;
@@ -261,13 +268,13 @@ export const editPreviewTable = (article: Title, h: RevisionRow[], reallyContrib
             return result;
         };
     }
-    for (let i = 0; i < h.length; ++i) {
+    for (const revision of h) {
         if (reallyContribs) {
-            page = h[i].title ?? null;
+            page = revision.title ?? null;
             curart = new Title(page);
         }
-        const minor = h[i].minor ? "<b>小 </b>" : "";
-        const editDate = new Date(h[i].timestamp ?? "");
+        const minor = revision.minor ? "<b>小 </b>" : "";
+        const editDate = new Date(revision.timestamp ?? "");
         let thisDay = formattedDate(editDate);
         const thisTime = formattedTime(editDate);
         if (thisDay === day) {
@@ -275,46 +282,47 @@ export const editPreviewTable = (article: Title, h: RevisionRow[], reallyContrib
         } else {
             day = thisDay;
         }
-        if (thisDay) {
-            html.push(`<tr><td colspan="4"><span class="popup_history_date">${thisDay}</span></td></tr>`);
-        }
-        html.push(`<tr class="popup_history_row_${i % 2 ? "odd" : "even"}">`);
-        html.push(`<td>${makeFirstColumnLinks(h[i])}</td>`);
-        html.push(`<td><a href="${siteState.titlebase}${new Title(curart).urlString()}&oldid=${String(h[i].revid)}">${thisTime}</a></td>`);
+        const actions = makeFirstColumnLinks(revision);
+        const url = `${siteState.titlebase}${new Title(curart).urlString()}&oldid=${String(revision.revid)}`;
         let col3url: string,
             col3txt: string;
         if (!reallyContribs) {
-            const user = h[i].user;
-            if (!h[i].userhidden) {
+            const user = revision.user;
+            if (!revision.userhidden) {
                 if (assume(wiki.re.ipUser).test(String(user))) {
                     col3url = `${siteState.titlebase + mw.config.get("wgFormattedNamespaces")[nsState.specialId]}:Contributions&target=${new Title(user ?? /* istanbul ignore next -- ipUser 命中蕴含 user 是非空串（null/undefined 的 String() 都不匹配 IP 形状），?? 兜底结构性不可达；legacy :252 同款照搬 */ "").urlString()}`;
                 } else {
                     col3url = `${siteState.titlebase + mw.config.get("wgFormattedNamespaces")[nsState.userId]}:${new Title(user ?? "").urlString()}`;
                 }
-                col3txt = escapeQuotesHTML(user ?? "");
+                col3txt = user ?? "";
             } else {
                 col3url = getValueOf("popupRevDelUrl") as string;
-                col3txt = escapeQuotesHTML(popupString("revdel"));
+                col3txt = popupString("revdel");
             }
         } else {
             col3url = siteState.titlebase + curart.urlString();
-            col3txt = escapeQuotesHTML(page ?? "");
+            col3txt = page ?? "";
         }
-        html.push(`<td>${reallyContribs ? minor : ""}<a href="${col3url}">${col3txt}</a></td>`);
         let comment = "";
         // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- 空串是有意义的值（无摘要但有 slots 内容时须回落）；|| 分支为 legacy 刻意行为
-        const c = h[i].comment || (typeof h[i].slots !== "undefined" ? h[i].slots?.main?.content ?? null : null);
+        const c = revision.comment || (typeof revision.slots !== "undefined" ? revision.slots.main?.content ?? null : null);
         if (c) {
             comment = new Previewmaker(c, new Title(curart).toUrl()).editSummaryPreview();
-        } else if (h[i].commenthidden) {
+        } else if (revision.commenthidden) {
             comment = popupString("revdel");
         }
-        html.push(`<td>${!reallyContribs ? minor : ""}${comment}</td>`);
-        html.push("</tr>");
-        html = [html.join("")];
+        rows.push({
+            day: thisDay,
+            actions,
+            url,
+            time: thisTime,
+            minorTitle: Boolean(reallyContribs && minor),
+            target: col3url,
+            label: col3txt,
+            summary: (!reallyContribs ? minor : "") + comment,
+        });
     }
-    html.push("</table></div>");
-    return html.join("");
+    return Vue.h(HistoryPreview, { rows });
 };
 export const adjustDate = (d: Date, offset: number): Date => {
     const o = offset * 60 * 1e3;
@@ -379,7 +387,7 @@ export const fetchUserGroupNames = (userinfoResponse: string | undefined) => {
 };
 export const showAPIPreview = (
     queryType: string,
-    html: string | null | undefined,
+    html: VNode | string | null | undefined,
     id: number | undefined,
     navpop: Navpopup,
     download?: Downloader,
@@ -466,7 +474,7 @@ export const APIrevisionPreviewHTML = (
 export const APIbacklinksPreviewHTML = (
     _article: Title,
     download: Downloader,
-): string => {
+): VNode | string => {
     try {
         const jsObj = getJsObj(download.data ?? "") as RevisionQuery;
         const q = jsObj.query;
@@ -474,7 +482,7 @@ export const APIbacklinksPreviewHTML = (
             return "backlinksPreviewHTML went wonky";
         }
         const list = q.backlinks;
-        let html: string[] | string = [];
+        const html: string[] = [];
         if (!list) {
             return popupString("No backlinks found");
         }
@@ -482,11 +490,7 @@ export const APIbacklinksPreviewHTML = (
             const t = new Title(entry.title);
             html.push(`<a href="${siteState.titlebase}${t.urlString()}">${entify(t.toString())}</a>`);
         }
-        html = html.join(popupString("separator"));
-        if (jsObj.continue?.blcontinue) {
-            html += popupString(" and more");
-        }
-        return html;
+        return Vue.h(LinkList, { links: html, separator: popupString("separator"), more: jsObj.continue?.blcontinue ? popupString(" and more") : "" });
     } catch {
         return "backlinksPreviewHTML went wonky";
     }
@@ -507,7 +511,7 @@ export const APIsharedImagePagePreviewHTML = (obj: RevisionQuery & { requestid?:
         }
     }
 };
-export const APIimagepagePreviewHTML = (article: Title, download: Downloader, navpop: Navpopup): string => {
+export const APIimagepagePreviewHTML = (article: Title, download: Downloader, navpop: Navpopup): VNode | string => {
     try {
         const jsObj = getJsObj(download.data ?? "") as RevisionQuery;
         const q = jsObj.query;
@@ -516,24 +520,22 @@ export const APIimagepagePreviewHTML = (article: Title, download: Downloader, na
         }
         const page = anyChild(q.pages);
         const content = page?.revisions?.[0]?.slots?.main?.contentmodel === "wikitext" ? page.revisions[0].slots.main.content : null;
-        let ret = "";
+        let description = "";
+        let url = "";
         let alt: string | undefined = "";
         try {
             alt = (navpop.parentAnchor?.childNodes[0] as HTMLImageElement | undefined)?.alt;
         } catch {
             // legacy 原样吞掉 DOM 访问异常
         }
-        if (alt) {
-            ret = `${ret}<hr /><b>${popupString("Alt text:")}</b> ${escapeQuotesHTML(alt)}`;
-        }
         if (typeof content === "string") {
             const p = prepPreviewmaker(content, article, navpop);
             p.makePreview();
             if (p.html) {
-                ret += `<hr />${p.html}`;
+                description = p.html;
             }
             if (getValueOf("popupSummaryData")) {
-                const info = getPageInfo(content, download);
+                const info = pageInfoView(content, download);
                 log(info);
                 setPopupTrailer(info, navpop.idNumber);
             }
@@ -542,11 +544,18 @@ export const APIimagepagePreviewHTML = (article: Title, download: Downloader, na
             const art = new Title(article);
             const encart = encodeURIComponent(`File:${art.stripNamespace()}`);
             const shared_url = `${siteState.apicommonsbase}?format=json&formatversion=2&callback=pg.fn.APIsharedImagePagePreviewHTML&requestid=${String(navpop.idNumber)}&action=query&prop=revisions&rvslots=main&rvprop=content&titles=${encart}`;
-            ret = `${ret}<hr />${popupString("Image from Commons")}: <a href="${siteState.commonsbase}?title=${encart}">${popupString("Description page")}</a>`;
+            url = `${siteState.commonsbase}?title=${encart}`;
             mw.loader.load(shared_url);
         }
         showAPIPreview("imagelinks", APIimagelinksPreviewHTML(article, download), navpop.idNumber, download as unknown as Navpopup);
-        return ret;
+        return Vue.h(FilePreview, {
+            alt: alt ?? "",
+            description,
+            url,
+            altLabel: popupString("Alt text:"),
+            source: popupString("Image from Commons"),
+            linkLabel: popupString("Description page"),
+        });
     } catch {
         return "API imagepage preview failed :(";
     }
@@ -554,7 +563,7 @@ export const APIimagepagePreviewHTML = (article: Title, download: Downloader, na
 export const APIimagelinksPreviewHTML = (
     _article: Title,
     download: Downloader,
-): string => {
+): VNode | string => {
     try {
         const jsobj = getJsObj(download.data ?? "") as RevisionQuery;
         const list = jsobj.query?.imageusage;
@@ -566,7 +575,7 @@ export const APIimagelinksPreviewHTML = (
             if (ret.length === 0) {
                 return popupString("No image links found");
             }
-            return `<h2>${popupString("File links")}</h2>${linkList(ret)}`;
+            return Vue.h(LinkList, { heading: popupString("File links"), links: linkList(ret), separator: popupString("separator") });
         }
         return popupString("No image links found");
     } catch {
@@ -576,11 +585,11 @@ export const APIimagelinksPreviewHTML = (
 export const APIcategoryPreviewHTML = (
     _article: Title,
     download: Downloader,
-): string => {
+): VNode | string => {
     try {
         const jsobj = getJsObj(download.data ?? "") as RevisionQuery;
         const list = jsobj.query?.categorymembers;
-        let ret: string[] | string = [];
+        const ret: string[] = [];
         if (!list) {
             return popupString("Empty category");
         }
@@ -590,11 +599,12 @@ export const APIcategoryPreviewHTML = (
         if (ret.length === 0) {
             return popupString("Empty category");
         }
-        ret = `<h2>${tprintf("Category members (%s shown)", [ret.length])}</h2>${linkList(ret)}`;
-        if (jsobj.continue?.cmcontinue) {
-            ret += popupString(" and more");
-        }
-        return ret;
+        return Vue.h(LinkList, {
+            heading: tprintf("Category members (%s shown)", [ret.length]),
+            links: linkList(ret),
+            separator: popupString("separator"),
+            more: jsobj.continue?.cmcontinue ? popupString(" and more") : "",
+        });
     } catch {
         return "Category preview failed :(";
     }
@@ -602,8 +612,11 @@ export const APIcategoryPreviewHTML = (
 export const APIuserInfoPreviewHTML = (
     _article: Title,
     download: Downloader,
-): string => {
-    let ret: string[] | string = [];
+): VNode | string => {
+    const items: ProfileItem[] = [];
+    const warning = (text: string): void => {
+        items.push({ kind: "warning", text });
+    };
     let queryobj: RevisionQuery;
     try {
         queryobj = getJsObj(download.data ?? "") as RevisionQuery;
@@ -616,15 +629,15 @@ export const APIuserInfoPreviewHTML = (
     if (user) {
         const globaluserinfo = queryobj.query?.globaluserinfo;
         if (user.invalid === "") {
-            ret.push(popupString("Invalid user"));
+            warning(popupString("Invalid user"));
         } else if (user.missing === "") {
-            ret.push(popupString("Not a registered username"));
+            warning(popupString("Not a registered username"));
         }
         if (user.blockedby) {
             if (user.blockpartial) {
-                ret.push(`<b>${popupString("Has blocks")}</b>`);
+                warning(popupString("Has blocks"));
             } else {
-                ret.push(`<b>${popupString("BLOCKED")}</b>`);
+                warning(popupString("BLOCKED"));
             }
         }
         if (globaluserinfo && (Reflect.has(globaluserinfo, "locked") || Reflect.has(globaluserinfo, "hidden"))) {
@@ -637,72 +650,65 @@ export const APIuserInfoPreviewHTML = (
             }
             if (lockedSulAccountIsAttachedToThis) {
                 if (Reflect.has(globaluserinfo, "locked")) {
-                    ret.push(`<b><i>${popupString("LOCKED")}</i></b>`);
+                    warning(popupString("LOCKED"));
                 }
                 if (Reflect.has(globaluserinfo, "hidden")) {
-                    ret.push(`<b><i>${popupString("HIDDEN")}</i></b>`);
+                    warning(popupString("HIDDEN"));
                 }
             }
         }
         if (getValueOf("popupShowGender") && user.gender) {
             switch (user.gender) {
                 case "male":
-                    ret.push(popupString("♂"));
+                    items.push({ kind: "gender", text: popupString("♂") });
                     break;
                 case "female":
-                    ret.push(popupString("♀"));
+                    items.push({ kind: "gender", text: popupString("♀") });
                     break;
             }
         }
         if (user.groups) {
             // 自定义
-            const ug: string[] = [];
-            user.groups.forEach((groupName) => {
-                if (!["*", "user", "autoconfirmed"].includes(groupName)) {
-                    ug.push(escapeQuotesHTML(mw.message(`group-${groupName}-member`, user.gender ?? "").text()));
-                }
-            });
+            const groups = user.groups.filter((group) => !["*", "user", "autoconfirmed"].includes(group));
+            if (!groups.length && user.groups.includes("autoconfirmed")) {
+                groups.push("user");
+            }
+            for (const group of groups) {
+                items.push({ kind: "group", text: mw.message(`group-${group}-member`, user.gender ?? "").text() });
+            }
             if (!user.groups.includes("autoconfirmed")) {
-                ug.push(`<b>${escapeQuotesHTML(popupString("group-no-autoconfirmed"))}</b>`);
+                warning(popupString("group-no-autoconfirmed"));
             }
-            if (ug.length === 0) {
-                ug.push(escapeQuotesHTML(mw.message("group-user-member", user.gender ?? "").text()));
-            }
-            ret.push(ug.join(popupString("separator")));
         }
         if (globaluserinfo?.groups) {
-            const gug: string[] = [];
-            globaluserinfo.groups.forEach((groupName) => {
-                gug.push(`<i>${escapeQuotesHTML(mw.message(`group-${groupName}-member`, user.gender ?? "").text())}</i>`);
-            });
-            ret.push(gug.join(popupString("separator")));
+            for (const group of globaluserinfo.groups) {
+                items.push({ kind: "group", global: true, text: mw.message(`group-${group}-member`, user.gender ?? "").text() });
+            }
         }
         if (user.registration) {
-            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- editcount 0 须渲染为 "0"；falsy 分支为 legacy 刻意行为
-            ret.push(escapeQuotesHTML(`${user.editcount ? user.editcount : "0"}${popupString(" edits since: ")}${user.registration ? formattedDate(new Date(user.registration)) : /* istanbul ignore next -- 外层 if (user.registration) 已确证真值，同一对象两次读取之间无副作用，else 侧死分支；legacy :587 同款照搬 */ ""}`));
+            items.push({ kind: "detail", text: `${String(user.editcount ?? 0)}${popupString(" edits since: ")}${formattedDate(new Date(user.registration))}` });
         }
     }
     if (queryobj.query?.usercontribs?.length) {
-        ret.push(popupString("last edit on ") + formattedDate(new Date(queryobj.query.usercontribs[0].timestamp ?? "")));
+        items.push({ kind: "detail", text: popupString("last edit on ") + formattedDate(new Date(queryobj.query.usercontribs[0].timestamp ?? "")) });
     }
     if (queryobj.query?.blocks) {
-        ret.push(popupString("IP user"));
+        items.push({ kind: "detail", text: popupString("IP user") });
         for (const block of queryobj.query.blocks) {
             let rbstr = block.rangestart === block.rangeend ? "BLOCK" : "RANGEBLOCK";
             rbstr = !Array.isArray(block.restrictions) ? `Has ${rbstr.toLowerCase()}s` : `${rbstr}ED`;
-            ret.push(`<b>${popupString(rbstr)}</b>`);
+            warning(popupString(rbstr));
         }
     }
-    ret = `<hr />${ret.join(popupString("comma"))}`;
-    return ret;
+    return Vue.h(UserProfile, { items });
 };
-export const APIcontribsPreviewHTML = (article: Title, download: Downloader, navpop: Navpopup): string => APIhistoryPreviewHTML(article, download, navpop, true);
+export const APIcontribsPreviewHTML = (article: Title, download: Downloader, navpop: Navpopup): VNode | string => APIhistoryPreviewHTML(article, download, navpop, true);
 export const APIhistoryPreviewHTML = (
     article: Title,
     download: Downloader,
     _navpop: Navpopup,
     reallyContribs?: boolean,
-): string => {
+): VNode | string => {
     try {
         const jsobj = getJsObj(download.data ?? "") as RevisionQuery;
         let edits: RevisionRow[] = [];

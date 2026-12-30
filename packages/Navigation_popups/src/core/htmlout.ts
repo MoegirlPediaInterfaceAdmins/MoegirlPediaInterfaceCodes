@@ -1,4 +1,4 @@
-// HTML 输出域：弹窗骨架生成（popupHTML）、按结构逐槽填充（fillEmptySpans）、
+// HTML 输出域：弹窗骨架生成（popupLayout）、按结构逐槽填充（fillEmptySpans）、
 // 带轮询重试的槽写入（setPopupHTML）与 tips 重扫调度（popTipsSoonFn）。
 // 行为基准 = legacy htmloutput.ts（commit 02c8dec）。
 //
@@ -8,11 +8,13 @@
 // - tips 重扫：legacy 直调 actions 域 setupTooltips
 // - 「当前弹窗 id」：legacy 读全局 pg.idNumber（actions.mouseOver 以
 //   ++pg.idNumber 递增），重写版收敛为模块内状态 + setPopupIdNumber 注入口
+import { writeContent, type PopupContent, type PopupSlot } from "./content.ts";
 import { log } from "./log.ts";
 import { getValueOf, optionDefault, optionStore } from "./options.ts";
-import { simplePrintf } from "./strings.ts";
+import { Vue } from "./runtime.ts";
+import PopupImage from "./PopupImage.vue";
 import { flattenLayout, getSlotFiller, structures, type LayoutItem, type PopupLike, type PopupStructure, type StructureContext } from "./structures.ts";
-import { parenSplit, parseParams, Title } from "../title/title.ts";
+import { parseParams, Title } from "../title/title.ts";
 
 // 子弹窗扫描的随行数据（legacy setupTooltips 的 popData）：owner 指向宿主
 // 弹窗，actions 域据此给槽内新链接绑定子弹窗
@@ -75,21 +77,14 @@ export const setPopupIdNumber = (n: number): void => {
     currentIdNumber = n;
 };
 
-const setPopupHTMLAttempt = (str: string | Node | null | undefined, elementId: string, _popupId: number | undefined, onSuccess: (() => void) | null | undefined, append: boolean | undefined, attempt: number): true | null => {
+const setPopupHTMLAttempt = (str: PopupContent, elementId: string, _popupId: number | undefined, onSuccess: (() => void) | null | undefined, append: boolean | undefined, attempt: number): true | null => {
     let popupId = _popupId;
     if (typeof popupId === "undefined") {
         popupId = currentIdNumber;
     }
     const popupElement = document.getElementById(elementId + String(popupId));
     if (popupElement) {
-        if (!append) {
-            popupElement.innerHTML = "";
-        }
-        if (typeof str === "string") {
-            popupElement.innerHTML += str;
-        } else if (str) {
-            popupElement.appendChild(str);
-        }
+        writeContent(popupElement, elementId, str, append);
         if (onSuccess) {
             onSuccess();
         }
@@ -108,10 +103,10 @@ const setPopupHTMLAttempt = (str: string | Node | null | undefined, elementId: s
     return null;
 };
 
-export const setPopupHTML = (str: string | Node | null | undefined, elementId: string, _popupId?: number, onSuccess?: (() => void) | null, append?: boolean): true | null => setPopupHTMLAttempt(str, elementId, _popupId, onSuccess, append, 0);
+export const setPopupHTML = (str: PopupContent, elementId: string, _popupId?: number, onSuccess?: (() => void) | null, append?: boolean): true | null => setPopupHTMLAttempt(str, elementId, _popupId, onSuccess, append, 0);
 
 // 数据槽 trailer 的便捷写入口（legacy 预览管线的统计摘要统一落 popupData 槽）
-export const setPopupTrailer = (str: string | Node | null | undefined, id?: number): true | null => setPopupHTML(str, "popupData", id);
+export const setPopupTrailer = (str: PopupContent, id?: number): true | null => setPopupHTML(str, "popupData", id);
 
 export interface FillEmptySpansArgs {
     navpopup: PopupLike;
@@ -155,7 +150,7 @@ export const fillEmptySpans = (args: FillEmptySpansArgs): void => {
     };
     // 未知结构名：legacy 此处向 popupError 槽写错误文案，但实参序颠倒
     // （str/elementId 对调），目标元素永不存在 → 600ms 轮询空转，可观察行为
-    // 等于什么都不做；且 popupHTML 先行把选项自愈回默认值，本分支不可达。
+    // 等于什么都不做；且 popupLayout 先行把选项自愈回默认值，本分支不可达。
     // 重写版删除该分支（不过度防御），结构表缺失时原地崩溃。
     const structure: PopupStructure = structures[getValueOf("popupStructure") as string];
     const spans = flattenLayout(structure.popupLayout());
@@ -173,13 +168,13 @@ export const fillEmptySpans = (args: FillEmptySpansArgs): void => {
         }
         // TopLinks 槽（含 redir 版）在激活态走「写完即重扫」路径，为槽内
         // 子弹窗链接递归挂 tips（legacy popupActiveNavlinks 分支）
-        const setfn: (html: string | Node | null | undefined, divname: string, idnumber?: number) => void = getValueOf("popupActiveNavlinks") && (span.startsWith("popupTopLinks") || span.startsWith("popupRedirTopLinks")) ? setPopupTipsAndHTML : setPopupHTML;
+        const setfn: (html: PopupContent, divname: string, idnumber?: number) => void = getValueOf("popupActiveNavlinks") && (span.startsWith("popupTopLinks") || span.startsWith("popupRedirTopLinks")) ? setPopupTipsAndHTML : setPopupHTML;
         log(`running ${span}({article:${String(x.article)}, hint:${String(x.hint)}, oldid: ${String(x.oldid)}})`);
         setfn(filler(x), span, args.navpopup.idNumber);
     }
 };
 
-export const popupHTML = (a: { navpopup?: PopupLike | null }): string => {
+export const popupLayout = (a: { navpopup?: PopupLike | null }): PopupSlot[] => {
     // 先经 getValueOf 把 window 覆盖链固化进缓存（legacy 同款调用序）
     getValueOf("popupStructure");
     const structure = structures[optionStore.popupStructure as string] as PopupStructure | undefined;
@@ -187,28 +182,26 @@ export const popupHTML = (a: { navpopup?: PopupLike | null }): string => {
         // 未知结构：把选项自愈回默认值后重试（legacy 递归照搬；默认值由 boot
         // 的 setOptions 保证为合法结构名）
         optionStore.popupStructure = optionDefault.popupStructure;
-        return popupHTML(a);
+        return popupLayout(a);
     }
     const navpop = a.navpopup;
     if (!navpop) {
-        return "";
+        return [];
     }
     return makeEmptySpans(structure.popupLayout(), navpop);
 };
 
-const makeEmptySpans = (list: LayoutItem[], navpop: PopupLike): string => {
-    let ret = "";
+const makeEmptySpans = (list: LayoutItem[], navpop: PopupLike): PopupSlot[] => {
+    const slots: PopupSlot[] = [];
     for (const item of list) {
         if (typeof item === "string") {
-            ret += emptySpanHTML(item, navpop.idNumber);
+            slots.push(emptySpan(item, navpop.idNumber));
         } else {
-            // 嵌套槽组插入到已累积 HTML 的最后一个闭合标签内侧——重定向组
-            // 因此成为 popupRedir 容器的子节点、Redlink 成为 MiscTools 的
-            // 子节点（DOM/CSS 契约冻结点，legacy parenSplit 原样）
-            ret = parenSplit(ret, RegExp("(</[^>]*?>$)")).join(makeEmptySpans(item, navpop));
+            // 重定向组是 popupRedir 的子节点，Redlink 是 MiscTools 的子节点。
+            slots[slots.length - 1].children = makeEmptySpans(item, navpop);
         }
     }
-    return ret;
+    return slots;
 };
 
 // 槽 class 别名表（legacy emptySpanHTML.classAliases）：SecondPreview 槽复用
@@ -217,18 +210,18 @@ const emptySpanHTMLClassAliases: Record<string, string> = {
     popupSecondPreview: "popupPreview",
 };
 
-const emptySpanHTML = (name: string, id: number): string => {
+const emptySpan = (name: string, id: number): PopupSlot => {
     let classname = emptySpanHTMLClassAliases[name] || name;
     if (name === getValueOf("popupDragHandle")) {
         classname += " popupDragHandle";
     }
-    return simplePrintf('<%s id="%s" class="%s"></%s>', ["div", name + String(id), classname, "div"]);
+    return { id: name + String(id), className: classname, children: [] };
 };
 
 // 图片槽骨架（legacy htmloutput.ts 的 imageHTML；弃用从未被读取的 article 形参）。
 // id 双契约 #popupImageLink<id>/#popupImg<id> 与 img 的 display:none 初始态
 // 均为 CSS 冻结点；original.popupImage 槽填充器（preview 域注册）经此产出。
-export const imageHTML = (idNumber: number | undefined): string => simplePrintf('<a id="popupImageLink$1"><img align="right" valign="top" id="popupImg$1" style="display: none;"></img></a>', [String(idNumber)]);
+export const imageHTML = (idNumber: number) => Vue.h(PopupImage, { number: idNumber });
 
 export const popTipsSoonFn = (id: string, _when?: number | null, popData?: PopData | null): () => void => {
     let when = _when;
@@ -249,6 +242,6 @@ export const popTipsSoonFn = (id: string, _when?: number | null, popData?: PopDa
     };
 };
 
-export const setPopupTipsAndHTML = (html: string | Node | null | undefined, divname: string, idnumber?: number, popData?: PopData | null): void => {
+export const setPopupTipsAndHTML = (html: PopupContent, divname: string, idnumber?: number, popData?: PopData | null): void => {
     setPopupHTML(html, divname, idnumber, getValueOf("popupSubpopups") ? popTipsSoonFn(divname + String(idnumber), null, popData) : null);
 };

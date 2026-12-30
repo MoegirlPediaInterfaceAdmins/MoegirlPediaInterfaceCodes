@@ -136,7 +136,7 @@ const popupFor = (f: Fresh, name: string, visible = true, alt?: string): { navpo
     navpop.article = article;
     navpop.parentAnchor = anchor;
     // popupHTML 只消费 PopupLike 的 idNumber/parentAnchor
-    navpop.setInnerHTML(f.htmlout.popupHTML({ navpopup: { idNumber: 1, parentAnchor: anchor } }));
+    navpop.setInnerHTML(f.htmlout.popupLayout({ navpopup: { idNumber: 1, parentAnchor: anchor } }));
     return { navpop, article, anchor };
 };
 
@@ -281,7 +281,7 @@ describe("端到端：条目预览（阶段 2 验收）", () => {
         expect(preview).not.toContain("Cleanup");
         expect(preview).not.toContain("{{");
         // 全文进预览（未截断）→ 分隔线与 more 槽契约
-        expect(document.getElementById("popupPrePreviewSep1")?.innerHTML).toBe("<hr>");
+        expect(document.querySelector("#popupPrePreviewSep1 .popup-wiki-content")?.innerHTML).toBe("<hr>");
         expect(slot("popupPreviewMore")).toBe("");
         // 统计 trailer（getPageInfo：字节/链/文件/分类/最后修改/wikibase 顺序，逗号连接）
         const trailer = slot("popupData");
@@ -310,7 +310,7 @@ describe("端到端：条目预览（阶段 2 验收）", () => {
         expect(navpop.article).toBe(target);
         expect(navpop.originalArticle).toBe(article);
         // 重定向提示槽：redirLink 默认形态（hr + 重定向至）；innerHTML 往返去自闭合斜杠
-        expect(slot("popupWarnRedir")).toBe("<hr>重定向至");
+        expect(document.querySelector("#popupWarnRedir1 .popup-wiki-content")?.innerHTML).toBe("<hr>重定向至");
         // 跟随后的第二次 revision 查询（oldid 归零 → titles 分支，空格转下划线）
         expect(sent).toHaveLength(2);
         expect(sent[0].url).toContain("titles=Foo&prop=revisions");
@@ -357,7 +357,7 @@ describe("端到端：条目预览（阶段 2 验收）", () => {
         expect(redirTopLinks).toContain('title=%E6%88%91%E4%BB%AC%E6%B2%A1%E6%9C%89%E7%BF%85%E8%86%80_CHARACTER_SONG_ALBUM"');
         expect(redirTopLinks).not.toContain("title=:");
         // 重定向提示槽维持默认形态
-        expect(slot("popupWarnRedir")).toBe("<hr>重定向至");
+        expect(document.querySelector("#popupWarnRedir1 .popup-wiki-content")?.innerHTML).toBe("<hr>重定向至");
         await vi.waitFor(() => {
             expect(slot("popupPreview")).toContain("redirect target body");
         });

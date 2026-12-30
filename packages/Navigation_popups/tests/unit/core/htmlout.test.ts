@@ -11,7 +11,7 @@ import {
     fillEmptySpans,
     imageHTML,
     popTipsSoonFn,
-    popupHTML,
+    popupLayout,
     registerPositionChecker,
     registerTooltipScanner,
     setPopupHTML,
@@ -22,6 +22,15 @@ import {
 import { registerSlotFiller, type PopupLike, type StructureContext } from "#packages/Navigation_popups/src/core/structures.ts";
 import { optionDefault, optionStore, setOptions } from "#packages/Navigation_popups/src/core/options.ts";
 import { Title, wiki } from "#packages/Navigation_popups/src/title/title.ts";
+
+import { h, render } from "vue";
+import PopupLayout from "#packages/Navigation_popups/src/core/PopupLayout.vue";
+
+const popupHTML = (anchor: Parameters<typeof popupLayout>[0]): string => {
+    const root = document.createElement("div");
+    render(h(PopupLayout, { slots: popupLayout(anchor) }), root);
+    return root.innerHTML.replace(/<!--v-if-->/g, "");
+};
 
 const SITEBASE = "zh.moegirl.org.cn";
 
@@ -67,9 +76,8 @@ const REDIR_GROUP = ["popupWarnRedir", "popupRedirTopLinks", "popupRedirTitle", 
 
 const redirGroupSpans = (id: number): string => REDIR_GROUP.map((name) => slot(name, id)).join("");
 
-// MiscTools 块：Redlink 嵌入容器内部，且因 parenSplit 尾捕获的尾部空段在
-// 容器闭合后原样重复一份（见 originalSkeleton 注释）
-const miscToolsBlock = (id: number): string => `<div id="popupMiscTools${id}" class="popupMiscTools">${slot("popupRedlink", id)}</div>${slot("popupRedlink", id)}`;
+// Redlink 仅放在 MiscTools 容器内。
+const miscToolsBlock = (id: number): string => `<div id="popupMiscTools${id}" class="popupMiscTools">${slot("popupRedlink", id)}</div>`;
 
 const tailSlots = (id: number): string =>
     [
@@ -90,12 +98,8 @@ const originalSkeleton = (id: number): string =>
         slot("popupUserData", id),
         slot("popupData", id),
         slot("popupOtherLinks", id),
-        // legacy 真实行为：parenSplit 的尾捕获匹配后 split 产物带尾部空串
-        // （["前段", "</div>", ""]），join 把嵌套组插两遍——组内紧跟容器闭合
-        // 标签之后再来一份（全空 div，不可见且 getElementById 命中前一份），
-        // 照搬勿修
+        // Vue 直接渲染嵌套组，避免旧版 parenSplit 对尾空段重复插入。
         `<div id="popupRedir${id}" class="popupRedir">${redirGroupSpans(id)}</div>`,
-        redirGroupSpans(id),
         miscToolsBlock(id),
         tailSlots(id),
     ].join("");
@@ -108,7 +112,6 @@ const menusSkeleton = (id: number): string =>
         slot("popupTitle", id),
         slot("popupOtherLinks", id),
         `<div id="popupRedir${id}" class="popupRedir">${redirGroupSpans(id)}</div>`,
-        redirGroupSpans(id),
         slot("popupUserData", id),
         slot("popupData", id),
         miscToolsBlock(id),
@@ -147,7 +150,7 @@ afterEach(() => {
 });
 
 describe("popupHTML 骨架生成", () => {
-    it("original：槽 id 命名 popup<槽名><idNumber>，嵌套组插入前一槽容器内部（尾部空段重复照搬）", () => {
+    it("original：槽 id 命名 popup<槽名><idNumber>，嵌套组插入前一槽容器内部（每个 ID 唯一）", () => {
         (window as unknown as Record<string, unknown>).popupStructure = "original";
         expect(popupHTML({ navpopup: makeNavpop(1, null) })).toBe(originalSkeleton(1));
     });
@@ -200,6 +203,16 @@ describe("setPopupHTML", () => {
         }
         expect(setPopupHTML("new", "popupData", 1)).toBe(true);
         expect(el?.innerHTML).toBe("new");
+    });
+
+    it("追加节点及空值时保留已有文字与事件", () => {
+        const host = mount(slot("popupData", 1));
+        const node = document.createElement("button");
+        setPopupHTML("first", "popupData", 1);
+        setPopupHTML(node, "popupData", 1, null, true);
+        setPopupHTML(null, "popupData", 1, null, true);
+        expect(host.querySelector("button")).toBe(node);
+        expect(host.textContent).toBe("first");
     });
 
     it("append=true 追加不清空", () => {
@@ -415,7 +428,9 @@ describe("setPopupTipsAndHTML", () => {
 
 describe("imageHTML", () => {
     it("产出 popupImageLink/popupImg 双 id 契约（CSS 冻结点）", () => {
-        expect(imageHTML(5)).toBe('<a id="popupImageLink5"><img align="right" valign="top" id="popupImg5" style="display: none;"></img></a>');
+        const host = document.createElement("div");
+        render(imageHTML(5), host);
+        expect(host.querySelector("#popupImageLink5 > #popupImg5")).toHaveProperty("style.display", "none");
     });
 });
 

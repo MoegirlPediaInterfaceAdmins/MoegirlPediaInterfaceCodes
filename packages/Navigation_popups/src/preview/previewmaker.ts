@@ -15,6 +15,9 @@
 // - showPreview 的 `typeof html !== typeof ""` 检查（唯一赋值点是
 //   makePreview 里 wiki2html 的 string 返回值，之后恒为 string；空串情形由
 //   空白正则同等拦截）
+import type { VNode } from "vue";
+import { Vue } from "../core/runtime.ts";
+import PreviewButton from "../core/PreviewButton.vue";
 import { instaConf, wiki2html } from "./insta.ts";
 import { setPopupHTML, setPopupTipsAndHTML, type PopData } from "../core/htmlout.ts";
 import { log } from "../core/log.ts";
@@ -552,12 +555,8 @@ export class Previewmaker {
         setPopupHTML(more, "popupPreviewMore", this.owner?.idNumber);
     }
 
-    moreLink(): HTMLButtonElement {
-        const a = document.createElement("button");
-        a.type = "button";
-        a.className = "popupMoreLink cdx-button cdx-button--weight-quiet cdx-button--action-progressive";
-        a.innerHTML = popupString("more...");
-        a.onclick = () => {
+    moreLink(): VNode {
+        const activate = (): void => {
             // more...：扩容 +2000 字符 / +20 句后从头重算重渲。
             // 转换规则跨过输入上限时，即使仍低于默认下限，点击也要增加读取范围。
             if (this.truncatedConverter) {
@@ -568,7 +567,7 @@ export class Previewmaker {
             this.setData();
             this.showPreview();
         };
-        return a;
+        return Vue.h(PreviewButton, { label: popupString("more..."), buttonClass: "popupMoreLink", event: "click", activate });
     }
 
     stripLongTemplates(): void {

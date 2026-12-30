@@ -631,7 +631,6 @@ describe("showPreview", () => {
         const pm = new f.previewmaker.Previewmaker("One. Two words here. Three.", BASE_URL, ownerWith(f, "Foo"));
         pm.showPreview();
         const anchor = document.getElementById("popupPreviewMore1")?.firstChild as HTMLButtonElement;
-        expect(anchor.onclick).toBeTypeOf("function");
         anchor.click();
         expect(pm.maxCharacters).toBe(2600);
         expect(pm.maxSentences).toBe(21);

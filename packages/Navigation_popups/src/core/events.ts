@@ -8,8 +8,10 @@
 // 自持的 eventsState；downloader 域的 abortAllDownloads 改为 registerAbortAll
 // 注册缝（阶段 2 注册）；htmlout 的「写入后位置检查」「tips 重扫」两个直调点
 // 由 setupTooltips 首次调用时幂等接线（对应 legacy 模块级静态 import 的效果）。
+import { Vue } from "./runtime.ts";
+import PreviewButton from "./PreviewButton.vue";
 import { getValueOf, optionStore, setDefault } from "./options.ts";
-import { fillEmptySpans, popupHTML, registerPositionChecker, registerTooltipScanner, setPopupHTML, setPopupIdNumber } from "./htmlout.ts";
+import { fillEmptySpans, popupLayout, registerPositionChecker, registerTooltipScanner, setPopupHTML, setPopupIdNumber } from "./htmlout.ts";
 import { setupDraggable } from "./drag.ts";
 import { Navpopup } from "./popup.ts";
 import { Title, isPopupLink, parseParams } from "../title/title.ts";
@@ -503,18 +505,17 @@ export const mouseOverWikiLink2 = (a: HTMLAnchorElement, evt?: MouseEvent): void
     eventsState.checkPopupPositionTimer = setInterval(checkPopupPosition, 600);
     if (getValueOf("simplePopups")) {
         if (getValueOf("popupPreviewButton") && !a.simpleNoMore) {
-            const d = document.createElement("div");
-            d.className = "popupPreviewButtonDiv";
-            const s = document.createElement("span");
-            d.appendChild(s);
-            s.className = "popupPreviewButton";
-            (s as unknown as Record<string, unknown>)[`on${getValueOf("popupPreviewButtonEvent") as string}`] = (): void => {
+            const activate = (): void => {
                 a.simpleNoMore = true;
-                d.style.display = "none";
+                setPopupHTML("", "popupPreview", navpop.idNumber);
                 nonsimplePopupContent(a, article);
             };
-            s.innerHTML = popupString("show preview");
-            setPopupHTML(d, "popupPreview", navpop.idNumber);
+            setPopupHTML(Vue.h(PreviewButton, {
+                label: popupString("show preview"),
+                buttonClass: "popupPreviewButton",
+                event: getValueOf("popupPreviewButtonEvent") as string,
+                activate,
+            }), "popupPreview", navpop.idNumber);
         }
     }
     if (navpop.pending !== 0) {
@@ -530,7 +531,7 @@ export const simplePopupContent = (a: HTMLAnchorElement, article: Title): void =
         return;
     }
     navpop.hasPopupMenu = false;
-    navpop.setInnerHTML(popupHTML(a));
+    navpop.setInnerHTML(popupLayout(a), getValueOf("popupStructure") as string);
     fillEmptySpans({ navpopup: navpop });
     setupDraggable(navpop);
     // 红链槽（legacy :275-277）：popupRedlinkRemoval 开启且锚点 className 恰为

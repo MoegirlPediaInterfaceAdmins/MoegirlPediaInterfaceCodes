@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writeContent, clearViews } from "#packages/Navigation_popups/src/core/content.ts";
 import { bindPopupMenus, closePopupMenus, positionPopupMenu } from "#packages/Navigation_popups/src/core/menu.ts";
 import { assume } from "#packages/Navigation_popups/src/core/tools.ts";
 
@@ -9,7 +10,7 @@ const buttonHTML = (id: string, items = '<li><a href="#one">One</a></li><li><a h
     <ul class="popup_menu">${items}</ul></div>`
 ;
 const find = (selector: string): HTMLElement => assume(root.querySelector<HTMLElement>(selector));
-const menuOf = (trigger: HTMLElement): HTMLElement => assume(trigger.parentElement?.querySelector<HTMLElement>("ul"));
+const menuOf = (trigger: HTMLElement): HTMLElement => assume(trigger.closest(".popup_drop")?.querySelector<HTMLElement>("ul"));
 const isOpen = (trigger: HTMLElement): boolean => menuOf(trigger).hasAttribute("data-popup-open");
 const mouse = (target: Node, type: string, relatedTarget?: EventTarget | null): void => {
     target.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: relatedTarget ?? null }));
@@ -205,4 +206,19 @@ describe("弹窗菜单交互", () => {
         closePopupMenus(root);
         positionPopupMenu(root);
     });
+});
+
+it("Vue 导航保留主链接入口、复合行、分隔线和快捷键", () => {
+    const host = document.createElement("div");
+    root.append(host);
+    writeContent(host, "popupTopLinks", '<div class="popup_drop"><span class="popup_mainlink"><a href="#title">标题</a></span><ul class="popup_menu"><li class="popup_menu_row"><a href="#history" popupkey="h">历史</a> | <a href="#edit">编辑</a></li><hr></ul></div>');
+    const title = find('a[href="#title"]');
+    mouse(title, "mouseover");
+    expect(isOpen(title)).toBe(true);
+    expect(menuOf(title).querySelectorAll(".popup_menu_row a")).toHaveLength(2);
+    expect(menuOf(title).querySelector("[popupkey=h]")?.textContent).toBe("历史");
+    expect(menuOf(title).querySelector("hr")).not.toBeNull();
+    closePopupMenus(root);
+    clearViews(root);
+    expect(host.children).toHaveLength(0);
 });

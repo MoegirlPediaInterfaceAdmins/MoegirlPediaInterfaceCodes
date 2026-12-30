@@ -9,6 +9,7 @@
 // （键约定 `${结构名}.${槽名}`），navlinks（阶段 4）与 preview（阶段 2/3）域
 // 稍后经 registerSlotFiller 注册实现。未注册的槽在 fillEmptySpans 中跳过——
 // 与 legacy 结构对象缺该槽函数时的 continue 路径等价。
+import type { VNode } from "vue";
 import type { Title } from "../title/title.ts";
 
 // 布局项：槽名，或嵌套槽组（渲染时插入前一槽容器内部，见 htmlout.makeEmptySpans）
@@ -40,7 +41,7 @@ export interface StructureContext {
 }
 
 // 槽填充器：返回 HTML 串或 DOM 节点（null/undefined = 不写入）
-export type SlotFiller = (x: StructureContext) => string | Node | null;
+export type SlotFiller = (x: StructureContext) => VNode | string | Node | null;
 
 export interface PopupStructure {
     popupLayout: () => LayoutItem[];

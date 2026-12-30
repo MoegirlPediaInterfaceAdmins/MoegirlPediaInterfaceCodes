@@ -314,7 +314,7 @@ describe("insertPreview", () => {
         const navpop = ownerWith(f, "Foo", 1, true);
         navpop.originalArticle = assume(navpop.article);
         f.pipeline.insertPreview(downloadWith(f, "plain text", navpop));
-        expect(document.getElementById("popupData1")?.innerHTML).toBe(PLAIN_TRAILER);
+        expect(Array.from(document.querySelectorAll("#popupData1 .popup-page-info > span"), (item) => item.innerHTML).join("，")).toBe(PLAIN_TRAILER);
     });
 
     it("popupLazyPreviews=false 时不可见也立即执行", async () => {
@@ -323,7 +323,7 @@ describe("insertPreview", () => {
         const navpop = ownerWith(f, "Foo");
         navpop.originalArticle = assume(navpop.article);
         f.pipeline.insertPreview(downloadWith(f, "plain text", navpop));
-        expect(document.getElementById("popupData1")?.innerHTML).toBe(PLAIN_TRAILER);
+        expect(Array.from(document.querySelectorAll("#popupData1 .popup-page-info > span"), (item) => item.innerHTML).join("，")).toBe(PLAIN_TRAILER);
     });
 
     it("unhide 触发挂载的 hook 后补执行 insertPreviewNow", async () => {
@@ -334,7 +334,7 @@ describe("insertPreview", () => {
         f.pipeline.insertPreview(downloadWith(f, "plain text", navpop));
         expect(document.getElementById("popupData1")?.innerHTML).toBe("");
         navpop.unhide();
-        expect(document.getElementById("popupData1")?.innerHTML).toBe(PLAIN_TRAILER);
+        expect(Array.from(document.querySelectorAll("#popupData1 .popup-page-info > span"), (item) => item.innerHTML).join("，")).toBe(PLAIN_TRAILER);
         // hook 返回 true：执行后自注销
         expect(assume(navpop.hooks.unhide).filter((e) => e !== null)).toHaveLength(0);
     });
@@ -466,7 +466,7 @@ describe("insertPreviewNow", () => {
         const navpop = ownerWith(f, "Foo", 1, true);
         navpop.originalArticle = assume(navpop.article);
         f.pipeline.insertPreview(downloadWithoutData(f, navpop));
-        expect(document.getElementById("popupData1")?.innerHTML).toBe("空页面");
+        expect(document.getElementById("popupData1")?.textContent).toBe("空页面");
         // insertArticlePreview 的 typeof download.data === "string" 为假：不建
         // Previewmaker、不写预览槽
         expect(document.getElementById("popupPreview1")?.innerHTML).toBe("");
@@ -541,7 +541,7 @@ describe("insertPreviewNow", () => {
         // showPreview 的未被调用证明整条预览分支被 popupPreviews 门挡下
         const showPreviewSpy = vi.spyOn(f.previewmaker.Previewmaker.prototype, "showPreview");
         f.pipeline.insertPreview(downloadWith(f, "plain text", navpop));
-        expect(document.getElementById("popupData1")?.innerHTML).toBe(PLAIN_TRAILER);
+        expect(Array.from(document.querySelectorAll("#popupData1 .popup-page-info > span"), (item) => item.innerHTML).join("，")).toBe(PLAIN_TRAILER);
         expect(document.getElementById("popupPreview1")?.innerHTML).toBe("");
         expect(document.getElementById("popupPrePreviewSep1")?.innerHTML).toBe("");
         expect(showPreviewSpy).not.toHaveBeenCalled();

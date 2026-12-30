@@ -29,6 +29,8 @@ dependencies:
   - ext.gadget.site-lib
   - ext.gadget.skin-variable-bridge
   - codex-styles
+  - vue
+  - '@wikimedia/codex'
   - mediawiki.util
   - mediawiki.api
   - mediawiki.user

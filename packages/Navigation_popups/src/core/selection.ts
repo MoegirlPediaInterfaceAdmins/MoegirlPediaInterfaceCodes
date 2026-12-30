@@ -4,6 +4,8 @@
 // legacy 在 document.editform / box.parentNode 读取处的 try/catch 只为跨域
 // iframe 场景服务——gadget 恒在主文档运行、jsdom 亦不可构造该异常，按
 // 「不过度防御」删除（行为无差异，semantic-notes 阶段 5 登记）。
+import { Vue } from "./runtime.ts";
+import WikiPreview from "./WikiPreview.vue";
 import { mouseOverWikiLink2, runStopPopupTimer } from "./events.ts";
 import { popTipsSoonFn } from "./htmlout.ts";
 import { wiki2html } from "../preview/insta.ts";
@@ -72,6 +74,6 @@ const doSeparateSelectionPopup = (str: string): void => {
     }
     // 选区来自编辑框源码（可能含他人写入的原始 HTML），而 wiki2html 不清洗正文 HTML；
     // 先转义 & " < > 再解析（保留 ' 以兼容 ''/''' 粗斜体），阻断 boxpreview DOM XSS（见 semantic-notes A19）
-    div.innerHTML = wiki2html(escapeQuotesHTML(str));
+    Vue.render(Vue.h(WikiPreview, { html: wiki2html(escapeQuotesHTML(str)) }), div);
     popTipsSoonFn("selectionPreview")();
 };

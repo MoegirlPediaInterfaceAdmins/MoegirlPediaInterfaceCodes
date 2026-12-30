@@ -28,11 +28,14 @@ import { getPageWithCaching } from "../net/cache.ts";
 import { errlog } from "../core/log.ts";
 import { setPopupHTML, setPopupTipsAndHTML } from "../core/htmlout.ts";
 import { getMwApi, siteState, userState } from "../api/siteinfo.ts";
-import { generalLink, titledWikiLink } from "../navlinks/links.ts";
+import PreviewButton from "../core/PreviewButton.vue";
+import DiffPreview from "../core/DiffPreview.vue";
+import { Vue } from "../core/runtime.ts";
+import { titledWikiLink } from "../navlinks/links.ts";
 import type { Navpopup } from "../core/popup.ts";
 import { getValueOf } from "../core/options.ts";
 import { formattedDateTime } from "../api/queries.ts";
-import { popupString, simplePrintf, tprintf } from "../core/strings.ts";
+import { popupString, tprintf } from "../core/strings.ts";
 import type { Title } from "../title/title.ts";
 import { getJsObj, assume } from "../core/tools.ts";
 
@@ -159,10 +162,8 @@ export const addReviewLink = async (navpop: Navpopup, target: string, generation
 
     const stable_revid = data.query.pages[0].flagged?.stable_revid ?? 0;
     if (stable_revid === diffData.oldRev.revid) {
-        const a = document.createElement("a");
-        a.innerHTML = popupString("mark patrolled");
-        a.title = popupString("markpatrolledHint");
-        a.onclick = async () => {
+        const activate = async (event: MouseEvent): Promise<void> => {
+            const button = event.currentTarget as HTMLButtonElement;
             const params = {
                 action: "review",
                 revid: diffData.newRev.revid,
@@ -170,12 +171,18 @@ export const addReviewLink = async (navpop: Navpopup, target: string, generation
             };
             try {
                 await getMwApi().postWithToken("csrf", params);
-                a.style.display = "none";
+                button.style.display = "none";
             } catch {
                 alert(popupString("Could not marked this edit as patrolled"));
             }
         };
-        setPopupHTML(a, target, navpop.idNumber, null, true);
+        setPopupHTML(Vue.h(PreviewButton, {
+            label: popupString("mark patrolled"),
+            title: popupString("markpatrolledHint"),
+            buttonClass: "popup-review",
+            event: "click",
+            activate,
+        }), target, navpop.idNumber, null, true);
     }
 };
 export const doneDiff = (download: Downloader, generation?: number): void => {
@@ -346,35 +353,28 @@ export const insertDiff = (navpop: Navpopup): void => {
     // legacy 依 String.prototype.parenSplit.isNative 判定；重写版无原型补丁，
     // 等价于原生的 false 分支（见 diff.ts 的 diffString 注释）
     const simpleSplit = false;
-    let html = "<hr />";
-    if (getValueOf("popupDiffDates")) {
-        html += diffDatesTable(navpop);
-        html += "<hr />";
-    }
-    html += shortenDiffString(diffString((oldlines2 as string[]).join("\n"), (newlines2 as string[]).join("\n"), simpleSplit), +(getValueOf("popupDiffContextCharacters") as string | number)).join("<hr />");
-    setPopupTipsAndHTML(html.split("\n").join("<br>") + (truncated ? `<hr /><b>${popupString("Diff truncated for performance reasons")}</b>` : ""), "popupPreview", navpop.idNumber);
+    const chunks = shortenDiffString(diffString((oldlines2 as string[]).join("\n"), (newlines2 as string[]).join("\n"), simpleSplit), +(getValueOf("popupDiffContextCharacters") as string | number));
+    setPopupTipsAndHTML(Vue.h(DiffPreview, {
+        dates: getValueOf("popupDiffDates") ? diffDatesTable(navpop) : [],
+        chunks: chunks.map((chunk) => chunk.split("\n").join("<br>")),
+        warning: truncated ? popupString("Diff truncated for performance reasons") : "",
+    }), "popupPreview", navpop.idNumber);
 };
 export const diffDatesTable = (navpop: Navpopup) => {
     const newRevision = navpop.diffData?.newRev.revision;
     const oldRevision = navpop.diffData?.oldRev.revision;
-    let html = '<table class="popup_diff_dates">';
-    if (newRevision && oldRevision) {
-        html += diffDatesTableRow(newRevision, tprintf("New revision"));
-        html += diffDatesTableRow(oldRevision, tprintf("Old revision"));
-    }
-    html += "</table>";
-    return html;
+    return newRevision && oldRevision
+        ? [
+            diffDatesTableRow(newRevision, tprintf("New revision")),
+            diffDatesTableRow(oldRevision, tprintf("Old revision")),
+        ]
+        : [];
 };
-export const diffDatesTableRow = (revision: RevisionData, label: string) => {
-    const lastModifiedDate = new Date(revision.timestamp ?? "");
-    const txt = formattedDateTime(lastModifiedDate);
-    const revlink = generalLink({
-        url: `${mw.config.get("wgScript")}?oldid=${String(revision.revid)}`,
-        text: label,
-        title: label,
-    });
-    return simplePrintf("<tr><td>%s</td><td>%s</td></tr>", [revlink, txt]);
-};
+export const diffDatesTableRow = (revision: RevisionData, label: string) => ({
+    url: `${mw.config.get("wgScript")}?oldid=${String(revision.revid)}`,
+    label,
+    text: formattedDateTime(new Date(revision.timestamp ?? "")),
+});
 export interface DiffLinkSpec {
     article: Title;
     // widened arms mirror LinkSpec so NavlinkTag (typed as LinkSpec) can be

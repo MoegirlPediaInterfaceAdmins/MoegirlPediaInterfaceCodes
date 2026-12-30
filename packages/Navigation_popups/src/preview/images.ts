@@ -33,7 +33,7 @@ import type { Navpopup } from "../core/popup.ts";
 // 恒被弃用（重写版 htmlout.imageHTML 已删该形参）；x.navpop?.idNumber 的可选链
 // 随 StructureContext 的 navpop 非空收窄而退化（回调恒由 fillEmptySpans 传入
 // 弹窗），日志文案逐字保留
-registerSlotFiller("original.popupImage", (x: StructureContext): string => {
+registerSlotFiller("original.popupImage", (x: StructureContext) => {
     log(`original.popupImage, x.article=${String(x.article)}, x.navpop?.idNumber=${String(x.navpop.idNumber)}`);
     return imageHTML(x.navpop.idNumber);
 });

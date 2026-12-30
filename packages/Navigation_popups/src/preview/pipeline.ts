@@ -17,7 +17,7 @@ import { siteState } from "../api/siteinfo.ts";
 import { loadAPIPreview } from "../api/queries.ts";
 import { nsState } from "../title/namespaces.ts";
 import { Title } from "../title/title.ts";
-import { getPageInfo } from "./pageinfo.ts";
+import { pageInfoView } from "./pageinfo.ts";
 import { getValidImageFromWikiText, loadImage } from "./images.ts";
 import { Previewmaker, type PreviewOwner } from "./previewmaker.ts";
 import { makeFixDabs } from "./dab.ts";
@@ -152,7 +152,7 @@ const insertPreviewNow = (download: Downloader): void => {
     if (getValueOf("popupSummaryData")) {
         // 单次计算：legacy 在此调用两次（第一次返回值丢弃），两次结果一致，
         // 但八个默认过滤器要对全文各扫一遍（性能修复，见 semantic-notes）
-        setPopupTrailer(getPageInfo(wikiText, download), navpop.idNumber);
+        setPopupTrailer(pageInfoView(wikiText, download), navpop.idNumber);
     }
     let imagePage: string | null;
     if (art.namespaceId() === nsState.imageId) {

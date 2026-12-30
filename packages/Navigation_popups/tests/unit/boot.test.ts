@@ -440,8 +440,7 @@ describe("original.popupImage 槽填充器（preview 域注册）", () => {
             navpop: { idNumber: 7, parentAnchor: null },
             params: {},
         });
-        expect(html).toBe(f.htmlout.imageHTML(7));
-        expect(html).toBe('<a id="popupImageLink7"><img align="right" valign="top" id="popupImg7" style="display: none;"></img></a>');
+        expect(html).toMatchObject({ props: { number: 7 } });
         expect(consoleSpy).toHaveBeenCalledWith("original.popupImage, x.article=Foo, x.navpop?.idNumber=7");
     });
 
@@ -451,13 +450,9 @@ describe("original.popupImage 槽填充器（preview 域注册）", () => {
         await f.boot.setupPopups();
         const navpop = boundNavpop(f, 3);
         navpop.parentAnchor = a;
-        navpop.setInnerHTML(f.htmlout.popupHTML({ navpopup: navpop }));
+        navpop.setInnerHTML(f.htmlout.popupLayout({ navpopup: navpop }));
         f.htmlout.fillEmptySpans({ navpopup: navpop });
-        // jsdom 的 innerHTML 读回会重序列化（<img></img> → <img>），期望值过
-        // 同款 DOM 往返
-        const expected = document.createElement("div");
-        expected.innerHTML = f.htmlout.imageHTML(3);
-        expect(document.getElementById("popupImage3")?.innerHTML).toBe(expected.innerHTML);
+        expect(document.querySelector("#popupImage3 > #popupImageLink3 > #popupImg3")).toHaveProperty("style.display", "none");
         expect(document.getElementById("popupImg3")).not.toBeNull();
     });
 });

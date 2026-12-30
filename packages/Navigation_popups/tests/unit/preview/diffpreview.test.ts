@@ -173,10 +173,10 @@ const COMPARE_OK = { compare: { fromrevid: 100, torevid: 200 } };
 
 // 期望的日期表：新版本在前、旧版本在后（legacy 产出行序）；链接 href 为
 // generalLink 直接写入的属性字面量（wgScript + ?oldid=），日期为 en-GB 序
-const DATE_TABLE = '<table class="popup_diff_dates">'
-    + '<tr><td><a href="/index.php?oldid=200" title="新版本" onclick="undefined">新版本</a></td><td>03/01/2026, 04:05:06</td></tr>'
-    + '<tr><td><a href="/index.php?oldid=100" title="旧版本" onclick="undefined">旧版本</a></td><td>02/01/2026, 03:04:05</td></tr>'
-    + "</table>";
+const dates = [
+    { url: "/index.php?oldid=200", label: "新版本", text: "03/01/2026, 04:05:06" },
+    { url: "/index.php?oldid=100", label: "旧版本", text: "02/01/2026, 03:04:05" },
+];
 
 // 主场景正文（无截断）：\n → <br>、ins/del 标记与 legacy 输出逐字一致
 const FULL_BODY = "alpha beta <del class='popupDiff'>gamma</del><ins class='popupDiff'>GAMMA</ins>"
@@ -220,10 +220,22 @@ const runChain = async (f: Fresh, opts: ChainOptions = {}) => {
 // 槽内容经 innerHTML 读回后已被 DOM 归一化（<hr />→<hr>、单引号→双引号、
 // table 自动补 tbody），期望串走同一归一化机制（与 links.test.ts 的
 // expectedAnchor 同款思路）
-const expectSlotHtml = (actual: string | undefined, expected: string): void => {
+const expectSlotHtml = (actual: string | undefined, expected: string, withDates = false): void => {
+    const host = document.createElement("div");
+    host.innerHTML = actual ?? "";
+    expect(Array.from(host.querySelectorAll(".popup_diff_dates a"), (a) => ({
+        url: a.getAttribute("href"),
+        label: a.querySelector("b")?.textContent,
+        text: a.querySelector("time")?.textContent,
+    }))).toEqual(withDates ? dates : []);
+    const sections = Array.from(host.querySelectorAll(".popup-diff-chunk"), (el) => el.innerHTML);
+    const warning = host.querySelector("strong");
+    if (warning) {
+        sections.push(`<b>${warning.textContent}</b>`);
+    }
     const div = document.createElement("div");
     div.innerHTML = expected;
-    expect(actual).toBe(div.innerHTML);
+    expect(`<hr>${sections.join("<hr>")}`).toBe(div.innerHTML);
 };
 
 beforeAll(() => {
@@ -374,7 +386,7 @@ describe("insertDiff · 槽 HTML", () => {
         await vi.waitFor(() => {
             expect(slot()?.innerHTML).not.toBe("");
         });
-        expectSlotHtml(slot()?.innerHTML, `<hr />${DATE_TABLE}<hr />${FULL_BODY}`);
+        expectSlotHtml(slot()?.innerHTML, `<hr />${FULL_BODY}`, true);
         expect(navpop.pending).toBe(0);
         expect(navpop.diffData?.oldRev.revision?.revid).toBe(100);
         expect(navpop.diffData?.newRev.revision?.revid).toBe(200);
@@ -573,8 +585,8 @@ describe("addReviewLink · 巡查链接", () => {
             expect(document.getElementById("popupMiscTools1")?.innerHTML).not.toBe("");
         });
         const slotEl = document.getElementById("popupMiscTools1");
-        expect(slotEl?.innerHTML).toBe('<a title="标记该编辑为已巡查">标记为已巡查</a>');
-        const anchor = slotEl?.firstChild as HTMLAnchorElement;
+        expect(slotEl?.querySelector("button")?.title).toBe("标记该编辑为已巡查");
+        const anchor = assume(slotEl?.querySelector("button"));
         expect(f.api.get).toHaveBeenLastCalledWith({ action: "query", prop: "info|flagged", revids: 100, formatversion: 2 });
         f.api.postWithToken.mockResolvedValue(undefined);
         anchor.click();
@@ -602,7 +614,7 @@ describe("addReviewLink · 巡查链接", () => {
         await vi.waitFor(() => {
             expect(document.getElementById("popupMiscTools1")?.innerHTML).toContain("标记为已巡查");
         });
-        expect(document.getElementById("popupMiscTools1")?.innerHTML).toBe('PRE<a title="标记该编辑为已巡查">标记为已巡查</a>');
+        expect(document.getElementById("popupMiscTools1")?.textContent).toBe("PRE标记为已巡查");
     });
 
     it("postWithToken 失败：alert 提示（萌百译文）", async () => {
@@ -611,7 +623,7 @@ describe("addReviewLink · 巡查链接", () => {
         const alertMock = vi.fn();
         vi.stubGlobal("alert", alertMock);
         await runChain(f, { flagged: { query: { pages: [{ flagged: { stable_revid: 100 } }] } }, slots: ["popupPreview", "popupMiscTools"] });
-        const anchor = document.getElementById("popupMiscTools1")?.firstChild as HTMLAnchorElement;
+        const anchor = assume(document.getElementById("popupMiscTools1")?.querySelector("button"));
         f.api.postWithToken.mockRejectedValue(new Error("boom"));
         anchor.click();
         await vi.waitFor(() => {
@@ -634,7 +646,7 @@ describe("addReviewLink · 巡查链接", () => {
         await vi.waitFor(() => {
             expect(document.getElementById("popupMiscTools1")?.innerHTML).not.toBe("");
         });
-        expect(document.getElementById("popupMiscTools1")?.innerHTML).toBe('<a title="标记该编辑为已巡查">标记为已巡查</a>');
+        expect(document.getElementById("popupMiscTools1")?.querySelector("button")?.textContent).toBe("标记为已巡查");
         expect(navpop.pending).toBe(0);
         // 夹具 revisions 与 revids=0|5 不匹配：正文不渲染（巡查链接已写入）
         expect(slot()?.innerHTML).toBe("");
@@ -708,19 +720,19 @@ describe("diffpreview · 内部辅助直调", () => {
         document.documentElement.setAttribute("lang", "en");
         slotDivs(1, []);
         const navpop = navpopWith(f);
-        expect(f.diffpreview.diffDatesTable(navpop)).toBe('<table class="popup_diff_dates"></table>');
+        expect(f.diffpreview.diffDatesTable(navpop)).toEqual([]);
         navpop.diffData = {
             oldRev: { revid: 100, revision: { revid: 100, timestamp: "2026-01-02T03:04:05Z" } },
             newRev: { revid: 200, revision: { revid: 200, timestamp: "2026-01-03T04:05:06Z" } },
         };
-        expect(f.diffpreview.diffDatesTable(navpop)).toBe(DATE_TABLE);
+        expect(f.diffpreview.diffDatesTable(navpop)).toEqual(dates);
     });
 
     it("diffDatesTableRow：链接取 wgScript + oldid，timestamp 缺省按空串解析（Invalid Date 由格式化链输出）", async () => {
         const f = await fresh();
         document.documentElement.setAttribute("lang", "en");
         const row = f.diffpreview.diffDatesTableRow({ revid: 7 }, "L");
-        expect(row).toBe('<tr><td><a href="/index.php?oldid=7" title="L" onclick="undefined">L</a></td><td>Invalid Date</td></tr>');
+        expect(row).toEqual({ url: "/index.php?oldid=7", label: "L", text: "Invalid Date" });
     });
 
     it("doneDiff：owner 缺省时不记账不渲染（download 无属主）", async () => {

@@ -1,3 +1,4 @@
+import { render, type VNode } from "vue";
 // queries 域单元测试：loadAPIPreview 的七类 URL 装配与懒下载 hook、XHR 完整
 // 回调链（缓存→下载→HTML 槽写入）、时区链（timecorrection 串解析 / Intl
 // locale 数组 / ISO 8601 / 偏移量）、editPreviewTable（history 与 contribs
@@ -515,6 +516,20 @@ describe("formattedDateTime / formattedDate / formattedTime", () => {
     });
 });
 
+const renderView = (view: VNode | string): HTMLElement => {
+    const root = document.createElement("div");
+    if (typeof view === "string") {
+        root.textContent = view;
+    } else {
+        render(view, root);
+    }
+    return root;
+};
+
+const renderHistory = (view: VNode | string): string => renderView(view).innerHTML
+    .replace(/<!--v-if-->|<\/?tbody>/g, "")
+    .replace(/&amp;/g, "&");
+
 describe("editPreviewTable · history 态（经 APIhistoryPreviewHTML）", () => {
     const ROWS = [
         { revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "fix typo" },
@@ -525,7 +540,7 @@ describe("editPreviewTable · history 态（经 APIhistoryPreviewHTML）", () =>
     it("日期分组、奇偶行、cur/last 锚、IP 用户 Special:Contributions、minor 与隐藏摘要", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: ROWS } } } }), navpopWith(f));
+        const html = renderHistory(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: ROWS } } } }), navpopWith(f)));
         expect(html).toBe(
             "<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"
             + "<tr><td colspan=\"4\"><span class=\"popup_history_date\">2026-01-02</span></td></tr>"
@@ -539,21 +554,21 @@ describe("editPreviewTable · history 态（经 APIhistoryPreviewHTML）", () =>
 
     it("userhidden：第三列落 popupRevDelUrl 与 revdel 文案", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
-        const html = f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Secret", userhidden: true }] } } } }), navpopWith(f));
+        const html = renderHistory(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Secret", userhidden: true }] } } } }), navpopWith(f)));
         expect(html).toContain("<td><a href=\"//en.wikipedia.org/wiki/Wikipedia:Revision_deletion\">历史版本被隐藏</a></td>");
         expect(html).toContain("&oldid=100\"");
     });
 
     it("空摘要回落 slots 内容（照搬勿修：|| 判定让空串 comment 走 slots）", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
-        const html = f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "", slots: { main: { content: "from slots" } } }] } } } }), navpopWith(f));
+        const html = renderHistory(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "", slots: { main: { content: "from slots" } } }] } } } }), navpopWith(f)));
         expect(html).toContain("<td>from slots</td>");
     });
 
     it("空 revisions 数组触发 catch：返回 History preview failed 文案（h[0].revid 崩溃被拦截）", async () => {
         const f = await fresh();
-        expect(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [] } } } }), navpopWith(f))).toBe("历史记录预览失败 :-(");
-        expect(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, "{bad json"), navpopWith(f))).toBe("历史记录预览失败 :-(");
+        expect(renderHistory(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [] } } } }), navpopWith(f)))).toBe("历史记录预览失败 :-(");
+        expect(renderHistory(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, "{bad json"), navpopWith(f)))).toBe("历史记录预览失败 :-(");
     });
 });
 
@@ -561,10 +576,10 @@ describe("editPreviewTable · contribs 态（经 APIcontribsPreviewHTML）", () 
     it("diff/hist 锚按行内 title、第三列条目链、minor 前置", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [
+        const html = renderHistory(f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [
             { revid: 200, title: "Foo", timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "c1" },
             { revid: 190, title: "Bar Baz", timestamp: "2026-01-02T04:05:06Z", user: "Alice", minor: true },
-        ] } }), navpopWith(f));
+        ] } }), navpopWith(f)));
         expect(html).toBe(
             "<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"
             + "<tr><td colspan=\"4\"><span class=\"popup_history_date\">2026-01-02</span></td></tr>"
@@ -576,20 +591,20 @@ describe("editPreviewTable · contribs 态（经 APIcontribsPreviewHTML）", () 
 
     it("空贡献列表产出空表（contribs 态不取 h[0]，不抛）", async () => {
         const f = await fresh();
-        expect(f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [] } }), navpopWith(f))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
+        expect(renderHistory(f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [] } }), navpopWith(f)))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
     });
 
     it("响应无 query/usercontribs：usercontribs ?? [] 兜底为空表", async () => {
         const f = await fresh();
         const art = new f.title.Title("User:Alice");
-        expect(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, { query: {} }), navpopWith(f))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
-        expect(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, {}), navpopWith(f))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
+        expect(renderHistory(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, { query: {} }), navpopWith(f)))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
+        expect(renderHistory(f.queries.APIcontribsPreviewHTML(art, downloadWith(f, {}), navpopWith(f)))).toBe("<div class=\"popup_history_wrap\"><table class=\"popup_history_table\"></table></div>");
     });
 
     it("行缺 title/timestamp：空标题与 Invalid Date 照落（三处 ?? 兜底）", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [{ revid: 200, user: "Alice" }] } }), navpopWith(f));
+        const html = renderHistory(f.queries.APIcontribsPreviewHTML(new f.title.Title("User:Alice"), downloadWith(f, { query: { usercontribs: [{ revid: 200, user: "Alice" }] } }), navpopWith(f)));
         expect(html).toBe(
             "<div class=\"popup_history_wrap\"><table class=\"popup_history_table\">"
             + "<tr><td colspan=\"4\"><span class=\"popup_history_date\">NaN-NaN-NaN</span></td></tr>"
@@ -603,14 +618,14 @@ describe("editPreviewTable · history/contribs 字段缺省", () => {
     it("history 行缺 user：第三列落 User: 空标题（两处 ?? 兜底）", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", comment: "x" }] } } } }), navpopWith(f));
+        const html = renderHistory(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", comment: "x" }] } } } }), navpopWith(f)));
         expect(html).toContain(`<td><a href="${TB}User:"></a></td>`);
     });
 
     it("空摘要且 slots 无 main 内容：comment 兜底 null（?? 兜底）", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "", slots: {} }] } } } }), navpopWith(f));
+        const html = renderHistory(f.queries.APIhistoryPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { pages: { 1: { revisions: [{ revid: 100, timestamp: "2026-01-02T03:04:05Z", user: "Alice", comment: "", slots: {} }] } } } }), navpopWith(f)));
         expect(html).toContain(`<td><a href="${TB}User:Alice">Alice</a></td><td></td>`);
     });
 });
@@ -712,18 +727,26 @@ describe("APIrevisionPreviewHTML", () => {
     });
 });
 
+const renderLinks = (view: VNode | string): string => {
+    const root = renderView(view);
+    for (const el of root.querySelectorAll("span")) {
+        el.replaceWith(...el.childNodes);
+    }
+    return root.innerHTML.replace(/<!--v-if-->/g, "");
+};
+
 describe("APIbacklinksPreviewHTML", () => {
     it("链入列表：titlebase + entify 实体转义、顿号分隔", async () => {
         const f = await fresh();
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIbacklinksPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { backlinks: [{ title: "A & B" }, { title: "Foo" }] } }));
+        const html = renderLinks(f.queries.APIbacklinksPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { backlinks: [{ title: "A & B" }, { title: "Foo" }] } })));
         expect(html).toBe(`<a href="${TB}A_%26_B">A &amp; B</a>、<a href="${TB}Foo">Foo</a>`);
     });
 
     it("blcontinue 存在时追加「以及更多」", async () => {
         const f = await fresh();
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIbacklinksPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { backlinks: [{ title: "Foo" }] }, "continue": { blcontinue: "0|Foo" } }));
+        const html = renderLinks(f.queries.APIbacklinksPreviewHTML(new f.title.Title("Foo"), downloadWith(f, { query: { backlinks: [{ title: "Foo" }] }, "continue": { blcontinue: "0|Foo" } })));
         expect(html).toBe(`<a href="${TB}Foo">Foo</a>以及其他页面`);
     });
 
@@ -744,7 +767,7 @@ describe("APIimagelinksPreviewHTML（阶段 1：空态路径）", () => {
     it("非空列表：h2 文件链接 + linkList（按标题排序、空格转 &nbsp;、顿号分隔）（照搬勿修：onclick=\"undefined\" 属性）", async () => {
         const f = await fresh();
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIimagelinksPreviewHTML(new f.title.Title("File:X.jpg"), downloadWith(f, { query: { imageusage: [{ title: "C" }, { title: "A b" }] } }));
+        const html = renderLinks(f.queries.APIimagelinksPreviewHTML(new f.title.Title("File:X.jpg"), downloadWith(f, { query: { imageusage: [{ title: "C" }, { title: "A b" }] } })));
         expect(html).toBe(
             "<h2>文件链接</h2>"
             + `<a href="${TB}A_b" title="前往 A b" onclick="undefined">A&nbsp;b</a>、`
@@ -755,7 +778,7 @@ describe("APIimagelinksPreviewHTML（阶段 1：空态路径）", () => {
     it("重复与逆序标题：排序比较器相等/小于/大于三侧", async () => {
         const f = await fresh();
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIimagelinksPreviewHTML(new f.title.Title("File:X.jpg"), downloadWith(f, { query: { imageusage: [{ title: "B" }, { title: "A" }, { title: "B" }] } }));
+        const html = renderLinks(f.queries.APIimagelinksPreviewHTML(new f.title.Title("File:X.jpg"), downloadWith(f, { query: { imageusage: [{ title: "B" }, { title: "A" }, { title: "B" }] } })));
         expect(html).toBe(
             "<h2>文件链接</h2>"
             + `<a href="${TB}A" title="前往 A" onclick="undefined">A</a>、`
@@ -775,7 +798,7 @@ describe("APIcategoryPreviewHTML（阶段 1：空态路径）", () => {
     it("非空列表：tprintf 计数 h2 + linkList，cmcontinue 追加「以及其他页面」", async () => {
         const f = await fresh();
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIcategoryPreviewHTML(new f.title.Title("Category:C"), downloadWith(f, { query: { categorymembers: [{ title: "B" }, { title: "A c" }] }, "continue": { cmcontinue: "0|B" } }));
+        const html = renderLinks(f.queries.APIcategoryPreviewHTML(new f.title.Title("Category:C"), downloadWith(f, { query: { categorymembers: [{ title: "B" }, { title: "A c" }] }, "continue": { cmcontinue: "0|B" } })));
         expect(html).toBe(
             "<h2>分类成员（2 显示）</h2>"
             + `<a href="${TB}A_c" title="前往 A c" onclick="undefined">A&nbsp;c</a>、`
@@ -787,98 +810,98 @@ describe("APIcategoryPreviewHTML（阶段 1：空态路径）", () => {
     it("无 cmcontinue：不追加「以及其他页面」", async () => {
         const f = await fresh();
         const TB = f.site.siteState.titlebase;
-        const html = f.queries.APIcategoryPreviewHTML(new f.title.Title("Category:C"), downloadWith(f, { query: { categorymembers: [{ title: "B" }] } }));
+        const html = renderLinks(f.queries.APIcategoryPreviewHTML(new f.title.Title("Category:C"), downloadWith(f, { query: { categorymembers: [{ title: "B" }] } })));
         expect(html).toBe(`<h2>分类成员（1 显示）</h2><a href="${TB}B" title="前往 B" onclick="undefined">B</a>`);
     });
 });
 
 describe("APIuserInfoPreviewHTML", () => {
-    const run = (f: Fresh, query: unknown): string => f.queries.APIuserInfoPreviewHTML(new f.title.Title("User:Example"), downloadWith(f, { query }));
+    const run = (f: Fresh, query: unknown): string => renderView(f.queries.APIuserInfoPreviewHTML(new f.title.Title("User:Example"), downloadWith(f, { query }))).textContent;
 
-    it("注册用户：性别、组名消息、编辑数与注册日期（偏移路径锁 UTC 日期）", async () => {
+    it("注册用户：性别组名消息编辑数与注册日期（偏移路径锁 UTC 日期）", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const html = run(f, { users: { Example: { groups: ["*", "user", "sysop", "autoconfirmed"], editcount: 42, registration: "2006-02-05T18:29:00Z", gender: "male" } } });
-        expect(html).toBe("<hr />♂，group-sysop-member，42次编辑，注册日期为2006-02-05");
+        expect(html).toBe("♂group-sysop-member42次编辑，注册日期为2006-02-05");
     });
 
     it("无有效组：补 group-user-member 前先加非自动确认标记", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
         const html = run(f, { users: { Example: { groups: ["*"], registration: "2006-02-05T18:29:00Z" } } });
-        expect(html).toBe("<hr /><b>非自动确认用户</b>，0次编辑，注册日期为2006-02-05");
+        expect(html).toBe("非自动确认用户0次编辑，注册日期为2006-02-05");
     });
 
     it("invalid/missing 以空串精确判定", async () => {
         const f = await fresh();
-        expect(run(f, { users: { Example: { invalid: "" } } })).toBe("<hr />非法用户名");
-        expect(run(f, { users: { Example: { missing: "" } } })).toBe("<hr />非已注册的用户");
+        expect(run(f, { users: { Example: { invalid: "" } } })).toBe("非法用户名");
+        expect(run(f, { users: { Example: { missing: "" } } })).toBe("非已注册的用户");
     });
 
     it("blockedby：blockpartial 分「被部分封禁」/「被封禁」", async () => {
         const f = await fresh();
-        expect(run(f, { users: { Example: { blockedby: "Ops", blockpartial: true } } })).toBe("<hr /><b>被部分封禁</b>");
-        expect(run(f, { users: { Example: { blockedby: "Ops" } } })).toBe("<hr /><b>被封禁</b>");
+        expect(run(f, { users: { Example: { blockedby: "Ops", blockpartial: true } } })).toBe("被部分封禁");
+        expect(run(f, { users: { Example: { blockedby: "Ops" } } })).toBe("被封禁");
     });
 
-    it("locked/hidden：unattached 含本库（wgDBname）时判定未附着到此、不显示（LOCKED/HIDDEN 按本仓译表输出）", async () => {
+    it("locked/hidden：unattached 含本库（wgDBname）时判定未附着到此不显示（LOCKED/HIDDEN 按本仓译表输出）", async () => {
         const f = await fresh();
-        expect(run(f, { users: { Example: {} }, globaluserinfo: { locked: "", unattached: [{ wiki: "zh_moegirl" }] } })).toBe("<hr />");
-        expect(run(f, { users: { Example: {} }, globaluserinfo: { locked: "", unattached: [{ wiki: "enwiki" }] } })).toBe("<hr /><b><i>全域锁定</i></b>");
-        expect(run(f, { users: { Example: {} }, globaluserinfo: { hidden: "" } })).toBe("<hr /><b><i>全域隐藏</i></b>");
+        expect(run(f, { users: { Example: {} }, globaluserinfo: { locked: "", unattached: [{ wiki: "zh_moegirl" }] } })).toBe("");
+        expect(run(f, { users: { Example: {} }, globaluserinfo: { locked: "", unattached: [{ wiki: "enwiki" }] } })).toBe("全域锁定");
+        expect(run(f, { users: { Example: {} }, globaluserinfo: { hidden: "" } })).toBe("全域隐藏");
     });
 
     it("性别仅 male/female 两态产出符号", async () => {
         const f = await fresh();
-        expect(run(f, { users: { Example: { gender: "female" } } })).toBe("<hr />♀");
-        expect(run(f, { users: { Example: { gender: "unknown" } } })).toBe("<hr />");
+        expect(run(f, { users: { Example: { gender: "female" } } })).toBe("♀");
+        expect(run(f, { users: { Example: { gender: "unknown" } } })).toBe("");
     });
 
     it("globaluserinfo 组以斜体并入（照搬勿修：无 groups 字段不追加非自动确认标记；未注册消息键原样回落）", async () => {
         const f = await fresh();
         const html = run(f, { users: { Example: {} }, globaluserinfo: { groups: ["steward"] } });
-        expect(html).toBe("<hr /><i>group-steward-member</i>");
+        expect(html).toBe("group-steward-member");
     });
 
     it("usercontribs：最后一次编辑日期", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
-        expect(run(f, { users: { Example: {} }, usercontribs: [{ timestamp: "2026-01-02T03:04:05Z" }] })).toBe("<hr />最后一次编辑于2026-01-02");
+        expect(run(f, { users: { Example: {} }, usercontribs: [{ timestamp: "2026-01-02T03:04:05Z" }] })).toBe("最后一次编辑于2026-01-02");
     });
 
-    it("IP 封禁态：单 IP BLOCKED、段封禁 Has rangeblocks（无译键原样回落）", async () => {
+    it("IP 封禁态：单 IP BLOCKED段封禁 Has rangeblocks（无译键原样回落）", async () => {
         const f = await fresh();
-        expect(run(f, { blocks: [{ rangestart: "192.0.2.0", rangeend: "192.0.2.0", restrictions: ["edit"] }] })).toBe("<hr />IP用户，<b>被封禁</b>");
-        expect(run(f, { blocks: [{ rangestart: "192.0.2.0", rangeend: "192.0.2.255" }] })).toBe("<hr />IP用户，<b>Has rangeblocks</b>");
+        expect(run(f, { blocks: [{ rangestart: "192.0.2.0", rangeend: "192.0.2.0", restrictions: ["edit"] }] })).toBe("IP用户被封禁");
+        expect(run(f, { blocks: [{ rangestart: "192.0.2.0", rangeend: "192.0.2.255" }] })).toBe("IP用户Has rangeblocks");
     });
 
     it("editcount 0 须渲染为 0（照搬勿修：falsy 分支为 legacy 刻意行为）", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
-        // 夹具无 groups 字段，legacy 的非自动确认标记分支不触发（见上一用例）
-        expect(run(f, { users: { Example: { editcount: 0, registration: "2006-02-05T18:29:00Z" } } })).toBe("<hr />0次编辑，注册日期为2006-02-05");
+        // 夹具无 groups 字段legacy 的非自动确认标记分支不触发（见上一用例）
+        expect(run(f, { users: { Example: { editcount: 0, registration: "2006-02-05T18:29:00Z" } } })).toBe("0次编辑，注册日期为2006-02-05");
     });
 
-    it("无任何数据：仅剩 <hr />", async () => {
+    it("无任何数据：不渲染资料", async () => {
         const f = await fresh();
-        expect(run(f, {})).toBe("<hr />");
+        expect(run(f, {})).toBe("");
     });
 
-    it("groups 全为隐式组且含 autoconfirmed：补 group-user-member（性别参属实/缺省两态，照搬勿修）", async () => {
+    it("groups 全为隐式组且含 autoconfirmed：补 group-user-member（性别参属实/缺省两态照搬勿修）", async () => {
         const f = await fresh();
         const messageSpy = vi.spyOn(f.mw, "message");
-        expect(run(f, { users: { Example: { groups: ["*", "user", "autoconfirmed"] } } })).toBe("<hr />group-user-member");
+        expect(run(f, { users: { Example: { groups: ["*", "user", "autoconfirmed"] } } })).toBe("group-user-member");
         expect(messageSpy).toHaveBeenCalledWith("group-user-member", "");
-        expect(run(f, { users: { Example: { groups: ["*", "user", "autoconfirmed"], gender: "male" } } })).toBe("<hr />♂，group-user-member");
+        expect(run(f, { users: { Example: { groups: ["*", "user", "autoconfirmed"], gender: "male" } } })).toBe("♂group-user-member");
         expect(messageSpy).toHaveBeenCalledWith("group-user-member", "male");
     });
 
     it("自定义组且无性别：消息第二参 ?? \"\" 兜底", async () => {
         const f = await fresh();
         const messageSpy = vi.spyOn(f.mw, "message");
-        expect(run(f, { users: { Example: { groups: ["sysop"] } } })).toBe("<hr />group-sysop-member、<b>非自动确认用户</b>");
+        expect(run(f, { users: { Example: { groups: ["sysop"] } } })).toBe("group-sysop-member非自动确认用户");
         expect(messageSpy).toHaveBeenCalledWith("group-sysop-member", "");
     });
 
     it("usercontribs 条目缺 timestamp：Invalid Date 兜底", async () => {
         const f = await fresh({ userOptions: { timecorrection: "0|0" } });
-        expect(run(f, { users: { Example: {} }, usercontribs: [{}] })).toBe("<hr />最后一次编辑于NaN-NaN-NaN");
+        expect(run(f, { users: { Example: {} }, usercontribs: [{}] })).toBe("最后一次编辑于NaN-NaN-NaN");
     });
 });
 
@@ -920,8 +943,8 @@ describe("各生成器 · download.data 缺省与畸形条目", () => {
         expect(f.queries.APIbacklinksPreviewHTML(art, empty())).toBe("backlinksPreviewHTML went wonky");
         expect(f.queries.APIimagelinksPreviewHTML(art, empty())).toBe("未找到文件链接");
         expect(f.queries.APIcategoryPreviewHTML(art, empty())).toBe("空的分类");
-        expect(f.queries.APIhistoryPreviewHTML(art, empty(), navpopWith(f))).toBe("历史记录预览失败 :-(");
-        expect(f.queries.APIuserInfoPreviewHTML(art, empty())).toBe("<hr />");
+        expect(renderHistory(f.queries.APIhistoryPreviewHTML(art, empty(), navpopWith(f)))).toBe("历史记录预览失败 :-(");
+        expect(renderView(f.queries.APIuserInfoPreviewHTML(art, empty())).textContent).toBe("");
         expect(f.queries.APIimagepagePreviewHTML(art, empty(), navpopWith(f))).toBe("API imagepage preview failed :(");
     });
 
@@ -1050,17 +1073,17 @@ describe("APIimagepagePreviewHTML（阶段 1：alt 与 shared 段）", () => {
         img.alt = "A & B";
         anchor.appendChild(img);
         navpop.parentAnchor = anchor;
-        const ret = f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), downloadWith(f, { query: { pages: { 1: {} } } }), navpop);
-        expect(ret).toBe("<hr /><b>替换文本（Alt）：</b> A &amp; B");
+        const ret = renderView(f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), downloadWith(f, { query: { pages: { 1: {} } } }), navpop));
+        expect(ret.querySelector(".popup-file-alt")?.innerHTML).toBe("<b>替换文本（Alt）：</b> A &amp; B");
         expect(document.getElementById("popupPostPreview1")?.innerHTML).toBe("未找到文件链接");
     });
 
     it("shared 资源库：Description page 链接与 mw.loader.load 的 JSONP URL", async () => {
         const f = await fresh();
         const navpop = navpopWith(f);
-        const ret = f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), downloadWith(f, { query: { pages: { 1: { imagerepository: "shared" } } } }), navpop);
+        const ret = renderView(f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), downloadWith(f, { query: { pages: { 1: { imagerepository: "shared" } } } }), navpop));
         const encart = "File%3AExample.jpg";
-        expect(ret).toBe(`<hr />来自维基共享的图片: <a href="${f.site.siteState.commonsbase}?title=${encart}">图片描述页</a>`);
+        expect(ret.querySelector(".popup-file-source")?.innerHTML).toBe(`来自维基共享的图片: <a href="${f.site.siteState.commonsbase}?title=${encart}">图片描述页</a>`);
         expect(f.mw.loader.load).toHaveBeenCalledWith(`${f.site.siteState.apicommonsbase}?format=json&formatversion=2&callback=pg.fn.APIsharedImagePagePreviewHTML&requestid=1&action=query&prop=revisions&rvslots=main&rvprop=content&titles=${encart}`);
     });
 
@@ -1074,9 +1097,9 @@ describe("APIimagepagePreviewHTML（阶段 1：alt 与 shared 段）", () => {
         // 运行时 download.owner 即归属弹窗（getPageInfo 过滤器经 owner.article 取条目）
         d.owner = navpop;
         navpop.article = new f.title.Title("File:Example.jpg");
-        const ret = f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), d, navpop);
+        const ret = renderView(f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), d, navpop));
         // prepPreviewmaker 段（legacy :446-450）：html 非空时以 <hr /> 前缀并入返回值
-        expect(ret.startsWith("<hr /><p>Hello world")).toBe(true);
+        expect(ret.querySelector("p")?.textContent).toMatch(/^Hello world/);
         // innerHTML 读回时 U+00A0 按序列化规则还原为 &nbsp; 实体文本
         expect(document.getElementById("popupData1")?.innerHTML).toContain("11&nbsp;字节");
     });
@@ -1094,8 +1117,8 @@ describe("APIimagepagePreviewHTML（阶段 1：alt 与 shared 段）", () => {
         const img = document.createElement("img");
         anchor.appendChild(img);
         navpop.parentAnchor = anchor;
-        const ret = f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), downloadWith(f, { query: { pages: { 1: { revisions: [{ slots: { main: { content: "body{}", contentmodel: "css" } } }] } } } }), navpop);
-        expect(ret).toBe("");
+        const ret = renderView(f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), downloadWith(f, { query: { pages: { 1: { revisions: [{ slots: { main: { content: "body{}", contentmodel: "css" } } }] } } } }), navpop));
+        expect(ret.textContent).toBe("");
         expect(document.getElementById("popupPostPreview1")?.innerHTML).toBe("未找到文件链接");
         expect(document.getElementById("popupData1")?.innerHTML).toBe("");
     });
@@ -1108,8 +1131,8 @@ describe("APIimagepagePreviewHTML（阶段 1：alt 与 shared 段）", () => {
         navpop.article = new f.title.Title("File:Example.jpg");
         const d = downloadWith(f, { query: { pages: { 1: { revisions: [{ slots: { main: { content: "", contentmodel: "wikitext" } } }] } } } });
         d.owner = navpop;
-        const ret = f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), d, navpop);
-        expect(ret).toBe("");
+        const ret = renderView(f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), d, navpop));
+        expect(ret.textContent).toBe("");
         expect(document.getElementById("popupData1")?.innerHTML).toContain("空页面");
     });
 
@@ -1121,7 +1144,7 @@ describe("APIimagepagePreviewHTML（阶段 1：alt 与 shared 段）", () => {
         navpop.article = new f.title.Title("File:Example.jpg");
         const d = downloadWith(f, { query: { pages: { 1: { revisions: [{ slots: { main: { content: "Hello world", contentmodel: "wikitext" } } }] } } } });
         d.owner = navpop;
-        expect(f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), d, navpop).startsWith("<hr /><p>Hello world")).toBe(true);
+        expect(renderView(f.queries.APIimagepagePreviewHTML(new f.title.Title("File:Example.jpg"), d, navpop)).querySelector("p")?.textContent).toMatch(/^Hello world/);
         expect(document.getElementById("popupData1")?.innerHTML).toBe("");
     });
 });

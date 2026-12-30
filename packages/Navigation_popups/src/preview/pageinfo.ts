@@ -2,9 +2,11 @@
 // 行为基准 = legacy src/modules/pageinfo.ts（commit 02c8dec）。
 //
 // 过滤器契约：(wikitext, download, article?) → truthy 文案 | ""/false/undefined；
-// truthy 结果按注册顺序以 popupString("comma") 连接、upcaseFirst 首字母大写后
+// truthy 结果按注册顺序排列、upcaseFirst 首字母大写后
 // 进槽。默认 8 件的注册顺序在 options.ts 的 popupFilters 默认值里（小作品 →
 // 消歧义 → 页面大小 → 内链 → 图片 → 分类 → 最后修改 → wikibase）。
+import { Vue } from "../core/runtime.ts";
+import PageInfo from "../core/PageInfo.vue";
 import type { Moment } from "moment";
 import { getValueOf } from "../core/options.ts";
 import { popupString, tprintf } from "../core/strings.ts";
@@ -153,19 +155,24 @@ const runPopupFilters = (list: PopupFilterFn[], data: string, download: Download
     return ret;
 };
 
-export const getPageInfo = (data: string, download: Downloader): string => {
+export const getPageInfo = (data: string, download: Downloader): string[] => {
     // 第二判冗余（!data 已覆盖空串）——legacy 写法照搬
     if (!data || data.length === 0) {
-        return popupString("Empty page");
+        return [popupString("Empty page")];
     }
     const popupFilters = (getValueOf("popupFilters") ?? []) as PopupFilterFn[];
     const extraPopupFilters = (getValueOf("extraPopupFilters") ?? []) as PopupFilterFn[];
     const pageInfoArray = runPopupFilters(popupFilters.concat(extraPopupFilters), data, download);
-    let pageInfo = pageInfoArray.join(popupString("comma"));
-    if (pageInfo !== "") {
-        pageInfo = upcaseFirst(pageInfo);
+    if (pageInfoArray.length) {
+        pageInfoArray[0] = upcaseFirst(pageInfoArray[0]);
     }
-    return pageInfo;
+    return pageInfoArray;
+};
+
+// 每个过滤器独立渲染，不拆分用户自定义内容中的标点或 HTML。
+export const pageInfoView = (data: string, download: Downloader) => {
+    const items = getPageInfo(data, download);
+    return items.length ? Vue.h(PageInfo, { items }) : null;
 };
 
 // 统计 "[[" 出现次数：简单启发式，图片/分类链接同样计入（legacy 原样）

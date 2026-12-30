@@ -309,7 +309,7 @@ describe("popupFilterDisambigDetect", () => {
 describe("getPageInfo", () => {
     it("空数据 → Empty page", async () => {
         const { pageinfo, downloader } = await fresh();
-        expect(pageinfo.getPageInfo("", makeDownload(downloader))).toBe("空页面");
+        expect(pageinfo.getPageInfo("", makeDownload(downloader)).join("，")).toBe("空页面");
     });
 
     it("默认 8 过滤器全链：按注册顺序以逗号连接（wikibase/消歧义无数据不产出）", async () => {
@@ -319,7 +319,7 @@ describe("getPageInfo", () => {
         const d = makeDownload(downloader);
         d.lastModified = at(2026, 8, 15, 12, 0, 0);
         d.owner = ownerWithArticle(title, "测试条目");
-        expect(pageinfo.getPageInfo("{{stub}}[[A]][[File:B.jpg]][[Category:C]]", d)).toBe(
+        expect(pageinfo.getPageInfo("{{stub}}[[A]][[File:B.jpg]][[Category:C]]", d).join("，")).toBe(
             "小作品，41&nbsp;字节，3&nbsp;个内部链接，1&nbsp;个文件，1&nbsp;个分类，5秒&nbsp;前的最后版本",
         );
     });
@@ -327,24 +327,25 @@ describe("getPageInfo", () => {
     it("选项未注册时 ?? [] 兜底；extraPopupFilters 参与；结果 upcaseFirst", async () => {
         const { pageinfo, downloader } = await fresh();
         setWindow("extraPopupFilters", [(): string => "abc def"]);
-        expect(pageinfo.getPageInfo("任意正文", makeDownload(downloader))).toBe("Abc def");
+        expect(pageinfo.getPageInfo("任意正文", makeDownload(downloader)).join("，")).toBe("Abc def");
     });
 
     it("用户配置混入 null/非函数项被跳过（typeof 守卫，legacy 原样）", async () => {
         const { pageinfo, downloader } = await fresh();
         setWindow("popupFilters", [null, "junk", pageinfo.popupFilterCountLinks]);
-        expect(pageinfo.getPageInfo("[[A]]", makeDownload(downloader))).toBe("1&nbsp;个内部链接");
+        expect(pageinfo.getPageInfo("[[A]]", makeDownload(downloader)).join("，")).toBe("1&nbsp;个内部链接");
     });
 
     it("全部过滤器返回空串时 join 结果为空串，不再大写化", async () => {
         const { pageinfo, downloader } = await fresh();
         setWindow("popupFilters", [pageinfo.popupFilterWikibaseItem]);
-        expect(pageinfo.getPageInfo("任意正文", makeDownload(downloader))).toBe("");
+        expect(pageinfo.getPageInfo("任意正文", makeDownload(downloader))).toEqual([]);
+        expect(pageinfo.pageInfoView("任意正文", makeDownload(downloader))).toBeNull();
     });
 
     it("download 无 owner 时第三参为 undefined（不消费 article 的过滤器正常）", async () => {
         const { pageinfo, downloader } = await fresh();
         setWindow("popupFilters", [pageinfo.popupFilterPageSize]);
-        expect(pageinfo.getPageInfo("12345678", makeDownload(downloader))).toBe("8&nbsp;字节");
+        expect(pageinfo.getPageInfo("12345678", makeDownload(downloader)).join("，")).toBe("8&nbsp;字节");
     });
 });

@@ -4,6 +4,13 @@
 import jquery from "jquery";
 import { afterAll, vi } from "vitest";
 
+vi.mock("#packages/Navigation_popups/src/core/runtime.ts", async () => ({
+    Vue: await import("vue"),
+    CdxInfoChip: (await import("vue")).defineComponent({ template: "<span><slot /></span>" }),
+    CdxMessage: (await import("vue")).defineComponent({ template: "<strong><slot /></strong>" }),
+    CdxButton: (await import("vue")).defineComponent({ template: '<button class="cdx-button"><slot /></button>' }),
+}));
+
 // 简体直通（zh 站默认变体）；需要断言繁体/地域变体的用例可局部覆盖。
 // Object.assign 绕开 ambient declare const 的只读约束，且避免 any 收窄。
 Object.assign(globalThis, {

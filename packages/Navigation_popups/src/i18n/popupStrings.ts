@@ -243,7 +243,7 @@ export const popupStrings: Record<string, string> = {
     globalSearchHint: wgULS("在维基百科其他语言搜索“%s”", "在維基百科其他語言搜尋「%s」"),
     googleSearchHint: wgULS("在 Google 上搜索“%s”", "在 Google 上搜尋「%s」"),
     "enable previews": wgULS("启用预览", "啟用預覽"),
-    "show preview": wgULS("禁用预览", "禁用預覽"),
+    "show preview": wgULS("显示预览", "顯示預覽"),
     historyfeedHint: wgULS("该页面的近期更改 RSS feed", "該頁面的近期更改 RSS feed"),
     "send thanks": wgULS("发送感谢", "傳送感謝"),
     ThanksHint: wgULS("向该用户发送一封感谢消息", "向該使用者傳送一封感謝訊息", null, null, "向該用戶傳送一封感謝訊息"),
