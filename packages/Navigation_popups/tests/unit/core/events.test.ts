@@ -618,6 +618,143 @@ describe("链接排除（#toc 与 .nopopups）", () => {
     });
 });
 
+describe("imagePopupsForImages 图片链接悬停", () => {
+    it("false 时不装配图片链接弹窗、不发查询，保留原生 title", async () => {
+        const mod = await fresh();
+        setWindowOption("imagePopupsForImages", false);
+        const content = contentHost();
+        const file = wikiAnchor("File:Image.png");
+        file.innerHTML = '<img alt="file">';
+        const article = wikiAnchor("Article");
+        article.innerHTML = '<picture><img alt="article"></picture>';
+        const mixed = wikiAnchor("Mixed");
+        mixed.innerHTML = '<span>文字</span><img alt="mixed">';
+        const anchors = [file, article, mixed];
+        for (const anchor of anchors) {
+            anchor.title = "原生提示";
+            content.append(anchor);
+        }
+        mod.events.setupTooltips();
+        const request = vi.spyOn(XMLHttpRequest.prototype, "open");
+        for (const anchor of anchors) {
+            const image = anchor.querySelector("img");
+            expect(image).not.toBeNull();
+            image?.dispatchEvent(mouseEvent("mouseover"));
+            anchor.dispatchEvent(mouseEvent("mouseout"));
+            expect(anchor.navpopup).toBeUndefined();
+            expect(anchor.title).toBe("原生提示");
+        }
+        // 图文共用同一链接时，整个锚点按图片链接处理。
+        mixed.querySelector("span")?.dispatchEvent(mouseEvent("mouseover"));
+        vi.advanceTimersByTime(1000);
+        expect(mixed.navpopup).toBeUndefined();
+        expect(mod.events.eventsState.current.links).toEqual([]);
+        expect(mod.events.eventsState.idNumber).toBe(0);
+        expect(document.querySelectorAll(".navpopup")).toHaveLength(0);
+        expect(loadAPIPreviewMock).not.toHaveBeenCalled();
+        expect(request).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
+        request.mockRestore();
+    });
+
+    it("默认为 true，文件图片链接仍装配原图片页预览", async () => {
+        const mod = await fresh();
+        expect(mod.options.getValueOf("imagePopupsForImages")).toBe(true);
+        const content = contentHost();
+        const file = wikiAnchor("File:Image.png");
+        const img = document.createElement("img");
+        file.append(img);
+        content.append(file);
+        mod.events.setupTooltips();
+        img.dispatchEvent(mouseEvent("mouseover"));
+        expect(file.navpopup).toBeDefined();
+        expect(loadAPIPreviewMock).toHaveBeenCalledExactlyOnceWith("imagepagepreview", file.navpopup?.article, file.navpopup);
+        const article = wikiAnchor("Article");
+        article.innerHTML = '<picture><img alt="article"></picture>';
+        content.append(article);
+        article.querySelector("img")?.dispatchEvent(mouseEvent("mouseover"));
+        expect(article.navpopup).toBeDefined();
+    });
+
+    it("false 时普通文件文字链接仍走图片页预览", async () => {
+        const mod = await fresh();
+        setWindowOption("imagePopupsForImages", false);
+        const content = contentHost();
+        const file = wikiAnchor("File:Image.png");
+        file.textContent = "File:Image.png";
+        content.append(file);
+        mod.events.setupTooltips();
+        file.dispatchEvent(mouseEvent("mouseover"));
+        expect(file.navpopup).toBeDefined();
+        expect(loadAPIPreviewMock).toHaveBeenCalledExactlyOnceWith("imagepagepreview", file.navpopup?.article, file.navpopup);
+        const article = wikiAnchor("Article");
+        article.textContent = "文字";
+        content.append(article);
+        article.dispatchEvent(mouseEvent("mouseover"));
+        expect(article.navpopup).toBeDefined();
+    });
+
+    it("false 时预览槽内的图片点击和文字子弹窗仍保留", async () => {
+        const mod = await fresh();
+        setWindowOption("imagePopupsForImages", false);
+        const content = contentHost();
+        const origin = wikiAnchor("Article");
+        content.append(origin);
+        mod.events.setupTooltips();
+        origin.dispatchEvent(mouseEvent("mouseover"));
+        const owner = origin.navpopup;
+        const slot = document.getElementById("popupPreview1");
+        if (!owner || !slot) {
+            throw new Error("预览槽未创建");
+        }
+        const image = wikiAnchor("File:Thumb.png");
+        const img = document.createElement("img");
+        image.append(img);
+        const click = vi.fn((event: MouseEvent) => {
+            event.preventDefault();
+        });
+        image.addEventListener("click", click);
+        const text = wikiAnchor("File:Thumb.png");
+        text.textContent = "文件描述页";
+        slot.append(image, text);
+        mod.events.setupTooltips(slot, false, false, { owner });
+        loadAPIPreviewMock.mockClear();
+        img.dispatchEvent(mouseEvent("mouseover"));
+        expect(image.navpopup).toBeUndefined();
+        expect(loadAPIPreviewMock).not.toHaveBeenCalled();
+        img.dispatchEvent(mouseEvent("click"));
+        expect(click).toHaveBeenCalledOnce();
+        text.dispatchEvent(mouseEvent("mouseover"));
+        expect(text.navpopup?.parentPopup).toBe(owner);
+        expect(loadAPIPreviewMock).toHaveBeenCalledExactlyOnceWith("imagepagepreview", text.navpopup?.article, text.navpopup);
+    });
+
+    it("false 时直接入口、修饰键和悬停后变为图片链接均不能启动预览", async () => {
+        const mod = await fresh();
+        setWindowOption("imagePopupsForImages", false);
+        setWindowOption("popupModifier", "ctrl");
+        const content = contentHost();
+        const file = wikiAnchor("File:Image.png");
+        const img = document.createElement("img");
+        file.append(img);
+        const text = wikiAnchor("Text");
+        content.append(file, text);
+        mod.events.setupTooltips();
+        img.dispatchEvent(mouseEvent("mouseover"));
+        expect(file.modifierKeyHandler).toBeUndefined();
+        document.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true }));
+        mod.events.mouseOverWikiLink2(file, mouseEvent("mouseover", { ctrlKey: true }));
+        expect(file.navpopup).toBeUndefined();
+
+        text.dispatchEvent(mouseEvent("mouseover"));
+        expect(text.modifierKeyHandler).toBeTypeOf("function");
+        text.append(document.createElement("img"));
+        document.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true }));
+        expect(text.navpopup).toBeUndefined();
+        expect(loadAPIPreviewMock).not.toHaveBeenCalled();
+    });
+});
+
 describe("mouseOverWikiLink2 悬停主流程", () => {
     it("装配弹窗并登记域状态：fuzz/delay/idNumber/parentAnchor/article、links/linksHash、骨架渲染、pending 归零", async () => {
         const mod = await fresh();
