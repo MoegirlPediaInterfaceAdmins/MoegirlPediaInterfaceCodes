@@ -10,7 +10,7 @@
                     <span aria-live="polite">
                         <a v-if="session.current" :href="url">{{ session.current.page.title }}</a>
                         <template v-else-if="session.loading">{{ uls("正在查找入链…", "正在查找反向連結…") }}</template>
-                        <template v-else-if="session.failed">{{ uls("加载失败", "載入失敗") }}</template>
+                        <template v-else-if="session.failed">{{ uls("加载失败", "載入失敗") }}<template v-if="session.failedPage">：{{ session.failedPage }}</template></template>
                         <template v-else>{{ uls("没有需要消歧义的链接了。", "沒有需要消歧義的連結了。") }}</template>
                     </span>
                     <span class="disamassist-counter">提交中：{{ count }} · {{ uls("临时储存", "臨時儲存") }}：{{ session.stored }}</span>
@@ -31,7 +31,10 @@
                             <cdx-button action="destructive" :disabled="session.current.page.redirect" @click="session.choose(null)">{{ uls("移除内链", "移除內鏈") }}</cdx-button>
                             <cdx-button @click="session.choose()">{{ uls("跳过", "跳過") }}</cdx-button>
                         </span>
-                        <cdx-button v-if="session.failed" @click="session.nextPage()">{{ uls("重试", "重試") }}</cdx-button>
+                        <span v-if="session.failed" class="disamassist-group">
+                            <cdx-button @click="session.nextPage()">{{ uls("重试", "重試") }}</cdx-button>
+                            <cdx-button v-if="session.failedPage" @click="session.skipFailedPage()">{{ uls("跳过当前页面", "跳過當前頁面") }}</cdx-button>
+                        </span>
                         <span class="disamassist-group disamassist-save">
                             <cdx-button :disabled="session.loading || !session.history.length" @click="session.undo()">{{ uls("复原", "復原") }}</cdx-button>
                             <cdx-button @click="finish(true)">{{ uls("保存并重新整理", "儲存並重新整理") }}</cdx-button>

@@ -142,6 +142,9 @@ export class Navpopup {
         const margin = 8;
         const originX = this.pinned ? 0 : this.viewportOriginX;
         const originY = this.pinned ? 0 : this.viewportOriginY;
+        // 优先以右浮动布局测量自然高度；仅在抬头发生裁剪时保留独立滚动列。
+        const headingScrollTop = this.heading.scrollTop;
+        this.mainDiv.classList.remove("popup-heading-scrolls");
         const width = Math.max(1, Math.min(this.maxWidth ?? 408, viewportWidth - 2 * margin));
         if (this.heading.childElementCount) {
             // 正文保留原有紧凑宽度，仅在导航标题需要空间时适当展开。
@@ -163,6 +166,11 @@ export class Navpopup {
         const openAbove = anchor !== null && above > below && below < naturalHeight + 4;
         const space = anchor === null ? viewportHeight - 2 * margin : (openAbove ? above : below) - 4;
         this.mainDiv.style.setProperty("--popup-height-limit", `${Math.max(1, Math.min(Math.floor(viewportHeight * 0.68), space))}px`);
+        const headingScrolls = this.heading.scrollHeight > this.heading.clientHeight;
+        this.mainDiv.classList.toggle("popup-heading-scrolls", headingScrolls);
+        if (headingScrolls) {
+            this.heading.scrollTop = headingScrollTop;
+        }
         this.updateDimensions();
 
         const x = (this.left ?? originX) - originX;
@@ -376,7 +384,10 @@ export class Navpopup {
         this.heading.className = "popup-heading";
         this.scrollBody = document.createElement("div");
         this.scrollBody.className = "popup-scroll-body";
-        mainDiv.append(toolbar, this.heading, this.scrollBody);
+        const header = document.createElement("div");
+        header.className = "popup-header";
+        header.append(toolbar, this.heading);
+        mainDiv.append(header, this.scrollBody);
         document.body.appendChild(mainDiv);
         this.runHooks("create", "after");
     }
@@ -464,6 +475,7 @@ export class Navpopup {
             this.heading.append(slot);
         }
         this.mainDiv.classList.toggle("popup-adaptive", Boolean(slot));
+        this.mainDiv.classList.remove("popup-heading-scrolls");
         this.heading.scrollTop = 0;
         this.scrollBody.scrollTop = 0;
     }

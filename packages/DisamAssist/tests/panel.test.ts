@@ -82,3 +82,47 @@ test("输入法确认候选不拦截回车，普通回车提交后更新临时�
         app.unmount();
     }
 });
+
+test("加载失败时可跳过队首页面并继续处理下一页", async () => {
+    const start = document.createElement("button");
+    vi.stubGlobal("wgULS", (text: string) => text);
+    vi.stubGlobal("$", () => ({ on: vi.fn() }));
+    const post = vi.fn((params: { list?: string; prop?: string; titles?: string }) => {
+        if (params.list === "backlinks") {
+            return Promise.resolve({ query: { backlinks: [{ title: "A" }, { title: "B" }] } });
+        }
+        if (params.prop === "revisions") {
+            return params.titles?.includes("A")
+                ? Promise.reject(new Error("无法读取 A"))
+                : Promise.resolve({ query: { pages: [{ title: "B", revisions: [{ content: "[[星]]", revid: 42 }] }] } });
+        }
+        return Promise.resolve({ parse: { text: "星" }, query: {} });
+    });
+    vi.stubGlobal("mw", {
+        config: { get: () => "星" },
+        util: { addPortletLink: () => start, getUrl: () => "/B" },
+        user: { getRights: vi.fn().mockResolvedValue([]) },
+        Api: class {
+            post = post;
+        },
+    });
+    const host = document.createElement("div");
+    const app = createApp({ ...component, render });
+    app.mount(host);
+    try {
+        start.click();
+        await vi.waitFor(() => {
+            expect(host.textContent).toContain("加载失败：A");
+        });
+        const button = [...host.querySelectorAll("button")].find((item) => item.textContent === "跳过当前页面");
+        expect(button).toBeDefined();
+        button?.click();
+        await vi.waitFor(() => {
+            expect(host.querySelector("a")?.textContent).toBe("B");
+        });
+        expect(host.textContent).not.toContain("跳过当前页面");
+        expect(post).toHaveBeenCalledWith(expect.objectContaining({ prop: "revisions", titles: "B" }));
+    } finally {
+        app.unmount();
+    }
+});

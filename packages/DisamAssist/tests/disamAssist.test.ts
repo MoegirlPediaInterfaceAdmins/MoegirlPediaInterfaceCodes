@@ -152,6 +152,64 @@ test("跨页复原恢复原坐标，跳过不写入摘要，重新整理不重�
     }), "[[歧义词]] → [[新目标]]");
 });
 
+test("批量加载失败时可重试原队首或仅跳过当前页，不丢弃同批其他页面", async () => {
+    const { start, api, save } = fixture();
+    vi.mocked(api.loadPagesBatch).mockRejectedValueOnce(new Error("请求失败")).mockRejectedValueOnce(new Error("仍然失败")).mockResolvedValueOnce(new Map([["B", page("B")]]));
+    const session = start();
+    await session.nextPage();
+    expect(session.failedPage).toBe("A");
+    expect(session.remaining).toEqual(["A", "B"]);
+    expect(session.displayed.size).toBe(0);
+
+    await session.nextPage();
+    expect(api.loadPagesBatch).toHaveBeenNthCalledWith(2, ["A", "B"]);
+    expect(session.failedPage).toBe("A");
+    await session.skipFailedPage();
+    expect(api.loadPagesBatch).toHaveBeenNthCalledWith(3, ["B"]);
+    expect(session.current?.page.title).toBe("B");
+    expect(session.failedPage).toBeNull();
+    expect(session.failed).toBe(false);
+    expect(session.displayed.has("A")).toBe(true);
+    session.choose();
+    await vi.waitFor(() => {
+        expect(session.loading).toBe(false);
+    });
+    expect(session.remaining).toEqual([]);
+    expect(session.current).toBeNull();
+    expect(api.loadPagesBatch).toHaveBeenCalledTimes(3);
+    expect(save).not.toHaveBeenCalled();
+});
+
+test("入链查询失败时没有可跳过的页面，仍可重试", async () => {
+    const { start, api } = fixture();
+    vi.mocked(api.getBacklinks).mockRejectedValueOnce(new Error("入链失败"));
+    const session = start();
+    await session.nextPage();
+    expect(session.failed).toBe(true);
+    expect(session.failedPage).toBeNull();
+    await session.skipFailedPage();
+    expect(api.loadPagesBatch).not.toHaveBeenCalled();
+    await session.nextPage();
+    expect(session.current?.page.title).toBe("A");
+});
+
+test("关闭会话后在途页面加载失败不设置失败页", async () => {
+    const { start, api } = fixture();
+    const session = start();
+    const { promise, reject } = Promise.withResolvers<Map<string, Page>>();
+    vi.mocked(api.loadPagesBatch).mockReturnValueOnce(promise);
+    const result = session.nextPage();
+    await vi.waitFor(() => {
+        expect(api.loadPagesBatch).toHaveBeenCalledOnce();
+    });
+    session.close();
+    reject(new Error("已关闭"));
+    await result;
+    expect(session.failed).toBe(false);
+    expect(session.failedPage).toBeNull();
+    expect(session.loading).toBe(false);
+});
+
 test("关闭后迟到的入链查询不会继续加载页面", async () => {
     const { start, api } = fixture();
     const session = start();
