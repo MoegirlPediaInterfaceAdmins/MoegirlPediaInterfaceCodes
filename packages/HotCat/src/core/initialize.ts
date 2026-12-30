@@ -27,7 +27,7 @@ const configValue = (key: string): unknown => window.JSconfig?.keys?.[key];
 const initialize = (): void => {
     HC.dont_add_to_watchlist = window.hotcat_dont_add_to_watchlist !== undefined ? toBool(window.hotcat_dont_add_to_watchlist) : configValue("HotCatDontAddToWatchlist") !== undefined ? toBool(configValue("HotCatDontAddToWatchlist")) : HC.dont_add_to_watchlist;
     HC.no_autocommit = window.hotcat_no_autocommit !== undefined ? toBool(window.hotcat_no_autocommit) : configValue("HotCatNoAutoCommit") !== undefined ? toBool(configValue("HotCatNoAutoCommit")) : site.conf.wgNamespaceNumber % 2 ? true : HC.no_autocommit;
-    const autoCommit = window.hotcat_autocommit ?? window.hotcat_multi_autocommit ?? configValue("HotCatAutoCommit") ?? configValue("HotCatMultiAutoCommit");
+    const autoCommit = window.hotcat_autocommit ?? configValue("HotCatAutoCommit");
     HC.autocommit = autoCommit !== undefined ? toBool(autoCommit) : HC.autocommit;
     HC.del_needs_diff = window.hotcat_del_needs_diff !== undefined ? toBool(window.hotcat_del_needs_diff) : configValue("HotCatDelNeedsDiff") !== undefined ? toBool(configValue("HotCatDelNeedsDiff")) : HC.del_needs_diff;
     HC.suggest_delay = Number(window.hotcat_suggestion_delay || configValue("HotCatSuggestionDelay") || HC.suggest_delay);

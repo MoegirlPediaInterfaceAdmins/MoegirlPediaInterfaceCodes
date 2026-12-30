@@ -10,7 +10,6 @@ beforeEach(() => {
     resetSite();
     Reflect.deleteProperty(window, "hotcat_no_autocommit");
     Reflect.deleteProperty(window, "hotcat_autocommit");
-    Reflect.deleteProperty(window, "hotcat_multi_autocommit");
     Reflect.deleteProperty(window, "JSconfig");
     Reflect.deleteProperty(window, "hotcat_del_needs_diff");
     Reflect.deleteProperty(window, "hotcat_list_size");
@@ -139,14 +138,14 @@ describe("initialize：window 覆盖与边界", () => {
         expect(HC.autocommit).toBeUndefined();
     });
 
-    it("统一自动保存配置的个人设置优先于站点配置，旧名称仍可用", () => {
-        window.JSconfig = { keys: { HotCatMultiAutoCommit: true } };
+    it("统一自动保存配置的个人设置优先于站点配置", () => {
+        window.JSconfig = { keys: { HotCatAutoCommit: true } };
         initialize();
         expect(HC.autocommit).toBe(true);
-        window.JSconfig.keys = { HotCatAutoCommit: false, HotCatMultiAutoCommit: true };
+        window.JSconfig.keys = { HotCatAutoCommit: false };
         initialize();
         expect(HC.autocommit).toBe(false);
-        window.hotcat_multi_autocommit = true;
+        window.hotcat_autocommit = true;
         initialize();
         expect(HC.autocommit).toBe(true);
         window.hotcat_autocommit = false;

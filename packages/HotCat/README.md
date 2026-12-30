@@ -77,7 +77,7 @@ window.hotcat_autocommit = true;
 
 设置为 `false` 则统一进入差异页面；不设置时保留原有单分类保存策略，多分类模式默认进入差异页面。该配置仍遵守原有自动保存权限（非 autopatrol 用户仍需差异确认）；单分类操作时按住 Ctrl 可强制查看差异，缺少编辑令牌、分类处理出错或检测到与自己的编辑冲突时也仍进入差异页面。
 
-站点可通过 `JSconfig.keys.HotCatAutoCommit` 设置默认值，个人脚本优先。原 `hotcat_multi_autocommit` 和 `HotCatMultiAutoCommit` 仍作为统一配置的兼容别名。
+站点可通过 `JSconfig.keys.HotCatAutoCommit` 设置默认值，个人脚本优先。
 
 ## 构建
 
