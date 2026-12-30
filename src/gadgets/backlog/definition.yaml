@@ -11,7 +11,8 @@ skins: []
 actions:
   - view
 
-categories: []
+categories:
+  - 萌娘百科管理页面
 
 namespaces:
   - 14

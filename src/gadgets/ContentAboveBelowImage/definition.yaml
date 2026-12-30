@@ -8,11 +8,14 @@ supportsUrlLoad: false
 
 skins: []
 
-actions: []
+actions:
+  - view
 
-categories: []
+categories:
+  - 即将删除的页面
 
-namespaces: []
+namespaces:
+  - 6
 
 contentModels: []
 

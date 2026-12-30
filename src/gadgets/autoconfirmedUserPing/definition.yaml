@@ -8,11 +8,14 @@ supportsUrlLoad: false
 
 skins: []
 
-actions: []
+actions:
+  - view
 
-categories: []
+categories:
+  - 讨论中提案
 
-namespaces: []
+namespaces:
+  - 5
 
 contentModels: []
 
