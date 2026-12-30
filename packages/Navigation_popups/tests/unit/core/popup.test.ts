@@ -28,6 +28,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    for (const div of document.querySelectorAll<HTMLDivElement & { navpopup?: Navpopup }>(".navpopup")) {
+        div.navpopup?.destroy();
+    }
     document.body.innerHTML = "";
     Reflect.deleteProperty(document.body, "clientWidth");
     document.onmousemove = null;
@@ -36,14 +39,14 @@ afterEach(() => {
 });
 
 describe("构造与主 div", () => {
-    it("创建 div.navpopup：absolute、minWidth 350px、display none、id 前缀 navpopup_maindiv", () => {
+    it("创建 div.navpopup：absolute、display none、id 前缀 navpopup_maindiv", () => {
         const navpop = new Navpopup();
         const div = document.body.querySelector<HTMLElement>("div.navpopup");
         expect(div).not.toBeNull();
         expect(div).toBe(navpop.mainDiv);
         expect(div?.id).toBe("navpopup_maindiv0");
         expect(div?.style.position).toBe("absolute");
-        expect(div?.style.minWidth).toBe("350px");
+        expect(div?.style.minWidth).toBe("");
         expect(div?.style.display).toBe("none");
         // DOM 侧反查弹窗对象的上游惯例
         expect((div as unknown as { navpopup: Navpopup }).navpopup).toBe(navpop);
@@ -98,7 +101,7 @@ describe("hooks 系统", () => {
         }, "unhide");
         navpop.unhide();
         expect(displayAtBefore).toBe("none");
-        expect(displayAtAfter).toBe("inline");
+        expect(displayAtAfter).toBe("flex");
 
         let hideBefore = "";
         let hideAfter = "";
@@ -111,7 +114,7 @@ describe("hooks 系统", () => {
             return false;
         }, "hide", "after");
         navpop.hide();
-        expect(hideBefore).toBe("inline");
+        expect(hideBefore).toBe("flex");
         expect(hideAfter).toBe("none");
     });
 
@@ -192,14 +195,15 @@ describe("hooks 系统", () => {
     });
 });
 
-describe("reposition 与 limitHorizontalPosition", () => {
-    it("reposition(x,y) 写入 left/top 与 style", () => {
+describe("reposition 与视口适配", () => {
+    it("隐藏时记住坐标；显示后限制在视口内", () => {
         const navpop = new Navpopup();
-        navpop.reposition(10, 20);
-        expect(navpop.left).toBe(10);
+        stubGeometry(navpop.mainDiv, 300, 100);
+        navpop.reposition(800, 20);
+        expect(navpop.left).toBe(800);
+        navpop.unhide();
+        expect(navpop.left).toBe(692);
         expect(navpop.top).toBe(20);
-        expect(navpop.mainDiv.style.left).toBe("10px");
-        expect(navpop.mainDiv.style.top).toBe("20px");
     });
 
     it("x/y 传 null 表示保留旧值", () => {
@@ -208,112 +212,151 @@ describe("reposition 与 limitHorizontalPosition", () => {
         navpop.reposition(null, 30);
         expect(navpop.left).toBe(800);
         expect(navpop.top).toBe(30);
-        expect(navpop.mainDiv.style.left).toBe("800px");
-        expect(navpop.mainDiv.style.top).toBe("30px");
     });
 
-    it("left/top 任一未设置时不写 style，但仍执行水平限制", () => {
+    it("窄视口重算宽度，不再保留 tooWide 豁免", () => {
         const navpop = new Navpopup();
-        navpop.reposition(5, null);
-        expect(navpop.left).toBe(5);
-        expect(navpop.mainDiv.style.left).toBe("");
-        navpop.reposition(null, 7);
-        expect(navpop.mainDiv.style.left).toBe("5px");
-        expect(navpop.mainDiv.style.top).toBe("7px");
-    });
-
-    it("noLimitHor 跳过水平限制（右溢出也不探测）", () => {
-        const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 100);
-        navpop.reposition(800, 20, true);
-        expect(navpop.mainDiv.style.left).toBe("800px");
-        expect(navpop.mainDiv.style.width).toBe("");
-    });
-
-    it("右溢出：先移出屏(-10000px)钉 maxWidth 测自然宽，再贴回右缘", () => {
-        const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 100);
-        navpop.maxWidth = 400;
-        navpop.reposition(800, 100);
-        expect(navpop.left).toBe(699);
-        expect(navpop.mainDiv.style.left).toBe("699px");
-        expect(navpop.mainDiv.style.width).toBe("400px");
-        expect(navpop.tooWide).toBeUndefined();
-    });
-
-    it("高瘦提前收窄：内容未及 maxWidth 但高度大于宽度且已越过收窄线", () => {
-        const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 500);
-        navpop.maxWidth = 400;
-        // 650 + 300 = 950 < 1000（不溢出），但 650 > 1000 - 400 触发第二条件
-        navpop.reposition(650, 100);
-        expect(navpop.mainDiv.style.left).toBe("699px");
-        expect(navpop.mainDiv.style.width).toBe("400px");
-    });
-
-    it("视口容不下弹窗：贴 0 且置 tooWide，此后一次性豁免", () => {
-        const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 100);
-        stubClientWidth(200);
-        navpop.maxWidth = 400;
+        stubClientWidth(320);
+        stubGeometry(navpop.mainDiv, 304, 100);
+        navpop.maxWidth = 408;
         navpop.reposition(150, 100);
-        expect(navpop.mainDiv.style.left).toBe("0px");
-        expect(navpop.tooWide).toBe(true);
-        // 豁免后的 reposition 照常写坐标但不再纠正水平位置（弹窗留在新摆放处）
-        navpop.reposition(150, 100);
-        expect(navpop.mainDiv.style.left).toBe("150px");
-        expect(navpop.mainDiv.style.width).toBe("400px");
+        navpop.unhide();
+        expect(navpop.mainDiv.style.width).toBe("304px");
+        expect(navpop.left).toBe(8);
+        stubClientWidth(1000);
+        navpop.fitViewport();
+        expect(navpop.mainDiv.style.width).toBe("408px");
     });
 
-    it("constrained=false 时不做水平限制", () => {
+    it("靠近底部时向上展开", () => {
         const navpop = new Navpopup();
         stubGeometry(navpop.mainDiv, 300, 100);
+        Navpopup.tracker.x = 300;
+        Navpopup.tracker.y = window.innerHeight - 20;
+        navpop.showSoonIfStable(200);
+        vi.advanceTimersByTime(200);
+        expect(navpop.top).toBe(window.innerHeight - 124);
+        expect(parseInt(navpop.mainDiv.style.maxHeight, 10)).toBeLessThanOrEqual(window.innerHeight * 0.68);
+    });
+
+    it("普通弹窗在页面横纵滚动和轮询后仍锚定原文档位置", () => {
+        vi.stubGlobal("scrollX", 100);
+        vi.stubGlobal("scrollY", 200);
+        const navpop = new Navpopup();
+        stubGeometry(navpop.mainDiv, 300, 100);
+        Navpopup.tracker.x = 400;
+        Navpopup.tracker.y = 300;
+        navpop.showSoonIfStable(200);
+        vi.advanceTimersByTime(200);
+        expect([navpop.left, navpop.top]).toEqual([402, 304]);
+        vi.stubGlobal("scrollX", 600);
+        vi.stubGlobal("scrollY", 1000);
+        window.dispatchEvent(new Event("scroll"));
+        navpop.fitViewport();
+        expect([navpop.left, navpop.top]).toEqual([402, 304]);
+        stubClientWidth(320);
+        window.dispatchEvent(new Event("resize"));
+        expect(navpop.mainDiv.style.width).toBe("304px");
+        expect(navpop.left).toBe(112);
+        expect(navpop.top).toBe(304);
+    });
+
+    it("拖拽完成后页面滚动不再牵引弹窗", () => {
+        const navpop = new Navpopup();
+        stubGeometry(navpop.mainDiv, 300, 100);
+        navpop.reposition(100, 100);
+        navpop.unhide();
+        navpop.makeDraggable();
+        navpop.mainDiv.dispatchEvent(new MouseEvent("mousedown", { shiftKey: true, clientX: 100, clientY: 100 }));
+        document.dispatchEvent(new MouseEvent("mousemove", { clientX: 160, clientY: 140 }));
+        document.dispatchEvent(new MouseEvent("mouseup"));
+        vi.stubGlobal("scrollX", 500);
+        vi.stubGlobal("scrollY", 800);
+        navpop.fitViewport();
+        expect([navpop.left, navpop.top]).toEqual([160, 140]);
+    });
+
+    it("固定时保留视口坐标，取消固定时以当前文档位置重新锚定", () => {
+        const navpop = new Navpopup();
+        stubGeometry(navpop.mainDiv, 300, 100);
+        navpop.reposition(100, 100);
+        navpop.unhide();
+        vi.spyOn(navpop.mainDiv, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 300, 100));
+        navpop.togglePin();
+        vi.stubGlobal("scrollX", 500);
+        vi.stubGlobal("scrollY", 800);
+        navpop.fitViewport();
+        expect([navpop.left, navpop.top]).toEqual([100, 100]);
+        navpop.togglePin();
+        expect([navpop.left, navpop.top]).toEqual([600, 900]);
+        vi.stubGlobal("scrollX", 900);
+        vi.stubGlobal("scrollY", 1500);
+        navpop.fitViewport();
+        expect([navpop.left, navpop.top]).toEqual([600, 900]);
+    });
+
+    it("constrained=false 时不限制坐标和宽度", () => {
+        const navpop = new Navpopup();
         navpop.constrained = false;
         navpop.reposition(800, 20);
+        navpop.unhide();
         expect(navpop.mainDiv.style.left).toBe("800px");
         expect(navpop.mainDiv.style.width).toBe("");
     });
 
-    it("x=0 不触发高瘦条件", () => {
+    it("键盘 Esc 关闭，已处理的菜单 Esc 和其他按键不关闭", () => {
         const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 500);
-        navpop.maxWidth = 400;
-        navpop.reposition(0, 100);
-        expect(navpop.mainDiv.style.width).toBe("");
+        navpop.unhide();
+        navpop.mainDiv.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+        const consumed = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+        consumed.preventDefault();
+        navpop.mainDiv.dispatchEvent(consumed);
+        expect(navpop.visible).toBe(true);
+        navpop.mainDiv.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+        expect(navpop.visible).toBe(false);
     });
 
-    it("宽度已达 maxWidth 不触发高瘦条件", () => {
+    it("内容重排观察仅在显示时启用，隐藏时释放", () => {
+        const observe = vi.fn();
+        const disconnect = vi.fn();
+        class TestObserver {
+            observe = observe;
+            disconnect = disconnect;
+        }
+        vi.stubGlobal("ResizeObserver", TestObserver);
         const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 500, 700);
-        navpop.maxWidth = 400;
-        navpop.reposition(100, 100);
-        expect(navpop.mainDiv.style.width).toBe("");
+        navpop.unhide();
+        expect(observe).toHaveBeenCalledWith(navpop.mainDiv);
+        navpop.hide();
+        expect(disconnect).toHaveBeenCalledTimes(1);
+        navpop.unhide();
+        expect(observe).toHaveBeenCalledTimes(2);
+        navpop.destroy();
+        vi.unstubAllGlobals();
     });
 
-    it("高度不超过宽度不触发高瘦条件", () => {
+    it("固定、取消固定、关闭并恢复原链接焦点", () => {
         const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 300);
-        navpop.maxWidth = 400;
-        navpop.reposition(100, 100);
-        expect(navpop.mainDiv.style.width).toBe("");
-    });
-
-    it("未越过收窄线（x <= cWidth - maxWidth）不触发", () => {
-        const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 500);
-        navpop.maxWidth = 400;
-        navpop.reposition(550, 100);
-        expect(navpop.mainDiv.style.width).toBe("");
-    });
-
-    it("maxWidth 未装配时右溢出仍走探测（CSSOM 拒绝 undefinedpx，width 实际不变）", () => {
-        const navpop = new Navpopup();
-        stubGeometry(navpop.mainDiv, 300, 100);
-        navpop.reposition(800, 100);
-        expect(navpop.mainDiv.style.left).toBe("699px");
-        // legacy 会拼出 "undefinedpx"，浏览器与 jsdom 的 CSSOM 都视其为非法值
-        // 而拒绝写入，等效于不动 width
-        expect(navpop.mainDiv.style.width).toBe("");
+        const anchor = document.createElement("a");
+        anchor.href = "#test";
+        document.body.append(anchor);
+        navpop.parentAnchor = anchor;
+        navpop.unhide();
+        const buttons = navpop.mainDiv.querySelectorAll("button");
+        buttons[0].click();
+        expect(navpop.pinned).toBe(true);
+        expect(navpop.mainDiv.style.position).toBe("fixed");
+        expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+        buttons[0].click();
+        expect(navpop.pinned).toBe(false);
+        expect(navpop.mainDiv.style.position).toBe("absolute");
+        buttons[0].click();
+        buttons[1].focus();
+        buttons[1].click();
+        expect(navpop.visible).toBe(false);
+        expect(navpop.pinned).toBe(false);
+        expect(document.activeElement).toBe(anchor);
+        navpop.destroy();
     });
 });
 
@@ -339,7 +382,7 @@ describe("show / showSoonIfStable / banish", () => {
         const navpop = new Navpopup();
         navpop.show();
         expect(navpop.visible).toBe(true);
-        expect(navpop.mainDiv.style.display).toBe("inline");
+        expect(navpop.mainDiv.style.display).toBe("flex");
         expect(navpop.mainDiv.style.zIndex).toBe("1001");
     });
 
@@ -372,9 +415,9 @@ describe("show / showSoonIfStable / banish", () => {
         // 第 2 拍：完全静止 → 显示并清理定时器
         vi.advanceTimersByTime(100);
         expect(navpop.visible).toBe(true);
-        expect(navpop.left).toBe(7);
-        expect(navpop.top).toBe(9);
-        expect(navpop.mainDiv.style.display).toBe("inline");
+        expect(navpop.left).toBe(8);
+        expect(navpop.top).toBe(12);
+        expect(navpop.mainDiv.style.display).toBe("flex");
         expect(vi.getTimerCount()).toBe(0);
     });
 
@@ -512,7 +555,7 @@ describe("hide / unhide / 下载中止集合", () => {
         navpop.unhide();
         navpop.unhide();
         expect(hook).toHaveBeenCalledTimes(2);
-        expect(navpop.mainDiv.style.display).toBe("inline");
+        expect(navpop.mainDiv.style.display).toBe("flex");
     });
 
     it("isVisible 反映可见态", () => {
@@ -559,6 +602,7 @@ describe("isWithin 与尺寸", () => {
     it("无坐标参数且弹窗未定位（left/top 均 NaN）返回 false", () => {
         const navpop = new Navpopup();
         stubGeometry(navpop.mainDiv, 200, 100);
+        navpop.constrained = false;
         navpop.unhide();
         expect(navpop.isWithin()).toBe(false);
     });
@@ -583,7 +627,7 @@ describe("isWithin 与尺寸", () => {
     it("setInnerHTML 写主 div", () => {
         const navpop = new Navpopup();
         navpop.setInnerHTML("<b>hi</b>");
-        expect(navpop.mainDiv.innerHTML).toBe("<b>hi</b>");
+        expect(navpop.mainDiv.querySelector(".popup-scroll-body")?.innerHTML).toBe("<b>hi</b>");
     });
 });
 
@@ -612,6 +656,23 @@ describe("makeDraggable", () => {
         expect(navpop.left).toBe(30);
         expect(navpop.top).toBe(10);
         expect(document.onmousemove).toBeNull();
+    });
+
+    it("拖拽进行中视口检查不会写回旧坐标", () => {
+        const navpop = new Navpopup();
+        stubGeometry(navpop.mainDiv, 300, 100);
+        navpop.reposition(100, 100);
+        navpop.unhide();
+        navpop.makeDraggable();
+        navpop.mainDiv.dispatchEvent(new MouseEvent("mousedown", { shiftKey: true, clientX: 100, clientY: 100 }));
+        document.dispatchEvent(new MouseEvent("mousemove", { clientX: 160, clientY: 140 }));
+        navpop.fitViewport();
+        expect(navpop.mainDiv.style.left).toBe("160px");
+        expect(navpop.mainDiv.style.top).toBe("140px");
+        document.dispatchEvent(new MouseEvent("mouseup"));
+        expect(navpop.left).toBe(160);
+        expect(navpop.top).toBe(140);
+        expect(navpop.mainDiv.style.left).toBe("160px");
     });
 
     it("无 handle：事件 shiftKey 读取抛错时按不满足条件处理（legacy try/catch）", () => {
@@ -658,6 +719,6 @@ describe("静态装配", () => {
         const b = new Navpopup();
         expect(a.constructor).toBe(b.constructor);
         // 静态成员经由类访问，两实例共享同一 tracker
-        expect(Navpopup.tracker.hooks).toEqual([]);
+        expect(Navpopup.tracker.hooks).toEqual(new Set());
     });
 });

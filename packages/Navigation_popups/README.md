@@ -31,7 +31,7 @@ src/
 ├── boot.ts             # 初始化编排（legacy run.ts + init.ts 的 setupPopups）：站点查询 → 各域 setup → setupTooltips → tracker
 ├── state.ts            # 类型化状态容器兼 window.pg 兼容面（fn/option/string/wiki 四域）
 ├── core/               # 弹窗本体与通用件：popup(Navpopup 类)、structures(7 结构 + 槽注册表)、htmlout(槽写入/轮询)、
-│                       #   events(链接绑定与悬停隐藏流)、drag、mousetracker、selection(选区弹窗)、
+│                       #   events(链接绑定与悬停隐藏流)、menu(菜单交互与视口定位)、drag、mousetracker、selection(选区弹窗)、
 │                       #   shortcutkeys、options(98 项默认值)、strings(i18n 查表 + tprintf)、tools、log
 ├── title/              # title(Title/Stringwrapper、URL 与 wikitext 互转、isPopupLink)、namespaces(ns/interwiki/重定向正则)
 ├── net/                # downloader(裸 XHR + abort + 中止全部)、cache(URL 级缓存 + fakeDownload)

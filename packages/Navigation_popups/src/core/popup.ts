@@ -6,6 +6,7 @@
 import { log } from "./log.ts";
 import { Drag } from "./drag.ts";
 import { Mousetracker } from "./mousetracker.ts";
+import { bindPopupMenus, closePopupMenus, positionPopupMenu } from "./menu.ts";
 import type { Title } from "../title/title.ts";
 
 // 在途下载的最小中止接口：具体 Downloader（阶段 2 net 域）实现之
@@ -60,8 +61,18 @@ export class Navpopup {
     mainDiv!: HTMLDivElement;
     left?: number;
     top?: number;
-    tooWide?: boolean;
     maxWidth?: number;
+    pinned = false;
+    private anchorY: number | null = null;
+    // 未固定弹窗锚定在文档坐标。仅在显示或主动移动时更新约束视口的原点；
+    // 内容重排、定时定位检查及页面滚动不应把弹窗拖到新的视口边缘。
+    private viewportOriginX = 0;
+    private viewportOriginY = 0;
+    private viewportObserver?: ResizeObserver;
+    private drag?: Drag;
+    private disposeMenus?: () => void;
+    private scrollBody!: HTMLDivElement;
+    private pinButton!: HTMLButtonElement;
     // 预览管线装配的条目态（legacy navpopup.ts 39-40）：article=当前条目
     // （重定向跟随时被 loadPreviewFromRedir 换成目标）、originalArticle=首次
     // loadPreview 时的原始条目。类型层比 legacy 多并一个 null：events 域的
@@ -105,34 +116,75 @@ export class Navpopup {
             this.mainDiv.style.top = `${this.top}px`;
         }
         if (!noLimitHor) {
-            this.limitHorizontalPosition();
+            this.captureViewportOrigin();
+            this.fitViewport();
         }
     }
 
-    limitHorizontalPosition() {
-        if (!this.constrained || this.tooWide) {
+    private captureViewportOrigin(): void {
+        this.viewportOriginX = window.scrollX;
+        this.viewportOriginY = window.scrollY;
+    }
+
+    // Coordinates are document-relative for a normal popup and viewport-relative
+    // while pinned. Keep the original hover anchor separate from the clamped position.
+    fitViewport = (): void => {
+        if (!this.constrained || !this.visible || this.drag?.obj.dragging) {
             return;
         }
+        const viewportWidth = document.documentElement.clientWidth || document.body.clientWidth;
+        const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+        if (!viewportWidth || !viewportHeight) {
+            return;
+        }
+        const margin = 8;
+        const originX = this.pinned ? 0 : this.viewportOriginX;
+        const originY = this.pinned ? 0 : this.viewportOriginY;
+        const width = Math.max(1, Math.min(this.maxWidth ?? 408, viewportWidth - 2 * margin));
+        this.mainDiv.style.width = `${width}px`;
+
+        const anchor = this.anchorY === null ? null : Math.max(margin, Math.min(this.anchorY - originY, viewportHeight - margin));
+        const below = anchor === null ? viewportHeight : viewportHeight - anchor - margin;
+        const above = anchor === null ? 0 : anchor - margin;
+        // Scroll height includes content that is already clipped by the scroll body.
+        const naturalHeight = this.mainDiv.offsetHeight - this.scrollBody.clientHeight + this.scrollBody.scrollHeight;
+        const openAbove = anchor !== null && above > below && below < naturalHeight + 4;
+        const space = anchor === null ? viewportHeight - 2 * margin : (openAbove ? above : below) - 4;
+        this.mainDiv.style.maxHeight = `${Math.max(1, Math.min(Math.floor(viewportHeight * 0.68), space))}px`;
         this.updateDimensions();
-        const x = this.left ?? Number.NaN;
-        const w = this.width;
-        const cWidth = document.body.clientWidth;
-        // 第二条件：内容尚未撑到 maxWidth 的“高瘦”弹窗提前收窄，
-        // 避免继续右移后撞出视口（maxWidth 经前置真值判断已非空）
-        if (x + w >= cWidth || x > 0 && this.maxWidth && this.width < this.maxWidth && this.height > this.width && x > cWidth - this.maxWidth) {
-            // 先移出屏幕（-10000px）并钉上 maxWidth 再量自然宽度：留在屏内
-            // 量到的是已受视口右缘挤压后的宽度（上游测宽技巧）
-            this.mainDiv.style.left = "-10000px";
-            this.mainDiv.style.width = `${String(this.maxWidth)}px`;
-            const naturalWidth = parseInt(String(this.mainDiv.offsetWidth), 10);
-            let newLeft = cWidth - naturalWidth - 1;
-            if (newLeft < 0) {
-                newLeft = 0;
-                // 一次性豁免：视口本身容不下弹窗，此后不再做水平限制
-                this.tooWide = true;
-            }
-            log(`limitHorizontalPosition: moving to (${newLeft},${String(this.top)}); naturalWidth=${naturalWidth}, clientWidth=${cWidth}`);
-            this.reposition(newLeft, null, true);
+
+        const x = (this.left ?? originX) - originX;
+        const y = anchor === null ? (this.top ?? originY) - originY : openAbove ? anchor - this.height - 4 : anchor + 4;
+        this.reposition(
+            originX + Math.max(margin, Math.min(x, viewportWidth - this.width - margin)),
+            originY + Math.max(margin, Math.min(y, viewportHeight - this.height - margin)),
+            true,
+        );
+        positionPopupMenu(this.mainDiv);
+    };
+
+    private updatePinButton(): void {
+        this.pinButton.textContent = this.pinned ? wgULS("取消固定", "取消固定") : wgULS("固定", "固定");
+        this.pinButton.setAttribute("aria-pressed", String(this.pinned));
+    }
+
+    togglePin(): void {
+        const { left, top } = this.mainDiv.getBoundingClientRect();
+        this.pinned = !this.pinned;
+        this.anchorY = null;
+        this.mouseLeavingTime = null;
+        this.mainDiv.style.position = this.pinned ? "fixed" : "absolute";
+        this.mainDiv.classList.toggle("popup-pinned", this.pinned);
+        this.updatePinButton();
+        this.reposition(left + (this.pinned ? 0 : window.scrollX), top + (this.pinned ? 0 : window.scrollY));
+        this.raise();
+    }
+
+    private closeFromControl(): void {
+        const restoreFocus = this.mainDiv.contains(document.activeElement);
+        this.banish();
+        if (restoreFocus && this.parentAnchor?.isConnected) {
+            this.parentAnchor.focus({ preventScroll: true });
         }
     }
 
@@ -175,9 +227,9 @@ export class Navpopup {
                 log("mouse is stable");
                 clearInterval(this.showSoonStableTimer);
                 this.showSoonStableTimer = undefined;
+                this.anchorY = new_y;
                 this.reposition(new_x + 2, new_y + 2);
                 this.show();
-                this.limitHorizontalPosition();
                 return;
             }
             this.stable_x = new_x;
@@ -197,8 +249,7 @@ export class Navpopup {
     }
 
     // 彻底回收：隐藏、停表、摘除主 div，供事件域的实例上限淘汰调用。
-    // tracker hooks 不在此逐个摘除——隐藏后 posCheckerHook 下一次运行会返回
-    // true 自行注销（mousetracker 的移除协议）。
+    // 事件域注册的 hide hook 同步移除本弹窗的 tracker hook。
     destroy() {
         ++this.taskGeneration;
         if (!this.noshow) {
@@ -209,6 +260,7 @@ export class Navpopup {
             clearInterval(this.stopPopupTimer);
             this.stopPopupTimer = undefined;
         }
+        this.disposeMenus?.();
         this.mainDiv.remove();
         this.hooks = { create: [], unhide: [], hide: [] };
         this.hookIds = {};
@@ -265,12 +317,40 @@ export class Navpopup {
         mainDiv.className = this.className ? this.className : "navpopup_maindiv";
         mainDiv.id = `${mainDiv.className}${this.uid}`;
         mainDiv.style.position = "absolute";
-        // 350px：上游定死的最小宽度，保证菜单/预览内容不塌缩
-        mainDiv.style.minWidth = "350px";
         mainDiv.style.display = "none";
         mainDiv.className = "navpopup";
         (mainDiv as NavpopupDiv).navpopup = this;
+        this.disposeMenus?.();
         this.mainDiv = mainDiv;
+        this.disposeMenus = bindPopupMenus(mainDiv);
+        const toolbar = document.createElement("div");
+        toolbar.className = "popup-controls";
+        const makeButton = (label: string, handler: () => void): HTMLButtonElement => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "cdx-button cdx-button--weight-quiet cdx-button--size-small";
+            button.textContent = label;
+            button.addEventListener("click", handler);
+            toolbar.append(button);
+            return button;
+        };
+        this.pinButton = makeButton("", () => {
+            this.togglePin();
+        });
+        this.updatePinButton();
+        makeButton(wgULS("关闭", "關閉"), () => {
+            this.closeFromControl();
+        });
+        mainDiv.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.closeFromControl();
+            }
+        });
+        this.scrollBody = document.createElement("div");
+        this.scrollBody.className = "popup-scroll-body";
+        mainDiv.append(toolbar, this.scrollBody);
         document.body.appendChild(mainDiv);
         this.runHooks("create", "after");
     }
@@ -306,13 +386,23 @@ export class Navpopup {
         drag.endHook = (x, y) => {
             // 拖拽绕过了 mousemove 语义，置脏让 tracker 下次上报只清脏不跑 hooks
             Navpopup.tracker.dirty = true;
+            this.anchorY = null;
             this.reposition(x, y);
         };
         drag.init(dragHandle, this.mainDiv);
+        this.drag = drag;
     }
 
     hide() {
         this.runHooks("hide", "before");
+        closePopupMenus(this.mainDiv);
+        this.viewportObserver?.disconnect();
+        window.removeEventListener("resize", this.fitViewport);
+        this.pinned = false;
+        this.anchorY = null;
+        this.mainDiv.style.position = "absolute";
+        this.mainDiv.classList.remove("popup-pinned");
+        this.updatePinButton();
         this.abortDownloads();
         if (this.visible) {
             this.mainDiv.style.display = "none";
@@ -324,14 +414,23 @@ export class Navpopup {
     unhide() {
         this.runHooks("unhide", "before");
         if (!this.visible) {
-            this.mainDiv.style.display = "inline";
+            this.mainDiv.style.display = "flex";
             this.visible = true;
+            window.addEventListener("resize", this.fitViewport);
+            this.captureViewportOrigin();
+            if (!this.viewportObserver && typeof ResizeObserver !== "undefined") {
+                this.viewportObserver = new ResizeObserver(this.fitViewport);
+            }
+            this.viewportObserver?.observe(this.mainDiv);
+            this.fitViewport();
         }
         this.runHooks("unhide", "after");
     }
 
     setInnerHTML(html: string) {
-        this.mainDiv.innerHTML = html;
+        closePopupMenus(this.mainDiv);
+        this.scrollBody.innerHTML = html;
+        this.scrollBody.scrollTop = 0;
     }
 
     updateDimensions() {

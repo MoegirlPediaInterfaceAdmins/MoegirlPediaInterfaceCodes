@@ -55,7 +55,7 @@ afterEach(() => {
 describe("setOptions 默认值全集", () => {
     it("注册 97 项默认值（legacy newOption 全集）", () => {
         setOptions();
-        expect(Object.keys(optionDefault)).toHaveLength(97);
+        expect(Object.keys(optionDefault)).toHaveLength(98);
     });
 
     it("抽查标量默认值（结构/延迟/链接/正则/新窗口映射）", () => {

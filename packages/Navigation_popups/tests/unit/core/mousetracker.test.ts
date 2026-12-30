@@ -24,7 +24,7 @@ describe("Mousetracker", () => {
         expect(tracker.timer).toBeNull();
         expect(tracker.active).toBe(false);
         expect(tracker.dirty).toBe(true);
-        expect(tracker.hooks).toEqual([]);
+        expect(tracker.hooks).toEqual(new Set());
         expect(tracker.x).toBeUndefined();
         expect(tracker.y).toBeUndefined();
         expect(tracker.lastHook_x).toBeUndefined();
@@ -61,6 +61,22 @@ describe("Mousetracker", () => {
             expect(keep).toHaveBeenCalledTimes(2);
         });
 
+        it("hook 可立即注销自身，后续 hook 仍运行", () => {
+            const keep = vi.fn(() => false);
+            const once = vi.fn(() => {
+                tracker.removeHook(once);
+                return true;
+            });
+            tracker.addHook(once);
+            tracker.addHook(once);
+            tracker.addHook(keep);
+            expect(tracker.hooks.size).toBe(2);
+            tracker.runHooks();
+            expect(tracker.hooks).toEqual(new Set([keep]));
+            expect(once).toHaveBeenCalledOnce();
+            expect(keep).toHaveBeenCalledOnce();
+        });
+
         it("多个 hook 同时返回 true 时一并注销", () => {
             const a = vi.fn(() => true);
             const b = vi.fn(() => true);
@@ -69,7 +85,7 @@ describe("Mousetracker", () => {
             tracker.addHook(b);
             tracker.addHook(keep);
             tracker.runHooks();
-            expect(tracker.hooks).toEqual([keep]);
+            expect(tracker.hooks).toEqual(new Set([keep]));
         });
     });
 
@@ -261,7 +277,7 @@ describe("Mousetracker", () => {
             tracker.runHooks();
             expect(hook).toHaveBeenCalledTimes(1);
             // hook 返回 true 请求注销 → hooks 清空 → 轮询停止
-            expect(tracker.hooks).toHaveLength(0);
+            expect(tracker.hooks.size).toBe(0);
             expect(tracker.timer).toBeNull();
         });
 
@@ -282,7 +298,7 @@ describe("Mousetracker", () => {
             tracker.enable();
             tracker.addHook(vi.fn(() => true));
             tracker.runHooks();
-            expect(tracker.hooks).toHaveLength(0);
+            expect(tracker.hooks.size).toBe(0);
             expect(tracker.timer).toBeNull();
         });
     });

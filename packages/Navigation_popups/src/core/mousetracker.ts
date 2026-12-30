@@ -19,44 +19,29 @@ export class Mousetracker {
     // 拖拽等绕过 mousemove 的操作结束后置脏：下一次坐标上报先清脏、
     // 不跑 hooks（拖完瞬间不该触发“鼠标移到弹窗外就藏”之类判定）
     dirty = true;
-    hooks: MousetrackFn[] = [];
+    hooks = new Set<MousetrackFn>();
     lastHook_x?: number;
     lastHook_y?: number;
     savedHandler?: GlobalEventHandlers["onmousemove"];
 
     addHook(f: MousetrackFn) {
-        this.hooks.push(f);
+        this.hooks.add(f);
         this.startTimer();
     }
 
     runHooks() {
-        if (!this.hooks.length) {
-            return;
-        }
-        let remove = false;
-        const removeObj: Record<number, boolean> = {};
-        const x = this.x, y = this.y, len = this.hooks.length;
-        for (let i = 0; i < len; ++i) {
-            if (this.hooks[i](x, y) === true) {
-                remove = true;
-                removeObj[i] = true;
+        const { x, y } = this;
+        // Set 允许 hook 运行期间立即注销（例如弹窗 hide 钩子），不影响后续检查。
+        for (const hook of this.hooks) {
+            if (hook(x, y) === true) {
+                this.removeHook(hook);
             }
-        }
-        if (remove) {
-            this.removeHooks(removeObj);
         }
     }
 
-    removeHooks(removeObj: Record<number, boolean>) {
-        const newHooks: MousetrackFn[] = [];
-        const len = this.hooks.length;
-        for (let i = 0; i < len; ++i) {
-            if (!removeObj[i]) {
-                newHooks.push(this.hooks[i]);
-            }
-        }
-        this.hooks = newHooks;
-        if (!this.hooks.length) {
+    removeHook(hook: MousetrackFn) {
+        this.hooks.delete(hook);
+        if (!this.hooks.size) {
             this.stopTimer();
         }
     }
@@ -87,7 +72,7 @@ export class Mousetracker {
     setPosition(x: number, y: number) {
         this.x = x;
         this.y = y;
-        if (this.dirty || this.hooks.length === 0) {
+        if (this.dirty || this.hooks.size === 0) {
             this.dirty = false;
             return;
         }
@@ -139,7 +124,7 @@ export class Mousetracker {
     // 400ms 兜底轮询只在存在 hooks 时运行：无 hooks 时每拍都无事可做，
     // 常驻只会白唤醒主线程（性能修复，见 semantic-notes）
     startTimer() {
-        if (!this.active || !this.loopDelay || this.timer !== null || !this.hooks.length) {
+        if (!this.active || !this.loopDelay || this.timer !== null || !this.hooks.size) {
             return;
         }
         this.timer = setInterval(() => {

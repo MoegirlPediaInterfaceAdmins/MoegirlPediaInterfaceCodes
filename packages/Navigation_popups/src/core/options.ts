@@ -66,7 +66,8 @@ export const setOptions = (): void => {
     newOption("popupHistoricalLinks", true);
     newOption("popupOnlyArticleLinks", true);
     newOption("removeTitles", true);
-    newOption("popupMaxWidth", 350);
+    newOption("popupMaxWidth", 408);
+    newOption("popupWideWidth", 560);
     newOption("popupSimplifyMainLink", true);
     newOption("popupAppendRedirNavLinks", true);
     newOption("popupTocLinks", false);
