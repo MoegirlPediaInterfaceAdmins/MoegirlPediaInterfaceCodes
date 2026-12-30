@@ -100,6 +100,11 @@
     display: block;
 }
 
+// 键盘焦点进入另一个菜单时优先显示该菜单，避免停留的鼠标同时展开两个菜单。
+.navpopup:has(.popup_drop :focus-visible) .popup_drop:not(:has(:focus-visible)) > .popup_menu {
+    display: none;
+}
+
 .popup_menu li {
     list-style: none;
     margin: 0;
