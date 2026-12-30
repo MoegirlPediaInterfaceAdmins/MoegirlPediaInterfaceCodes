@@ -15,12 +15,13 @@
 .navpopup {
     box-sizing: border-box;
     flex-direction: column;
-    padding-block-start: var(--popup-padding-block-start);
+    padding-block: var(--popup-padding-block-start) var(--popup-padding-block-end);
     max-width: calc(100vw - 16px);
-    // 扣除顶部、12px 底部内边距和上下各 1px 边框。
+    // 扣除上下内边距和各 1px 边框。
     --popup-padding-block-start: 17px;
+    --popup-padding-block-end: 12px;
     --popup-height-limit: 68vh;
-    --popup-content-height: max(0px, calc(var(--popup-height-limit) - var(--popup-padding-block-start) - 14px));
+    --popup-content-height: max(0px, calc(var(--popup-height-limit) - var(--popup-padding-block-start) - var(--popup-padding-block-end) - 2px));
 
     max-height: var(--popup-height-limit);
     box-shadow: var(--moe-box-shadow-card, 0 2px 6px rgb(0 0 0 / 10%));
@@ -82,6 +83,7 @@
 
 .popup-adaptive {
     --popup-padding-block-start: 4px;
+    --popup-padding-block-end: 8px;
 }
 
 // 控制区右浮动，主导航的后续行可在图标下方使用完整宽度。
@@ -98,6 +100,8 @@
 }
 
 .popup-adaptive .popup-heading {
+    box-sizing: border-box;
+    padding-block-start: 4px;
     overflow: visible;
 }
 
