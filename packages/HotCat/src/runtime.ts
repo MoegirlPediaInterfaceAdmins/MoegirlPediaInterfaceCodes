@@ -32,6 +32,9 @@ interface RuntimeState {
     onUpload: boolean;
     editors: CategoryEditor[];
     commitButton: HTMLInputElement | null;
+    batchCancelButton: HTMLInputElement | null;
+    /** 取消批量编辑时使在途解析和延迟建议失效。 */
+    batchGeneration: number;
     commitForm: CommitForm | null;
     multiSpan: HTMLElement | null;
     pageText: string | null;
@@ -65,6 +68,8 @@ const state: RuntimeState = {
     onUpload: false,
     editors: [],
     commitButton: null,
+    batchCancelButton: null,
+    batchGeneration: 0,
     commitForm: null,
     multiSpan: null,
     pageText: null,

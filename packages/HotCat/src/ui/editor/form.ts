@@ -111,8 +111,11 @@ const buildForm = (editor: CategoryEditor): HTMLFormElement => {
             if (evt.keyCode === ESC) {
                 editor.resetKeySelection();
                 editor.text.focus();
+                const generation = state.batchGeneration;
                 window.setTimeout(() => {
-                    editor.textchange(true);
+                    if (generation === state.batchGeneration) {
+                        editor.textchange(true);
+                    }
                 }, HC.suggest_delay);
             } else if (evt.keyCode === RET) {
                 editor.accept(evt);

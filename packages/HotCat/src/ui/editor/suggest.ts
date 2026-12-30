@@ -56,8 +56,8 @@ const fireSuggestionRequests = (editor: CategoryEditor, engines: string[], cb: S
                     if (!cb.dontCache && !suggestionConfigs[cb.engineName].cache[cleanKey]) {
                         suggestionConfigs[cb.engineName].cache[cleanKey] = allTitles;
                     }
-                    editor.text.readOnly = false;
                     if (!cb.cancelled) {
+                        editor.text.readOnly = false;
                         editor.showSuggestions(allTitles, cb.noCompletion, v, cb.engineName);
                     }
                     if (cb === editor.callbackObj) {
