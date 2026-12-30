@@ -219,6 +219,10 @@
         grid-column: 1 / -1;
         min-width: 0;
     }
+
+    .popup_history_table td:last-child:not([colspan]):empty {
+        display: none;
+    }
 }
 
 .popup_history_row_even {
