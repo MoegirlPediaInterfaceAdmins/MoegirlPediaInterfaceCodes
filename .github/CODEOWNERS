@@ -23,11 +23,12 @@
 /src/gadgets/draftInfo/ @Saoutax
 /src/gadgets/editCount/ @Saoutax
 /src/gadgets/Heimu*/ @lovelyCARDINAL
-**/HotCat/ @Saoutax
+**/HotCat/ @Saoutax @lovelyCARDINAL
 /src/gadgets/libStandardMessages/ @Saoutax
 **/MarkAsResolved*/ @Saoutax
 /src/gadgets/moveToUserSubpage/ @Saoutax
-/src/gadgets/noteTA/ @Saoutax
+**/Navigation_popups/ @lovelyCARDINAL
+/src/gadgets/noteTA/ @Saoutax @lovelyCARDINAL
 /src/gadgets/pageInfo/ @Saoutax
 /src/gadgets/patrolCount/ @Saoutax
 /src/gadgets/queryContributions/ @Saoutax
