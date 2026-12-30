@@ -24,7 +24,7 @@ const formatVueSpecifiers = (specifiers) => specifiers
 
 const deriveId = (filename) => {
     const normalized = filename.replace(/\\/gu, "/");
-    const marker = "/packages/Cat-a-lot/";
+    const marker = "/packages/";
     const relative = normalized.includes(marker)
         ? normalized.slice(normalized.indexOf(marker) + 1)
         : path.basename(filename);
@@ -44,7 +44,7 @@ const rewriteVueImports = (code, runtimeImport) => {
 
 // 只支持无样式块的普通 <script>。
 const vueSfcPlugin = {
-    name: "cat-a-lot-vue-sfc",
+    name: "gadget-vue-sfc",
     load: async (file) => {
         if (!file.endsWith(".vue")) {
             return null;

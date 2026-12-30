@@ -1,0 +1,78 @@
+.disamassist-box {
+    margin-bottom: 1em;
+    overflow-wrap: anywhere;
+}
+
+.disamassist-box .cdx-card__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.disamassist-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75em;
+}
+
+.disamassist-top,
+.disamassist-actions,
+.disamassist-group,
+.disamassist-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+}
+
+.disamassist-error {
+    margin-bottom: 0.75em;
+}
+
+.disamassist-counter,
+.disamassist-save {
+    margin-inline-start: auto;
+}
+
+.disamassist-counter {
+    color: var(--moe-text-color-subtle, var(--color-subtle, #54595d));
+    font-size: 0.875em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 预留 cfg.numContextLines 行，切换链接时框体不跳动 */
+.disamassist-context {
+    min-height: calc(var(--disamassist-context-lines, 6) * 1.6em);
+    padding: 0.5em 0.75em;
+    background: var(--moe-background-color-subtle, var(--background-color-neutral-subtle));
+    font-family: var(--font-family-monospace, monospace);
+    line-height: 1.6;
+    white-space: normal;
+}
+
+.disamassist-preserve-linebreaks {
+    white-space: pre-line;
+}
+
+/* 用 text-decoration 画下划线，跨行折断时能跟着走 */
+.disamassist-inclink {
+    color: var(--moe-color-danger, var(--color-destructive, #b32424));
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.disamassist-optionmarker {
+    margin-inline-start: 0.25em;
+    font-size: 0.875em;
+}
+
+/* 窄屏下两组按钮各占一行 */
+@media (width <= 440px) {
+    .disamassist-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .disamassist-save {
+        margin-inline-start: 0;
+    }
+}
