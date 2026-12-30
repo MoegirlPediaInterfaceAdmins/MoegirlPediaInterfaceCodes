@@ -28,8 +28,8 @@ dependencies:
   - mediawiki.api
   - ext.gadget.site-lib
   - jquery.makeCollapsible
-  - oojs-ui-core
-  - oojs-ui-windows
+  - codex-styles
+  - ext.gadget.skin-variable-bridge
 
 _sites:
   - zh
