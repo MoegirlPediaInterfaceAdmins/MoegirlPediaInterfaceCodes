@@ -28,6 +28,8 @@ class CategoryEditor {
     isAddCategory!: boolean;
     originalCategory!: string;
     originalDisplayCategory: string;
+    readonly originalHref: string | null;
+    readonly originalClassName: string;
     originalKey!: string | null;
     originalExists!: boolean;
     originalHidden!: boolean;
@@ -150,6 +152,8 @@ class CategoryEditor {
         this.span = span;
         this.currentCategory = !this.isAddCategory && Array.isArray(after) ? after[1] : this.originalCategory;
         this.originalDisplayCategory = this.currentCategory;
+        this.originalHref = this.catLink?.getAttribute("href") ?? null;
+        this.originalClassName = this.catLink?.className ?? "";
         this.currentExists = this.originalExists;
         this.currentHidden = this.originalHidden;
         this.currentKey = this.originalKey;
@@ -400,9 +404,14 @@ class CategoryEditor {
             if (catLink) {
                 catLink.removeChild(catLink.firstChild as Node);
                 catLink.appendChild(make(this.currentCategory, true));
-                catLink.href = wikiPagePath(`${HC.category_canonical}:${this.currentCategory}`);
+                // 恢复原始链接，而不是重建路径（红链可能包含 action=edit 和 redlink=1）。
+                if (this.originalHref === null) {
+                    catLink.removeAttribute("href");
+                } else {
+                    catLink.setAttribute("href", this.originalHref);
+                }
                 catLink.title = this.currentKey || "";
-                catLink.className = this.currentExists ? "" : "new";
+                catLink.className = this.originalClassName;
                 catLink.style.backgroundColor = "transparent";
             }
             if (this.upDownLinks) {

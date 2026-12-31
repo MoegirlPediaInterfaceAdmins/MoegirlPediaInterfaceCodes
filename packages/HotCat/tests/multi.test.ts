@@ -66,9 +66,9 @@ describe("setMultiInput / checkMultiInput", () => {
 describe("取消批量编辑", () => {
     it.each([false, true])("还原新增、删除、更名、排序键及未完成输入（li=%s）", (newDOM) => {
         if (newDOM) {
-            document.body.innerHTML = '<div id="catlinks"><a href="/wiki/Category:X">X</a><ul><li><a href="/wiki/Category:Foo">Foo</a></li><li><a href="/wiki/Category:Bar">Bar</a></li><li><a href="/wiki/Category:Baz">Baz</a></li></ul></div>';
+            document.body.innerHTML = '<div id="catlinks"><a href="/wiki/Category:X">X</a><ul><li><a href="/index.php?title=Category:Foo&amp;action=edit&amp;redlink=1" class="new example">Foo</a></li><li><a href="/wiki/Category:Bar">Bar</a></li><li><a href="/wiki/Category:Baz">Baz</a></li></ul></div>';
         } else {
-            document.body.innerHTML = '<div id="catlinks"><a href="/wiki/Category:X">X</a><span><a href="/wiki/Category:Foo">Foo</a></span><span><a href="/wiki/Category:Bar">Bar</a></span><span><a href="/wiki/Category:Baz">Baz</a></span></div>';
+            document.body.innerHTML = '<div id="catlinks"><a href="/wiki/Category:X">X</a><span><a href="/index.php?title=Category:Foo&amp;action=edit&amp;redlink=1" class="new example">Foo</a></span><span><a href="/wiki/Category:Bar">Bar</a></span><span><a href="/wiki/Category:Baz">Baz</a></span></div>';
         }
         state.pageText = "text\n[[Category:Foo|key]]\n[[Category:Bar]]\n[[Category:Baz]]";
         setup();
@@ -103,6 +103,8 @@ describe("取消批量编辑", () => {
         expect(state.editors.every((editor) => editor.state === CategoryEditor.UNCHANGED)).toBe(true);
         expect(state.editors.filter((editor) => editor.isAddCategory)).toHaveLength(1);
         expect(foo.catLink?.textContent).toBe("Foo");
+        expect(foo.catLink?.getAttribute("href")).toBe("/index.php?title=Category:Foo&action=edit&redlink=1");
+        expect(foo.catLink?.className).toBe("new example");
         expect(foo.catLink?.title).toBe("key");
         expect(foo.catLink?.style.textDecoration).toBe("");
         expect(bar.normalLinks.style.display).toBe("");
