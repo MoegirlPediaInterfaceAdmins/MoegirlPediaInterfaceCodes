@@ -12,7 +12,10 @@ actions: []
 
 categories: []
 
-namespaces: []
+namespaces:
+  - -1
+  - 2
+  - 3
 
 contentModels: []
 
