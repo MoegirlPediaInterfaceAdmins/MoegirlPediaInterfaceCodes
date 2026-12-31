@@ -82,10 +82,16 @@ const initiateEdit = async (doEdit: (failure: FailureHandler) => void, failure: 
         oldButtonState = state.commitButton.disabled;
         state.commitButton.disabled = true;
     }
+    if (state.batchCancelButton) {
+        state.batchCancelButton.disabled = true;
+    }
     const fail: FailureHandler = (message) => {
         state.saveInProgress = false;
         if (state.commitButton) {
             state.commitButton.disabled = oldButtonState;
+        }
+        if (state.batchCancelButton) {
+            state.batchCancelButton.disabled = false;
         }
         failure(message);
     };
@@ -182,6 +188,7 @@ const resolveRedirects = (toResolve: CategoryEditor[], params: ApiResponse | nul
 
 /** 保存前解析分类名：跟随重定向或标记消歧义。 */
 const resolveMulti = async (toResolve: CategoryEditor[], callback: (resolved: CategoryEditor[]) => void): Promise<void> => {
+    const generation = state.batchGeneration;
     let i;
     for (i = 0; i < toResolve.length; i++) {
         toResolve[i].dab = null;
@@ -203,11 +210,15 @@ const resolveMulti = async (toResolve: CategoryEditor[], callback: (resolved: Ca
     }
     try {
         const json = await getJson<ApiResponse>(`${site.conf.wgScriptPath}/api.php?${args}`);
-        resolveRedirects(toResolve, json);
-        callback(toResolve);
+        if (generation === state.batchGeneration) {
+            resolveRedirects(toResolve, json);
+            callback(toResolve);
+        }
     } catch (req) {
+        if (generation !== state.batchGeneration) {
+            return;
+        }
         if (!req) {
-            // eslint-disable-next-line require-atomic-updates -- 失败即全站降级
             state.noSuggestions = true;
         }
         callback(toResolve);

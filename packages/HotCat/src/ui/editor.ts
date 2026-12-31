@@ -27,6 +27,9 @@ class CategoryEditor {
 
     isAddCategory!: boolean;
     originalCategory!: string;
+    originalDisplayCategory: string;
+    readonly originalHref: string | null;
+    readonly originalClassName: string;
     originalKey!: string | null;
     originalExists!: boolean;
     originalHidden!: boolean;
@@ -148,6 +151,9 @@ class CategoryEditor {
         this.engine = HC.suggestions;
         this.span = span;
         this.currentCategory = !this.isAddCategory && Array.isArray(after) ? after[1] : this.originalCategory;
+        this.originalDisplayCategory = this.currentCategory;
+        this.originalHref = this.catLink?.getAttribute("href") ?? null;
+        this.originalClassName = this.catLink?.className ?? "";
         this.currentExists = this.originalExists;
         this.currentHidden = this.originalHidden;
         this.currentKey = this.originalKey;
@@ -214,9 +220,11 @@ class CategoryEditor {
             this.engine = HC.suggestions;
         }
         this.state = CategoryEditor.CHANGE_PENDING;
-        const self = this;
+        const generation = state.batchGeneration;
         window.setTimeout(() => {
-            self.textchange(dont_autocomplete);
+            if (generation === state.batchGeneration) {
+                this.textchange(dont_autocomplete);
+            }
         }, HC.suggest_delay);
     }
 
@@ -354,15 +362,37 @@ class CategoryEditor {
         checkMultiInput();
     }
 
-    rollback(evt: Event): boolean {
+    /** 批量取消时关闭未完成的输入，再撤销已暂存的增删改。 */
+    discardBatchChange(): void {
+        if (this.callbackObj) {
+            this.callbackObj.cancelled = true;
+            this.callbackObj = null;
+        }
+        this.dab = null;
+        if (this.state === CategoryEditor.OPEN || this.state === CategoryEditor.CHANGE_PENDING) {
+            const wasAdd = this.isAddCategory;
+            this.cancel();
+            if (wasAdd) {
+                return;
+            }
+        }
+        if (this.state === CategoryEditor.DELETED) {
+            this.restore();
+        }
+        if (this.state === CategoryEditor.CHANGED) {
+            this.rollback();
+        }
+    }
+
+    rollback(evt?: Event): boolean {
         const undoLink = this.undoLink;
         undoLink?.parentNode?.removeChild(undoLink);
         this.undoLink = null;
-        this.currentCategory = this.originalCategory;
+        this.currentCategory = this.originalDisplayCategory;
         this.currentKey = this.originalKey;
         this.currentExists = this.originalExists;
         this.currentHidden = this.originalHidden;
-        this.lastSavedCategory = this.originalCategory;
+        this.lastSavedCategory = this.originalDisplayCategory;
         this.lastSavedKey = this.originalKey;
         this.lastSavedExists = this.originalExists;
         this.lastSavedHidden = this.originalHidden;
@@ -374,9 +404,14 @@ class CategoryEditor {
             if (catLink) {
                 catLink.removeChild(catLink.firstChild as Node);
                 catLink.appendChild(make(this.currentCategory, true));
-                catLink.href = wikiPagePath(`${HC.category_canonical}:${this.currentCategory}`);
+                // 恢复原始链接，而不是重建路径（红链可能包含 action=edit 和 redlink=1）。
+                if (this.originalHref === null) {
+                    catLink.removeAttribute("href");
+                } else {
+                    catLink.setAttribute("href", this.originalHref);
+                }
                 catLink.title = this.currentKey || "";
-                catLink.className = this.currentExists ? "" : "new";
+                catLink.className = this.originalClassName;
                 catLink.style.backgroundColor = "transparent";
             }
             if (this.upDownLinks) {
@@ -384,7 +419,7 @@ class CategoryEditor {
             }
             checkMultiInput();
         }
-        return evtKill(evt);
+        return evt ? evtKill(evt) : false;
     }
 
     inactivate(): void {
@@ -567,7 +602,7 @@ class CategoryEditor {
         }
     }
 
-    restore(evt: Event): boolean {
+    restore(evt?: Event): boolean {
         if (this.catLink) {
             this.catLink.title = this.currentKey || "";
             this.catLink.style.textDecoration = "";
@@ -588,7 +623,7 @@ class CategoryEditor {
             undelLink.style.display = "none";
         }
         checkMultiInput();
-        return evtKill(evt);
+        return evt ? evtKill(evt) : false;
     }
 
     selectEngine(engineName: string): void {

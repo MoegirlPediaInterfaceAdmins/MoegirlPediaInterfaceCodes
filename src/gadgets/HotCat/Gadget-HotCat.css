@@ -26,6 +26,15 @@ html.skin-theme-clientpref-night .skin-vector-2022 {
     max-width: 100%;
 }
 
+.hotcat-batch-controls {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    vertical-align: middle;
+}
+
 .hotcat-controls {
     display: inline-flex;
     flex: 0 0 auto;

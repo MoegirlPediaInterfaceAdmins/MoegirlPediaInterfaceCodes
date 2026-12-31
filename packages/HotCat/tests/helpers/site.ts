@@ -84,6 +84,8 @@ export const resetSite = (overrides: Partial<SiteConfig> = {}): void => {
     state.onUpload = false;
     state.editors = [];
     state.commitButton = null;
+    state.batchCancelButton = null;
+    state.batchGeneration = 0;
     state.commitForm = null;
     state.multiSpan = null;
     state.pageText = null;

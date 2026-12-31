@@ -36,6 +36,8 @@ describe("setMultiInput / checkMultiInput", () => {
         expect(state.commitButton).not.toBeNull();
         expect(state.commitButton?.value).toBe(HC.messages.commit);
         expect(state.multiSpan?.parentNode).toBeNull();
+        expect(state.batchCancelButton?.value).toBe(HC.messages.cancel);
+        expect(state.batchCancelButton?.parentElement).toBe(state.commitButton?.parentElement);
         // 重复调用不会重复创建
         const first = state.commitButton;
         setMultiInput();
@@ -57,6 +59,136 @@ describe("setMultiInput / checkMultiInput", () => {
         state.onUpload = true;
         setMultiInput();
         expect(state.commitButton).toBeNull();
+        expect(state.batchCancelButton).toBeNull();
+    });
+});
+
+describe("取消批量编辑", () => {
+    it.each([false, true])("还原新增、删除、更名、排序键及未完成输入（li=%s）", (newDOM) => {
+        if (newDOM) {
+            document.body.innerHTML = '<div id="catlinks"><a href="/wiki/Category:X">X</a><ul><li><a href="/index.php?title=Category:Foo&amp;action=edit&amp;redlink=1" class="new example">Foo</a></li><li><a href="/wiki/Category:Bar">Bar</a></li><li><a href="/wiki/Category:Baz">Baz</a></li></ul></div>';
+        } else {
+            document.body.innerHTML = '<div id="catlinks"><a href="/wiki/Category:X">X</a><span><a href="/index.php?title=Category:Foo&amp;action=edit&amp;redlink=1" class="new example">Foo</a></span><span><a href="/wiki/Category:Bar">Bar</a></span><span><a href="/wiki/Category:Baz">Baz</a></span></div>';
+        }
+        state.pageText = "text\n[[Category:Foo|key]]\n[[Category:Bar]]\n[[Category:Baz]]";
+        setup();
+        state.noSuggestions = true;
+        const [foo, bar, baz] = state.editors;
+        const batchEntry = state.multiSpan!;
+        batchEntry.querySelector("a")!.click();
+        foo.normalLinks.querySelectorAll("a")[1].click();
+        foo.text.value = "Changed|new";
+        foo.ok.click();
+        // 已改名再删除也应恢复原分类，而不是恢复这次暂存的名称。
+        foo.normalLinks.querySelector("a")!.click();
+        bar.normalLinks.querySelector("a")!.click();
+        baz.normalLinks.querySelectorAll("a")[1].click();
+        baz.text.value = "Unfinished";
+        const add = state.editors.find((editor) => editor.isAddCategory)!;
+        add.linkSpan.querySelector("a")!.click();
+        add.text.value = "Added";
+        add.ok.click();
+        const another = state.editors.find((editor) => editor.isAddCategory)!;
+        another.linkSpan.querySelector("a")!.click();
+        another.text.value = "Not added yet";
+        expect(state.editors).toHaveLength(6);
+        const getJSON = vi.spyOn(jQuery, "getJSON");
+        getJSON.mockClear();
+        state.batchCancelButton!.click();
+        expect(getJSON).not.toHaveBeenCalled();
+        expect(state.commitButton).toBeNull();
+        expect(state.batchCancelButton).toBeNull();
+        expect(batchEntry.isConnected).toBe(true);
+        expect(state.editors.map((editor) => editor.currentCategory)).toEqual(["Foo", "Bar", "Baz", ""]);
+        expect(state.editors.every((editor) => editor.state === CategoryEditor.UNCHANGED)).toBe(true);
+        expect(state.editors.filter((editor) => editor.isAddCategory)).toHaveLength(1);
+        expect(foo.catLink?.textContent).toBe("Foo");
+        expect(foo.catLink?.getAttribute("href")).toBe("/index.php?title=Category:Foo&action=edit&redlink=1");
+        expect(foo.catLink?.className).toBe("new example");
+        expect(foo.catLink?.title).toBe("key");
+        expect(foo.catLink?.style.textDecoration).toBe("");
+        expect(bar.normalLinks.style.display).toBe("");
+        expect(baz.form?.style.display).toBe("none");
+        expect(foo.undoLink).toBeNull();
+        expect(state.catLine?.querySelector(".hotcat-batch-controls")).toBeNull();
+        batchEntry.querySelector("a")!.click();
+        expect(state.commitButton?.disabled).toBe(true);
+        expect(state.batchCancelButton?.disabled).toBe(false);
+    });
+
+    it.each([false, true])("取消后在途分类解析不得提交或修改新会话（批量提交=%s）", async (submitBatch) => {
+        const [foo] = setupPage();
+        state.multiSpan!.querySelector("a")!.click();
+        state.noSuggestions = false;
+        vi.spyOn(jQuery, "ajax").mockImplementation(() => ({}) as unknown as JQuery.jqXHR);
+        let finish!: (value: unknown) => void;
+        const pending = new Promise((resolve) => {
+            finish = resolve;
+        });
+        const getJSON = vi.spyOn(jQuery, "getJSON").mockReturnValue(pending as unknown as JQuery.jqXHR);
+        foo.display(new MouseEvent("click"));
+        foo.text.value = "Changed";
+        if (submitBatch) {
+            foo.lastInput = "Changed";
+            state.commitButton!.click();
+        } else {
+            foo.ok.click();
+        }
+        expect(getJSON).toHaveBeenCalledTimes(1);
+        state.batchCancelButton!.click();
+        state.multiSpan!.querySelector("a")!.click();
+        foo.display(new MouseEvent("click"));
+        foo.text.value = "New input";
+        finish({ query: { pages: { 1: { title: "Category:Changed", redirect: "", links: [{ ns: 14, title: "Category:Redirect" }] } } } });
+        await pending;
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(foo.text.value).toBe("New input");
+        expect(foo.state).toBe(CategoryEditor.OPEN);
+        expect(getJSON).toHaveBeenCalledTimes(1);
+    });
+
+    it("取消后不执行已排队的建议请求", () => {
+        vi.useFakeTimers();
+        try {
+            const [foo] = setupPage();
+            state.multiSpan!.querySelector("a")!.click();
+            state.noSuggestions = false;
+            const ajax = vi.spyOn(jQuery, "ajax").mockImplementation(() => ({}) as unknown as JQuery.jqXHR);
+            foo.display(new MouseEvent("click"));
+            foo.text.value = "Changed";
+            foo.invokeSuggestions();
+            state.batchCancelButton!.click();
+            vi.advanceTimersByTime(HC.suggest_delay);
+            expect(ajax).not.toHaveBeenCalled();
+            expect(foo.state).toBe(CategoryEditor.UNCHANGED);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("已发起保存时不能取消；请求失败后可以退出", async () => {
+        const [foo] = setupPage();
+        state.multiSpan!.querySelector("a")!.click();
+        foo.normalLinks.querySelector("a")!.click();
+        let rejectRequest!: (error: unknown) => void;
+        const pending = new Promise((_resolve, reject) => {
+            rejectRequest = reject;
+        });
+        vi.spyOn(jQuery, "getJSON").mockReturnValue(pending as unknown as JQuery.jqXHR);
+        // 捕获错误提示，不触网。
+        vi.stubGlobal("oouiDialog", { alert: vi.fn(), sanitize: (message: string) => message });
+        state.commitButton!.click();
+        expect(state.batchCancelButton?.disabled).toBe(true);
+        state.batchCancelButton!.click();
+        expect(state.commitButton).not.toBeNull();
+        rejectRequest({ status: 500, statusText: "error" });
+        await vi.waitFor(() => {
+            expect(state.batchCancelButton?.disabled).toBe(false);
+        });
+        state.batchCancelButton!.click();
+        expect(state.commitButton).toBeNull();
+        expect(foo.state).toBe(CategoryEditor.UNCHANGED);
     });
 });
 

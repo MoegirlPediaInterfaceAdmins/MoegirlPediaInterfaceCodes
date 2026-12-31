@@ -108,7 +108,29 @@ const multiSubmit = (): void => {
     });
 };
 
-/** 创建保存按钮。 */
+/** 放弃整批未提交的改动，保留原页面分类和批量编辑入口。 */
+const cancelMulti = (): void => {
+    const button = state.commitButton;
+    if (!button || state.saveInProgress) {
+        return;
+    }
+    state.batchGeneration++;
+    // 删除新增分类会缩短 editors，必须遍历副本。
+    for (const editor of [...state.editors]) {
+        editor.discardBatchChange();
+    }
+    const controls = button.parentElement;
+    if (controls && state.multiSpan) {
+        controls.replaceWith(state.multiSpan);
+        state.multiSpan.querySelector("a")?.focus();
+    } else {
+        controls?.remove();
+    }
+    state.commitButton = null;
+    state.batchCancelButton = null;
+};
+
+/** 创建保存和取消按钮。 */
 const setMultiInput = (): void => {
     if (state.commitButton || state.onUpload) {
         return;
@@ -119,10 +141,20 @@ const setMultiInput = (): void => {
     commitButton.value = HC.messages.commit;
     commitButton.onclick = multiSubmit;
     state.commitButton = commitButton;
+    const cancelButton = make("input");
+    cancelButton.type = "button";
+    cancelButton.className = "cdx-button";
+    cancelButton.value = HC.messages.cancel;
+    cancelButton.disabled = state.saveInProgress;
+    cancelButton.onclick = cancelMulti;
+    state.batchCancelButton = cancelButton;
+    const controls = make("span");
+    controls.className = "hotcat-batch-controls";
+    controls.append(commitButton, cancelButton);
     if (state.multiSpan && state.multiSpan.parentNode) {
-        state.multiSpan.parentNode.replaceChild(commitButton, state.multiSpan);
+        state.multiSpan.replaceWith(controls);
     } else {
-        state.catLine?.appendChild(commitButton);
+        state.catLine?.appendChild(controls);
     }
 };
 
@@ -138,7 +170,7 @@ const checkMultiInput = (): void => {
             break;
         }
     }
-    state.commitButton.disabled = !hasChanges;
+    state.commitButton.disabled = state.saveInProgress || !hasChanges;
 };
 
 export { makeActive, showDab, multiSubmit, setMultiInput, checkMultiInput };

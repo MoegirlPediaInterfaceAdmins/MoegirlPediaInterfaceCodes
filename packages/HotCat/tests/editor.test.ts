@@ -216,6 +216,22 @@ describe("收起与回退", () => {
         expect(editor.catLink?.textContent).toBe("Foo");
     });
 
+    it("批量撤销还原转换后的显示名称", () => {
+        document.body.innerHTML = CATLINKS_HTML;
+        const line = document.getElementById("mw-normal-catlinks")!;
+        const span = line.getElementsByTagName("span")[0];
+        const editor = new CategoryEditor(line, span, ["原始名稱", "原始名称"], "|K", false);
+        editor.open(new MouseEvent("click"));
+        editor.text.value = "Changed";
+        editor.acceptCheck();
+        editor.close();
+        editor.discardBatchChange();
+        expect(editor.currentCategory).toBe("原始名称");
+        expect(editor.originalCategory).toBe("原始名稱");
+        expect(editor.catLink?.textContent).toBe("原始名称");
+        expect(editor.currentKey).toBe("K");
+    });
+
     it("commit 在分类未变化时走取消", () => {
         const { editor } = makeEditor();
         editor.open(new MouseEvent("click"));
