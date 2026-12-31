@@ -53,6 +53,7 @@ $(() => {
                 title: pagename,
                 baserevid,
                 text: template,
+                contentmodel: "wikitext",
                 minor: true,
                 nocreate: true, // 无需创建不存在用户页的永久封禁用户的用户页
                 bot: usergroup.includes("flood"),
