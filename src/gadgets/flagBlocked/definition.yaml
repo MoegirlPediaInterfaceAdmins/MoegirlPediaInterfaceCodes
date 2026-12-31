@@ -23,6 +23,7 @@ type: general
 package: false
 
 rights:
+  - edit
   - patrol
 
 peers: []
