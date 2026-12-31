@@ -2,7 +2,7 @@
 $(() => {
     const protectLevel = ["sysop", "patrolleredit", "extendedconfirmed", "techedit", "autoconfirmed"];
     const baserevid = mw.config.get("wgRevisionId");
-    if (!Number.isSafeInteger(baserevid) || baserevid <= 0 || $("#EditWarWarningEndTime")[0] || mw.config.get("wgNamespaceNumber") !== 0 || !mw.config.get("wgUserGroups").includes("sysop") || !protectLevel.includes(mw.config.get("wgRestrictionEdit")[0])) {
+    if (!Number.isSafeInteger(baserevid) || baserevid <= 0 || $("#EditWarWarningEndTime")[0] || !mw.config.get("wgUserGroups").includes("sysop") || !protectLevel.includes(mw.config.get("wgRestrictionEdit")[0])) {
         return;
     }
 

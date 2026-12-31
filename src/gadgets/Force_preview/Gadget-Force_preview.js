@@ -3,8 +3,7 @@ $(() => {
     const permittedGroups = ["autoconfirmed", "staff"]; // 默认只允许自动确认用户、STAFF绕过强制预览。
     // 检测两个数组是否有重复元素
     const intersects = (arr1, arr2) => Array.isArray(arr1) && Array.isArray(arr2) && arr1.some((item) => arr2.includes(item));
-    // eslint-disable-next-line @stylistic/no-extra-parens
-    if (mw.config.get("wgAction") !== "edit" || (intersects(mw.config.get("wgUserGroups"), permittedGroups) && +mw.user.options.get("gadget-ForcePreviewUponUserRequest", 0) !== 1)) {
+    if (mw.config.get("wgAction") !== "edit" || intersects(mw.config.get("wgUserGroups"), permittedGroups) && +mw.user.options.get("gadget-ForcePreviewUponUserRequest", 0) !== 1) {
         return;
     }
     const saveButton = $("#wpSave");

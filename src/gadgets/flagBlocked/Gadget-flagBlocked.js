@@ -3,7 +3,7 @@ $(() => {
     const usergroup = mw.config.get("wgUserGroups");
     const pagename = mw.config.get("wgPageName");
     const baserevid = mw.config.get("wgRevisionId");
-    if (!Number.isSafeInteger(baserevid) || baserevid <= 0 || mw.config.get("wgNamespaceNumber") !== 2 || !mw.config.get("wgIsArticle") || /\//.test(pagename) || !usergroup.includes("sysop") && !usergroup.includes("patroller")) {
+    if (!Number.isSafeInteger(baserevid) || baserevid <= 0 || /\//.test(pagename) || !usergroup.includes("sysop") && !usergroup.includes("patroller")) {
         return;
     }
 

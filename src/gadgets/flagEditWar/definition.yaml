@@ -8,11 +8,13 @@ supportsUrlLoad: false
 
 skins: []
 
-actions: []
+actions:
+  - view
 
 categories: []
 
-namespaces: []
+namespaces:
+  - 0
 
 contentModels: []
 
@@ -21,7 +23,6 @@ type: general
 package: false
 
 rights:
-  - edit
   - protect
 
 peers: []
