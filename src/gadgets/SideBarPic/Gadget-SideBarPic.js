@@ -43,12 +43,14 @@
                     url.searchParams.set("_", Math.random());
                     lazyload.src = url.href;
                 } else {
+                    console.warn("[SideBarPic] 图片重试后仍加载失败", url.href);
                     img.remove();
                     res();
                 }
             });
             lazyload.src = url.href;
-        } catch {
+        } catch (error) {
+            console.warn("[SideBarPic] 图片初始化失败", img.dataset.src || img.src, error);
             img.remove();
             res();
         }
