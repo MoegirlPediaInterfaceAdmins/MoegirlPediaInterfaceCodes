@@ -566,7 +566,8 @@ export const APIimagelinksPreviewHTML = (
             if (ret.length === 0) {
                 return popupString("No image links found");
             }
-            return `<h2>${popupString("File links")}</h2>${linkList(ret)}`;
+            // eslint-disable-next-line prefer-template -- 保持上游的字符串拼接：模板字符串里的 </h2> 会被 ResourceLoader 压缩成 </h 2>
+            return "<h2>" + popupString("File links") + "</h2>" + linkList(ret);
         }
         return popupString("No image links found");
     } catch {
@@ -590,7 +591,8 @@ export const APIcategoryPreviewHTML = (
         if (ret.length === 0) {
             return popupString("Empty category");
         }
-        ret = `<h2>${tprintf("Category members (%s shown)", [ret.length])}</h2>${linkList(ret)}`;
+        // eslint-disable-next-line prefer-template -- 同上：避免模板字符串里的闭合标签被压缩破坏
+        ret = "<h2>" + tprintf("Category members (%s shown)", [ret.length]) + "</h2>" + linkList(ret);
         if (jsobj.continue?.cmcontinue) {
             ret += popupString(" and more");
         }
