@@ -71,6 +71,6 @@ const applicationEligibilityPolicies = new Map<string, ApplicationEligibilityPol
     }],
 ]);
 
-const APPLICATION_MEMBERSHIP_SOURCE = "Module:UserGroup/data";
+const APPLICATION_MEMBERSHIP_SOURCE = "MediaWiki:Data-UserGroup.json";
 
 export { APPLICATION_MEMBERSHIP_SOURCE, applicationEligibilityPolicies, type ApplicationEligibilityPolicy, type CountCriterion };

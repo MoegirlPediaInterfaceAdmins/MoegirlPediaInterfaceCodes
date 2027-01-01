@@ -132,7 +132,7 @@ $(() => (async () => {
                 assertuser: wgUserName,
                 prop: "revisions",
                 list: "allusers",
-                titles: "模块:UserGroup/data",
+                titles: "MediaWiki:Data-UserGroup.json",
                 formatversion: 2,
                 rvprop: "content",
                 augroup: "bot",
