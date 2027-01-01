@@ -5,7 +5,6 @@
     - code-prettify
     - HeimuToggle
     - HeimuToggleDefaultOn
-    - float-toc
     - GiveYouUp
     - LetYouDown
     - GothicMoe
@@ -23,11 +22,9 @@
     - mboxCollapse
     - SpecialWikitext
     - hideAutopromoteLog
-    - temp-svgFix
     - legacyMainpage
     - zeroFill
     - prism
-    - ModerationStatus
     - april-fool-2025
     - JSONViewer
     - pageInfo
@@ -39,13 +36,9 @@
 
 - name: skin
   gadgets:
-    - moeskin-classic
-    - Searchbox-popout
-    - Searchbox-integration
     - mwPanel
     - moeskin-topbar
     - vector-topbar
-    - sidebarHidden
 
 - name: user
   gadgets:
@@ -70,7 +63,6 @@
   gadgets:
     - Force_preview
     - editTopSection
-    - DotsSyntaxHighlighter
     - HotCat
     - Wikiplus
     - wikiplus-highlight
@@ -78,7 +70,6 @@
     - InPageEdit-v2
     - enable-nest-highlight
     - disable-nest-alert
-    - temp-editcheck
     - DisamAssist
     - AiAssisted
     - Cat-a-lot
