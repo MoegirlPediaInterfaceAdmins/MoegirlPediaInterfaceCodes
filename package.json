@@ -110,7 +110,7 @@
         "@inpageedit/core": "^1.1.2",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
-        "@typescript-eslint/parser": "^8.77.0",
+        "@typescript-eslint/parser": "^8.79.0",
         "echarts": "^6.1.0",
         "eslint": "^10.17.0",
         "eslint-plugin-prefer-arrow-functions": "^4.0.0",
