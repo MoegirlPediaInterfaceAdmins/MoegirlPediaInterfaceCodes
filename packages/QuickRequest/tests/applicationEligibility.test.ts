@@ -31,7 +31,7 @@ describe("权限申请的官方成员名单", () => {
         });
         await expect(checkApplicationMembership({ groups: ["patroller", "honoredmaintainer"] }, "Example", [])).resolves.toBe("eligible");
         await expect(checkApplicationMembership({ groups: ["patroller", "honoredmaintainer"] }, "Unlisted", [])).resolves.toBe("unknown");
-        expect(zh).toHaveBeenCalledWith(expect.objectContaining({ titles: "Module:UserGroup/data", rvslots: "main" }));
+        expect(zh).toHaveBeenCalledWith(expect.objectContaining({ titles: "MediaWiki:Data-UserGroup.json", rvslots: "main" }));
     });
 
     it("现有主站身份只给当前本人作荣誉维护人员的正面证据", async () => {
