@@ -33,6 +33,40 @@ $(() => (async () => {
         watchlist: "nochange",
     }, window.lr_aivc);
 
+    // Gadget 描述中的 doc 是页面标题而非显示文本，只处理最外层模板参数。
+    const mapGadgetDoc = (source, map) => {
+        const start = /^\s*\{\{\s*(?:Template:)?Gadget\s*(?=\|)/i.exec(source);
+        if (!start) {
+            return source;
+        }
+        const tokens = /<!--[\s\S]*?-->|<nowiki\b[^>]*>[\s\S]*?<\/nowiki\s*>|\{\{|\}\}|\[\[|\]\]|\|/gi;
+        tokens.lastIndex = start[0].length;
+        let depth = 0, paramStart = tokens.lastIndex, result = "", offset = 0;
+        const appendParam = (end) => {
+            const param = source.slice(paramStart, end);
+            const prefix = /^\s*doc\s*=/.exec(param);
+            if (prefix) {
+                const valueStart = paramStart + prefix[0].length;
+                result += source.slice(offset, valueStart) + map(source.slice(valueStart, end));
+                offset = end;
+            }
+        };
+        for (let token = tokens.exec(source); token; token = tokens.exec(source)) {
+            if (token[0] === "{{" || token[0] === "[[") {
+                ++depth;
+            } else if (depth === 0 && (token[0] === "|" || token[0] === "}}")) {
+                appendParam(token.index);
+                if (token[0] === "}}") {
+                    return result + source.slice(offset);
+                }
+                paramStart = tokens.lastIndex;
+            } else if (token[0] === "}}" || token[0] === "]]") {
+                --depth;
+            }
+        }
+        return source;
+    };
+
     let prepopContent = "";
     try {
         prepopContent = lrAivc.autoPopulate
@@ -44,6 +78,32 @@ $(() => (async () => {
             })).parse.wikitext["*"]
             : "";
     } catch { }
+    // 默认使用大陆简体版的 doc 链接，但不覆盖当前页面的其他描述文本。
+    if (/^MediaWiki:Gadget-/i.test(basepage) && wgPageName !== `${basepage}/zh-cn`) {
+        let hasDoc = false;
+        mapGadgetDoc(prepopContent, (value) => {
+            hasDoc = true;
+            return value;
+        });
+        if (hasDoc) {
+            try {
+                const { parse } = await api.get({
+                    action: "parse",
+                    assertuser: wgUserName,
+                    page: `${basepage}/zh-cn`,
+                    prop: "wikitext",
+                });
+                let canonicalDoc;
+                mapGadgetDoc(parse.wikitext["*"], (value) => {
+                    canonicalDoc = value;
+                    return value;
+                });
+                if (canonicalDoc !== undefined) {
+                    prepopContent = mapGadgetDoc(prepopContent, () => canonicalDoc);
+                }
+            } catch { }
+        }
+    }
     const toParams = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).join("|");
     const variantPage = (variant) => variant === "(main)" ? `${basepage}` : `${basepage}/${variant}`;
 
@@ -511,7 +571,14 @@ $(() => (async () => {
                 /* global OpenCC */
             }
 
-            const { replaced, mappings } = escapeWikitext(original);
+            // 占位符跨 MediaWiki、OpenCC 和手动转换阶段保留原始 doc 值。
+            let docPrefix = "AIVC_GADGET_DOC_";
+            while (original.includes(docPrefix)) {
+                docPrefix += "_";
+            }
+            const docs = [];
+            const protectedText = mapGadgetDoc(original, (value) => `${docPrefix}${docs.push(value) - 1}_END`);
+            const { replaced, mappings } = escapeWikitext(protectedText);
 
             for (const variant of this.config.main) {
                 if (variant === "(main)") {
@@ -540,7 +607,10 @@ $(() => (async () => {
                     converted = converted.replace(REGEXP.noOCC, (_, index) => `<!--noOCC-->${occMappings[index]}<!--/noOCC-->`);
                 }
                 const final = this.config.manualAction[variant]?.(converted) || converted;
-                const restored = restoreWikitext(final, mappings);
+                let restored = restoreWikitext(final, mappings);
+                docs.forEach((value, index) => {
+                    restored = restored.replaceAll(`${docPrefix}${index}_END`, () => value);
+                });
                 this.addVariant(variant, restored);
             }
         }
