@@ -26,7 +26,6 @@ peers: []
 
 dependencies:
   - user.options
-  - ext.gadget.jQueryLazyload
 
 _sites:
   - zh
