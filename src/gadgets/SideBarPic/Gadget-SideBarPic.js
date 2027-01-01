@@ -12,7 +12,6 @@
         // eslint-disable-next-line require-atomic-updates
         $sidebar = $(sidebarSelector);
     }
-    console.info("Widget:SideBarPic pre-init-check", $sidebar);
 
     if ($("body").hasClass("sideBarPic-executed")) {
         return;
@@ -44,14 +43,12 @@
                     url.searchParams.set("_", Math.random());
                     lazyload.src = url.href;
                 } else {
-                    console.info("Widget:SideBarPic img-load-failed\n", img.dataset.src);
                     img.remove();
                     res();
                 }
             });
             lazyload.src = url.href;
-        } catch (e) {
-            console.info("Widget:SideBarPic img-load-failed\n", e);
+        } catch {
             img.remove();
             res();
         }
@@ -68,7 +65,6 @@
         if (mw.config.get("skin") === "vector-2022") {
             $this.css("position", "absolute");
         }
-        console.info("Widget:SideBarPic append-check\n", $sidebar);
         $this.appendTo($sidebar);
         $this.fadeIn().addClass(ele.dataset.align === "top" ? "top" : "bottom").css("user-select", "none");
         $this.addClass("active").find("img").removeAttr("width").removeAttr("height");
