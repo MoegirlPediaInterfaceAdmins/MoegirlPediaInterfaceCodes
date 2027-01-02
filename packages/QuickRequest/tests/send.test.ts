@@ -49,6 +49,7 @@ describe("send.ts 的编辑标签与参数组装", () => {
         expect(postWithToken).toHaveBeenNthCalledWith(1, "csrf", expect.objectContaining({
             action: "discussiontoolsedit",
             paction: "addtopic",
+            watchlist: "nochange",
             page: "Example_talk",
             tags: CHANGE_TAG,
         }));
@@ -62,6 +63,13 @@ describe("send.ts 的编辑标签与参数组装", () => {
         });
         const secondCallParams = postWithToken.mock.calls[1][1] as Record<string, unknown>;
         expect(Object.hasOwn(secondCallParams, "tags")).toBe(false);
+    });
+
+    it("postTopic 在发帖时一并监视页面", async () => {
+        const postWithToken = vi.fn().mockResolvedValue({ discussiontoolsedit: { newrevid: 101 } });
+        const api = { postWithToken } as unknown as mw.Api;
+        await postTopic({ page: "Talk:Example", sectionTitle: "Request", wikitext: "body", watch: true, api });
+        expect(postWithToken).toHaveBeenCalledExactlyOnceWith("csrf", expect.objectContaining({ page: "Talk:Example", watchlist: "watch" }));
     });
 
     it("appendTopic 缺省携带 CHANGE_TAG 与 nocreate，banAppeal 场景（allowCreate: true, applyTag: false）不带 nocreate 与 tags", async () => {

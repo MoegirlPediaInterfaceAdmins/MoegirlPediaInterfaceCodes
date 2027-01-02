@@ -113,6 +113,7 @@ class MainDialog extends OO.ui.ProcessDialog {
     /** 提交前确认项的会话级缓存，避免开框横幅与提交确认重复发查询 */
     private warningsPromise: Promise<Warning[]> | null = null;
     /** 提交中标志：Esc 关框与按钮态据此收紧，防止重复投递 */
+    private watchInput: OO.ui.CheckboxInputWidget | null = null;
     private sending = false;
     /** 核对区填写的代次：表单在异步拼装期间再次变更时，旧结果据此作废 */
     private wikitextGeneration = 0;
@@ -175,7 +176,7 @@ class MainDialog extends OO.ui.ProcessDialog {
     public override getSetupProcess(data?: OO.ui.Dialog.SetupDataMap & Record<string, unknown>): OO.ui.Process {
         return super.getSetupProcess(data).next(
             (async () => {
-                const { definition, context, defaultTargetPage, configPromise, onPreview, preset, initialEditTech, api, targetBase } = data as unknown as MainDialogData;
+                const { definition, context, defaultTargetPage, configPromise, onPreview, preset, offerWatch, initialEditTech, api, targetBase } = data as unknown as MainDialogData;
                 this.definition = definition;
                 this.context = context;
                 this.defaultTargetPage = defaultTargetPage;
@@ -185,6 +186,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                 this.editSpec = null;
                 this.editTechSpec = null;
                 this.editTechInput = null;
+                this.watchInput = offerWatch ? new OO.ui.CheckboxInputWidget({ selected: false }) : null;
                 this.editMode = "edit";
                 this.editDrafts = {};
                 this.api = api;
@@ -292,6 +294,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                                 ...submission.getSectionTitle === undefined ? {} : { getSectionTitle: submission.getSectionTitle },
                                 ...submission.postMode === undefined ? {} : { postMode: submission.postMode },
                                 ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
+                                watch: submission.watch === true,
                                 ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
                                 ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                                 api: this.api,
@@ -366,6 +369,7 @@ class MainDialog extends OO.ui.ProcessDialog {
                         // allowCreate 同样由 collectSubmission 产出（banAppeal 建页），漏传会让
                         // append 退回 nocreate、新用户讨论页建页失败
                         ...submission.allowCreate === undefined ? {} : { allowCreate: submission.allowCreate },
+                        watch: submission.watch === true,
                         ...submission.applyTag === undefined ? {} : { applyTag: submission.applyTag },
                         ...submission.eligibilityCheck === undefined ? {} : { eligibilityCheck: submission.eligibilityCheck },
                         api: this.api,
@@ -438,6 +442,10 @@ class MainDialog extends OO.ui.ProcessDialog {
                 align: "top",
             }),
         ]);
+
+        if (this.watchInput && this.targetBase === "" && targetPage === this.context.talkPage) {
+            this.fieldset.addItems([new OO.ui.FieldLayout(this.watchInput, { label: wgULS("提交时监视本页", "提交時監視本頁"), align: "inline" })]);
+        }
 
         const variants = typeConfig?.variants ?? [];
         let initialSpec: ActiveSpec | TemplateActiveSpec;
@@ -779,6 +787,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         }
         this.variantInput?.setDisabled(sending);
         this.editTechInput?.setDisabled(sending);
+        this.watchInput?.setDisabled(sending);
         this.wikitext.toggle.setDisabled(sending);
     }
 
@@ -867,6 +876,7 @@ class MainDialog extends OO.ui.ProcessDialog {
             ...getSectionTitle === undefined ? {} : { getSectionTitle },
             ...this.definition.postMode === undefined ? {} : { postMode: this.definition.postMode },
             ...this.definition.allowCreate === undefined ? {} : { allowCreate: this.definition.allowCreate },
+            watch: this.watchInput?.isSelected() === true,
             ...this.definition.applyTag === undefined ? {} : { applyTag: this.definition.applyTag },
         };
     }

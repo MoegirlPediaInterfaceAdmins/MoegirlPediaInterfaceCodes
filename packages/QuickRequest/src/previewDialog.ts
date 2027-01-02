@@ -135,6 +135,7 @@ class PreviewDialog extends OO.ui.ProcessDialog {
                         ...payload.getSectionTitle === undefined ? {} : { getSectionTitle: payload.getSectionTitle },
                         ...payload.postMode === undefined ? {} : { postMode: payload.postMode },
                         ...payload.allowCreate === undefined ? {} : { allowCreate: payload.allowCreate },
+                        watch: payload.watch === true,
                         ...payload.applyTag === undefined ? {} : { applyTag: payload.applyTag },
                         api: payload.api,
                         targetBase: payload.targetBase,

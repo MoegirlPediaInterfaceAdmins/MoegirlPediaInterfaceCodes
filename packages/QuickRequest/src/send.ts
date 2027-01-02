@@ -30,6 +30,7 @@ interface BaseSendParams {
 
 /** 发送参数。 */
 interface SendParams extends BaseSendParams {
+    watch?: boolean;
     /** 新话题的章节标题 */
     sectionTitle: string;
 }
@@ -43,11 +44,12 @@ interface AppendParams extends BaseSendParams {
 /**
  * 组装 postTopic / appendTopic 共用的编辑参数（登录校验、监视列表与条件化的编辑标签）。
  * @param applyTag 是否应用编辑标签（缺省应用）
+ * @param watch 是否监视发帖页面
  * @returns 共用请求参数
  */
-const commonEditParams = (applyTag?: boolean): { assertuser: string; watchlist: string; tags?: string } => ({
+const commonEditParams = (applyTag?: boolean, watch = false): { assertuser: string; watchlist: string; tags?: string } => ({
     assertuser: mw.config.get("wgUserName") ?? "",
-    watchlist: "nochange",
+    watchlist: watch ? "watch" : "nochange",
     ...applyTag === false ? {} : { tags: CHANGE_TAG },
 });
 
@@ -77,7 +79,7 @@ const postTopic = (params: SendParams): JQuery.Promise<SendResult> =>
         sectiontitle: params.sectionTitle,
         wikitext: params.wikitext,
         nocontent: "",
-        ...commonEditParams(params.applyTag),
+        ...commonEditParams(params.applyTag, params.watch),
     })
         .then((res: unknown) => ({
             ok: true as const,
@@ -185,6 +187,7 @@ interface SubmitRequestParams {
     allowCreate?: boolean;
     /** 是否应用编辑标签；语义见 RequestTypeDefinition.applyTag */
     applyTag?: boolean;
+    watch?: boolean;
     /** 发帖所用 API（目标站） */
     api: mw.Api;
     /** 发帖目标站基址；目标即当前站为空串。重复检测按站隔离，缺省按当前站 */
@@ -305,6 +308,7 @@ const submitRequest = async (params: SubmitRequestParams, hooks: SubmitHooks): P
                     api: params.api,
                 })
                 : await postTopic({
+                    watch: params.watch === true,
                     page: params.page,
                     sectionTitle,
                     wikitext: params.wikitext,

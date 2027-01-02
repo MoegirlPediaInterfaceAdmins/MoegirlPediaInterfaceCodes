@@ -19,7 +19,11 @@
     // default: true 自动加载，using 对已加载模块立即返回
     const openQuickRequest = (type) => {
         mw.loader.using("ext.gadget.QuickRequest").done(() => {
-            window.libQuickRequest.open(type);
+            if (type === "edit") {
+                window.libQuickRequest.open(type, undefined, { offerWatch: true });
+            } else {
+                window.libQuickRequest.open(type);
+            }
         }).fail(() => {
             mw.notify(wgULS("无法加载快速申请工具，请刷新页面重试。", "無法載入快速申請工具，請重新整理頁面後重試。"), { type: "error" });
         });
