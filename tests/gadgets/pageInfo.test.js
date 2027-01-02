@@ -45,8 +45,8 @@ const setup = async ({
         hook: (name) => ({ fire: ($content) => move(name, $content.attr("data-moe-annotation-popup-content"), $content.data("annotationTooltipOrigin")) }),
         loader: {
             using: vi.fn(() => ({
-                done(callback) {
-                    callback();
+                done: (onDone) => {
+                    onDone();
                     return { fail: () => {} };
                 },
             })),
