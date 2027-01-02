@@ -219,7 +219,7 @@ declare global {
         /** QuickRequest 暴露的全局入口，edit / pageInfo 等调用方经此发起请求 */
         libQuickRequest?: {
             /** 打开指定类型的请求对话框；preset 供删除请求等入口预填（阶段 4 起） */
-            open: (type: RequestTypeId, preset?: Record<string, string>) => void;
+            open: (type: RequestTypeId, preset?: Record<string, string>, options?: { offerWatch?: boolean }) => void;
             /** 打开表单并返回关闭事件；不打开时返回 undefined。 */
             openTracked?: (type: RequestTypeId, preset?: Record<string, string>) => JQuery.Promise<MainDialogCloseResult | undefined> | undefined;
         };
@@ -243,6 +243,7 @@ interface MainDialogData {
     initialEditTech?: boolean;
     /** 入口预填值（参数键 → 值），如封禁申诉入口预填的封禁信息；无预填时省略 */
     preset?: Record<string, string>;
+    offerWatch?: boolean;
     /** 配置的预取 promise（承诺不 reject）；程序化表单类型不经配置页，省略 */
     configPromise?: Promise<ConfigResult>;
     /** 预览解析所用 API（目标站 API；delete 在共享站发起时为到主站的 ForeignApi） */
@@ -281,6 +282,7 @@ interface PreviewDialogData {
     allowCreate?: boolean;
     /** 是否应用编辑标签；语义见 RequestTypeDefinition.applyTag */
     applyTag?: boolean;
+    watch?: boolean;
     /** 发帖所用 API（目标站 API；delete 在共享站发起时为到主站的 ForeignApi） */
     api: mw.Api;
     /** 发帖目标站的站点基址；目标即当前站时为空串（成功后跳转 URL 用） */

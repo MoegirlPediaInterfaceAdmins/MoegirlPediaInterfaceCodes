@@ -156,7 +156,7 @@ test("技术页面在有保护记录时仅渲染提出编辑请求，不再渲�
         const links = Array.from(document.querySelectorAll(".page-info-protection-popup a"));
         expect(links.map((link) => link.textContent)).toEqual(["提出编辑请求"]);
         links[0].click();
-        expect(open).toHaveBeenCalledExactlyOnceWith("edit");
+        expect(open).toHaveBeenCalledExactlyOnceWith("edit", undefined, { offerWatch: true });
     }
 });
 
@@ -174,6 +174,6 @@ test("技术页面在无保护记录但不可编辑时仅渲染查看原因与�
         const links = Array.from(document.querySelectorAll(".page-info-protection-popup a"));
         expect(links.map((link) => link.textContent)).toEqual(["点此查看原因", "提出编辑请求"]);
         links[1].click();
-        expect(open).toHaveBeenCalledExactlyOnceWith("edit");
+        expect(open).toHaveBeenCalledExactlyOnceWith("edit", undefined, { offerWatch: true });
     }
 });

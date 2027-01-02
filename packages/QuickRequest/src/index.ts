@@ -63,8 +63,9 @@ const openPreview = (data: PreviewDialogData, mainDialog: MainDialog): void => {
  * preset 供入口预填参数：封禁申诉入口用它预填封禁信息，删除请求（阶段 4）用它预填页面名等。
  * @param type 请求类型 id；edit 在转换表页面上自动落到 editConversiontable，editTech 作为兼容别名打开编辑请求并预勾选沙盒替换选项
  * @param preset 预填值
+ * @param options 入口可选项
  */
-const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Promise<MainDialogCloseResult | undefined> | undefined => {
+const open = (type: RequestTypeId, preset?: Record<string, string>, options?: { offerWatch?: boolean }): JQuery.Promise<MainDialogCloseResult | undefined> | undefined => {
     const definition = resolveRequestType(type, mw.config.get("wgPageName"));
     if (!definition) {
         console.warn("[QuickRequest] 未知的请求类型", type);
@@ -99,6 +100,7 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Prom
         definition,
         context,
         defaultTargetPage,
+        offerWatch: options?.offerWatch === true,
         title: definition.label,
         ...type === "editTech" ? { initialEditTech: true } : {},
         ...preset === undefined ? {} : { preset },
@@ -129,8 +131,8 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Prom
 // 经此发起请求；加载方式见 README「全局入口」——受众相同的入口可用静态依赖，
 // 全站加载的入口（pageInfo）应经 mw.loader.using 按需加载，避免把本包拉给匿名用户
 window.libQuickRequest = {
-    open: (type, preset) => {
-        void open(type, preset);
+    open: (type, preset, options) => {
+        void open(type, preset, options);
     },
     openTracked: open,
 };
