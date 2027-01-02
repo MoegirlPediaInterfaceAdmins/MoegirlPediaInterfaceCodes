@@ -30,9 +30,29 @@ import type {
 type ActiveSpec = Pick<TemplateSpec, "parameters"> & Pick<TypeConfig, "requireAnyOf">;
 /** 配置模板类型的生效规格（含模板调用拼装所需字段）；程序化类型无此形态。 */
 type TemplateActiveSpec = ActiveSpec & TemplateSpec;
+/** 编辑请求对话框的两种模板模式（普通编辑请求 / 以沙盒页面替换的技术编辑请求）。 */
+type EditMode = "edit" | "editTech";
 
 /** 与 OOUI 默认字号下相邻字段的 12px 间距一致。 */
 const FIELD_SPACING = "0.857em";
+
+/**
+ * 从类型配置提取模板规格；配置缺失或未声明有效 template 时返回 null。
+ * @param typeConfig 类型配置
+ * @returns 模板规格或 null
+ */
+const toTemplateSpec = (typeConfig: TypeConfig | null | undefined): TemplateActiveSpec | null => {
+    const template = typeConfig?.template;
+    if (!typeConfig || !template) {
+        return null;
+    }
+    return {
+        template,
+        ...typeConfig.parameters === undefined ? {} : { parameters: typeConfig.parameters },
+        ...typeConfig.requireAnyOf === undefined ? {} : { requireAnyOf: typeConfig.requireAnyOf },
+        ...typeConfig.fixedParams === undefined ? {} : { fixedParams: typeConfig.fixedParams },
+    };
+};
 
 /**
  * 主对话框：按请求类型展示参数表单，提交请求直发。
@@ -70,6 +90,8 @@ class MainDialog extends OO.ui.ProcessDialog {
     private onPreview: ((data: PreviewDialogData) => void) | undefined;
     /** 入口预填值（封禁申诉的封禁信息等）；无预填的类型为 undefined */
     private preset: Record<string, string> | undefined;
+    /** 是否初始勾选「以沙盒页面替换（技术编辑请求）」（兼容 open("editTech")） */
+    private initialEditTech = false;
     /** 预览解析与发帖所用 API 与目标站基址（delete 在共享站发起时指向主站） */
     private api!: mw.Api;
     private targetBase = "";
@@ -79,6 +101,12 @@ class MainDialog extends OO.ui.ProcessDialog {
     /** 配置模板类型的模板规格；程序化类型（delete）为 null */
     private templateSpec: TemplateActiveSpec | null = null;
     private variantInput: OO.ui.DropdownInputWidget | null = null;
+    /** 编辑请求对话框中普通编辑请求与技术编辑请求（沙盒替换）的模板规格、复选框及模式草稿 */
+    private editSpec: TemplateActiveSpec | null = null;
+    private editTechSpec: TemplateActiveSpec | null = null;
+    private editTechInput: OO.ui.CheckboxInputWidget | null = null;
+    private editMode: EditMode = "edit";
+    private editDrafts: Partial<Record<EditMode, Record<string, string>>> = {};
     private paramFields: ParamField[] = [];
     /** 隐藏字段（hidden 参数）的固定值，键 → 值；随参数区重建 */
     private hiddenValues: Record<string, string> = {};
@@ -147,12 +175,18 @@ class MainDialog extends OO.ui.ProcessDialog {
     public override getSetupProcess(data?: OO.ui.Dialog.SetupDataMap & Record<string, unknown>): OO.ui.Process {
         return super.getSetupProcess(data).next(
             (async () => {
-                const { definition, context, defaultTargetPage, configPromise, onPreview, preset, api, targetBase } = data as unknown as MainDialogData;
+                const { definition, context, defaultTargetPage, configPromise, onPreview, preset, initialEditTech, api, targetBase } = data as unknown as MainDialogData;
                 this.definition = definition;
                 this.context = context;
                 this.defaultTargetPage = defaultTargetPage;
                 this.onPreview = onPreview;
                 this.preset = preset;
+                this.initialEditTech = initialEditTech === true;
+                this.editSpec = null;
+                this.editTechSpec = null;
+                this.editTechInput = null;
+                this.editMode = "edit";
+                this.editDrafts = {};
                 this.api = api;
                 this.targetBase = targetBase;
                 this.getActions().setAbilities({ submit: false, preview: false });
@@ -191,9 +225,21 @@ class MainDialog extends OO.ui.ProcessDialog {
                     return;
                 }
 
+                // 编辑请求支持在框内勾选切换为技术编辑请求（Template:编辑请求/技术）；
+                // 仅当由 open("editTech") 显式打开且配置缺失有效 editTech 时报 configError，
+                // 普通 open("edit") 在缺失 editTech 配置时静默降级、不渲染该复选框。
+                let editTechSpec: TemplateActiveSpec | null = null;
+                if (definition.id === "edit") {
+                    editTechSpec = toTemplateSpec(findTypeConfig(result.config, "editTech"));
+                    if (this.initialEditTech && !editTechSpec) {
+                        this.close({ action: "configError", message: wgULS(`${CONFIG_PAGE} 缺少 editTech 类型条目`, `${CONFIG_PAGE} 缺少 editTech 類型條目`) });
+                        return;
+                    }
+                }
+
                 // 表单构建失败与配置无关，单独归因，免得被报成「配置页读取失败」
                 try {
-                    this.buildForm(null, typeConfig);
+                    this.buildForm(null, typeConfig, editTechSpec);
                 } catch (error) {
                     this.close({ action: "formError", message: toErrorMessage(error) });
                     return;
@@ -371,11 +417,13 @@ class MainDialog extends OO.ui.ProcessDialog {
     /**
      * 构建表单。仅在类型内容就绪后调用一次（配置类型在预取落定后，程序化类型在 buildParams 落定后）。
      * 变体类型（userGroup）额外渲染「申请类型」下拉，参数区随选中变体整体重建；
+     * 编辑请求（edit，且配置含有效 editTech）额外渲染沙盒替换复选框；
      * 程序化类型（delete）无变体与模板，programmaticSpec 即初始规格。
      * @param programmaticSpec 程序化表单的规格；配置页类型传 null
      * @param typeConfig 类型配置；程序化类型传 null
+     * @param editTechSpec 编辑请求的可选技术编辑请求规格；非 edit 或配置缺失时为 null
      */
-    private buildForm(programmaticSpec: ActiveSpec | null, typeConfig: TypeConfig | null): void {
+    private buildForm(programmaticSpec: ActiveSpec | null, typeConfig: TypeConfig | null, editTechSpec: TemplateActiveSpec | null = null): void {
         this.typeConfig = typeConfig;
         // 顶栏已展示请求名称。固定字段和动态参数放在同一组，沿用 OOUI 的字段间距。
         this.fieldset = new OO.ui.FieldsetLayout();
@@ -408,16 +456,32 @@ class MainDialog extends OO.ui.ProcessDialog {
             initialSpec = programmaticSpec;
         } else {
             // 校验保证 template 与 variants 至少一项存在，此处判断同时完成类型收窄
-            const template = typeConfig?.template;
-            if (!typeConfig || !template) {
+            const baseSpec = toTemplateSpec(typeConfig);
+            if (!baseSpec) {
                 throw new Error(wgULS("类型配置既无模板也无变体", "類型組態既無模板也無變體"));
             }
-            initialSpec = {
-                template,
-                ...typeConfig.parameters === undefined ? {} : { parameters: typeConfig.parameters },
-                ...typeConfig.requireAnyOf === undefined ? {} : { requireAnyOf: typeConfig.requireAnyOf },
-                ...typeConfig.fixedParams === undefined ? {} : { fixedParams: typeConfig.fixedParams },
-            };
+            if (this.definition.id === "edit" && editTechSpec !== null) {
+                this.editSpec = baseSpec;
+                this.editTechSpec = editTechSpec;
+                this.editMode = this.initialEditTech ? "editTech" : "edit";
+                this.editTechInput = new OO.ui.CheckboxInputWidget({ selected: this.initialEditTech });
+                this.editTechInput.on("change", () => {
+                    this.switchEditMode(this.editTechInput?.isSelected() === true ? "editTech" : "edit");
+                });
+                this.fieldset.addItems([
+                    new OO.ui.FieldLayout(this.editTechInput, {
+                        label: wgULS("以沙盒页面替换（技术编辑请求）", "以沙盒頁面替換（技術編輯請求）"),
+                        align: "inline",
+                        help: wgULS(
+                            "已在沙盒完成整页修改时勾选此项，改为填写沙盒页面与测试用例（使用 Template:编辑请求/技术）。",
+                            "已在沙盒完成整頁修改時勾選此項，改為填寫沙盒頁面與測試用例（使用 Template:编辑请求/技术）。",
+                        ),
+                    }),
+                ]);
+                initialSpec = this.editMode === "editTech" ? editTechSpec : baseSpec;
+            } else {
+                initialSpec = baseSpec;
+            }
         }
 
         // 组约束不指向单个控件，以整组提示呈现（文案随变体重建）。构造方式与方针警告横幅
@@ -475,22 +539,50 @@ class MainDialog extends OO.ui.ProcessDialog {
     }
 
     /**
-     * 按模板规格重建参数区与组约束提示。初次构建与变体切换共用；
-     * 切换变体时已填内容不保留——各变体字段结构不同，保留无意义。
-     * @param spec 生效的表单规格
+     * 在普通编辑请求与技术编辑请求（以沙盒页面替换）之间切换。
+     * 先缓存离开模式的表单值，还原目标模式既有草稿，并将公共字段 reason（修改原因）
+     * 从离开模式同步到目标模式（含清空操作，避免双模式均有草稿时旧原因重新出现）。
+     * @param nextMode 目标模式
      */
-    private rebuildParamArea(spec: ActiveSpec): void {
+    private switchEditMode(nextMode: EditMode): void {
+        if (nextMode === this.editMode) {
+            return;
+        }
+        const targetSpec = nextMode === "editTech" ? this.editTechSpec : this.editSpec;
+        if (!targetSpec) {
+            return;
+        }
+        const currentValues = this.collectValues();
+        this.editDrafts[this.editMode] = currentValues;
+        const existingNextDraft = this.editDrafts[nextMode];
+        const nextDraft: Record<string, string> = existingNextDraft ? { ...existingNextDraft } : {};
+        const hasReason = this.activeSpec?.parameters?.some((param) => param.key === "reason") ?? false;
+        if (hasReason) {
+            nextDraft.reason = currentValues.reason;
+        }
+        this.editMode = nextMode;
+        this.rebuildParamArea(targetSpec, nextDraft);
+    }
+
+    /**
+     * 按模板规格重建参数区与组约束提示。初次构建、变体切换与编辑请求模式切换共用；
+     * 切换变体时不传 draft（各变体字段结构不同），切换编辑请求模式时传入 draft 保留草稿。
+     * @param spec 生效的表单规格
+     * @param draft 切换模式时需还原的草稿（优先级高于 preset / auto / default）
+     */
+    private rebuildParamArea(spec: ActiveSpec, draft?: Record<string, string>): void {
         this.activeSpec = spec;
         // 配置模板类型才有模板规格；程序化类型（delete）的正文不经 buildTemplateWikitext
         this.templateSpec = Reflect.has(spec, "template") ? spec as TemplateActiveSpec : null;
-        // 只移除上个变体的参数与提示，保留「发至」和「申请类型」。
+        // 只移除上个变体/模式的参数与提示，保留「发至」、「申请类型」和沙盒替换复选框。
         this.fieldset.removeItems(this.paramLayouts);
-        // 初始值优先级：入口预填（preset，如封禁申诉入口查好的封禁信息）＞
+        // 初始值优先级：切换模式保留的草稿（含用户显式清空的空串）＞ 入口预填（preset）＞
         // auto: currentPage（本页名，取代旧的 preloadparams[]/$1 预填）＞ 配置 default
         const initialValue = (param: RequestParam): string | undefined => {
+            const draftValue = draft?.[param.key];
             const presetValue = this.preset?.[param.key];
             const autoValue = param.auto === "currentPage" ? this.context.pageName : undefined;
-            return presetValue ?? autoValue ?? param.default;
+            return draftValue ?? presetValue ?? autoValue ?? param.default;
         };
         // 隐藏字段（hidden）不渲染控件，值固定为初始值、随提交一并带出
         // （move 的 original——对齐原生移动表单不显示源页面名）
@@ -686,6 +778,7 @@ class MainDialog extends OO.ui.ProcessDialog {
             widget.setDisabled(sending);
         }
         this.variantInput?.setDisabled(sending);
+        this.editTechInput?.setDisabled(sending);
         this.wikitext.toggle.setDisabled(sending);
     }
 

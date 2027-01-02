@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REQUEST_TYPES } from "#packages/QuickRequest/src/registry.ts";
+import { REQUEST_TYPES, resolveRequestType } from "#packages/QuickRequest/src/registry.ts";
 import type { QuickRequestContext } from "#packages/QuickRequest/src/types.ts";
 
 const moveDefinition = REQUEST_TYPES.move;
@@ -61,15 +61,19 @@ describe("阶段 5 类型的注册记录", () => {
         expect(definition.postMode).toBe("append");
     });
 
-    it("editTech：恒可用，目标为本页讨论页，标题沿用「编辑请求 - 用户 - 日期」", () => {
-        const definition = REQUEST_TYPES.editTech;
-        if (definition === undefined) {
-            throw new Error("editTech 类型未注册");
-        }
-        expect(definition.availability(context)).toBe(true);
-        expect(definition.resolveTarget(context)).toBe("Example_talk");
+    it("editTech：不再作为独立类型注册，经 resolveRequestType 映射到 edit（转换表页亦不落入 editConversiontable）", () => {
+        expect(REQUEST_TYPES.editTech).toBeUndefined();
+
+        const normal = resolveRequestType("editTech", "Template:Example");
+        expect(normal).toBe(REQUEST_TYPES.edit);
+        expect(normal?.availability(context)).toBe(true);
+        expect(normal?.resolveTarget(context)).toBe("Example_talk");
         // 模板正文不带标题；真实用例（CSS 页讨论页）的章节标题与 edit 相同
-        expect(definition.sectionTitle?.(context)).toBe("编辑请求 - Someone - 2026.10.29");
+        expect(normal?.sectionTitle?.(context)).toBe("编辑请求 - Someone - 2026.10.29");
+
+        // 转换表页面上普通 edit 仍落到 editConversiontable，而显式 editTech 须保持映射到 edit
+        expect(resolveRequestType("edit", "MediaWiki:Conversiontable/zh-hans")).toBe(REQUEST_TYPES.editConversiontable);
+        expect(resolveRequestType("editTech", "MediaWiki:Conversiontable/zh-hans")).toBe(REQUEST_TYPES.edit);
     });
 });
 

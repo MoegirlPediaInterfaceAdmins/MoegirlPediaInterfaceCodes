@@ -114,7 +114,8 @@ interface QuickRequestConfig {
 
 /**
  * 请求类型 id。阶段 1 实现 edit / editConversiontable / move / create；
- * 其余 id 已在注册表接口中预留，随阶段 2-5 的里程碑补齐对应定义与配置。
+ * 阶段 2–5 补齐其余类型。其中 editTech 作为 edit 的兼容别名，
+ * 打开编辑请求对话框并预勾选「以沙盒页面替换（技术编辑请求）」选项。
  */
 type RequestTypeId =
     | "edit"
@@ -238,6 +239,8 @@ interface MainDialogData {
     defaultTargetPage: string;
     /** 对话框标题（类型 label）。OO.ui.Dialog 会读取打开数据里的 title 覆写静态标题。 */
     title: string;
+    /** 是否初始勾选「以沙盒页面替换（技术编辑请求）」（兼容 open("editTech") 入口） */
+    initialEditTech?: boolean;
     /** 入口预填值（参数键 → 值），如封禁申诉入口预填的封禁信息；无预填时省略 */
     preset?: Record<string, string>;
     /** 配置的预取 promise（承诺不 reject）；程序化表单类型不经配置页，省略 */

@@ -215,19 +215,7 @@ const checkuserRecordDefinition: RequestTypeDefinition = {
     postMode: "append",
 };
 
-/**
- * 技术编辑请求（阶段 5）：面向 JS/CSS/JSON/模板页面的编辑请求，发到本页讨论页。
- * 模板正文不带章节标题（区别于其余编辑请求族变体），走 addtopic；章节标题沿用
- * 版面既有的「编辑请求 - 用户 - 日期」——两个真实用例（CSS 页讨论页，2026-10）均如此，
- * 与 edit 同格式。入口由 pageInfo 在技术页面条件下追加（见 Gadget-pageInfo.js）。
- */
-const editTechDefinition: RequestTypeDefinition = {
-    ...editDefinition,
-    id: "editTech",
-    label: wgULS("技术编辑请求", "技術編輯請求"),
-};
-
-/** 请求类型注册表（阶段 1-5 全量）。 */
+/** 请求类型注册表（阶段 1-5 全量；editTech 作为 edit 的兼容别名在 resolveRequestType 处理）。 */
 const REQUEST_TYPES: Partial<Record<RequestTypeId, RequestTypeDefinition>> = {
     edit: editDefinition,
     editConversiontable: editConversiontableDefinition,
@@ -238,12 +226,12 @@ const REQUEST_TYPES: Partial<Record<RequestTypeId, RequestTypeDefinition>> = {
     "delete": deleteDefinition,
     vandalReport: vandalReportDefinition,
     checkuserRecord: checkuserRecordDefinition,
-    editTech: editTechDefinition,
 };
 
 /**
  * 解析请求类型：edit 在转换表页面上自动落到 editConversiontable——
- * site-lib 旧函数 wgGetEditRequestPreload 的特例判断迁移至此，调用方无需感知。
+ * site-lib 旧函数 wgGetEditRequestPreload 的特例判断迁移至此，调用方无需感知；
+ * editTech 作为 edit 的兼容别名，始终映射到 edit（即使当前在转换表页面也不落入 editConversiontable）。
  * @param id 入口请求的类型 id
  * @param pageName 当前页面名
  * @returns 类型定义；id 未注册时为 undefined
@@ -251,6 +239,9 @@ const REQUEST_TYPES: Partial<Record<RequestTypeId, RequestTypeDefinition>> = {
 const resolveRequestType = (id: RequestTypeId, pageName: string): RequestTypeDefinition | undefined => {
     if (id === "edit" && CONVERSION_TABLE_PATTERN.test(pageName)) {
         return REQUEST_TYPES.editConversiontable;
+    }
+    if (id === "editTech") {
+        return REQUEST_TYPES.edit;
     }
     return REQUEST_TYPES[id];
 };

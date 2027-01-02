@@ -61,7 +61,7 @@ const openPreview = (data: PreviewDialogData, mainDialog: MainDialog): void => {
 /**
  * 打开指定类型的请求对话框。
  * preset 供入口预填参数：封禁申诉入口用它预填封禁信息，删除请求（阶段 4）用它预填页面名等。
- * @param type 请求类型 id；edit 在转换表页面上自动落到 editConversiontable
+ * @param type 请求类型 id；edit 在转换表页面上自动落到 editConversiontable，editTech 作为兼容别名打开编辑请求并预勾选沙盒替换选项
  * @param preset 预填值
  */
 const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Promise<MainDialogCloseResult | undefined> | undefined => {
@@ -100,6 +100,7 @@ const open = (type: RequestTypeId, preset?: Record<string, string>): JQuery.Prom
         context,
         defaultTargetPage,
         title: definition.label,
+        ...type === "editTech" ? { initialEditTech: true } : {},
         ...preset === undefined ? {} : { preset },
         ...definition.programmaticForm === undefined ? { configPromise: prefetchConfig() } : {},
         api: getApiForSite(site),

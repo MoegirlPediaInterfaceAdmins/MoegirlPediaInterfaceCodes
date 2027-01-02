@@ -5,25 +5,52 @@ import { expect, onTestFinished, test, vi } from "vitest";
 
 const source = await readFile(new URL("../../src/gadgets/pageInfo/Gadget-pageInfo.js", import.meta.url), "utf8");
 
-const setup = async ({ skin, wgUserName, wgRestrictionEdit }) => {
+const setup = async ({
+    skin,
+    wgUserName,
+    wgRestrictionEdit,
+    wgNamespaceNumber = 0,
+    wgPageName = "Test",
+    wgPageContentModel = "wikitext",
+    talkPage = "Talk:Test",
+}) => {
     const { window } = new JSDOM(
         '<div id="p-views"><ul class="vector-menu-content-list"></ul></div><div id="pagetools-desktop-container"><div class="edit-button-group"></div></div>',
         { url: "https://example.test/", runScripts: "outside-only" },
     );
     onTestFinished(() => window.close());
     const $ = jQueryFactory(window);
-    const config = { wgNamespaceNumber: 0, wgScriptPath: "", wgPageName: "Test", wgIsProbablyEditable: false, skin, wgUserName, wgRestrictionEdit };
+    const config = {
+        wgNamespaceNumber,
+        wgScriptPath: "",
+        wgPageName,
+        wgPageContentModel,
+        wgIsProbablyEditable: false,
+        skin,
+        wgUserName,
+        wgRestrictionEdit,
+    };
     const move = vi.fn();
+    const open = vi.fn();
     const loadMessagesIfMissing = vi.fn().mockResolvedValue(undefined);
     const request = vi.fn().mockResolvedValue({ query: { pages: [{ actions: { edit: false } }] } });
     const popups = [];
     window.$ = $;
     window.wgULS = (hans) => hans;
-    window.libGetPageNames = () => ({ talkPage: "Talk:Test" });
+    window.libGetPageNames = () => ({ talkPage });
+    window.libQuickRequest = { open };
     window.matchMedia = () => ({ matches: true, addEventListener: () => {} });
     window.mw = {
         config: { get: (keys) => Array.isArray(keys) ? Object.fromEntries(keys.map((key) => [key, config[key]])) : config[keys] },
         hook: (name) => ({ fire: ($content) => move(name, $content.attr("data-moe-annotation-popup-content"), $content.data("annotationTooltipOrigin")) }),
+        loader: {
+            using: vi.fn(() => ({
+                done: (onDone) => {
+                    onDone();
+                    return { fail: () => {} };
+                },
+            })),
+        },
         msg: (key) => key,
         Api: class {
             post = request;
@@ -40,7 +67,7 @@ const setup = async ({ skin, wgUserName, wgRestrictionEdit }) => {
         updateDimensions = () => {};
     } } };
     await window.eval(source);
-    return { document: window.document, $, move, popups, loadMessagesIfMissing };
+    return { document: window.document, $, move, popups, loadMessagesIfMissing, open };
 };
 
 test("页顶保护锁独立于正文注解，打开后保存导航弹窗来源且不会重复创建", async () => {
@@ -111,5 +138,42 @@ test("关闭前复查鼠标和焦点，离开浮层后才关闭", async () => {
     } finally {
         $.fn.is.mockRestore();
         vi.useRealTimers();
+    }
+});
+
+test("技术页面在有保护记录时仅渲染提出编辑请求，不再渲染技术编辑请求", async () => {
+    for (const page of [
+        { wgNamespaceNumber: 10, wgPageName: "Template:Example", talkPage: "Template_talk:Example" },
+        { wgNamespaceNumber: 8, wgPageName: "MediaWiki:Common.css", wgPageContentModel: "css", talkPage: "MediaWiki_talk:Common.css" },
+    ]) {
+        const { document, open } = await setup({
+            skin: "vector-2022",
+            wgUserName: "Example",
+            wgRestrictionEdit: ["sysop"],
+            ...page,
+        });
+        document.querySelector("#p-views .page-info-protection").click();
+        const links = Array.from(document.querySelectorAll(".page-info-protection-popup a"));
+        expect(links.map((link) => link.textContent)).toEqual(["提出编辑请求"]);
+        links[0].click();
+        expect(open).toHaveBeenCalledExactlyOnceWith("edit");
+    }
+});
+
+test("技术页面在无保护记录但不可编辑时仅渲染查看原因与提出编辑请求，不再渲染技术编辑请求", async () => {
+    for (const page of [
+        { wgNamespaceNumber: 10, wgPageName: "Template:Example", talkPage: "Template_talk:Example" },
+        { wgNamespaceNumber: 8, wgPageName: "MediaWiki:Common.css", wgPageContentModel: "css", talkPage: "MediaWiki_talk:Common.css" },
+    ]) {
+        const { document, open } = await setup({
+            skin: "moeskin",
+            wgUserName: "Example",
+            ...page,
+        });
+        document.querySelector(".edit-button-group .page-info-protection").click();
+        const links = Array.from(document.querySelectorAll(".page-info-protection-popup a"));
+        expect(links.map((link) => link.textContent)).toEqual(["点此查看原因", "提出编辑请求"]);
+        links[1].click();
+        expect(open).toHaveBeenCalledExactlyOnceWith("edit");
     }
 });
