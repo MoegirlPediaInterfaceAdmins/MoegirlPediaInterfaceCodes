@@ -500,6 +500,12 @@ describe("MainDialog 编辑请求内的技术编辑请求（沙盒替换）选�
         expect(fieldByKey(dialog, "sandbox").widget.getValue()).toBe("Template:Example/sandbox");
         expect(fieldByKey(dialog, "test").widget.getValue()).toBe("Template:Example/testcases");
         expect(fieldByKey(dialog, "reason").widget.getValue()).toBe("按沙盒整页更新");
+
+        // 两种模式均有草稿时，清空 reason 再切换回 edit：已清除的 reason 不应重新出现
+        fieldByKey(dialog, "reason").widget.setValue("");
+        dialog.editTechInput?.setSelected(false);
+        expect(fieldByKey(dialog, "original").widget.getValue()).toBe("旧内容");
+        expect(fieldByKey(dialog, "reason").widget.getValue()).toBe("");
     });
 
     it("initialEditTech=true 预勾选并预填 preset；清空预填字段后往返切换不被旧 preset 覆写", async () => {

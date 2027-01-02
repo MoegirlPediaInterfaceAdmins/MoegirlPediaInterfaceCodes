@@ -541,7 +541,7 @@ class MainDialog extends OO.ui.ProcessDialog {
     /**
      * 在普通编辑请求与技术编辑请求（以沙盒页面替换）之间切换。
      * 先缓存离开模式的表单值，还原目标模式既有草稿，并将公共字段 reason（修改原因）
-     * 从离开模式同步到目标模式（当前非空或目标模式尚未有草稿时自然继承）。
+     * 从离开模式同步到目标模式（含清空操作，避免双模式均有草稿时旧原因重新出现）。
      * @param nextMode 目标模式
      */
     private switchEditMode(nextMode: EditMode): void {
@@ -558,10 +558,7 @@ class MainDialog extends OO.ui.ProcessDialog {
         const nextDraft: Record<string, string> = existingNextDraft ? { ...existingNextDraft } : {};
         const hasReason = this.activeSpec?.parameters?.some((param) => param.key === "reason") ?? false;
         if (hasReason) {
-            const currentReason = currentValues.reason;
-            if (currentReason.trim() !== "" || existingNextDraft === undefined) {
-                nextDraft.reason = currentReason;
-            }
+            nextDraft.reason = currentValues.reason;
         }
         this.editMode = nextMode;
         this.rebuildParamArea(targetSpec, nextDraft);
