@@ -1,8 +1,8 @@
 "use strict";
 $(() => (async () => {
-    const { wgIsArticle, wgUserGroups, wgPageName, wgUserName, wgTitle } = mw.config.get();
+    const { wgUserGroups, wgPageName, wgUserName, wgTitle } = mw.config.get();
 
-    if (!wgIsArticle || !wgUserGroups.includes("sysop") || !$(".mw-category-generated > div")[0]) {
+    if (!wgUserGroups.includes("sysop") || !$(".mw-category-generated > div")[0]) {
         return;
     }
 

@@ -12,7 +12,7 @@ $(() => {
     const wgCurRevisionId = mw.config.get("wgCurRevisionId") || -1;
     const wgRevisionId = mw.config.get("wgRevisionId") || -1;
     const MOEPAD_JS_BRIDGE_KEY = "callFlutterUserFeedback";
-    if (!wgIsArticle || wgArticleId === 0 || mw.config.get("wgAction") !== "view") {
+    if (!wgIsArticle || wgArticleId === 0) {
         return;
     }
     const userIsAutoconfirmed = mw.config.get("wgUserGroups").includes("autoconfirmed");

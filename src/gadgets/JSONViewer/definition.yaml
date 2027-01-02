@@ -8,13 +8,16 @@ supportsUrlLoad: false
 
 skins: []
 
-actions: []
+actions:
+  - view
 
 categories: []
 
 namespaces: []
 
-contentModels: []
+contentModels:
+  - json
+  - text
 
 type: general
 

@@ -9,13 +9,16 @@ supportsUrlLoad: false
 skins:
   - vector-2022
 
-actions: []
+actions:
+  - view
 
 categories: []
 
-namespaces: []
+namespaces:
+  - 0
 
-contentModels: []
+contentModels:
+  - wikitext
 
 type: general
 

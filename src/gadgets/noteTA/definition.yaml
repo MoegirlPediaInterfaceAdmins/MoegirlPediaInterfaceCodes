@@ -8,7 +8,9 @@ supportsUrlLoad: false
 
 skins: []
 
-actions: []
+actions:
+  - view
+  - edit
 
 categories: []
 

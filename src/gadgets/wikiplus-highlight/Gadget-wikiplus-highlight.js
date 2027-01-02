@@ -1,6 +1,6 @@
 "use strict";
 (async () => {
-    if (mw.config.get("wgIsArticle") && mw.config.get("wgAction") === "view") {
+    if (mw.config.get("wgIsArticle")) {
         try {
             await libCachedCode.loadFirst(
                 libCachedCode.jsDelivrURLs("https://cdn.jsdelivr.net/npm/wikiplus-highlight@3.6.1/dist/main.min.js"),
