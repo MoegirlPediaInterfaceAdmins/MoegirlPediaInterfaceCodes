@@ -1,62 +1,51 @@
 import { readFile } from "node:fs/promises";
 import { jQueryFactory } from "jquery/factory";
 import { JSDOM } from "jsdom";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 const source = await readFile(new URL("../../src/gadgets/Logout-confirm/Gadget-Logout-confirm.js", import.meta.url), "utf8");
 
-const setup = async (specialPage, content = "", traditional = false) => {
-    const { window } = new JSDOM(`
-        <div id="pt-logout"><a href="/Special:Userlogout?logoutToken=test&returnto=Main">Logout</a></div>
-        <div class="moe-user-dropdown-inner"><a id="logout" href="/Special:Userlogout?logoutToken=moetest&returnto=Main">Logout</a></div>
-        <div id="mw-content-text">${content}</div>
-    `, {
+const setup = (html) => {
+    const { window } = new JSDOM(html, {
         url: "https://mzh.moegirl.org.cn/Test",
         runScripts: "outside-only",
     });
     onTestFinished(() => window.close());
     const $ = jQueryFactory(window);
-    Object.assign(window, {
-        $,
-        wgULS: (hans, hant) => traditional ? hant : hans,
-        mw: { config: { get: () => specialPage } },
-    });
-    window.eval(source);
-    await new Promise((resolve) => $(resolve));
-    return $;
+    window.$ = $;
+    const loadGadget = async () => {
+        window.eval(source);
+        await new Promise((resolve) => $(resolve));
+    };
+    const click = (selector) => $(selector)[0].dispatchEvent(new window.Event("click", { bubbles: true, cancelable: true }));
+    return { $, loadGadget, click };
 };
 
-test("removes only the logout token from both skins' navigation links", async () => {
-    const $ = await setup(false);
-    for (const selector of ["#pt-logout a", "#logout"]) {
-        const url = new URL($(selector)[0].href);
-        expect(url.pathname).toBe("/Special:Userlogout");
-        expect(url.search).toBe("?returnto=Main");
+test.each(["before", "after"])("blocks direct logout when MediaWiki binds %s the gadget and allows native navigation", async (order) => {
+    const { $, loadGadget, click } = setup('<li id="pt-logout"><a data-mw="interface" href="/Special:UserLogout?returnto=Main"><span>退出</span></a></li>');
+    const link = $("#pt-logout a");
+    const logout = vi.fn((event) => event.preventDefault());
+    if (order === "before") {
+        link.on("click", logout);
     }
+    await loadGadget();
+    if (order === "after") {
+        link.on("click", logout);
+    }
+
+    expect(click("#pt-logout span")).toBe(true);
+    expect(logout).not.toHaveBeenCalled();
+    expect(link.attr("href")).toBe("/Special:UserLogout?returnto=Main");
 });
 
-test.each([
-    [false, "如果您想退出萌娘百科账号，请", "点此退出"],
-    [true, "如果您想登出萌娘百科賬號，請", "點此登出"],
-])("keeps the native tokenized confirmation link and uses a Codex button (traditional=%j)", async (traditional, message, label) => {
-    const $ = await setup("Userlogout", '<p>If you wish to log out <a href="/Special:Userlogout?logoutToken=confirm&amp;returnto=Main" class="mw-ui-button mw-ui-progressive">log out</a></p>', traditional);
-    const link = $("#mw-content-text a");
-    expect($("#mw-content-text").text()).toBe(message + label);
-    expect(link[0].tagName).toBe("A");
-    expect(link[0].href).toBe("https://mzh.moegirl.org.cn/Special:Userlogout?logoutToken=confirm&returnto=Main");
-    expect(link.attr("target")).toBe("_self");
-    expect(link.hasClass("mw-ui-button")).toBe(false);
-    expect(link.hasClass("cdx-button--fake-button--enabled")).toBe(true);
-});
+test("leaves ordinary logout links and the native confirmation form untouched without a menu link", async () => {
+    const form = '<form action="/Special:UserLogout" method="post"><button type="submit">提交</button></form>';
+    const { $, loadGadget, click } = setup(`<div id="mw-content-text"><a href="/Special:UserLogout">退出</a>${form}</div>`);
+    const handler = vi.fn();
+    $("a").on("click", handler);
+    await loadGadget();
 
-test("leaves the logged-out and other non-confirmation pages untouched", async () => {
-    const html = '<p>If you wish to log out</p><a id="mw-returnto">Return</a>';
-    const $ = await setup("Userlogout", html);
-    expect($("#mw-content-text").html()).toBe(html);
-});
-
-test("preserves a logout confirmation form without a tokenized link", async () => {
-    const html = '<p>If you wish to log out</p><form action="/Special:Userlogout" method="post"><input type="hidden" name="logoutToken" value="confirm"><button type="submit">Log out</button></form>';
-    const $ = await setup("Userlogout", html);
-    expect($("#mw-content-text").html()).toBe(html);
+    expect(click("a")).toBe(true);
+    expect(handler).toHaveBeenCalledOnce();
+    expect($("#mw-content-text form")[0].outerHTML).toBe(form);
 });
