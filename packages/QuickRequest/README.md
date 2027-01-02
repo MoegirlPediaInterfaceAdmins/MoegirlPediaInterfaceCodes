@@ -10,7 +10,7 @@
 
 ## 功能
 
-- **全局入口**：`window.libQuickRequest.open(type)`——edit / pageInfo 等调用方经此发起请求（与 site-lib 暴露 `window.libGetPageNames` 的做法一致）。加载方式按调用方受众选择：受众与本包一致（`rights: [edit]`）的入口（如 edit）可用静态依赖；对匿名用户也加载的入口（pageInfo）应去掉静态依赖、点击时 `mw.loader.using("ext.gadget.QuickRequest")` 按需加载——依赖链不受 rights 过滤（站内 lib 类 gadget 以 `rights: [hidden]` 靠依赖拉起即是此机制），静态依赖会把本包及其重依赖拉给全站。`open("edit")` 在转换表页面（`MediaWiki:Conversiontable/zh-*`）自动落到 `editConversiontable` 类型。
+- **全局入口**：`window.libQuickRequest.open(type)`——edit / pageInfo 等调用方经此发起请求（与 site-lib 暴露 `window.libGetPageNames` 的做法一致）。加载方式按调用方受众选择：受众与本包一致（`rights: [edit]`）的入口（如 edit）可用静态依赖；对匿名用户也加载的入口（pageInfo）应去掉静态依赖、点击时 `mw.loader.using("ext.gadget.QuickRequest")` 按需加载——依赖链不受 rights 过滤（站内 lib 类 gadget 以 `rights: [hidden]` 靠依赖拉起即是此机制），静态依赖会把本包及其重依赖拉给全站。`open("edit")` 在转换表页面（`MediaWiki:Conversiontable/zh-*`）自动落到 `editConversiontable` 类型；`open("editTech")` 作为 `edit` 的兼容别名，打开编辑请求对话框并预勾选「以沙盒页面替换（技术编辑请求）」选项（在转换表页面也不会落入 `editConversiontable`）。
 - **加载形态**：definition 为 `default: true` + `hidden: true`，与 site-js 相同——默认全站启用、不出现在偏好设置，入口可见性由各类型的 availability 与 `rights: [edit]` 控制。模块求值不发起任何 API 请求，配置页在首次 `open` 时才预取（幂等）。
 - **发送流程**：填参数（必填项即时校验、组约束整组提示）→「提交请求」直发（自动确认用户可先「预览」）；提交前依次过确认项与重复确认——同站 10 分钟内提交过相同标题（无标题类型为相同正文）的请求会先弹「返回 / 仍要提交」（见「重复提交确认」）。预览是叠在主对话框之上的独立对话框，「返回」只关预览、主框原样保留，可反复修改再次预览；所有用户都可展开主框的「查看待提交的 wikitext」折叠区核对待提交正文。
 - **预览**：`action=parse` 带 `pst=1`，先做保存前变换（`{{subst:}}`、模板内的 `~~~~`）再解析，与真实保存后的渲染一致；`title` 传发帖目标页，`{{ARTICLEPAGENAME}}` 等页面上下文相关魔法字按目标页解析。「预览」按钮仅自动确认用户可见；渲染失败提示后留在主框，可直接提交。
@@ -21,7 +21,7 @@
 - **删除请求（阶段 4，requestDeletion 并入）**：`open("delete")` 打开「请求删除」对话框——理由下拉（选项打开时从 `MediaWiki:Filedelete-reason-dropdown`（File 命名空间）/ `MediaWiki:Deletereason-dropdown` 的渲染 HTML 解析，失败降级为只有「其他」）+ 详情 + 批量提删（勾选后展开页面清单，一行一个；仅持有 autopatrol 权限的用户可见）+「按回车提交」偏好（持久化到 LocalObjectStorage，读取时回退旧 `AnnTools-requestDeletion` 键）。正文为手工拼装的纯文本（非模板调用，走程序化表单、不经配置页），标题「请求删除页面：[[页面]] - 用户 - 日期」/批量「批量删除请求 - 用户 - 日期」，格式与旧工具逐字一致；批量清单解析（`cm:`/`zhmoe:` 前缀分流、去重、非法行报错）与重定向检测（按站点分批查询，重定向页以 `{{NoRedirectLink}}` 链接）在预览前完成。入口为「提出删除请求」按钮：MoeSkin 下挂在皮肤的页面工具列（`moeskin.pagetools` 扩展点，与 report、shortlink 等小工具一致），其余皮肤挂在 p-cactions（zh 站与共享站相同），守卫沿用旧工具：页面已存在且非特殊命名空间、讨论版各级版面自身与已挂 `{{will2Be2Deleted}}` 的页面不显示、巡查员/管理员默认不显示（`?AnnTools-debug=requestDeletion` 调试开关保留）。共享站发起时发帖至主站版面：被申请删除的页面名自动加 `cm:` 前缀，预览解析、发帖、锚点回读经 `mw.ForeignApi` 在主站执行，成功后跳转带主站基址；编辑标签随之从旧工具的 `Automation tool` 换为 `Automation tool|QuickRequest`（部署前置事项）。
 - **反破坏举报申请（阶段 5）**：`open("vandalReport", { 1: 用户名 })`——收位置参数 1=被举报者用户名、2=申请理由。正文模板 `Template:编辑请求/反破坏举报申请` 以 `==提请将[[User:…]]列入破坏者列表==` 开头（标题由模板生成），走 **append 模式**。**无自有入口**（第五轮评审决定）：站内挂载方调用 `open("vandalReport", …)` 自行决定入口位置（部署前置事项）；open 层守卫对齐版面 `萌娘百科_talk:长期破坏者` 自身的编辑保护（autoconfirmed）——能手动发提请帖的就能用表单，提请环节无用户组限制（反破坏方针限制的是 Abuse 的认定环节）。发帖版面缺省 `萌娘百科_talk:长期破坏者`——模板 doc 标注「目前是」，实际以配置页 `targetPage` 为准。
 - **用户查核记录（阶段 5）**：`open("checkuserRecord")`——收 日期/申请者/执行人/被查核对象/事由/结果/备注/reason 命名参数。正文模板 `Template:编辑请求/用户查核记录` 以 `== 新增查核记录 - … ==` 开头（标题含 subst 魔法字、存盘时替换），走 **append 模式**，发到记录页的讨论页（`萌娘百科_talk:用户查核记录`——记录页自身受 patrolleredit 保护，真实话题均在讨论页）。**无自有入口**（第五轮评审决定）：站内挂载方调用 `open("checkuserRecord")`（部署前置事项）；open 层守卫为自动确认用户（autoconfirmed，非查核员亦可提请增补记录）。
-- **技术编辑请求（阶段 5）**：`open("editTech")`——收 sandbox / test（选填）/ reason。正文模板 `Template:编辑请求/技术` 不带章节标题（区别于其余编辑请求族变体），走 addtopic，章节标题沿用版面既有的「编辑请求 - 用户 - 日期」（真实用例核实）。入口由 pageInfo 在技术页面（模板命名空间或 JS/CSS/JSON 内容模型）的保护信息里、普通编辑请求旁追加「提出技术编辑请求」。
+- **技术编辑请求（阶段 5，已并入编辑请求）**：已并入「编辑请求」对话框内作为「以沙盒页面替换（技术编辑请求）」勾选选项（`editConversiontable` 不显示），`pageInfo` 不再单设入口。勾选后改为填写 `sandbox` / `test`（选填）/ `reason`（切换时保留各自草稿并同步修改原因）；正文模板 `Template:编辑请求/技术` 不带章节标题（区别于其余编辑请求族变体），走 addtopic，章节标题沿用版面既有的「编辑请求 - 用户 - 日期」（真实用例核实）。`open("editTech")` 保留为 `edit` 的兼容别名，打开编辑请求对话框并预勾选该选项。
 - **提交前确认**：edit 类型带方针修改提醒（editRequestWarning 的迁移）——当前页属于「萌娘百科方针 / 萌娘百科指引」分类且用户不在跳过名单（patroller / sysop / techeditor / interface-admin / staff）时，主对话框打开即以横幅提示，提交前再逐条确认。分类优先读 `mw.config` 的 `wgCategories`（零请求）；Gadget-edit 的入口在编辑视图上，而 `action=edit` 不渲染页面、`wgCategories` 为空——此时回退为按标题查分类（`prop=categories&clcategories=` 只列方针/指引两项的轻查询，失败按未命中处理）。
 - **失败处理**：登录失效、限流、页面保护、滥用过滤器等给出中文说明，可在同一对话框内「重试」，已填内容不丢。
 - **签名**：不外部追加——各模板以 `sign` 参数的缺省值输出 `——~~~~`。
@@ -106,7 +106,8 @@ tests/
 ├── storage.test.ts     # 提交记录读写（vi.stubGlobal 桩 LocalObjectStorage：未写回空、写后读回、读时清超窗与未来时间戳项并回写、超上限截断、存储异常不外抛、损坏记录丢弃）
 ├── submissionHistory.test.ts # 同键命中（窗口边界/标题键/append 正文键/多条取最近）、耗时文案与确认正文
 ├── uitext.test.ts     # 界面文案解析（字符串直书、对象形态、hant 回落）
-├── registry.test.ts   # move 的移动到自身校验（同名/下划线空格/首字母大小写/放行）、阶段 5 类型注册（可见性/目标页/append）
+├── registry.test.ts   # move 的移动到自身校验（同名/下划线空格/首字母大小写/放行）、阶段 5 类型注册（可见性/目标页/append）与 editTech 别名映射
+├── editTechOption.test.ts # 编辑请求内沙盒替换（技术编辑请求）复选框切换、草稿保留与 reason 同步、校验/按钮/核对区联动、config 缺失降级与 open("editTech") 透传
 ├── send.test.ts       # 发送参数组装与 submitRequest 编排（vi.mock 桩掉消息框与存储：确认项、重复确认、重试分支与记录先于锚点回读的时序）
 ├── api.test.ts        # 渲染预览能力判断（canPreviewParse：自动确认用户才发起 parse）
 └── setup.ts           # wgULS / libPrefixNumber 直通实现（node 环境没有 site-lib，且 errors.ts 的文案表在模块求值时调用它）
