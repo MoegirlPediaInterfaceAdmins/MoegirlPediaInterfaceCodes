@@ -100,7 +100,7 @@ const load = async (onEdit, options = {}) => {
             config: {
                 get: (keys) => {
                     const values = {
-                        wgPageName: "TestPage",
+                        wgPageName: options.pageName ?? "TestPage",
                         wgUserName: "Tester",
                         wgArticleId: 1,
                     };
@@ -122,7 +122,10 @@ const load = async (onEdit, options = {}) => {
                     }
                     return response;
                 };
-                get = (params) => {
+                get = async (params) => {
+                    if (params.action === "parse" && options.readSource) {
+                        return { parse: { wikitext: { "*": await options.readSource(params) } } };
+                    }
                     if (params.action !== "query" || params.prop !== "revisions") {
                         throw new Error(`unexpected api.get ${JSON.stringify(params)}`);
                     }
@@ -144,9 +147,10 @@ const load = async (onEdit, options = {}) => {
                     }
                     parseCalls.push(params);
                     await options.onParse?.(params, { getSnapshot, setSnapshot });
+                    const converted = options.convert ? options.convert(params) : `converted-${params.uselang}`;
                     return {
                         parse: {
-                            text: { "*": `<pre id="converted">converted-${params.uselang}</pre>` },
+                            text: { "*": $("<div>").append($("<pre>").attr("id", "converted").text(converted))[0].outerHTML },
                         },
                     };
                 };
@@ -158,6 +162,7 @@ const load = async (onEdit, options = {}) => {
                 notifications.push(args);
             },
         },
+        OpenCC: options.openCC,
         OO: {
             ui: {
                 ProcessDialog: class {},
@@ -739,4 +744,61 @@ test("全部失败时同样不关闭窗口，重试会重新提交全部目标�
     expect(dialog.close).toHaveBeenCalledWith({ action: "submit" });
     expect(successNotifications(notifications)).toHaveLength(1);
     expectReloadAttempt(reloads, navigationErrors);
+});
+
+const convertSource = ({ text }) => text.split('<pre id="converted">-{}-')[1].split("</pre>")[0].replaceAll("用户", "用戶").replaceAll("标识", "標識");
+
+test("Gadget 的 doc 不经繁简转换，名称、说明及其他模板参数仍转换", async () => {
+    const { dialog, parseCalls, calls } = await load(() => Promise.resolve({ edit: { result: "Success", newrevid: 200 } }), {
+        pageName: "MediaWiki:Gadget-example/zh-cn",
+        config: { main: ["zh-tw"], dependent: { "zh-hant": "zh-tw" }, useOpenCC: true },
+        convert: convertSource,
+        openCC: { Converter: () => (text) => text.replaceAll("缓存", "快取") },
+    });
+    dialog.config.dependentInv = { "zh-tw": ["zh-tw", "zh-hant"] };
+    dialog.config.noteTAStr = "G1=MediaWiki";
+    const input = "{{Gadget|用户标识|用户标识{{color|red|缓存}}|doc=Help:用户标识#缓存/名稱空間|remind=缓存}}";
+    await dialog.getVariants(input);
+    expect(parseCalls[0].text).not.toContain("Help:用户标识#缓存/名稱空間");
+    expect(dialog.textInputs["zh-tw"].getValue()).toBe("{{Gadget|用戶標識|用戶標識{{color|red|快取}}|doc=Help:用户标识#缓存/名稱空間|remind=快取}}");
+    await dialog.getActionProcess("submit").result;
+    expect(calls.map(({ text }) => text)).toEqual(Array(2).fill(dialog.textInputs["zh-tw"].getValue()));
+});
+
+test.each([
+    ["{{Gadget|用户标识|[[Help:用户标识|用户标识]]|doc=Help:用户标识}}", "{{Gadget|用戶標識|[[Help:用户标识|用戶標識]]|doc=Help:用户标识}}"],
+    ["{{Other|doc=用户标识}}", "{{Other|doc=用戶標識}}"],
+])("保持原有链接转换及其他模板的 doc 行为：%s", async (input, expected) => {
+    const { dialog } = await load(vi.fn(), {
+        config: { main: ["zh-tw"], useOpenCC: false },
+        convert: convertSource,
+    });
+    await dialog.getVariants(input);
+    expect(dialog.textInputs["zh-tw"].getValue()).toBe(expected);
+});
+
+test.each([
+    ["MediaWiki:Gadget-example/zh-tw", "{{Gadget|用戶標識|doc=Help:用户标识}}", true],
+    ["MediaWiki:Gadget-example/zh-cn", "{{Gadget|用戶標識|doc=Help:用戶標識}}", false],
+    ["MediaWiki:Other/zh-tw", "{{Gadget|用戶標識|doc=Help:用戶標識}}", false],
+])("默认源 %s 优先采用大陆简体文档链接", async (pageName, expected, readsCanonical) => {
+    const readSource = vi.fn(({ page }) => page ? "{{Gadget|用户标识|doc=Help:用户标识}}" : "{{Gadget|用戶標識|doc=Help:用戶標識}}");
+    const { dialog } = await load(vi.fn(), { pageName, readSource, config: { autoPopulate: true } });
+    expect(dialog.prepopContent).toBe(expected);
+    expect(readSource.mock.calls.map(([params]) => params.page)).toEqual(readsCanonical ? [undefined, "MediaWiki:Gadget-example/zh-cn"] : [undefined]);
+});
+
+test("大陆简体描述缺失时保留当前 doc", async () => {
+    const input = "{{Gadget|用戶標識|doc=Help:用戶標識}}";
+    const { dialog } = await load(vi.fn(), {
+        pageName: "MediaWiki:Gadget-example/zh-tw",
+        config: { autoPopulate: true },
+        readSource: ({ page }) => {
+            if (page) {
+                throw new Error("missingtitle");
+            }
+            return input;
+        },
+    });
+    expect(dialog.prepopContent).toBe(input);
 });
