@@ -129,7 +129,6 @@
     - edit
     - LocalObjectStorage
     - localforage
-    - jQueryLazyload
     - prism-core
     - prism-language-css
     - prism-language-javascript
