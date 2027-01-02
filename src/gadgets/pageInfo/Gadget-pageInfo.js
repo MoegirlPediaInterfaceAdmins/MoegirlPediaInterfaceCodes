@@ -70,7 +70,7 @@
     const notEditable = !!wgUserName && mw.config.get("wgIsProbablyEditable") === false;
     // 技术编辑请求（Template:编辑请求/技术，QuickRequest 阶段 5）的适用页面：模板命名空间，
     // 或 JS/CSS/JSON 等技术内容模型（真实用例均在模板 CSS 子页/MediaWiki 技术页的讨论页）。
-    // 这类页面在普通编辑请求之外追加「提出技术编辑请求」入口
+    // 这类页面在普通编辑请求之外追加「请求以沙盒替换」入口
     const techContentModels = new Set(["css", "sanitized-css", "javascript", "json"]);
     const isTechPage = mw.config.get("wgNamespaceNumber") === 10 || techContentModels.has(mw.config.get("wgPageContentModel"));
 
@@ -245,7 +245,7 @@
                 if (isTechPage) {
                     appendRequestLink($editRequestList, {
                         type: "editTech",
-                        text: wgULS("提出技术编辑请求", "提出技術編輯請求"),
+                        text: wgULS("请求以沙盒替换", "請求以沙盒替換"),
                     });
                 }
             }
@@ -297,7 +297,7 @@
             if (isTechPage) {
                 appendRequestLink($requestList, {
                     type: "editTech",
-                    text: wgULS("提出技术编辑请求", "提出技術編輯請求"),
+                    text: wgULS("请求以沙盒替换", "請求以沙盒替換"),
                 });
             }
         }
